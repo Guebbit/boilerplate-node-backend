@@ -1,36 +1,41 @@
 ---
 source: tests/cross-cutting/guarded-steps-stay-unpublished.test.ts
-sha256: b50e603c9365e4af43b3f2dc855a9503117ab11bc9e27ed2b2bdb7200fedfe1a
-generated_at: 2026-11-14T23:03:32.727762+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3c89f051ae218c6d6a18ab7748a1a5d56eb08b2f4452ea36c24eed52a41546f0
+context_sha256: 61d2c09f51fb79212d29bbce5b123b25044cfa8653c9773c75df03b35dc42a64
+generated_at: 2026-12-14T12:56:19.377349+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/guarded-steps-stay-unpublished.test.ts
 
 ## Purpose
-
-Cross-cutting test that uses the TypeScript Compiler API to verify no `@internal`-tagged function ("step") escapes its module's barrel (`index.ts`), whether through direct re-export, `export *` chains, renamed aliases, object-literal bundling, spreads, or single-statement forwarding wrappers. It exists because no static tool can distinguish a "step" from a "door" by shape alone, so the convention is TSDoc `@internal` on the declaration, and this suite enforces the boundary.
+A cross-cutting test that enforces one rule: a "step" function that does a write only after a "door" function has checked scope, ownership or state must never leave its module's barrel (`src/modules/<name>/index.ts`). People mark steps by tagging the declaration with TSDoc `@internal`. This suite uses the TypeScript compiler API to check that no `@internal` declaration is reachable through any barrel. Finding untagged steps is left to `scripts/audit/reachability/SKILL.md`.
 
 ## Key elements
+- `ROOT`, `MODULES`, `barrels`: the repo root, `src/modules`, and each module folder's `index.ts` that exists.
+- `compilerOptions`: loaded from the repo's `tsconfig.json` with `noEmit: true`, so path aliases like `@modules/*` resolve.
+- `isTaggedInternal(declaration)`: true when the declaration has an `@internal` JSDoc tag.
+- `guardOver(program)`: builds the guard for a given TS program. It is a function of the program so it can run on both the real barrels and an in-memory fixture. It returns `{ checker, target, leaksOf }`.
+  - `target`: follows aliases (imports and re-exports) to the symbol they finally name.
+  - `referencedSymbol`: resolves a bundled value written as an identifier, a property access, or an arrow/function expression that only forwards to a call (expression body or a single braced `return`). A wrapper that does anything else is treated as a door and not followed.
+  - `spreadSymbols`: expands `...spread` of a namespace import or an object's members.
+  - `bundledSymbols`: finds symbols an object literal `const x = {…}` carries by reference (shorthand, `key: value`, spread).
+  - `leaksOf(barrel, module)`: returns `module: name` lines for `@internal` exports, and `module: export.member` lines for `@internal` symbols bundled inside exported objects. It throws if the barrel has no module symbol.
+- `program` and `leaksOf`: the guard over the real barrels.
+- `KNOWN_STEPS`: `account` steps `linkProviderToSignedInAccount` and `loginOrCreateFromOAuth`, included only when `isDeployed(module)` is true.
+- `taggedSteps()`: names of all top-level `@internal` variable or function declarations under `src/modules`.
+- `FIXTURE` and `fixtureGuard`: a two-file in-memory barrel, served through a patched compiler host. It has one export for each way a step can be carried out, plus a guarded door that must not be flagged.
 
-- **`barrels`** – List of every `src/modules/*/index.ts` file that exists on disk.
-- **`compilerOptions`** – Parsed from the repo's `tsconfig.json` (resolves path aliases, `extends`), with `noEmit: true`.
-- **`isTaggedInternal(declaration)`** – Returns `true` if any TSDoc tag on the declaration is `@internal`.
-- **`guardOver(program)`** – Core inspection factory. Returns `{ checker, target, leaksOf }`. Internally resolves alias chains, unwraps object-literal properties (shorthand, member-access, single-call forwarding, braced-return forwarding, spread), and flags any exported symbol whose ultimate declaration is `@internal`.
-- **`leaksOf(barrel, module)`** – Produces `"module: name"` (or `"module: obj.name"`) strings for every `@internal` symbol a barrel publishes.
-- **`KNOWN_STEPS`** – Hardcoded list of `@internal` functions (e.g. `settlePayment`, `applyTransition`) filtered by `isDeployed(module)`; used as canaries to prove the tag reader works.
-- **`taggedSteps()`** – Collects all top-level `@internal` declarations under `src/modules`.
-- **`FIXTURE` / `fixtureGuard`** – Two in-memory source files (`steps.ts`, `index.ts`) served through a custom compiler host, compiled with the repo's options. Exercises every object-literal shape that can smuggle a step out, plus one guarded door that must *not* be flagged.
-- **`describe('a step beneath a guarded door')`** – Four tests: canary (tag read), canary (known door resolves through real barrel), canary (fixture catches all five leak shapes), and the real assertion that no barrel leaks.
+## Tests
+- Canary: `taggedSteps()` contains `KNOWN_STEPS`, which shows the tag is still read.
+- Canary: the fixture reports exactly `byBracedForwarder.run`, `byForwarder.run`, `byMember.run`, `byName.step` and `bySpread.step`. It does not report `aGuardedDoor`.
+- Main check: `leaksOf` over every real barrel returns `[]`.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** – Imports `isDeployed` (aliased as `@tests/paths`). Used to gate canary tests and to filter `KNOWN_STEPS` so a stripped/monorepo-partial checkout skips modules that are not present.
+- `@tests/paths` (`tests/support/paths.ts`): supplies `isDeployed`, which filters `KNOWN_STEPS` to modules that are deployed.
+- `scripts/scaffold/templates-code.ts` and `tests/unit/infrastructure/runtime/span-scrub.test.ts` are graph neighbors. Nothing in this file imports or references them directly.
 
 ## Notes
-
-- The fixture uses a compiler host created via `ts.createCompilerHost` (overriding `fileExists`, `readFile`, `getSourceFile`, `directoryExists`) rather than writing temp files; the `/fixture` directory is faked in-memory.
-- `referencedSymbol` intentionally stops at wrappers that do anything beyond a single call/return (e.g. a `Promise.resolve(…).then(…)` chain). Such a wrapper is treated as a *door* guarding a step, not as the step itself, and is not followed.
-- `leaksOf` reports bundled leaks as `module: bundler.propName` (e.g. `payments: paymentService.settlePayment`), not just the bare name, so a failure message pinpoints the object property.
-- The test is cross-cutting: it has no per-module import; it reads the filesystem and compiles all barrels at once, so a single new module with a bad barrel will surface here automatically.
-- Finding an *untagged* step (missing `@internal`) is explicitly out of scope; the file's header points to `scripts/audit/reachability/SKILL.md` for that.
+- The test cannot detect an untagged step. It only enforces the tag that a person adds.
+- The fixture host overrides `directoryExists`, `fileExists`, `readFile` and `getSourceFile` so `/fixture/*` files resolve from memory. The `/fixture` directory override is needed because module resolution skips directories the host says are missing.
+- The main check takes the module name from the first path segment of the barrel path relative to `src/modules`.

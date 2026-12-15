@@ -1,41 +1,33 @@
 ---
 source: tests/contract/system.test.ts
-sha256: 97ec9416e543c24f12d55c36518513eb0686324dca3aab000ba45d14fd0083fb
-generated_at: 2026-11-08T09:21:33.938885+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:51:40.667421+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/system.test.ts
 
 ## Purpose
-
-Contract tests that assert the exact response shape, status code, and content-type of system-level routes (`/`, `/livez`, `/readyz`, `/.well-known/security.txt`) and the shared error envelopes (404, 422). These tests lock down the public API contract for infrastructure endpoints so that implementation changes cannot silently break downstream consumers.
+Contract tests for the system routes (`/`, `/livez`, `/readyz`, and the well-known security contact route) and the shared 404 error document. They check the HTTP status, content type and body shape each route promises. `GET /` is documented as returning `{ status: 'ok' }`, declared as `HealthPing`.
 
 ## Key elements
-
-- **`setupTestDb()`** — called once at module scope to prepare a test database before any test runs.
-- **`GET /`** — asserts `200` with body `{ status: 'ok' }` (the `HealthPing` contract).
-- **`GET /livez`** — asserts `200` with an empty body.
-- **`GET /readyz`** — a single test case that first asserts `503` (booting phase), then calls `markServerListening()` and asserts `200` (ready phase). Both responses have empty bodies.
-- **`GET /.well-known/security.txt`** — three cases:
-  - Configured (contact + future expiry) → `200`, `text/plain`, body contains `Contact:` and `Expires:` lines.
-  - Expired (`Expires` in the past) → `404` even when a contact is set.
-  - Unconfigured → `404`.
-  - `afterEach` resets `NODE_SECURITY_CONTACT` and `NODE_SECURITY_EXPIRES` to `undefined`.
-- **`error envelopes`** — two cases:
-  - Unmatched route → `404`, `application/problem+json`, body matches `{ type: 'about:blank', title: 'Not Found', status: 404 }` with an `errors` array.
-  - Invalid payload to `POST /account/login` → `422`.
+- `setupTestDb()`: called once at module level to prepare the test database.
+- `GET /`: expects 200 and `body.status === 'ok'`.
+- `GET /livez`: expects 200 with an empty body.
+- `GET /readyz`: a single case that expects 503 while booting. It then calls `markServerListening()` and expects 200.
+- `GET /.well-known/security.txt` (an HTTP route, not a repository file): three cases.
+  - **Configured:** returns 200 with `text/plain; charset=utf-8`. The body contains `Contact:` and a normalized `Expires:` line (`2099-01-01T00:00:00.000Z`).
+  - **Expired:** returns 404 when `Expires` is in the past, even though a contact is set.
+  - **Unconfigured:** returns 404.
+  - An `afterEach` clears `NODE_SECURITY_CONTACT` and `NODE_SECURITY_EXPIRES`.
+- `error envelopes`: an unmatched route returns 404 with `application/problem+json`. The body matches `{ type: 'about:blank', title: 'Not Found', status: 404 }` and has an `errors` array.
 
 ## Relationships
-
-- **`src/infrastructure/runtime/readiness.ts`** — exports `markServerListening`, which the `/readyz` test calls to transition the server from `booting` to `ready` mid-test.
-- **`tests/support/contract.ts`** — imported as a side-effect (`@tests/contract`); likely registers shared contract-test matchers or globals.
-- **`tests/support/environment.ts`** — exports `setEnvironment`, used to inject `NODE_SECURITY_CONTACT` / `NODE_SECURITY_EXPIRES` and reset them in `afterEach`.
-- **`tests/support/http.ts`** — exports `api()`, the HTTP client helper used by every test to issue requests against the running server.
-- **`tests/support/setup-test-db.ts`** — exports `setupTestDb`, called once at the top of the file to initialize the test database.
+- `@tests/contract` (`tests/support/contract.ts`): imported for its side effects, which presumably set up contract validation. The file does not show how.
+- `tests/support/setup-test-db.ts`: provides `setupTestDb`.
+- `tests/support/api.ts`: provides `api()`, the request helper used for every call.
+- `tests/support/environment.ts`: provides `setEnvironment`, used to set and unset the `NODE_SECURITY_CONTACT` and `NODE_SECURITY_EXPIRES` variables.
+- `src/infrastructure/runtime/readiness.ts`: provides `markServerListening`, which moves the readiness phase from booting to ready.
 
 ## Notes
-
-- The `/readyz` test is deliberately **one** `it()` block (booting → ready) rather than two separate cases. The readiness phase is monotonic (only moves forward), and `src/app.ts`'s auto-start does not fire under `NODE_ENV=test`, so the process always begins in `booting`. Two separate cases would only pass in file order and would be misleading.
-- The `security.txt` test mutates process-level environment variables via `setEnvironment`; the `afterEach` cleanup is critical to prevent cross-test pollution.
-- The 422 error-envelope case reuses `POST /account/login` with a malformed email purely to trigger a validation failure; it does not test the login logic itself.
+- The readiness phase only moves forward. `src/app.ts` auto-start never fires under `NODE_ENV=test`, so the process starts in "booting". The booting and ready checks therefore live in one test, because separate cases would pass only in file order.
+- The security contact route tests rely on the `afterEach` cleanup to avoid leaking configuration between cases. The unconfigured case depends on that reset.

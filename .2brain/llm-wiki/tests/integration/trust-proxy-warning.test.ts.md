@@ -1,28 +1,31 @@
 ---
 source: tests/integration/trust-proxy-warning.test.ts
-sha256: e93608b77b07ab5494ff6905af6057c97e43c2d7e73d84009665d291d563d36e
-generated_at: 2026-11-08T09:49:51.662261+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b52ad6a88f395d090b2e07889af374af5ad4d994d6249e01a7cbefa4a5d197bf
+context_sha256: 9a4606855b45d465d946bcb234aeb1ea82e1a0b70bb5a19a61a32ccf98dc7ebf
+generated_at: 2026-12-14T13:17:51.348520+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/trust-proxy-warning.test.ts
 
 ## Purpose
-
-Integration test that verifies the app logs a single `logger.error` warning when an `X-Forwarded-For` header arrives while `NODE_TRUST_PROXY_HOPS` is `0` — the specific misconfiguration where a proxy exists but isn't accounted for, causing all callers to share one rate-limit bucket. The warning originates from `express-rate-limit` itself; this test confirms the app surfaces it exactly once and that the message names the header.
+An integration test that checks the one proxy misconfiguration the app warns about. It is the case express-rate-limit reports itself: an `X-Forwarded-For` header arrives while `NODE_TRUST_PROXY_HOPS` is `0`. A proxy sits in front, nobody counted it, and every caller shares one rate-limit bucket. The test confirms the warning goes out through the app logger.
 
 ## Key elements
-
-- **`describe('a forwarded address while trust proxy is off')`** — single test suite covering the trust-proxy misconfiguration path.
-- **`it('is reported through the app logger, once, naming the header')`** — spies on `logger.error`, sends three `GET` requests (`/livez` with a forged `X-Forwarded-For`, then `/` twice with different forged values), then asserts exactly one call matching the `rate-limit: express-rate-limit` prefix and that its argument contains `X-Forwarded-For`.
+- **`describe('a forwarded address while trust proxy is off')`** – the only suite. It holds a single test.
+- **Test `is reported through the app logger, once, naming the header`**:
+  - Spies on `logger.error` with a no-op implementation.
+  - Sends three requests, each with a forged `X-Forwarded-For`: `GET /livez` (203.0.113.5), `GET /` (203.0.113.5), then `GET /` (198.51.100.9).
+  - Filters the `error` calls for string messages starting with `rate-limit: express-rate-limit`.
+  - Restores the spy.
+  - Asserts exactly one such report, and that its second argument contains `X-Forwarded-For`.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/logger.ts`** — imported as `logger`; the test spies on its `error` method to capture and assert the rate-limit warning.
-- **`tests/support/http.ts`** — imported as `api`; provides the HTTP client used to issue the three requests against the running server.
+- **`src/infrastructure/adapters/logger.ts`** – supplies the `logger` whose `error` method is spied on. The test asserts the library's warning is routed through it.
+- **`tests/support/api.ts`** – supplies `api()` (imported as `@tests/api`), which issues the HTTP requests against the app.
 
 ## Notes
-
-- The `/livez` request is intentionally included: per the doc-block, probe endpoints are skipped by the global rate-limit budget *before* the trust-proxy check fires, so a container healthcheck never consumes the one-shot check. The first request that actually triggers the check is the subsequent `GET /`.
-- `express-rate-limit` performs the trust-proxy check **once per limiter instance** on the first qualifying request. The test sends multiple requests with different `X-Forwarded-For` values to confirm the warning is emitted only once, not per request.
-- The spy filter (`message.startsWith('rate-limit: express-rate-limit')`) isolates this specific warning from any other `logger.error` calls the server might emit during the test.
+- express-rate-limit checks **once per limiter**, on the first request that reaches it. The first request in this file must therefore be the forged one. That is why the test file sends the header from its very first call.
+- The probes (`/livez`, `/readyz`) are skipped by the global budget before that check. The `/livez` request therefore cannot use up the one-time check, and a container healthcheck never uses it up either.
+- The "once" assertion relies on the second `GET /` not producing another report.
+- Background on this behavior is in `docs/understand/security.md#trust-proxy-and-the-two-ways-to-get-it-wrong`.

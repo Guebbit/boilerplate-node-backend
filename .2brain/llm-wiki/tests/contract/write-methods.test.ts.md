@@ -1,43 +1,41 @@
 ---
 source: tests/contract/write-methods.test.ts
-sha256: 6de82e63dbe346ecf44c3bb758f6ea2d81605136632f13b0b018d8e58a065be0
-generated_at: 2026-11-14T22:59:46.371425+00:00
-model: ollama:qwen3.8:27b
+source_sha256: df6c1fa6fc738c47be793e2a95421a55100f9339b6a6bbcd04960ed3194593fe
+context_sha256: 117d3620a2ca195ff457e60125cea3078ae2f35bfd42df5fbcee0274162db01b
+generated_at: 2026-12-14T12:52:09.578487+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/write-methods.test.ts
 
 ## Purpose
-
-Cross-module contract tests for write-method API rules that must hold on **every** route, exercised over real HTTP. Each `describe` block pins one universal rule (empty-string rejection, `Location` on 201, idempotency replay, content-type enforcement, conditional writes, 304 revalidation, cache headers). Module-specific write assertions intentionally live in the owning module's own test files.
+Cross-module contract tests for the project's "write-method standard", run over real HTTP. It holds rules that apply to every module's writes (empty strings are never stored, creates report their location, conditional and revalidating requests behave per the RFCs). Rules specific to one module's write belong in that module's own tests. It references `docs/understand/write-methods.md#the-three-verbs-in-one-table`.
 
 ## Key elements
-
-- **`EMPTY_STRING_CASES`** – `readonly WriteCase[]` listing every optional free-text field with `minLength: 1` across the API (16 entries). Each tuple is `[method, url, body]` where the body is valid except the target field is `''`.
-- **`describe('an empty string is never a stored value')`** – parameterised over `EMPTY_STRING_CASES`; asserts 422. Sends an `Idempotency-Key` on every case because stock/ship routes gate on that header (400) before parsing the body.
-- **`describe('the body media type')`** – PATCH with `text/plain` → 415 + `Accept-Patch` header; PATCH with `application/merge-patch+json` → 200; PUT with merge-patch → 415.
-- **`describe('stock writes replay under an Idempotency-Key')`** – POSTs to `/inventory/levels/{id}/receive` and `adjust` twice with the same key; second call returns `idempotent-replayed: true` and identical body.
-- **`sendKeyedContact`** – local helper POSTing to `/tasks` with a fixed key; used to verify a bodiless 202 replays as an empty 202.
-- **`describe('a 201 names the new resource in Location')`** – checks `Location` header on user creation, webhook subscription creation, and `/account/signup` (always `/account`, success or refusal).
-- **`STALE_TAG`** (`'"1.stale"'`) – a well-formed two-part ETag that no fresh row would carry; used in conditional-write tests.
-- **`describe('conditional writes (RFC 9110 §13.1.1)')`** – stale `If-Match` on PATCH/DELETE → 412 with `PRECONDITION_FAILED`; matching `If-Match` → 200 with a **new** ETag.
-- **`describe('a revalidating read answers 304 …')`** (×3) – `If-None-Match` on `GET /users` (private, no-cache), `GET /products/facets` (public cache), and `GET /config` (public, max-age=60); each returns empty 304 with preserved ETag.
+- `WriteCase`: tuple type `[method, url, body]` for `post | put | patch` requests.
+- `EMPTY_STRING_CASES`: one entry per free-text write field with `minLength: 1`, such as note title, assign-role `role`, 2FA `challenge`, password-reset `token` and webhook `eventTypes`. The rest of each body is valid, so `''` is the only cause of the expected **422**. The cases are run with `it.each`, sending a random `Idempotency-Key` so a door that requires one doesn't refuse with 400 first.
+- `describe('the body media type')`:
+  - A PATCH in an undeclared type (`text/plain`) returns **415** with an `Accept-Patch` header and changes nothing. This is a regression test for "Bug W8", where such a body parsed as `{}`.
+  - `application/merge-patch+json` is accepted on PATCH for `/notes/{id}` and `/account`.
+  - Merge-patch is refused with 415 on PUT.
+  - `/account` additionally advertises `multipart/form-data` in `Accept-Patch`.
+- `describe('a 201 names the new resource in Location')`: checks the `Location` header for created notes (`/notes/{id}`), admin-created users (`/users/{id}`), webhook subscriptions (`/webhooks/subscriptions/{id}`) and signup (`/account`).
+- `STALE_TAG` and `describe('conditional writes (RFC 9110 §13.1.1)')`:
+  - A stale `If-Match` on PATCH or DELETE returns **412**. For PATCH the error code is `PRECONDITION_FAILED`.
+  - The `ETag` from a read, sent as `If-Match` on a following PATCH, gives 200 with a changed `ETag`.
+- `describe('a revalidating read answers 304 (RFC 9110 §13.1.2)')`: a matching `If-None-Match` on `GET /notes` and `GET /users` yields an empty 304 that keeps the `ETag`.
+- `describe('a public cached read answers 304 too')`: does the same for the public `GET /locales`. The file's content as shown here ends partway through this block.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `tests/support/contract.ts` | Side-effect import (`@tests/contract`); installs shared response assertions (ETag on 200, 412 must be spec-declared, `cache-policy-declared`) that run against every `api()` call in this file. |
-| `tests/support/setup-test-db.ts` | `setupTestDb()` called at module top-level to provision a clean test database before any test runs. |
-| `tests/support/http.ts` | Provides `api()` (supertest-style client), `authenticateAs(role)`, and `authenticateAsRole(role)` used by every authenticated request. |
-| `tests/support/shopper-routes.ts` | `roleReaching({ path })` returns the least-privileged role that can hit a given URL, used to pick the correct bearer token per case. |
-| `tests/support/ids.ts` | Exports `MISSING_ID`, a sentinel placed in route parameters where the test expects validation (422) to fire before the id is resolved. |
-| `src/modules/products/tests/factories.ts` | `createProduct()` factory creates a product row for conditional-write, idempotency, and empty-string tests. |
-| `src/modules/users/tests/factories.ts` | `PLAIN_PASSWORD` constant used in the `/account/signup` Location-header test. |
+- `tests/support/setup-test-db.ts`: `setupTestDb()` is called at module top to prepare the test database.
+- `tests/support/http.ts`: provides `api()` (the HTTP client), `authenticateAs` and `authenticateAsRole`, which return a `bearer` token and the user.
+- `tests/support/customer-routes.ts`: `roleReaching({ path })` picks a role that can reach each URL in the empty-string cases.
+- `tests/support/ids.ts`: `MISSING_ID` is used for URLs that target a nonexistent resource.
+- `tests/support/contract.ts`: imported for its side effects only (`import '@tests/contract'`). Per the comments, it installs a shared response check that fails responses the spec doesn't declare (such as a 412 or 304 the operation never listed) and a 200 missing the `ETag` the spec requires.
+- `src/modules/users/tests/factories.ts`: supplies `PLAIN_PASSWORD` for the signup test.
+- `tests/support/api.ts`: listed as a neighbor, but the visible portion of this file doesn't use it directly.
 
 ## Notes
-
-- **`Idempotency-Key` on empty-string cases is deliberate.** Without it, stock/ship routes return 400 (missing header) before the body is validated, masking the 422 assertion.
-- **`MISSING_ID` is intentional**, not a bug. The 422 is expected from body validation (`minLength: 1`), not from a missing resource; the id is never resolved.
-- **The shared `@tests/contract` import is a side-effect.** It registers global response assertions, so a server that drops an `ETag` or undeclared `412` will fail here even if the test's own `expect` passes.
-- **`GET /config` is the only route where this file is the sole cache-policy guard**, because the root contract is outside the `cache-policy-declared` shared check that covers the other 304 tests.
+- Because of the shared contract check, many tests verify both the server and the OpenAPI spec. Removing a declared `304` or `412` from the spec makes them fail.
+- The users-list 304 test is marked "Core only", because it's a second `privateNoCache` read with its own spec entry.
+- Path aliases (`@tests/...`, `@modules/...`) are used for imports.

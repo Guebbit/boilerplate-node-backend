@@ -1,28 +1,27 @@
 ---
 source: tests/unit/domain-primitives/money-min.test.ts
-sha256: 5bfca827be1dd37ee97d5fdb6f3dd862d483203dc3d6c7f15e4044334a4314c8
-generated_at: 2026-11-08T10:04:09.525294+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5bfca827be1dd37ee97d5fdb6f3dd862d483203dc3d6c7f15e4044334a4314c8
+context_sha256: e9576d90be1b25d5be9c6079d20170cb5eaf3ba5b7d5e60e3a595751a8a0e009
+generated_at: 2026-12-14T13:37:06.052206+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/domain-primitives/money-min.test.ts
 
 ## Purpose
-
-Unit tests for the `minMoney` function, verifying it correctly returns the smallest `Money` amount from a variadic set of arguments, including the single-argument edge case.
+Unit tests for `minMoney`, which returns the smallest of several `Money` amounts. The header comment states the goal: the result is typed as `Money` with no cast needed at the call site.
 
 ## Key elements
-
-- **`describe('minMoney')`** — test suite covering two behaviors:
-  - *"answers the smallest amount"* — asserts `minMoney` returns the smallest of 2–3 amounts regardless of argument order; also covers a duplicate-argument case.
-  - *"answers the amount itself when it is the only one"* — asserts `minMoney(x)` is identity for a single argument.
-- **`toMinorUnits(amount, currency)`** — helper imported from the money module; used solely to construct `Money` fixtures for the assertions.
+- `describe('minMoney')` with two cases:
+  - **Smallest amount:** with `small` (2.5 EUR) and `big` (10 EUR), `minMoney(big, small)`, `minMoney(small, big)` and `minMoney(big, big, small)` all return `small`. This covers argument order, duplicate values and three arguments.
+  - **Single argument:** `minMoney(only)` returns `only` (7 EUR).
+- Both cases use `toBe`, so the returned value must be the same instance or value as the input, not just an equal one.
 
 ## Relationships
-
-- **`src/domain-primitives/money.ts`** — the module under test. This file imports `minMoney` (the SUT) and `toMinorUnits` (fixture factory) from it via the `@domain-primitives/money` alias.
+- Imports `minMoney` and `toMinorUnits` from `@domain-primitives/money`, the path alias for `src/domain-primitives/money.ts`.
+- Uses `toMinorUnits(amount, 'EUR')` to build the `Money` fixtures.
+- The tests use only EUR, so they don't cover mixed currencies.
 
 ## Notes
-
-- Assertions use `toBe` (reference identity), not structural equality. This confirms `minMoney` is expected to return one of the *exact* input objects rather than a copy or a new allocation.
-- The file-level JSDoc calls out "no cast at the call site," signalling the public type signature of `minMoney` is designed so callers never need a type assertion.
+- The tests don't cover an empty argument list.
+- `describe`, `it` and `expect` are used without imports, so they come from a global test runner setup.

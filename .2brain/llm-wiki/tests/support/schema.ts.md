@@ -1,44 +1,37 @@
 ---
 source: tests/support/schema.ts
-sha256: a61d0192512910fa95864448745f16994f771ba8e97e76f932d5fed87ed4a71a
-generated_at: 2026-11-08T09:59:21.796293+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7882c230c1ab3f7218c3464b7edce96726a944087b5a5349e2b0544237d37cec
+context_sha256: e07657e98f2694b08059a35aa0135d80fa2afcc795f5a3ed824deca55ee4df03
+generated_at: 2026-12-14T13:30:39.078274+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/schema.ts
 
 ## Purpose
-
-Test-support module that reads a Mongoose schema's declarative contract (required fields, indexes, defaults, enums, nested schemas, schema-level options) directly off the schema object—no database needed. It exists so unit tests can assert *what the schema declares* rather than only what a persisted document looks like, catching silent regressions (dropped `required`, lost `_id: false`, renamed indexes, removed `timestamps`) that integration tests through documents would miss.
+Test helpers that read a Mongoose schema's contract directly from the schema object, with no database. They let unit tests assert things that integration tests can't see: `required` flags, `_id: false` on subdocuments, index names, directions and options, and `timestamps`. Dropping or changing any of these doesn't alter a valid document's shape, so they would otherwise survive as mutants.
 
 ## Key elements
-
-- **`IntrospectableSchema`** — Structural interface (no generics) that any `new Schema<…>` satisfies. Deliberately avoids Mongoose's eleven generic parameters to sidestep assignability breakage (TS7056-class issues).
-- **`pathNames`** — All declared path names (including Mongoose-added `_id`, `__v`, timestamps), sorted.
-- **`requiredPaths`** — Subset of path names where `isRequired` is true; tests assert the full set.
-- **`indexSpecs`** — Every declared index rendered as `"name: field+1, field-1"`, sorted. Keeps direction (load-bearing on compound indexes) and the Mongo index name (what `db:sync` / `dropIndex` reference).
-- **`indexBehaviour`** — Index options (unique, sparse, TTL, …) keyed by index name, excluding the `name` key itself.
-- **`indexOptionSpecs`** — Same data as `indexBehaviour` but rendered as sorted `"name: key=value, …"` strings; `(none)` when an index has no options. Exists so tests can assert the full set without object keys that violate naming-convention lint.
-- **`pathOptions`** — Raw `options` object for a single path (min, max, lowercase, trim, etc.). Centralises the cast so tests don't repeat double-casts.
-- **`defaultOf`** — Declared default for a path; calls the value if it is a function (mirrors Mongoose).
-- **`enumOf`** — `enumValues` array for a string path, or `undefined`.
-- **`subSchema`** — Returns the nested `IntrospectableSchema` on an embedded-array or subdocument path. Throws with a helpful message (listing valid paths) if the path has none.
-- **`optionsOf`** — Schema-level options object (`timestamps`, `_id`, `collection`, …).
-- **`refOf`** — Target model name from `ref`, or `undefined`.
-- **`typeOf`** — Mongoose type name (`String`, `Number`, `ObjectId`, `Array`, `Embedded`, …).
-- **`refuses`** — Casts a candidate value the same way a write would, then runs `doValidateSync`; returns `true` if the path's own validators reject it (covers `min`-as-validator on non-numeric types).
-- **`indexName`** (internal) — Resolves the Mongo index name: uses the declared `name` option if present, otherwise derives `field_direction` joined by `_` (matching Mongoose's build-time derivation for path-level `unique`).
+- `IntrospectableSchema`: a minimal structural interface (`path()`, `indexes()`, `paths`, `options`). It is used instead of Mongoose's `Schema` because that type has many generics, and a concretely parameterised schema isn't assignable to a differently parameterised one. Any Mongoose schema satisfies it.
+- `pathNames(schema)`: all path names, sorted. This includes Mongoose-added paths such as `_id`, `__v` and timestamps.
+- `requiredPaths(schema)`: the sorted paths with `isRequired`. Tests are meant to assert it as a full set, so adding a `required` also fails.
+- `indexSpecs(schema)`: sorted strings of the form `name: field+1, field-1`. They keep the direction and the name.
+- `indexBehaviour(schema)`: a map of index name to its options, minus `name`. Examples are unique, sparse and TTL.
+- `indexOptionSpecs(schema)`: the same options rendered as sorted `name: key=value, ...` strings, or `(none)` when an index has no options. This avoids object literals keyed by index names, which break the project's naming-convention lint rule.
+- `pathOptions(schema, path)`: the raw options a path was declared with (`min`, `max`, `trim`, and so on), or `{}`.
+- `defaultOf(schema, path)`: the declared `default`. Function defaults are called.
+- `enumOf(schema, path)`: the `enumValues` of a path, or `undefined`.
+- `subSchema(schema, path)`: the nested schema of an embedded array or subdocument path. It throws, listing the paths that do have one, if the path has none.
+- `optionsOf(schema)`: the schema's `options` object (`timestamps`, `_id`, `collection`, ...), widened to `Record<string, unknown>`.
+- `typeOf(schema, path)`: the Mongoose type name (`instance`) of a path.
 
 ## Relationships
-
-- **Consumed by** `schema-contract.test.ts` in every feature module (account, addresses, api-keys, audit-logs, cart, delivery, example, inventory, invoicing, locales, notifications, orders, payments, products). Each test imports the reader functions and asserts its module's schema contract in isolation.
-- **Consumed by** `src/modules/account/tests/unit/auth-schemas.test.ts`, which uses the same introspection helpers for auth-specific schema assertions.
-- **Depends on** Mongoose's `Schema` instance API (`path()`, `indexes()`, `paths`, `options`) at runtime; no database connection or model compilation required.
+- The per-module `schema-contract.test.ts` suites import these helpers to pin each model's contract. These are the suites for account, api-keys, audit-logs, locales, notes, users and webhooks.
+- `src/modules/account/tests/unit/auth-schemas.test.ts` is also a graph neighbor of this file.
+- `tests/support/response-contract.ts` is a sibling support module in the same folder.
 
 ## Notes
-
-- All readers return **sorted** arrays (`.toSorted()`) so test assertions are order-independent and diff-friendly.
-- `IntrospectableSchema` is intentionally loose (`unknown`, `object`); the narrowing cast happens once inside each reader, not at the call site. Passing a concretely-typed `Schema<F, M, …>` is safe regardless of generic arguments.
-- `indexName` replicates Mongoose's naming rule for path-level `unique: true` indexes (`field_1`). If you rename a declared index, `db:sync` must drop the old name before the new one is created—asserting the name here is what catches that drift.
-- `refuses` calls `cast()` before `doValidateSync()`, matching how Mongoose processes a write; skipping the cast would validate against the raw JS type rather than the stored type.
-- `subSchema` throws (rather than returning `undefined`) when the path is not an embedded path, and the error message lists every path that *does* carry a nested schema—reduces copy-paste typos in test fixtures.
+- Index names are derived the way Mongoose does at build time. A declared `name` wins. Otherwise the name is `field_direction` joined with `_`, so a path-level `unique: true` gets its real name.
+- `indexSpecs` renders direction `1` as `+1` and any other direction as its raw string.
+- `indexes()` and `options` are typed loosely on purpose. Each reader narrows them once internally, which avoids the double-cast pattern the project's lint rule bans.
+- The listed example schema names (orders, products) in the comments are illustrative.

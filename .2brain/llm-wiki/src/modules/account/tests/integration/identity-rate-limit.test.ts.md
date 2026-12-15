@@ -1,43 +1,40 @@
 ---
 source: src/modules/account/tests/integration/identity-rate-limit.test.ts
-source_sha256: 49a0e69f76918dd67195154d728a293783f49f4541d944122b194b2b339c2a38
-context_sha256: ab4eaec88bd6ce969e18c487df89c32b59d8bf660f829719c2f37493f867d206
-generated_at: 2026-11-22T03:55:35.739627+00:00
+source_sha256: 43682ef961bab4be0e20298139c9786f2cdf151b83bae3209375bab4b29d17d4
+context_sha256: f2d48b27605462bb67527d2587c12939c8ee344542a273d7d79dc189017edef7
+generated_at: 2026-12-14T11:31:05.411934+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/identity-rate-limit.test.ts
 
 ## Purpose
-Integration tests for the anti-automation "Rung 1" limiters in `@modules/account/rate-limits`. They check that `signupLimiters` and `resetRequestLimiters` enforce three keys (per-address, identity by submitted email, and address block: IPv4 /24 or IPv6 /48), and that `credentialLimiters` and `signedInCredentialLimiters` key on the account. The limiters run against trivial stub handlers, not the real `postSignup`/`postResetRequest`, because the behavior under test belongs to the limiter itself.
+Integration tests for the account module's anti-automation rate limiters (`credentialLimiters`, `signedInCredentialLimiters`, `signupLimiters`, `resetRequestLimiters`). They check that, besides the per-address budget, each limiter keys on an identity (account or submitted email) and on an address block (IPv4 /24, IPv6 /48). The limiters are tested against trivial stub handlers, not `postSignup` or `postResetRequest`, because the behavior belongs to the limiters.
 
 ## Key elements
-- `withAccountRateLimits(overrides, pick)`: wraps `withReloadedRateLimits`. It re-imports `@modules/account/rate-limits` with env overrides (e.g. `NODE_AUTH_RATE_LIMIT_MAX`, `NODE_SIGNUP_RATE_LIMIT_BLOCK_MAX`) and returns the picked export.
+- `withAccountRateLimits(overrides, pick)`: wraps `withReloadedRateLimits` for `@modules/account/rate-limits`. It reloads the module under overridden `NODE_*_RATE_LIMIT_*` env values and returns the limiters chosen by `pick`.
 - `asAccount`: a stand-in for `isAuth`. It sets `request.authContext` from the `x-test-account` header.
-- `redirectingApp(failed, limiters)`: an Express app whose GET `/route` sets `request.credentialAttemptFailed` and answers 302. It models an OAuth callback.
-- `smallAddressLimiters()`: `credentialLimiters` with the address budget at 2 and the other budgets raised out of the way.
-- Test suites:
-  - `signedInCredentialLimiters` on an authenticated route: one budget per account, even across different /24 blocks. Another account from an already-refused address is unaffected.
-  - `credentialLimiters` on a public route:
+- `redirectingApp(failed, limiters)`: builds an Express app whose GET `/route` sets `request.credentialAttemptFailed` and answers 302.
+- `smallAddressLimiters()`: credential limiters with the address budget at 2 and the other budgets raised.
+- Test groups:
+  - `signedInCredentialLimiters on an authenticated route`: one budget per account, however many /24 blocks the guesses come from. Another account is unaffected.
+  - `credentialLimiters on a public route`:
     - A signed-in caller spends the budget of the account they name (the email in the body), not their own.
-    - Requests with no email, or a blank one, are not counted.
-    - An unauthenticated attempt is keyed on the email it names.
-  - `credentialLimiters` and a redirecting failure: a 302 spends the address budget only when the handler flags `credentialAttemptFailed`. An unflagged redirect is refunded.
-  - `signupLimiters`:
-    - The identity budget is spent even on successful (201) signups, unlike `credentialLimiters`.
-    - The address budget is spent across different emails from the same caller.
-  - `resetRequestLimiters`: the identity budget counts the 200 that `postResetRequest` always returns, because the response is indistinguishable by design.
-  - `address-block keying`: different IPv4 addresses in the same /24 share one block budget. The rest of this suite is not shown.
+    - Requests with no email, or a blank one, are not counted against an identity, so neighbours in one /24 are unaffected.
+    - Unauthenticated attempts are still keyed on the named email.
+  - `credentialLimiters and a failure that redirects`: a 302 spends the address budget only when the handler flags the failure, and is refunded otherwise.
+  - `signupLimiters`: the identity budget is spent even on successful (201) signups. The address budget spans different emails from the same caller.
+  - `resetRequestLimiters`: the identity budget is spent on the constant 200 response.
+  - `address-block keying`: different IPv4 addresses in the same /24 share one block budget. The visible part of the file ends partway through this group.
 
 ## Relationships
-- `src/modules/account/rate-limits.ts`: the module under test. Its `credentialLimiters`, `signedInCredentialLimiters`, `signupLimiters` and `resetRequestLimiters` are loaded fresh for each case.
-- `tests/support/rate-limit-harness.ts`: provides `appAnswering`, `statusOf` and `withReloadedRateLimits`, which build the stub apps, read status codes and reload the module with env overrides.
-- `tests/support/stub.ts`: `asStub` casts a partial object to `AuthContext`.
-- `src/types/auth-context.ts` and `src/types/index.ts`: supply the `AuthContext` type, imported via `@types`.
-- `tests/support/http.ts`, `tests/support/setup-test-db.ts` and `src/modules/users/tests/factories.ts`: imported (`api`, `setupTestDb`, `createUser`, `PLAIN_PASSWORD`), but the visible part of the file doesn't use them.
+- `src/modules/account/rate-limits.ts`: the module under test. It is loaded dynamically through `withReloadedRateLimits`.
+- `tests/support/rate-limit-harness.ts`: supplies `appAnswering`, `statusOf` and `withReloadedRateLimits`.
+- `tests/support/stub.ts` (`asStub`) is used to build the fake `AuthContext`. `src/types/auth-context.ts` and `src/types/index.ts` provide the `AuthContext` type through `@types`.
+- `tests/support/http.ts`, `tests/support/setup-test-db.ts` and `src/modules/users/tests/factories.ts` (`createUser`, `PLAIN_PASSWORD`) are imported. The visible portion does not use `api`, `setupTestDb`, `createUser` or `PLAIN_PASSWORD`. `tests/support/api.ts` is a graph neighbor with no visible use here.
 
 ## Notes
-- Each `describe` calls `jest.resetModules()` in `afterEach`. Limiter state lives in module-level stores, so reloading with new env values is how counters are isolated between cases.
-- Tests simulate client addresses with the `X-Forwarded-For` header and rely on the harness apps honoring it.
-- The `401` responses used in these tests stand in for any refusal. Every status >= 400 spends a `skipSuccessfulRequests` budget.
-- `appAnswering` is passed `true` as its second argument. The meaning isn't visible in this file.
+- Each test sets its own env overrides: it raises the budgets it isn't testing to 50 and lowers the one under test to 1 or 2.
+- `X-Forwarded-For` simulates client addresses, for example `203.0.113.x` for the same /24 and `198.51.100.5` for another.
+- The `appAnswering(status, flag, ...handlers)` calls pass a fixed status such as 401, 201 or 200. A comment in the file says every status >= 400 spends a `skipSuccessfulRequests` budget.
+- The header comment points to `docs/understand/security-auth.md` for the design.

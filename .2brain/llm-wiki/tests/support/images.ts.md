@@ -1,29 +1,25 @@
 ---
 source: tests/support/images.ts
-sha256: 4274c1a8b033709a791f44c8fc13301b8b2154a13ed3cd7ac088870bcbe06dd7
-generated_at: 2026-11-08T09:55:53.469119+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4274c1a8b033709a791f44c8fc13301b8b2154a13ed3cd7ac088870bcbe06dd7
+context_sha256: 476652d331de54b81e794a15d6c7d3122fc77c048b9e9509bb13f8fac346e64d
+generated_at: 2026-12-14T13:27:31.880238+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/images.ts
 
 ## Purpose
-
-Provides image fixtures and the public-serving directory path for integration and contract test suites that exercise the real upload/digest pipeline. The fixtures are intentionally minimal (a 4×4 PNG) yet fully decodable, because the pipeline calls `sharp` to digest uploads inline.
+Shared image fixtures for test suites that upload through the real pipeline. It supplies a valid PNG buffer and the path of the directory the app serves files from.
 
 ## Key elements
-
-- **`decodablePng(): Promise<Buffer>`** – Generates a valid 4×4 RGB PNG (background `#0a141e`) via `sharp` and returns it as a Buffer. Must be a real, decodable image rather than random bytes because the inline digest step will reject undecodable data.
-- **`publicDirectory(): string`** – Resolves and returns `currentEnvironment().NODE_PUBLIC_PATH`, i.e. the directory the app serves uploaded files from. The value is set by `tests/support/setup-file-sandbox.ts` before any test file's top-level code executes.
+- `decodablePng(): Promise<Buffer>` — builds a 4x4 RGB PNG (solid color `{r:10, g:20, b:30}`) with `sharp`. It is a real, decodable image, because with no broker an upload is digested inline and `sharp` has to decode it. A stub of random bytes would be refused.
+- `publicDirectory(): string` — returns `NODE_PUBLIC_PATH` from `currentEnvironment()` as an absolute path via `path.resolve`. This is the directory the app serves files from.
 
 ## Relationships
-
-- **`src/infrastructure/config/store.ts`** – Source of `currentEnvironment()`, consumed by `publicDirectory()` to read `NODE_PUBLIC_PATH`.
-- **`tests/integration/image-acl.test.ts`**, **`tests/integration/product-multipart-write.test.ts`**, **`tests/integration/upload-claim.test.ts`**, **`tests/integration/upload-security.test.ts`** – Integration suites that call `decodablePng()` in `beforeAll` to produce upload payloads and use `publicDirectory()` to locate served files.
-- **`src/modules/example/tests/contract/api.contract.test.ts`** – Contract suite that imports the same fixtures for its upload-related contract assertions.
+- Imports `currentEnvironment` from `src/infrastructure/config/store.ts` to read `NODE_PUBLIC_PATH`.
+- The neighbor test files `tests/integration/image-acl.test.ts`, `upload-claim.test.ts` and `upload-security.test.ts` fit the "suites that upload through the real pipeline" use case. So does `src/modules/notes/tests/contract/api.contract.test.ts`. The file content doesn't show which helper each one calls.
 
 ## Notes
-
-- The `!` on `NODE_PUBLIC_PATH` is a non-null assertion, not a guard: `setup-file-sandbox.ts` guarantees the value is assigned before any test file's module-level code runs, so the runtime value is always present.
-- `decodablePng()` is a factory (returns a new Promise each call) rather than a cached constant; suites are expected to call it once in `beforeAll` and reuse the resulting Buffer.
-- The image is 4×4 deliberately—the cost of encoding is negligible, and there is no benefit to a larger fixture for pipeline testing.
+- The PNG is not cached. A 4x4 encode is cheap, so each suite is meant to call `decodablePng()` in `beforeAll`.
+- `publicDirectory()` uses a non-null assertion (`!`) on `NODE_PUBLIC_PATH`. According to the file's comment, `tests/support/setup-file-sandbox.ts` assigns the value before any test file's top-level code runs, so it is never actually unset. The compiler can't see that.
+- `publicDirectory()` relies on that sandbox setup having run.

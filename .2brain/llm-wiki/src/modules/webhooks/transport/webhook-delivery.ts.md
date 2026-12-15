@@ -1,42 +1,43 @@
 ---
 source: src/modules/webhooks/transport/webhook-delivery.ts
-sha256: 307476af23de3240346bbe5f956fc40cfb6df68a2f7bd2b61cca67dd906c1d7a
-generated_at: 2026-11-14T22:52:19.459027+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b1db303cc306c7f17a54ab84cf8c4622d36c57ef6dbc5401ae9af73e6b3d6ead
+context_sha256: 3415362c738911715b2fb64060e4f4b024d476900aa50c1a9ab4badde2432204
+generated_at: 2026-12-14T12:45:59.241956+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/transport/webhook-delivery.ts
 
 ## Purpose
-
-Implements a single outbound webhook delivery attempt: SSRF-check, payload signing, HTTPS POST, and timeout — all wrapped so the caller (`attempt.ts` worker) always receives a resolved `WebhookDeliveryResult` and never a rejection. It exists as the one function a worker calls to turn a queued delivery into an HTTP request and a loggable outcome.
+Performs one outbound webhook delivery attempt: SSRF-check the URL, sign the payload, POST it over HTTPS, and enforce a timeout. It is the single function a worker calls to turn a queued delivery into an HTTP request and a recorded outcome. It never rejects, so a worker can always write a delivery-log row.
 
 ## Key elements
-
-- **`deliverWebhook(attempt: WebhookDeliveryAttempt): Promise<WebhookDeliveryResult>`** — The sole public function. Serializes the payload, signs it, issues a pinned HTTPS POST with a single `AbortSignal` covering DNS + response, and maps every outcome (2xx, 3xx, 4xx/5xx, timeout, network error, SSRF refusal) into a result object.
-- **`WebhookDeliveryAttempt`** (interface) — Input: `url`, `secrets` (plaintext, caller-decrypted), `eventId`, `payload`, optional `timeoutMs`.
-- **`WebhookDeliveryResult`** (interface) — Output: `success`, optional `statusCode`, `durationMs`, optional `error`.
-- **`describeDeliveryError(error)`** — Maps a rejection to a tenant-safe string; logs the real reason for SSRF refusals; identifies timeouts by `.name` (`AbortError` / `TimeoutError`).
-- **`errorName(error)`** — Safe `.name` extraction that avoids `instanceof Error` (Jest cross-realm issue).
-- **`elapsedMs(startedAt)`** — Monotonic duration via `performance.now()`, rounded to integer ms.
-- **`SSRF_REFUSED_TEXT`** — Fixed tenant-facing message; the actual reason is log-only.
-- **`DEFAULT_TIMEOUT_MS`** — 10 000 ms hard budget for the whole attempt.
+- `deliverWebhook(attempt)` is the only export that does work. It returns a `Promise<WebhookDeliveryResult>` and builds the request as a `.then` chain with a trailing `.catch`.
+  - It serializes `attempt.payload` once with `JSON.stringify`, inside the first `.then`. A circular payload therefore becomes a rejection that the `.catch` handles.
+  - It signs the body with `signWebhookPayload({ id, body, secrets })`.
+  - It POSTs through `pinnedHttpsRequest` with `content-type: application/json`, `content-length`, and the signing headers.
+  - It drains the response with `response.resume()` and uses only the status code.
+- `WebhookDeliveryAttempt` is the input shape: `url`, `secrets` (plaintext, already decrypted), `eventId`, `payload`, and an optional `timeoutMs`.
+- `WebhookDeliveryResult` is the output shape, from which a delivery-log row is written: `success`, optional `statusCode`, `durationMs`, and optional `error`.
+- `DEFAULT_TIMEOUT_MS` is 10,000 ms. It is one `AbortSignal.timeout` budget covering DNS resolution through the last response byte.
+- `describeDeliveryError` maps a failure to a single log line:
+  - An `SsrfRefusedError` returns the fixed text "This URL cannot receive webhooks." The reason and detail go to `logger.warn` only.
+  - `AbortError` and `TimeoutError` return "Delivery timed out".
+  - Any other `Error` returns its message. Anything else returns "Unknown delivery error".
+- `errorName` and `elapsedMs` are internal helpers. `elapsedMs` uses the monotonic `performance.now()` and rounds to whole milliseconds.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/pinned-https.ts`** — Provides `pinnedHttpsRequest`, the actual POST primitive (custom DNS `lookup`, no auto-redirect).
-- **`src/infrastructure/adapters/ssrf-guard.ts`** — Source of `SsrfRefusedError` (caught for tenant messaging) and the upstream DNS-pinning/URL-refusal guarantee this file relies on.
-- **`src/infrastructure/adapters/logger.ts`** — `logger.warn` is called on SSRF refusal to record the refusal reason and detail for operational debugging.
-- **`src/modules/webhooks/transport/webhook-signing.ts`** — `signWebhookPayload` produces the signature headers attached to the request.
-- **`src/modules/webhooks/services/attempt.ts`** — The calling service; invokes `deliverWebhook` per queued attempt and writes the returned result into the delivery log.
-- **`src/modules/webhooks/tests/fuzz/webhook-ssrf.fuzz.test.ts`** — Fuzz-tests the SSRF-refusal path exercised through this module.
+- `src/infrastructure/adapters/pinned-https.ts` supplies `pinnedHttpsRequest`, which makes the actual request and accepts the `signal` option.
+- `src/infrastructure/adapters/ssrf-guard.ts` supplies `SsrfRefusedError`. The guard validates and pins the URL, and its resolver also takes the abort signal. It refuses every non-`https:` URL.
+- `src/infrastructure/adapters/logger.ts` supplies `logger`, used to record SSRF refusals.
+- `src/modules/webhooks/transport/webhook-signing.ts` supplies `signWebhookPayload`, which produces the headers. The `eventId` is sent as `webhook-id` and folded into the signature.
+- `src/modules/webhooks/services/attempt.ts` is a graph neighbor. This file's header says a worker calls `deliverWebhook`, but the visible content does not name the caller.
+- `src/modules/webhooks/tests/fuzz/webhook-ssrf.fuzz.test.ts` is a graph neighbor, likely a test of this path. `scripts/docs/generate-role-matrix.ts` is also a neighbor. Neither interaction is visible in this file.
 
 ## Notes
-
-- **Never rejects.** Every failure path resolves to `{ success: false, error: … }`. Callers can unconditionally write a log row.
-- **No redirects, ever.** 3xx is read as a failed delivery; `pinnedHttpsRequest` does not follow them. This is why `node:https` was chosen over a higher-level client.
-- **Chained promises, not `async`/`await`.** `JSON.stringify` runs inside the first `.then` so a circular-payload throw becomes a rejection the trailing `.catch` handles — no separate `try`/`catch` needed.
-- **Single `AbortSignal`** covers DNS resolution *and* the POST. The DNS-phase timeout surfaces as `TimeoutError` (from `AbortSignal.timeout`); the POST-phase timeout surfaces as `AbortError`. Both are mapped to the same "Delivery timed out" string.
-- **`response.resume()`** drains the body without reading it, preventing socket back-pressure on endpoints that send large unsolicited bodies.
-- **Cross-realm `instanceof` pitfall.** Under Jest's VM sandbox a `DOMException` fails `instanceof Error` in the test realm; `errorName` reads `.name` via duck-typing to sidestep this.
-- **Always TLS.** `ssrf-guard.ts` refuses every non-`https:` URL before this code runs.
+- **Redirects:** A 3xx response is a failed delivery and is never followed. The error reads "Endpoint answered N; redirects are never followed".
+- **Success:** Only a 2xx status counts as success. Other statuses produce `Endpoint answered N`.
+- **Timeout names:** `AbortError` comes from the POST phase and `TimeoutError` from the DNS phase. Errors are matched by `.name` rather than `instanceof Error`, because under Jest's VM sandboxing the `DOMException` fails `instanceof` across realms.
+- **Tenant-visible errors:** SSRF refusals are deliberately opaque. Network errors stay detailed so tenants can debug their own endpoints.
+- **Signed bytes:** The signed body is the same string that is sent, because the payload is serialized exactly once.
+- **Missing status:** A missing `statusCode` is treated as `0`.

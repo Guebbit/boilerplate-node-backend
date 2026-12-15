@@ -1,33 +1,45 @@
 ---
 source: src/kernel/registry.ts
-source_sha256: dc562aad816b1a271ebc917a7b76c38944630df17e9fa60145845c69860978b6
-context_sha256: be5a6738cb74d6bd7a733682411e0326a84cbc1330a76717c56c217a22548521
-generated_at: 2026-11-22T03:14:28.577150+00:00
+source_sha256: e7502b97e701b17d04ff8ff380e393414904c0f9f3a02d8068cc9e2045f81c89
+context_sha256: f457bc1de43a345d4103a7dba489390ad2fc387dc75397bbca3ba6069099da5e
+generated_at: 2026-12-14T11:05:05.297356+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/registry.ts
 
 ## Purpose
-The module registry: turns the explicit module list in `src/modules.ts` into a running application. A module is a typed manifest object declaring everything it needs the app to do for it. This file defines the target/consumer interfaces a manifest can carry, so that infrastructure and foundation code (image worker, translation resolver, webhooks, analytics) can use module-provided behavior without importing `src/modules/*`.
+The module registry: the layer that turns the typed module list into a running application. A module is a typed value, and everything it needs the application to do for it is declared in one manifest object. This file defines the types for those declarations. The "app tier sees every module, infrastructure and kernel see none" boundary rule exists so that infrastructure and kernel code can't import `src/modules/*`. Modules register callbacks and descriptors instead.
 
 ## Key elements
-- `ImageTarget` — `writeback(documentId, key, urls)` persists digested `imageUrl`/`thumbnailUrl` on a module's collection. It only writes if the document's `pendingImageKey` still equals `key`, making stale/duplicate deliveries a no-op. Returns whether a document matched. Registered under `imageTargets`.
-- `ModuleConsumer` — a module's own queue consumer declaration (registered under `consumers`): `queue` (one of `WORKER_CHANNELS`), `handler` (method syntax so each module keeps its own payload type; `true` = ack, `false` = park permanently, throw = nack/retry), required `schema` (zod; handler gets parsed output), optional `prefetch` (default 1), optional `fallbackSweep` (for work with its own durable row, run while the broker is down).
-- `TranslatableTarget` — declares a collection whose user content translation writes validate and invalidate caches for (registered under `translatables`, keyed by `entityType`). Members: `collection`, `revisionOf`, `cacheTag`, `writeDerived`, `markEdited`, and required `fieldRules` (zod object for one locale's fields).
-- `PublicEventProjection` — `{ eventType, data }`, the public webhook-visible event produced from a domain event.
-- `PublicEventTarget` — `toPublicEvent(payload: never)` returns a projection or `undefined`. Registered under `publicEvents` by domain event name; resolved via `resolvePublicEvents`.
-- `BrowserEventReport` — `Pick<AnalyticsEventInput, 'event' | 'properties'>`.
-- `BrowserEventTarget` — `toReport(body)` for browser-reported events the server cannot see. Resolved via `resolveBrowserEvents`, and used to assemble the `POST /analytics/events` contract from the module's `openapi.browser-events.yaml`.
-- The file also imports `assertModuleConfig`, `markDomainEventsWired`, `ConfigSlice`, and `ReencryptReport`, and begins a data-subject export/erasure type; the rest of the manifest and its resolver functions are not shown here.
+- `ImageTarget` (manifest key `imageTargets`): a `writeback(documentId, key, urls)` callback that persists `imageUrl`/`thumbnailUrl` after image digest. It only writes if the document still names `key` as its `pendingImageKey`. This makes stale or duplicate deliveries a no-op. It returns whether a document matched. The image worker resolves it by the `collection` string in its job payload.
+- `ModuleConsumer` (key `consumers`): a module's own queue consumer declaration. Its fields:
+  - `queue`: one of `WORKER_CHANNELS`.
+  - `kind`: a `JobKind`, either `external` (I/O) or `heavy` (CPU/memory), which decides which worker process takes it.
+  - `handler(message)`: returns `true` to ack and `false` to park (a permanent rejection). Throwing nacks and retries. It is a method rather than a property so each module keeps its own payload type.
+  - `schema`: required; the handler receives parsed output.
+  - `prefetch`: optional.
+  - `fallbackSweep`: optional; for work with its own durable row (for example webhook deliveries), it sends from those rows while the broker is down.
+- `TranslatableTarget` (key `translatables`, keyed by `entityType`): lets the translation machinery work on a module's collection without importing it. Its members:
+  - `collection`
+  - `revisionOf` (returns the edit counter, or `undefined` if there is no such document)
+  - `cacheTag`
+  - `sourceOf` (default-language text)
+  - `markEdited` (bumps the document's version/ETag; returns `false` if the document is gone)
+  - `fieldRules` (a required Zod object of per-locale field rules)
+- `PublicEventProjection` and `PublicEventTarget` (key `publicEvents`, keyed by domain event name): `toPublicEvent(payload)` maps a domain event to a webhook-visible `{ eventType, data }`, or `undefined` for none. The webhook module subscribes generically through `resolvePublicEvents`. `payload` is typed `never` so that one registry slot can hold handlers for any event payload.
+- `SitemapEntry`: a `path` under `/<locale>/` (`''` is home) and an optional `lastmod`. A module's sitemap source (manifest key `sitemapSources`) provides these.
+- The file also imports `assertModuleConfig`, `markDomainEventsWired`, `ConfigSlice`, `Router`, `AuditAction`, `ReencryptReport`, `RateLimitBudget` and `Config`. This suggests the manifest type covers routes, config, audit, re-encryption and rate limits too. The visible portion doesn't show those definitions, nor `resolvePublicEvents`.
 
 ## Relationships
-- Imports `ConfigSlice` from `src/infrastructure/config/define.ts`, `AnalyticsEventInput` from `src/infrastructure/observability/analytics/index.ts`, and `ReencryptReport` from `src/infrastructure/security/reencrypt.ts`.
-- Per its comments, `src/app/workers.ts` collects `consumers` and calls `consumeFromQueue` for each one.
-- Other neighbors (`src/app.ts`, `src/app/config.ts`, `src/app/jobs.ts`, `src/app/worker-process.ts`, the `scripts/docs/*` and `scripts/ops/*` scripts, `scenarios/support/demo.ts`) are in the dependency graph, but the visible portion doesn't show how they interact with this file.
+- `src/infrastructure/adapters/job-kinds.ts`: supplies the `JobKind` type that `ModuleConsumer` uses for its `kind` field.
+- `src/app/workers.ts`: collects each module's `consumers` and calls `consumeFromQueue` for them, only once it has decided the broker is enabled.
+- `src/app/jobs.ts`, `src/app/worker-process.ts`, `src/app/process-boot.ts`, `src/app.ts`, `src/app/config.ts`: app-tier files that consume the registry.
+- `scripts/docs/generate-jobs.ts`, `scripts/docs/jobs-render.ts`, `scripts/docs/generate-rate-limit-budgets.ts`, `scripts/contracts/asyncapi-bundles.ts`, `scripts/ops/prepare-job.ts`, `scripts/ops/run-job.ts`, `scripts/ops/reapply-erasures.ts` and `scenarios/support/demo.ts`: scripts and scenarios in the graph that depend on the registry, probably to read the module list and its declarations. The visible content doesn't show how each one uses it.
 
 ## Notes
-- Design rule: infrastructure and foundation code may not import `src/modules/*` (enforced via `boundaries/dependencies` in `eslint.config.ts`). Modules register targets on their manifest and the app tier wires them.
-- Modules are listed explicitly in `src/modules.ts`, not discovered from the filesystem, so the list stays statically typed.
-- `payload: never` in `PublicEventTarget` lets the registry store entries for different event payloads. The owning module still gets full type safety when writing its own `toPublicEvent`.
-- `BrowserEventTarget.toReport` and `ModuleConsumer.handler` use method syntax deliberately, for bivariant parameter checking.
+- The architecture rule is enforced by the `boundaries/dependencies` ESLint rule in `eslint.config.ts`. Adding a cross-module capability means adding a new registry target type, not an import.
+- `ImageTarget.writeback`'s `pendingImageKey` guard is what makes redelivery safe.
+- `fieldRules` is required on `TranslatableTarget`, so a module can't compile without answering the question.
+- Park (return `false`) and retry (throw) mean different things in `ModuleConsumer.handler`.
+- The module list is generated from the module folders into a typed file (`npm run regenerate`). The image worker, the translation resolver and the webhook module read `ImageTarget`, `TranslatableTarget` and `PublicEventTarget` respectively, instead of importing modules.

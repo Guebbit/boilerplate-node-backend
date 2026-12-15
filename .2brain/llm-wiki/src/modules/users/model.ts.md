@@ -1,45 +1,50 @@
 ---
 source: src/modules/users/model.ts
-sha256: 66080bdf0f1dfce4098a56124a19c5cf61e2b3dc036d4a1ea9a22e292975e1a8
-generated_at: 2026-11-14T22:23:11.317875+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ff611390474498e1af291ca3082d6a119730adb2e5f04ed318c9dfd2990a8a6c
+context_sha256: 3b7b9cb11662fa6629e336bc46024f56d4c1ecce5d63412a0cd86620518ecf10
+generated_at: 2026-12-14T12:18:55.796184+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/model.ts
 
 ## Purpose
-
-Defines the Mongoose schema and document interfaces for the user record. It is intentionally a single file: the pre-save password-hashing hook and the `select: false` fields that guard sensitive data (password, pending/previous email) must stay colocated so a future split can't accidentally separate them.
+Defines the Mongoose schema and TypeScript types for the user record. It is deliberately kept in a single file, because splitting it would separate the password-hash hook from the `select: false` setting that keeps the hash out of every read. The module doc links to `docs/modules/users.md#the-pipeline`.
 
 ## Key elements
-
-- **`UserRecord`** – The document-level interface. Extends the wire `User` contract but redeclares ISO-string date fields as real `Date`, adds document-only fields (`password`, `deletedBy`, `purgeAt`, `inactivityWarnedAt`, `inactivityMinimisedAt`, `lastActiveAt`, `lastApiKeyUseAt`, `tokensValidAfter`, `mfaLockedUntil`, `authenticatorEnabledAt`, `purchaseHoldResetAt`, `purchaseHoldFlaggedAt`, etc.), and deliberately omits `role` (lives in `@modules/access` membership rows).
-- **`PurchaseHoldRecord`** – Shape of a protective checkout pause (`until`, `reason`, `note`, `setBy`, `setAt`).
-- **`DeliveredCodeState`** / **`DELIVERED_CODE_FIELDS`** – The four fields (`codeHash`, `codeExpiresAt`, `codeSentAt`, `codeAttempts`) shared by a 2FA method's in-flight code and the step-up `reauthCode`, so `delivered-codes.ts` applies one set of rules to both.
-- **`DeliveredCodeSlot`** – Discriminated union (`'reauth' | 'method'`) the users "door" uses to target the right fields in a single conditional write.
-- **`TwoFactorMethodRecord`** – One enrolled or half-enrolled second factor. Extends `DeliveredCodeState` with `method`, `enrolledAt`, `secret` (TOTP), and `lastUsedStep` (replay protection).
-- **`MfaReservation`** – Return shape of `reserveMfaAttempt`: `reserved` (may compare?) and `lockedNow` (this caller triggered the lock and should notify the owner).
-- **`OAuthAccount`** – One linked provider identity (`provider`, `providerId`, …). A user may hold several.
-- **Mongoose `model` export** – The compiled schema with: pre-save `hashPassword` hook, `revisionPlugin`, `applySerialization`, and `canonicalLocaleSetter` applied to the locale field.
+- **`UserRecord`**: the document shape. It extends the wire `User` contract but omits the date fields (`createdAt`, `updatedAt`, `deletedAt`, `purgeAt`, `twoFactorEnabledAt`, `verifiedAt`, `analyticsConsentAt`, `termsAcceptedAt`) and redeclares them as real `Date`s. It also omits `role` entirely, so the document stores no role. Fields include:
+  - `password`: optional, hashed by a pre-save hook, and absent for OAuth-only accounts.
+  - Lifecycle fields: `deletedAt`, `deletedBy` (`'reaper' | 'owner'`), `purgeAt`, `inactivityWarnedAt`, `inactivityMinimisedAt`, `lastActiveAt`, `lastApiKeyUseAt`.
+  - Two-factor and session fields: `twoFactorMethods`, `pendingAuthenticator`, `reauthCode`, `mfaFailures`, `mfaTotalFailures`, `mfaLockedUntil`, `twoFactorBackupCodes` and its salt, `authenticatorEnabledAt`, and `tokensValidAfter` (the session epoch).
+  - Email and OAuth fields: `oauthAccounts`, `pendingEmail`, `previousEmail`.
+- **`DELIVERED_CODE_FIELDS`**: a const tuple of the four fields a delivered code occupies (`codeHash`, `codeExpiresAt`, `codeSentAt`, `codeAttempts`).
+- **`DeliveredCodeState`**: the shape of a delivered one-time code in flight. It is shared by 2FA method entries and the step-up `reauthCode`.
+- **`DeliveredCodeSlot`**: a union that says where a delivered code lives, either `{kind:'reauth'}` or `{kind:'method', method}`.
+- **`TwoFactorMethodRecord`**: one second-factor entry. It is a single shape for every method, extending `DeliveredCodeState` with `method`, `enrolledAt`, `secret` and `lastUsedStep`. An entry with no `enrolledAt` is an unconfirmed setup and is ignored at login.
+- **`PendingAuthenticator`**: an authenticator app waiting for its confirm while the old one stays armed.
+- **`MfaReservation`**: the result of `reserveMfaAttempt`, with `reserved` and `lockedNow`.
+- **`OAuthAccount`**: one linked provider identity (`provider`, `providerId`, `connectedAt`). `providerId` is the identity key, not the email.
+- **`UserDocument`**: the Mongoose document type, extending `UserRecord` and `Document`.
+- The imports (`model`, `Schema`, `hashPassword`, `localeConfig`, `canonicalLocaleSetter`, `revisionPlugin`, `applySerialization`) show what the schema is built from. The schema and model definitions fall beyond the visible portion.
 
 ## Relationships
-
-- **`src/infrastructure/security/password-hash.ts`** – `hashPassword` is called by the pre-save hook; the hook runs before any document reaches Mongo.
-- **`src/infrastructure/i18n/config.ts`** – `localeConfig` supplies the valid-locale set the schema validates against.
-- **`src/infrastructure/i18n/index.ts`** – `canonicalLocaleSetter` is applied as a schema setter to normalise the user's locale tag.
-- **`src/infrastructure/persistence/revision-plugin.ts`** – `revisionPlugin` is applied to the schema to track document revisions.
-- **`src/infrastructure/persistence/serialize.ts`** – `applySerialization` is applied to handle document → wire serialisation.
-- **`src/modules/account/services/oauth.ts`** – The sole writer of `OAuthAccount` entries; its signup branch is the path where `password` is absent.
-- **`src/modules/account/services/email-change.ts`** – Reads/writes `pendingEmail` and `previousEmail`; both are `select: false` for the same reason as `password`.
-- **`src/modules/account/services/login.ts`** – Consumes `password`, `mfaFailures`, `mfaLockedUntil`, `tokensValidAfter`, and `twoFactorMethods` during authentication.
-- **`src/modules/account/services/account-deletion.ts`** – Writes `deletedBy: 'owner'` and `purgeAt` on owner-initiated `DELETE /account`.
-- **`scripts/audit/compliance-rules.yaml`** – References user-record field names for data-classification and retention rules.
+- `./password-hash`: provides `hashPassword`, used for the pre-save password hashing.
+- `src/infrastructure/i18n/config.ts` and `src/infrastructure/i18n/index.ts`: provide `localeConfig` and `canonicalLocaleSetter`. `locale-tag.ts` is a related i18n neighbor.
+- `src/infrastructure/persistence/revision-plugin.ts`: provides `revisionPlugin`.
+- `src/infrastructure/persistence/serialize.ts`: provides `applySerialization`.
+- `src/modules/account/services/*` (`oauth.ts`, `email-change.ts`, `login.ts`, `logout.ts`, `password.ts`, `password-reset*.ts`, `account-deletion.ts`, `deletion-sign-in.ts`, `caller.ts`): consumers of this model. The doc comments name these:
+  - `oauth.ts` is the only writer of `oauthAccounts` and creates OAuth-only accounts without a password.
+  - `email-change.ts` and `applyEmailChange` use `pendingEmail` and `previousEmail`.
+- Other files named in comments:
+  - `./repository` reads `lastActiveAt` through `LAST_ACTIVE_EXPR`.
+  - `./presenter`'s `presentUser` takes the role as a parameter.
+  - `@modules/access` stores roles in its membership rows.
+  - `account/two-factor/*` interprets the 2FA method fields.
+  - `reap:inactive-accounts` writes the inactivity timestamps and `deletedBy: 'reaper'`.
 
 ## Notes
-
-- **`role` is absent by design.** Nothing in this document reads or writes a role. The `@modules/access` module's membership rows are the single source of truth, and `presentUser` in `./presenter` takes the caller's role as an explicit parameter.
-- **`select: false` on sensitive fields.** `password`, `pendingEmail`, and `previousEmail` require an explicit `.select()` to appear in a query result. Do not assume they are present in a hydrated document.
-- **ISO-string vs `Date`.** The wire `User` contract uses ISO strings for all timestamps; the document uses real `Date` objects (written by `timestamps: true` or explicit writes). `UserRecord` redeclares these fields as `Date`. A fixture that pins a string where a `Date` is expected will surface the mismatch at type-check time.
-- **`purgeAt` is stored, not derived.** Changing the grace-period configuration does not retroactively move a date already promised to the user.
-- **`deletedBy` is a two-value enum (`'reaper' | 'owner'`).** The hard-delete stage of `reap:inactive-accounts` may only erase records it soft-deleted itself (`'reaper'`). An owner-scheduled purge (`'owner'`) follows its own `purgeAt` clock.
-- **One file on purpose.** The module doc comment states that splitting would risk separating the password-hash hook from the `select: false` declaration. Resist refactoring it into a multi-file schema builder.
+- The document holds no `role`, so nothing here may read or write one.
+- `password`, `pendingEmail` and `previousEmail` are documented as `select: false`, so they are absent from reads unless explicitly selected.
+- Date fields are real `Date`s on the document but ISO strings on the wire `User` contract.
+- `purgeAt` is stored rather than derived, so changing the grace setting never moves a date already promised. It is present only with `deletedBy: 'owner'` and is cleared by a restore.
+- Several fields are never sent on the wire: `lastActiveAt`, `lastApiKeyUseAt`, `deletedBy`, `inactivityMinimisedAt`, `authenticatorEnabledAt`.

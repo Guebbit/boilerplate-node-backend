@@ -1,33 +1,28 @@
 ---
 source: tests/unit/support/body-of.test.ts
-sha256: dfe135dedde494c68a06f5f94466515fd884aae0d1b51235d8d4949f84091dce
-generated_at: 2026-11-08T10:43:56.813065+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a87d320c4c8fcc769a1a764130ae65c4824202752acc6f59b3f6930edddd931d
+context_sha256: 9628a34785f14e131ba1e0e71f66493d91b082c83216725c0ad8efa69de74897
+generated_at: 2026-12-14T14:18:50.812608+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/support/body-of.test.ts
 
 ## Purpose
-
-Unit tests for the `bodyOf` helper, verifying that it extracts a response body when the HTTP status matches the schema it stands for, and that it rejects mismatches (wrong status, non-conforming body, or a schema that is not a per-status response schema).
+Unit tests for the `bodyOf` test helper. They check that `bodyOf` returns a response body only when the status matches the one the given per-status schema stands for and the body parses against that schema.
 
 ## Key elements
-
-- **`respond(status, body)`** – local helper that builds the minimal response shape `{ status, body }`, the only fields `bodyOf` reads.
-- **`SESSION`** – a constant object (`{ token: 'abc' }`) that satisfies `Login200Response` and is used as the "good" body throughout the tests.
-- **`describe('bodyOf')`** – four test cases:
-  - Returns the parsed body when status and body both match the schema.
-  - Throws on a wrong status, with an error message that names both the expected and actual status *and* includes the body.
-  - Throws when the body fails schema validation (e.g. an unexpected `extra` key).
-  - Throws when the passed schema is a plain `zod.object` rather than a per-status response schema.
+- `respond(status, body)`: builds a minimal `{ status, body }` response, which is all `bodyOf` reads.
+- `SESSION`: a `{ status: 'ok' }` body that fits `GetHealth200Response`.
+- Test cases in `describe('bodyOf')`:
+  - Status 200 with a valid body returns the body.
+  - A mismatched status (401) throws an error matching `/expected 200, got 401.*success/`. The message names both statuses and includes the body.
+  - A body with an extra field (`extra: 1`) throws, so the schema is applied strictly.
+  - A non-per-status schema (`zod.object({})`) throws an error matching `/per-status response schema/`.
 
 ## Relationships
-
-- **`tests/support/body-of.ts`** – the module under test; `bodyOf` is imported and exercised directly in every test case.
-- **`@api/schemas.zod`** – supplies `Login200Response`, the per-status zod schema used as the happy-path fixture.
-- **`zod`** – used in one test to construct a non-conforming schema (`zod.object({})`) and assert the "not a per-status response" rejection.
+- Tests `bodyOf`, imported through the `@tests/body-of` alias. This presumably resolves to `tests/support/body-of.ts`, the listed neighbor, which holds the helper under test.
 
 ## Notes
-
-- The `respond` helper intentionally omits headers and other response fields; the comment in the source clarifies that it carries "only what `bodyOf` reads." If `bodyOf` ever needs to inspect additional response properties, this fixture will need updating.
-- The status-mismatch test asserts a regex (`/expected 200, got 401.*success/`), coupling the test to the exact error-message wording in `body-of.ts`. Changing that message will break this assertion.
+- The helper infers the expected status from the schema itself, since the tests never pass a status explicitly. The 200 comes from the `GetHealth200Response` schema.
+- The extra-field test passes only if `GetHealth200Response` rejects unknown keys.

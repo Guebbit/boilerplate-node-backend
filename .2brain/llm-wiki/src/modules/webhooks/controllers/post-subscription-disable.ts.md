@@ -1,34 +1,39 @@
 ---
 source: src/modules/webhooks/controllers/post-subscription-disable.ts
-sha256: 65ebe3521f3108a2f1e5e37da3a6afbd602bcb26cf129743fbc9d58716a8893a
-generated_at: 2026-11-14T22:41:31.480571+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 65ebe3521f3108a2f1e5e37da3a6afbd602bcb26cf129743fbc9d58716a8893a
+context_sha256: aaeab0c4137b8ceb2a98e80f0c6c464a116d5542e75de704f74ba26d30afd602
+generated_at: 2026-12-14T12:35:19.941109+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/controllers/post-subscription-disable.ts
 
 ## Purpose
-
-Controller handler for `POST /webhooks/subscriptions/:id/disable`. Extracts the subscription ID and tenant context from the request, delegates to the webhooks service to pause the subscription, and formats the response as an RFC 9110 §8.8.3 resource (with ETag and Link). Returns 409 Conflict if the subscription is already paused.
+Express controller for `POST /webhooks/subscriptions/:id/disable`. It pauses a webhook subscription by hand and returns the updated subscription. Its doc comment says it responds 409 when the subscription is already paused.
 
 ## Key elements
-
-- **`disableWebhookSubscription(request, response)`** — The sole export. Validates the route param `:id` (404 with `generic.error-item-gone` if missing), builds the tenant caller context, calls `webhooksService.disableSubscription`, checks for a refused (409) result, maps the returned data through `viewSubscription`, and sends a success response with resource headers.
+- `disableWebhookSubscription(request, response)`: the only export. It does the following:
+  1. Validates the `:id` param with `requireId`. If the id is invalid, it uses the `generic.error-item-gone` not-found message and returns early.
+  2. Builds the tenant/caller context with `tenantCallerContextOf(request)`.
+  3. Calls `webhooksService.disableSubscription(id, context)`.
+  4. If `refused(response, result)` reports a refusal, it stops. The response is handled there.
+  5. Otherwise it maps `result.data` through `viewSubscription(data, context.caller)`.
+  6. It calls `answerAsResource` with the path `/webhooks/subscriptions/${id}`.
+  7. It sends the view with `successResponse<WebhookSubscription>`.
+  8. Any thrown error goes to `catchAs(response, 'disableWebhookSubscription')`.
 
 ## Relationships
-
-- **`src/modules/webhooks/services/index.ts`** — Imports `webhooksService`; calls its `disableSubscription(id, context)` method.
-- **`src/modules/webhooks/services/actions.ts`** — Imports `viewSubscription`, which transforms the raw service result into the caller-facing subscription shape.
-- **`src/infrastructure/http/ids.ts`** — Uses `requireId` to safely extract and validate the `:id` route param.
-- **`src/infrastructure/http/request.ts`** — Uses `tenantCallerContextOf` to derive the multi-tenant caller context from the request.
-- **`src/infrastructure/http/controller.ts`** — Uses `refused` (409 short-circuit) and `catchAs` (uniform error handler tagged with `'disableWebhookSubscription'`).
-- **`src/infrastructure/http/preconditions.ts`** — Uses `answerAsResource` to set ETag and `Link` headers before sending the body.
-- **`src/infrastructure/http/response.ts`** — Uses `successResponse` to serialize the final JSON body.
-- **`src/types/index.ts`** — Types the response payload as `WebhookSubscription`.
-- **`src/modules/webhooks/routes.ts`** — Registers this handler at the `POST /webhooks/subscriptions/:id/disable` path (implied by the controller's module doc comment).
+- `src/infrastructure/http/ids.ts` supplies `requireId`.
+- `src/infrastructure/http/request.ts` supplies `tenantCallerContextOf`.
+- `src/infrastructure/http/controller.ts` supplies `refused`, which handles service refusals, and `catchAs`, which handles errors.
+- `src/infrastructure/http/preconditions.ts` supplies `answerAsResource`.
+- `src/infrastructure/http/response.ts` supplies `successResponse`.
+- `src/modules/webhooks/services/index.ts` supplies `webhooksService`, which holds the disable logic.
+- `src/modules/webhooks/services/actions.ts` supplies `viewSubscription`, which shapes the subscription for the caller.
+- `src/types/index.ts` (imported as `@types`) supplies the `WebhookSubscription` type.
+- `src/modules/webhooks/routes.ts` is a graph neighbor. The route name implies it is where this handler is mounted, but the file content doesn't show that.
 
 ## Notes
-
-- The "already paused" case is surfaced as a 409 via the `refused` guard, not an exception — the service signals this through the result shape rather than throwing.
-- `answerAsResource` is called **before** `successResponse`; it sets headers (ETag from the subscription's tag, `Link` pointing to `/webhooks/subscriptions/${id}`), while `successResponse` writes the body. Order matters.
-- The `catchAs` tag `'disableWebhookSubscription'` is used for error-log correlation; keep it in sync if the function is renamed.
+- The handler is not `async`. It returns a promise chain, and it returns `undefined` when the id is invalid.
+- A comment in the code says `answerAsResource` sets the subscription's new tag and the resource it belongs to (RFC 9110 §8.8.3). This happens before the success body is sent.
+- The 409 for an already-paused subscription is not produced in this file. It presumably comes from the service result through `refused`.

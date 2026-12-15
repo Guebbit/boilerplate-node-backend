@@ -1,34 +1,42 @@
 ---
 source: src/modules/users/controllers/get-user.ts
-sha256: a164954c29e1617778169f1d46f4d50359b5da8459a43d3cfbe5e8ae73a4d28a
-generated_at: 2026-11-14T22:19:29.605977+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0b7025f4ed09d1655e1bea944d0076c472cc9e719c129a7527fb13c486084b67
+context_sha256: 9da3226a4b24e79e76e2bd46ac4a434162ca184061cb12bfad9b03ba2f5068c9
+generated_at: 2026-12-14T12:16:32.658524+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/controllers/get-user.ts
 
 ## Purpose
-
-Controller for `GET /users/:id`. Resolves a single user by path id for admin callers, shapes the response via the user service's contract mapper, and records the read in the staff-audit log.
+Controller for `GET /users/:id`. It returns a single user by path id and is admin only. It builds the controller from the shared item-controller factory. It also records a staff-read audit entry whenever a user is found.
 
 ## Key elements
-
-- **`getUserItem`** (exported) — the route handler, produced by `createItemController`. Declares entity `'user'`, not-found key `'users.not-found'`, and a `fetch` callback that:
-  1. Loads the user by id via the user service.
-  2. If absent, returns `undefined` (the factory emits the standard 404).
-  3. Calls `recordStaffRead` with the audit action for admin user-view, targeting the viewed user id as both `targetId` and `subjectId`.
-  4. Returns the user service's contract mapping of the user, passing the caller identity extracted from the request.
+- `getUserItem`: the exported controller, created with `createItemController`. Its config is:
+  - `entity: 'user'`
+  - `notFoundKey: 'users.not-found'`
+  - `fetch(id, request)`, which does the work below.
+- `fetch` flow:
+  1. Calls `userService.getById(id)`.
+  2. If there is no user, returns `undefined`, which the factory handles using `notFoundKey`.
+  3. Otherwise calls `recordStaffRead` with these fields:
+     - `key: 'read:User'`
+     - `action: usersAuditActions.ADMIN_USER_VIEWED`
+     - `targetType: 'user'`
+     - `targetId: id`
+     - `subjectId: id`
+  4. Returns `userService.toUserContract(user, callerContextOf(request).caller)`.
 
 ## Relationships
-
-- **`src/infrastructure/surfaces/create-item-controller.ts`** — provides the `createItemController` factory that supplies standard not-found handling and the item-controller shape.
-- **`src/infrastructure/http/request.ts`** — provides the helper to extract the authenticated caller's identity from the request object.
-- **`src/kernel/staff-read.ts`** — provides the generic staff-read audit-logging helper invoked once per successful read.
-- **`src/modules/users/audit.ts`** — provides the audit action identifiers used to tag this read in audit trails.
-- **`src/modules/users/services/index.ts`** — provides the user service used for the id-based lookup and the response contract mapping.
-- **`src/modules/users/routes.ts`** — mounts `getUserItem` as the handler for the `GET /users/:id` route.
+- `src/infrastructure/surfaces/create-item-controller.ts`: provides `createItemController`, which wraps the `fetch` function and the entity and not-found settings.
+- `src/modules/users/services/index.ts`: provides `userService`, which supplies `getById` and `toUserContract`.
+- `src/kernel/staff-read.ts`: provides `recordStaffRead`, which logs the admin read.
+- `src/modules/users/audit.ts`: provides `usersAuditActions`, which is the source of the audit action name passed to `recordStaffRead`.
+- `src/infrastructure/http/request.ts`: provides `callerContextOf`, which extracts the caller from the request.
+- `src/modules/users/routes.ts`: a graph neighbor. This file doesn't import or reference it, so the route wiring is not visible here.
 
 ## Notes
-
-- The contract mapping re-reads the caller's **current** role from the membership store on every request; the user document itself carries no role. This is an intentional extra indexed lookup (same cost class as the other auth checks on the endpoint) to guarantee the response reflects the caller's live permissions rather than a stale snapshot.
-- The audit record sets both `targetId` and `subjectId` to the viewed user's id — the admin is the implicit actor, not a separate field here.
+- The audit entry is recorded only when the user exists. Not-found reads are not recorded.
+- `toUserContract` reads the caller's current role fresh from the membership store, because the user document holds no role of its own. The file's comment says this costs one extra indexed lookup per read.
+- The admin-only restriction is not enforced in this file. It is presumably applied elsewhere, such as in the route or factory.
+- See `docs/modules/users.md#the-pipeline` for the pipeline context.

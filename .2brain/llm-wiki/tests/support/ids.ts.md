@@ -1,25 +1,22 @@
 ---
 source: tests/support/ids.ts
-sha256: 28372ab68003db0551cf91165f07d8f2d467bd97f969f6571cb94ac87eeb72ec
-generated_at: 2026-11-08T09:55:44.681835+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 28372ab68003db0551cf91165f07d8f2d467bd97f969f6571cb94ac87eeb72ec
+context_sha256: cf33cc9b74bbee966781ef9304374660333057ccae9cf539150d89760b5fa718
+generated_at: 2026-12-14T13:27:21.975362+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/ids.ts
 
 ## Purpose
-
-Provides a single shared fake `ObjectId` for test suites. It exists so that "not found" scenarios (`findById`, `removeById`, route-param lookups) can reference a syntactically valid but guaranteed-absent ID without risking collision with a real document that a sibling test might create.
+Provides a shared test constant for a "not found" identifier. `MISSING_ID` is a syntactically valid ObjectId that no fixture seeds. Tests can look up a nonexistent document without asserting on the absence of a real one, which a sibling test might later create by accident.
 
 ## Key elements
-
-- **`MISSING_ID`** (`'f'.repeat(24)`) — A 24-character string that satisfies ObjectId format constraints but reads as obviously synthetic (all `f`s), making it safe to use in any test that needs a valid-shaped ID that will never match a real document.
+- `MISSING_ID`: `'f'.repeat(24)`, a 24-character string of all `f`s. It is valid ObjectId-shaped hex. It is meant for `findById`, `removeById`, and route-param lookups that should miss.
 
 ## Relationships
-
-Imported by contract and integration test files across multiple modules (`account`, `addresses`, `cart`, `delivery`, `example`, `inventory`, `invoicing`, `locales`, `notifications`, `orders`) as a shared "missing document" fixture, replacing the need for each test file to define its own fake ID.
+The listed neighbors are test files that depend on this module. They cover account, locales, and notes contract and integration tests, plus the shared `tests/contract` and `tests/integration` suites (ownership, write methods, bad bodies). They import `MISSING_ID` for their not-found cases. The file has no imports of its own.
 
 ## Notes
-
-- The all-`f` pattern is deliberate: a random hex string could be mistaken for a real ID by a developer reading logs or diffs; `ffff…` is immediately recognizable as a placeholder.
-- This is a constant, not a generator — every test that imports it gets the *same* ID. That is fine because it is only meant to never match, but it means two tests in the same file cannot both seed a document with this ID and then look it up.
+- The all-`f` value is chosen on purpose. It looks obviously fake at a glance, unlike a random hex string that could pass for a real example id.
+- The id is valid in format, so a lookup with it should reach the "not found" path. It should not be rejected as a malformed id.

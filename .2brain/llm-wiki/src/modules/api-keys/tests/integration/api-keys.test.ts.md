@@ -1,52 +1,44 @@
 ---
 source: src/modules/api-keys/tests/integration/api-keys.test.ts
-source_sha256: a166aaf8d04fcf3313adfbbd3cd3fa28db5cc31cdb0e818d7e03fa484a2379d7
+source_sha256: 7835ee565072c2f1bba2a56f7a85006cfe9ea86a6ed44e45f25235ce0570820d
 context_sha256: 1bb2e79b0f65abeeb7c48a4db81e725929f3862646a001257828ed4a3b895ac4
-generated_at: 2026-11-22T04:24:29.226490+00:00
+generated_at: 2026-12-14T11:47:34.522759+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/integration/api-keys.test.ts
 
 ## Purpose
-Integration suite proving the API-key invariant "a credential holds a subset of the minter's permissions, never more". Mint-time enforcement (`isMintable` in `src/modules/api-keys/services/api-keys.ts`) is checked against the caller's own permissions. The suite also checks that every later use re-reads what the minter holds *now* through the real `resolveCredential` path, a real database and real role changes. A mocked repository could only prove the mint half.
+Integration test suite for the API-keys module, run against a real test database. It verifies that a credential holds only a subset of its minter's permissions. That rule is enforced at mint time (`isMintable` in `src/modules/api-keys/services/api-keys.ts`) and re-checked at every use through the credential resolver, using what the minter holds *now*. A mocked repository could only prove the mint-time half.
 
 ## Key elements
-- **`mockOutbox` and the `jest.mock` of `@infrastructure/adapters/mailer`**: replaces `enqueueEmail` (rather than spying on it) with a function that records `{to, template, data}`. The `mock*` prefix is required because `jest.mock` is hoisted above the imports.
-- **`setupTestDb()`**: provides the real database.
-- **`apiKeysModule.onRegistered?.()`**: called at module load so `registerCredentialResolver` runs and `resolveCredential` can answer, as it would on a real boot.
-- **`IN_A_WEEK`**: a valid expiry for mints, one week out and inside the one-year ceiling.
-- **`createRealUser(id)`**: persists a user through `userRepository`, so the suite can change that user's role later.
-- **`makeArmedAdmin(userId)`**: seeds a tenant `admin` membership and arms an authenticator, since a staff role grants nothing and a key borrows staff rules only while one is armed.
-- **`contextFor(userId, permissions)`**: builds a `TenantCallerContext` for `mint`, with the user's id, `TEST_TENANT_ID`, tenant scope, and the given permissions.
-- **Test groups visible in this excerpt**:
-  - `mint — the subset boundary`: `mint` returns status 422 for:
-    - a permission the caller doesn't hold;
-    - a permission with a step-up tier (`delete:User`);
-    - a permission no credential route uses (`read:Stats`, `credential: false`).
+- **`mockOutbox` and the `jest.mock` of `@infrastructure/adapters/mailer`**: `enqueueEmail` is replaced rather than spied on, because `jest.spyOn` can't redefine a namespace import's getter under the mutation run's swc transform. Queued mails are collected in the outbox. The `mock*` prefix is required because `jest.mock` is hoisted.
+- **`setupTestDb()`**: sets up the test database.
+- **`apiKeysModule.onRegistered?.()`**: called at module level. It registers the credential resolver, which is what makes `resolveCredential` answer anything.
+- **`IN_A_WEEK`**: a valid expiry timestamp, one week out.
+- **`createRealUser(id)`**: persists a user through `userRepository`, so a test can change the user's role between mint and use.
+- **`makeArmedAdmin(userId)`**: seeds a tenant `admin` membership and arms an authenticator. A staff role grants nothing until an authenticator is armed, and a key borrows the minter's staff rules only while one is.
+- **`contextFor(userId, permissions)`**: builds a `TenantCallerContext` for `mint`, using the real user id and the given permissions.
+- **`describe('mint — the subset boundary')`**: `mint` returns a 422 failure in three cases:
+  - the caller doesn't hold the permission;
+  - the permission has a step-up tier (`delete:User`);
+  - no credential route asks for it (`read:Stats` is `credential: false`).
 
-    It succeeds when every requested key is held, returning a plaintext secret starting `sk_` once, and when a wildcard holder names one specific key.
-  - `an own-rows rule is not a staff rule`: a holder of only `read:Order` can't mint `display:Order`. A minted `display:Order` stops resolving once its minter loses the staff role.
-  - `the credential-resolve path — re-floored at every use`: after the minter is demoted, the key's permissions shrink while the document is untouched. If the minter is deactivated, the key stops resolving, `revokedAt` stays unset, and it resolves again after unban. The group also starts a test on carrying the credential id for the audit trail, which continues past this excerpt.
+  It succeeds when every requested key is held, and returns a plaintext `sk_…` secret. A wildcard holder can mint a key naming one specific permission.
+- **`describe('an own-rows rule is not a staff rule')`**: minting `display:Locale` is refused for a minter who holds only `read:Locale`. A minted `display:Locale` shrinks to nothing once its minter loses their staff role.
+- **`describe('the credential-resolve path …')`**: re-flooring at use time.
+  - Demoting the minter via `accessService.revokeRole` shrinks the key's permissions without touching the key document.
+  - Deactivating the minter makes both `credentialOf` and `resolveCredential` return a miss (a falsy result and `{ miss: 'suspended', credentialId }` respectively). The test also reads the stored key with `apiKeyRepository.findById` and reactivates the user. A `credentialId` of `secret.slice(0, 11)` appears in the assertion.
+  - The visible part of the file ends partway through this case.
 
 ## Relationships
-- **`src/modules/api-keys/module.ts`**: the default import `apiKeysModule`; its `onRegistered` hook registers the `CredentialResolver` that the suite exercises.
-- **`src/modules/api-keys/services/api-keys.ts`**: `mint` and `revoke` are imported from here. `mint` is called throughout the visible tests.
-- **`src/modules/api-keys/repository.ts`**: `apiKeyRepository` is imported and used to read the stored key back after a ban, confirming it is not revoked.
-- **`src/modules/api-keys/credentials.ts`**: `mintApiKey` is imported.
-- **`src/kernel/authentication.ts`**: `resolveCredential` is imported. The visible tests resolve through the `credentialOf` helper from `@tests/credentials`.
-- **`src/kernel/permissions.ts`**: `keysInScope` builds the permission sets for the roles used in the tests.
-- **`src/modules/access/index.ts`**: `accessService` is imported; its `revokeRole` is used to demote the minter.
-- **`src/modules/access/services/index.ts`**: a neighbor in the dependency graph; the visible code does not use it directly.
-- **`src/modules/access/tests/factories.ts`**: `seedMembership` seeds the admin membership.
-- **`src/kernel/registry.ts` and `src/kernel/events.ts`**: `registerModules`, `resetDomainEvents` and `emitDomainEvent` are imported.
-- **`src/modules/account/index.ts`**: imports `ACCOUNT_SESSIONS_REVOKED`.
-- **`src/modules/account/tests/unit/family-liveness.test.ts`**: a neighbor in the dependency graph; the visible code does not use it directly.
-- **`src/modules.ts`**: `enabledModules` is imported.
-- **`src/infrastructure/adapters/logger.ts`**: `logger` is imported.
-- **Other imports** that I could not match to a graph neighbor: `@modules/users`, `userService`, and the `@tests/*` helpers (`callerContextAs`, `armAuthenticator`, `setupTestDb`).
+- Calls `mint` and `revoke` from `src/modules/api-keys/services/api-keys.ts`, plus `apiKeyRepository` (`src/modules/api-keys/repository.ts`) and `mintApiKey` (`src/modules/api-keys/credentials.ts`).
+- Imports `apiKeysModule` from `src/modules/api-keys/module.ts` and calls its `onRegistered` hook.
+- Uses `resolveCredential` from `src/kernel/authentication.ts` for the miss path. It uses `keysInScope` from `src/kernel/permissions.ts` to build the caller permission sets.
+- Imports `registerModules` from `src/kernel/registry.ts` and `resetDomainEvents` / `emitDomainEvent` from `src/kernel/events.ts`. It also imports `enabledModules` from `src/modules.ts`, `ACCOUNT_SESSIONS_REVOKED` from `src/modules/account/index.ts`, and `logger` from `src/infrastructure/adapters/logger.ts`. The visible portion doesn't show how these are used.
+- Uses `accessService` (`src/modules/access/index.ts`) for `revokeRole`, and `seedMembership` from `src/modules/access/tests/factories.ts` for role setup.
+- Uses `userRepository` and `userService` from the users module, and the shared `@tests/*` helpers (`setup-test-db`, `callers`, `credentials`, `authenticator`).
 
 ## Notes
-- The mailer is replaced because `jest.spyOn` can't redefine a namespace import's getter under the mutation run's swc transform (see `tests/support/ports.ts`).
-- Users are created with `createRealUser`, one unique id per test, and role changes go through `accessService`. This is the way the tests demote a minter without editing the key document.
-- `if (!minted.data) throw new Error('setup failed...')` guards are used to narrow types and to fail clearly when setup is wrong.
+- The header comment refers to `src/modules/api-keys/services/resolver.ts` and its `CredentialResolver`. That file isn't among the listed neighbors.
+- Several tests throw `setup failed: mint was refused` if a setup mint unexpectedly fails. This separates setup failures from assertion failures.

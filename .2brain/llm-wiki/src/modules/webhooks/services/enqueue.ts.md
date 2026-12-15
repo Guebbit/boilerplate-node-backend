@@ -1,30 +1,26 @@
 ---
 source: src/modules/webhooks/services/enqueue.ts
-sha256: e54b0a087d643bbaa1dcb9117d88890f6d34323de43c58493bbf67f8fb006186
-generated_at: 2026-11-08T09:06:23.859298+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e54b0a087d643bbaa1dcb9117d88890f6d34323de43c58493bbf67f8fb006186
+context_sha256: 3346596014c2b4d02875ab105b6775878f3c1a7ae88c0c436440da15acdb1f84
+generated_at: 2026-12-14T12:40:40.812290+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/services/enqueue.ts
 
 ## Purpose
-
-Single shared helper that publishes a delivery row's next attempt onto the worker queue. It exists so that both the fast-path publisher (`publish.ts`) and the retry sweep (`sweep.ts`) use one identical enqueue call rather than duplicating the payload shape and channel selection. Implements the Claim Check EIP: the message carries only the row's `deliveryId`; the row itself remains the source of truth for attempt details.
+Single shared helper for publishing a webhook delivery attempt to the worker queue. Both the fast path (`publish.ts`, right after a delivery row is created) and the retry sweep (`sweep.ts`, for rows already due) use it. It follows the Claim Check pattern: the message carries only the delivery row's id, because the row in the database is the source of truth for everything an attempt needs.
 
 ## Key elements
-
-- **`enqueueDeliveryAttempt(delivery: WebhookDeliveryDocument): Promise<boolean>`** — The sole export. Builds a `WebhookDeliverJobPayload` containing just the stringified row id, then calls `publishToQueue` against `WORKER_CHANNELS.WEBHOOK_DELIVER`. Returns `true` if the broker accepted the message, `false` if it was refused or no broker was available (the signal `sweep.ts` uses to fall back to processing the row inline).
+- `enqueueDeliveryAttempt(delivery)`: builds a `WebhookDeliverJobPayload` of `{ deliveryId: String(delivery._id) }` and publishes it with `publishToQueue` to the `WORKER_CHANNELS.WEBHOOK_DELIVER` queue.
+  - Returns `Promise<boolean>`. A truthy result means the broker took the message. `false` means nobody will consume it, either because there is no broker or because the broker refused it. The sweep treats `false` as its cue to send the row itself.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/queue.ts`** — Provides `publishToQueue`, the generic broker publish call that this function delegates to.
-- **`src/modules/webhooks/model.ts`** — Supplies the `WebhookDeliveryDocument` type used as the function's input.
-- **`src/modules/webhooks/services/publish.ts`** — Calls `enqueueDeliveryAttempt` immediately after a delivery row is created (fast path).
-- **`src/modules/webhooks/services/sweep.ts`** — Calls `enqueueDeliveryAttempt` for rows that are due for retry; inspects the `false` return to decide whether to process the row directly.
-- **`src/types/index.ts`** — Exports `WORKER_CHANNELS.WEBHOOK_DELIVER` (the target channel) and the `WebhookDeliverJobPayload` shape.
+- `src/infrastructure/adapters/queue.ts`: provides `publishToQueue`, which does the actual publishing.
+- `src/types/index.ts`: provides `WORKER_CHANNELS` (the queue name) and the `WebhookDeliverJobPayload` type.
+- `src/modules/webhooks/model.ts`: provides the `WebhookDeliveryDocument` type of the input row.
+- `src/modules/webhooks/services/publish.ts` and `src/modules/webhooks/services/sweep.ts`: the two callers.
 
 ## Notes
-
-- Publishing the same row twice is intentionally safe: the actual claim (and the one real HTTP attempt) is performed later by the worker's `attempt.ts`, not here. This file never claims.
-- The `false` return is not an error; it is a protocol signal for `sweep.ts` to pick up the row itself rather than relying on a broker.
-- The payload is deliberately minimal (id only). Do not enrich it with row fields — that would break the Claim Check invariant documented in the module docblock and `asyncapi.internal.yaml`.
+- This function never claims the row. Publishing an already-live row twice is safe, because the worker's own claim decides who performs the single HTTP attempt.
+- Only the id is sent, so the consumer has to load the row to get what it needs.

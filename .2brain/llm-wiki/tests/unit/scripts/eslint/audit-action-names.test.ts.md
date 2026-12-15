@@ -1,32 +1,29 @@
 ---
 source: tests/unit/scripts/eslint/audit-action-names.test.ts
-sha256: 9a05222c8c4a0c21c7d9d99d6a8bdfb2f05ad662a126d53aee30e2e9bf80e65d
-generated_at: 2026-11-15T00:26:15.783640+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0e55b94cc3d2445a3b9237b89fa90a5c904375ee025e26e8d000ba341927da52
+context_sha256: d77041d204eb8b97ac1dd8cedd06475c56150f39d49f1f3541168f88612e0ec0
+generated_at: 2026-12-14T14:11:31.804680+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/audit-action-names.test.ts
 
 ## Purpose
-
-Live-verifies that the `no-restricted-syntax` block in `eslint.config.ts` governing audit action names actually fires (and coexists with the double-cast / try-catch bans in the same block). Because `no-restricted-syntax` *replaces* rather than merges between config blocks, a unit-level assertion on the config object would miss a regression where one ban silently drops. Spawning the real `eslint` binary against a throwaway probe file is the only way to confirm all three rules survive in the flat-config resolution order.
+Checks the audit-vocabulary block of the real flat ESLint config that applies to `src/modules/*/audit.ts`. That block enforces the action-name format. Because `no-restricted-syntax` replaces rather than merges across config blocks, the block must also keep the double-cast and try/catch bans. Only an actual lint run shows that all three restrictions are active, so the test runs one.
 
 ## Key elements
-
-- **`lintAuditFile(source)`** — writes `source` to `src/modules/__audit-names-probe/audit.ts`, runs the real ESLint binary (`node_modules/.bin/eslint --format json`) with `REPO_ROOT` as cwd, and returns only the `no-restricted-syntax` message strings. Treats a non-zero exit (a finding) as the expected success path.
-- **`describe('audit.ts action names')`** — three specs:
-  - Accepts dotted lower snake_case names of 2–4 segments (e.g. `order.refunded`, `user.cart_item.removed`).
-  - Refuses names that violate the pattern (uppercase, no dots, hyphens, >4 segments, trailing dot).
-  - Confirms the same block still flags a double cast (`as unknown as …`) and a `try/catch` — guarding against the replace-not-merge gotcha.
-- **`afterEach`** — removes the `PROBE_DIR` so no residual files pollute the repo.
+- `ESLINT_BIN`: path to the `eslint` binary under the repo's `node_modules`, built from `REPO_ROOT`.
+- `probeDir`: module-level variable holding the current case's throwaway folder. It is unique per case (`src/modules/__audit-names-probe-<uuid>`) and removed in `afterEach`.
+- `lintAuditFile(source)`: creates the probe folder and writes `audit.ts` with the given source. It spawns eslint with `--format json --no-warn-ignored` on the repo-relative path, using `execFile` with `cwd` set to `REPO_ROOT`. It resolves with the messages whose `ruleId` is `no-restricted-syntax`, and rejects if the JSON output can't be parsed. A non-zero exit is ignored, since a finding is the expected outcome.
+- Test cases:
+  - Accepts dotted lower snake_case names of 2 to 4 segments (`order.refunded`, `user.cart_item.removed`, `a.b.c.d`), with no messages.
+  - `it.each` refuses `User.cart.removed`, `cartremoved`, `user.cart-item.removed`, `a.b.c.d.e` and `user.cart.`, with exactly one message each.
+  - Still refuses a double cast (`as unknown as string`) and a try/catch, with exactly two messages.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — imports `REPO_ROOT`, which anchors the ESLint binary path, the probe directory, and the `cwd` passed to `execFile`.
+- `tests/support/paths.ts`: supplies `REPO_ROOT` (imported as `@tests/paths`). It is used to locate the eslint binary, create the probe folder and set eslint's working directory.
 
 ## Notes
-
-- The probe directory lives under `src/modules/__audit-names-probe/` because the ESLint block matches files by the pattern `src/modules/*/audit.ts`. Any other location would bypass the rule under test.
-- The ESLint invocation intentionally ignores the non-zero exit code (`_error` is unused); a finding *is* the expected outcome in the "refuses" cases.
-- The test does **not** assert on which specific rule selector fired—only the message count. This keeps it resilient to wording changes in the ESLint config while still catching a selector going missing.
-- Cleanup uses `rmSync(…, { force: true })`; if a previous run crashed before `afterEach`, the directory is still safely removed on the next run.
+- The probe must be named `audit.ts` inside `src/modules/<folder>/`, because the config block matches that path by name.
+- The probe folder is created inside the real source tree. If a run is killed before `afterEach`, the `__audit-names-probe-*` folder may be left behind.
+- The tests use globals (`describe`, `it`, `afterEach`, `expect`) without importing them.

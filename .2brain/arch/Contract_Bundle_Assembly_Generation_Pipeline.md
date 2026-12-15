@@ -1,0 +1,447 @@
+---
+tags:
+  - 2brain
+  - 2brain/arch
+  - project/target-repo
+type: architecture
+component: Contract_Bundle_Assembly_Generation_Pipeline
+---
+
+```mermaid
+graph LR
+    Fragment_Discovery_Assembly_Primitives["Fragment Discovery & Assembly Primitives"]
+    Module_Scaffolding_Generated_Artifact_Hygiene["Module Scaffolding & Generated-Artifact Hygiene"]
+    Bundle_Orchestration_Contract_Gate["Bundle Orchestration & Contract Gate"]
+    Module_Scaffolding_Generated_Artifact_Hygiene -- "Reads existing module fragments to validate schema-name uniqueness and field-label collisions before writing a new module" --> Fragment_Discovery_Assembly_Primitives
+    Module_Scaffolding_Generated_Artifact_Hygiene -- "Spawns the bundle pipeline as a subprocess to regenerate all contract artifacts and client schemas after writing new module fragments" --> Bundle_Orchestration_Contract_Gate
+    Bundle_Orchestration_Contract_Gate -- "Consumes typed fragment readers and section assemblers to splice module fragments into root documents" --> Fragment_Discovery_Assembly_Primitives
+```
+
+## Details
+
+The contract-first generation layer that assembles per-module OpenAPI/AsyncAPI fragments into root bundles and code-generates the derived artifacts (Zod schemas, permission vocabulary, error codes, alert-rule bundles, authorization/persona/cookie bundles). It is the subsystem's contract-as-first-class-component pipeline and the source of the generated files the drill's rig ultimately serves.
+
+### Fragment Discovery & Assembly Primitives
+The lowest layer of the pipeline. It owns the typed readers for every fragment kind (OpenAPI, authorization, authorization-roles, cookies, frontend-links, alert-rules, asyncapi section fragments), the per-section assemblers that turn a fragment's raw YAML into the in-memory shape the bundler consumes, and the shared discovery helpers (modulesWith, sectionFragments, fragmentsFor) that locate which modules ship which fragment. It also owns the cross-cutting fragment semantics — x-extends maps, enum filling, REST-schema localisation into AsyncAPI fragments — that every higher-level bundle relies on. This is the 'one door the build steps use' layer: no bundle re-declares a throwaway fragment type.
+
+**Related Classes/Methods**:
+
+- `scripts.contracts.asyncapi-section-fragments.sectionFragments`:47-51
+- `scripts.contracts.asyncapi-bundles.fragmentsFor`:146-147
+- `scripts.contracts.alert-rules-assembly.readFragment`:64-80
+- `scripts.modules-on-disk.modulesWith`:26-31
+
+**Source Files:**
+
+- `scripts/contracts/alert-rules-assembly.ts`
+  - `scripts.contracts.alert-rules-assembly.AlertRuleSources` (L22-L29) - Interface
+  - `scripts.contracts.alert-rules-assembly.AssembledAlertRules` (L32-L37) - Interface
+  - `scripts.contracts.alert-rules-assembly.RulesDocument` (L52-L54) - Interface
+  - `scripts.contracts.alert-rules-assembly.readFragment` (L64-L80) - Class
+  - `scripts.contracts.alert-rules-assembly.readFragment.keys.map() callback` (L73-L73) - Function
+  - `scripts.contracts.alert-rules-assembly.assembleAlertRules.rulesFragments` (L132-L137) - Class
+  - `scripts.contracts.alert-rules-assembly.assembleAlertRules.rulesFragments.map() callback` (L132-L137) - Function
+  - `scripts.contracts.alert-rules-assembly.assembleAlertRules.testFragments` (L138-L140) - Class
+  - `scripts.contracts.alert-rules-assembly.assembleAlertRules.testFragments.map() callback` (L139-L139) - Function
+- `scripts/contracts/asyncapi-bundles.ts`
+  - `scripts.contracts.asyncapi-bundles.internalSections` (L65-L68) - Class
+  - `scripts.contracts.asyncapi-bundles.internalSections.map() callback` (L67-L67) - Function
+  - `scripts.contracts.asyncapi-bundles.fragmentsFor` (L146-L147) - Class
+  - `scripts.contracts.asyncapi-bundles.fragmentsFor.sections.flatMap() callback` (L147-L147) - Function
+  - `scripts.contracts.asyncapi-bundles.marker` (L150-L155) - Class
+  - `scripts.contracts.asyncapi-bundles.marker.sections.map() callback` (L153-L153) - Function
+  - `scripts.contracts.asyncapi-bundles.marker.map() callback` (L154-L154) - Function
+- `scripts/contracts/asyncapi-section-fragments.ts`
+  - `scripts.contracts.asyncapi-section-fragments.sectionFragments` (L47-L51) - Class
+  - `scripts.contracts.asyncapi-section-fragments.sectionFragments.map() callback` (L50-L50) - Function
+- `scripts/contracts/authorization-roles-assembly.ts`
+  - `scripts.contracts.authorization-roles-assembly.AuthorizationRolesSources` (L34-L39) - Interface
+  - `scripts.contracts.authorization-roles-assembly.Holders` (L61-L66) - Interface
+  - `scripts.contracts.authorization-roles-assembly.assembleAuthorizationRoles.fragments` (L202-L205) - Class
+  - `scripts.contracts.authorization-roles-assembly.assembleAuthorizationRoles.fragments.map() callback` (L202-L205) - Function
+- `scripts/contracts/cookies-assembly.ts`
+  - `scripts.contracts.cookies-assembly.CookiesSources` (L23-L28) - Interface
+  - `scripts.contracts.cookies-assembly.assembleCookies` (L44-L68) - Class
+  - `scripts.contracts.cookies-assembly.assembleCookies.filter() callback` (L58-L58) - Function
+- `scripts/contracts/fill-enum.ts`
+  - `scripts.contracts.fill-enum.refersTo` (L134-L139) - Class
+  - `scripts.contracts.fill-enum.refersTo.some() callback` (L137-L138) - Function
+  - `scripts.contracts.fill-enum.dropEmptied` (L146-L163) - Class
+  - `scripts.contracts.fill-enum.dropEmptied.holder.parameters.filter() callback` (L154-L154) - Function
+- `scripts/contracts/fragments.ts`
+  - `scripts.contracts.fragments.DeclaredTag` (L19-L26) - Interface
+  - `scripts.contracts.fragments.DeclaredSection` (L38-L43) - Interface
+  - `scripts.contracts.fragments.OpenApiFragment` (L49-L60) - Interface
+  - `scripts.contracts.fragments.AuthorizationRule` (L82-L89) - Interface
+  - `scripts.contracts.fragments.AuthorizationSet` (L92-L99) - Interface
+  - `scripts.contracts.fragments.AuthorizationFragment` (L102-L109) - Interface
+- `scripts/contracts/frontend-links-assembly.ts`
+  - `scripts.contracts.frontend-links-assembly.assembleFrontendLinks.addRows` (L61-L77) - Class
+  - `scripts.contracts.frontend-links-assembly.assembleFrontendLinks.addRows.filter() callback` (L69-L69) - Function
+- `scripts/contracts/generate-asyncapi-types.ts`
+  - `scripts.contracts.generate-asyncapi-types.renderPayloadMap.rows` (L274-L278) - Class
+  - `scripts.contracts.generate-asyncapi-types.renderPayloadMap.rows.entries.map() callback` (L276-L276) - Function
+- `scripts/contracts/generate-shared-rule-schemas.ts`
+  - `scripts.contracts.generate-shared-rule-schemas.SCHEMA_EXPORTS` (L52-L56) - Class
+  - `scripts.contracts.generate-shared-rule-schemas.SCHEMA_EXPORTS.map() callback` (L53-L53) - Function
+  - `scripts.contracts.generate-shared-rule-schemas.loadModuleSource` (L79-L86) - Class
+  - `scripts.contracts.generate-shared-rule-schemas.loadModuleSource.then() callback` (L81-L85) - Function
+  - `scripts.contracts.generate-shared-rule-schemas.camelCaseOf` (L89-L90) - Class
+  - `scripts.contracts.generate-shared-rule-schemas.camelCaseOf.name.replaceAll() callback` (L90-L90) - Function
+  - `scripts.contracts.generate-shared-rule-schemas.ModuleBlock` (L93-L104) - Interface
+  - `scripts.contracts.generate-shared-rule-schemas.MODULE_BLOCKS` (L110-L127) - Class
+  - `scripts.contracts.generate-shared-rule-schemas.MODULE_BLOCKS.exportName` (L123-L123) - Method
+  - `scripts.contracts.generate-shared-rule-schemas.MODULE_BLOCKS.description` (L124-L125) - Method
+  - `scripts.contracts.generate-shared-rule-schemas.collectBlockSources` (L135-L159) - Class
+  - `scripts.contracts.generate-shared-rule-schemas.collectBlockSources.flatMap() callback` (L136-L159) - Function
+  - `scripts.contracts.generate-shared-rule-schemas.collectSources` (L183-L201) - Class
+  - `scripts.contracts.generate-shared-rule-schemas.collectSources.map() callback` (L185-L185) - Function
+  - `scripts.contracts.generate-shared-rule-schemas.collectSources.then() callback` (L186-L201) - Function
+  - `scripts.contracts.generate-shared-rule-schemas.collectSources.then() callback.flatMap() callback` (L187-L196) - Function
+  - `scripts.contracts.generate-shared-rule-schemas.collectSources.then() callback.MODULE_BLOCKS.flatMap() callback` (L200-L200) - Function
+- `scripts/contracts/openapi-extensions.ts`
+  - `scripts.contracts.openapi-extensions.ExtensionFragment` (L65-L76) - Interface
+  - `scripts.contracts.openapi-extensions.PropertyPart` (L346-L351) - Interface
+  - `scripts.contracts.openapi-extensions.isNameList` (L354-L355) - Class
+  - `scripts.contracts.openapi-extensions.isNameList.value.every() callback` (L355-L355) - Function
+- `scripts/contracts/permission-vocabulary-render.ts`
+  - `scripts.contracts.permission-vocabulary-render.stringList` (L43-L50) - Class
+  - `scripts.contracts.permission-vocabulary-render.stringList.value.every() callback` (L47-L47) - Function
+- `scripts/contracts/personas-assembly.ts`
+  - `scripts.contracts.personas-assembly.accountBlocks` (L56-L67) - Class
+  - `scripts.contracts.personas-assembly.assemblePersonas` (L76-L110) - Class
+  - `scripts.contracts.personas-assembly.assemblePersonas.anchor` (L85-L85) - Class
+  - `scripts.contracts.personas-assembly.assemblePersonas.anchor.find() callback` (L85-L85) - Function
+  - `scripts.contracts.personas-assembly.assemblePersonas.some() callback` (L90-L90) - Function
+  - `scripts.contracts.personas-assembly.assemblePersonas.filter() callback` (L99-L99) - Function
+  - `scripts.contracts.personas-assembly.assemblePersonas.moduleNames.names.filter() callback` (L109-L109) - Function
+- `scripts/contracts/response-headers.ts`
+  - `scripts.contracts.response-headers.isHeaderMap` (L32-L36) - Class
+  - `scripts.contracts.response-headers.isHeaderMap.every() callback` (L36-L36) - Function
+- `scripts/contracts/root-assembly.ts`
+  - `scripts.contracts.root-assembly.readModuleFragments.map() callback.operations` (L221-L221) - Class
+  - `scripts.contracts.root-assembly.readModuleFragments.map() callback.operations.flatMap() callback` (L221-L221) - Function
+- `scripts/contracts/run-with-timeout.ts`
+  - `scripts.contracts.run-with-timeout.CommandTimeoutError` (L10-L10) - Class
+- `scripts/contracts/section-order.ts`
+  - `scripts.contracts.section-order.orderSections.known` (L22-L22) - Class
+  - `scripts.contracts.section-order.orderSections.known.preferred.filter() callback` (L22-L22) - Function
+- `scripts/contracts/validate-asyncapi.ts`
+  - `scripts.contracts.validate-asyncapi.isInvalid` (L38-L43) - Class
+  - `scripts.contracts.validate-asyncapi.isInvalid.diagnostics.some() callback` (L40-L42) - Function
+  - `scripts.contracts.validate-asyncapi.files.map() callback` (L50-L66) - Function
+  - `scripts.contracts.validate-asyncapi.files.map() callback.then() callback` (L53-L66) - Function
+  - `scripts.contracts.validate-asyncapi.then() callback` (L69-L73) - Function
+  - `scripts.contracts.validate-asyncapi.catch() callback` (L74-L77) - Function
+- `scripts/docs/generate-audit-actions.ts`
+  - `scripts.docs.generate-audit-actions.collectDeclaredActions.moduleActions` (L103-L114) - Class
+  - `scripts.docs.generate-audit-actions.collectDeclaredActions.moduleActions.map() callback` (L104-L113) - Function
+  - `scripts.docs.generate-audit-actions.collectDeclaredActions.moduleActions.map() callback.map() callback` (L107-L112) - Function
+  - `scripts.docs.generate-audit-actions.targetTypeCell` (L157-L164) - Class
+  - `scripts.docs.generate-audit-actions.targetTypeCell.map() callback` (L162-L162) - Function
+  - `scripts.docs.generate-audit-actions.main.rows` (L183-L186) - Class
+  - `scripts.docs.generate-audit-actions.main.rows.declared.map() callback` (L183-L186) - Function
+- `scripts/docs/generate-dependency-map.ts`
+  - `scripts.docs.generate-dependency-map.importSpecifiers` (L121-L130) - Class
+  - `scripts.docs.generate-dependency-map.importSpecifiers.map() callback` (L123-L123) - Function
+  - `scripts.docs.generate-dependency-map.importSpecifiers.filter() callback` (L125-L129) - Function
+  - `scripts.docs.generate-dependency-map.importSpecifiers.filter() callback.ALIAS_PREFIXES.every() callback` (L128-L128) - Function
+- `scripts/docs/generate-module-graph.ts`
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.reaches` (L207-L207) - Class
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.reaches.edges.filter() callback` (L207-L207) - Function
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.listens` (L210-L210) - Class
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.listens.events.filter() callback` (L210-L210) - Function
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.reaches.map() callback` (L241-L241) - Function
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.listens.map() callback` (L242-L242) - Function
+- `scripts/docs/generate-role-matrix.ts`
+  - `scripts.docs.generate-role-matrix.personas` (L71-L84) - Class
+  - `scripts.docs.generate-role-matrix.personas.AUDIENCE_NAMES.map() callback` (L72-L77) - Function
+  - `scripts.docs.generate-role-matrix.personas.PRESET_ROLES.filter() callback` (L78-L78) - Function
+  - `scripts.docs.generate-role-matrix.personas.map() callback` (L78-L83) - Function
+  - `scripts.docs.generate-role-matrix.legend.spelled` (L183-L183) - Class
+  - `scripts.docs.generate-role-matrix.legend.spelled.filter() callback` (L183-L183) - Function
+  - `scripts.docs.generate-role-matrix.legend.spelled.map() callback` (L190-L190) - Function
+- `scripts/docs/marker-block.ts`
+  - `scripts.docs.marker-block.MarkerBlock` (L19-L26) - Interface
+  - `scripts.docs.marker-block.MarkerPageOptions` (L29-L42) - Interface
+- `scripts/docs/module-catalog.ts`
+  - `scripts.docs.module-catalog.readCatalog.stems` (L102-L107) - Class
+  - `scripts.docs.module-catalog.readCatalog.stems.filter() callback` (L104-L104) - Function
+  - `scripts.docs.module-catalog.readCatalog.stems.map() callback` (L105-L105) - Function
+- `scripts/docs/repo-references.ts`
+  - `scripts.docs.repo-references.allowed` (L121-L128) - Class
+  - `scripts.docs.repo-references.allowed.GENERATED_SUFFIXES.some() callback` (L122-L122) - Function
+  - `scripts.docs.repo-references.allowed.ALLOWED.some() callback` (L124-L127) - Function
+- `scripts/hooks/check-generated-fresh.ts`
+  - `scripts.hooks.check-generated-fresh.stale.map() callback` (L47-L47) - Function
+- `scripts/hooks/stale-generated-files.ts`
+  - `scripts.hooks.stale-generated-files.StaleGeneratedOptions` (L23-L37) - Interface
+- `scripts/modules-on-disk.ts`
+  - `scripts.modules-on-disk.modulesWith` (L26-L31) - Class
+  - `scripts.modules-on-disk.filter() callback` (L28-L28) - Function
+  - `scripts.modules-on-disk.modulesWith.map() callback` (L29-L29) - Function
+  - `scripts.modules-on-disk.modulesWith.filter() callback` (L30-L30) - Function
+- `scripts/scaffold/apply.ts`
+  - `scripts.scaffold.apply.takenSchemaNames.names.flatMap() callback` (L24-L25) - Function
+  - `scripts.scaffold.apply.takenSchemaNames.names` (L24-L26) - Class
+  - `scripts.scaffold.apply.labelledFields` (L35-L52) - Class
+  - `scripts.scaffold.apply.labelledFields.dictionaries` (L37-L42) - Class
+  - `scripts.scaffold.apply.labelledFields.dictionaries.map() callback` (L39-L40) - Function
+  - `scripts.scaffold.apply.labelledFields.dictionaries.flatMap() callback` (L44-L50) - Function
+- `src/infrastructure/persistence/changes.ts`
+  - `src.infrastructure.persistence.changes.SetAndUnset` (L19-L24) - Interface
+
+### Module Scaffolding & Generated-Artifact Hygiene
+The pipeline's 'extend the boilerplate' half. It owns the pure planning layer that derives every spelling of a new module's name, computes the full file plan (runtime files, audit vocabulary, contract fragments, permission/audit generated files), and the hygiene step that prunes *.generated.ts files the current tier would not write (orphan module folders, unowned scenarios/*.generated.ts) so a branch switch never leaves a stale generated file that breaks tsc. It also carries the audit helpers (check-clean, tier-parity, shallow-candidates) that keep the generated surface honest. This sub-component is what makes 'adding a module edits nothing outside its folder' true end-to-end: it produces the fragment set that sub-component 1 reads and sub-component 2 bundles.
+
+**Related Classes/Methods**:
+
+- `scripts.scaffold.scaffold-module.main.plan`:39-44
+- `scripts.prune-stray-generated.pruneStrayGenerated`:24-79
+
+**Source Files:**
+
+- `scripts/audit/check-clean.ts`
+  - `scripts.audit.check-clean.main.roots` (L202-L202) - Class
+  - `scripts.audit.check-clean.main.roots.repos.map() callback` (L202-L202) - Function
+- `scripts/audit/code-shape/scripts/generate-shallow-candidates.ts`
+  - `scripts.audit.code-shape.scripts.generate-shallow-candidates.scopeArguments` (L32-L34) - Class
+  - `scripts.audit.code-shape.scripts.generate-shallow-candidates.scopeArguments.filter() callback` (L34-L34) - Function
+- `scripts/audit/code-shape/scripts/shallow-candidates.ts`
+  - `scripts.audit.code-shape.scripts.shallow-candidates.publishedFiles.queue` (L564-L564) - Class
+  - `scripts.audit.code-shape.scripts.shallow-candidates.publishedFiles.queue.filter() callback` (L564-L564) - Function
+- `scripts/audit/tier-parity/tier-parity.ts`
+  - `scripts.audit.tier-parity.tier-parity.tierParity.map() callback.explained` (L113-L113) - Class
+  - `scripts.audit.tier-parity.tier-parity.tierParity.map() callback.explained.allowed.map() callback` (L113-L113) - Function
+- `scripts/prune-stray-generated.ts`
+  - `scripts.prune-stray-generated.pruneStrayGenerated` (L24-L79) - Class
+  - `scripts.prune-stray-generated.candidates.filter() callback` (L28-L28) - Function
+  - `scripts.prune-stray-generated.pruneStrayGenerated.ignored` (L46-L64) - Class
+  - `scripts.prune-stray-generated.pruneStrayGenerated.ignored.<function>` (L46-L64) - Function
+  - `scripts.prune-stray-generated.pruneStrayGenerated.ignored.<function>.env.filter() callback` (L54-L54) - Function
+  - `scripts.prune-stray-generated.pruneStrayGenerated.every() callback` (L73-L73) - Function
+- `scripts/scaffold/names.ts`
+  - `scripts.scaffold.names.ModuleNames` (L8-L31) - Interface
+  - `scripts.scaffold.names.pascal` (L58-L62) - Class
+  - `scripts.scaffold.names.pascal.map() callback` (L61-L61) - Function
+  - `scripts.scaffold.names.snake` (L76-L77) - Class
+  - `scripts.scaffold.names.snake.replaceAll() callback` (L77-L77) - Function
+- `scripts/scaffold/options.ts`
+  - `scripts.scaffold.options.ScaffoldOptions` (L11-L24) - Interface
+  - `scripts.scaffold.options.ParseRefusal` (L39-L42) - Interface
+  - `scripts.scaffold.options.parseArguments.positional` (L61-L67) - Class
+  - `scripts.scaffold.options.parseArguments.positional.argv.filter() callback` (L61-L67) - Function
+- `scripts/scaffold/plan.ts`
+  - `scripts.scaffold.plan.collidingSchemas` (L183-L192) - Class
+  - `scripts.scaffold.plan.collidingSchemas.filter() callback` (L192-L192) - Function
+- `scripts/scaffold/scaffold-module.ts`
+  - `scripts.scaffold.scaffold-module.main.plan` (L39-L44) - Class
+  - `scripts.scaffold.scaffold-module.main.plan.catch() callback` (L40-L43) - Function
+  - `scripts.scaffold.scaffold-module.then() callback` (L68-L71) - Function
+- `scripts/scaffold/scenario-registry.ts`
+  - `scripts.scaffold.scenario-registry.GeneratedFile` (L32-L37) - Interface
+  - `scripts.scaffold.scenario-registry.foldersDeclaring` (L81-L95) - Class
+  - `scripts.scaffold.scenario-registry.filter() callback` (L88-L88) - Function
+  - `scripts.scaffold.scenario-registry.foldersDeclaring.map() callback` (L89-L89) - Function
+  - `scripts.scaffold.scenario-registry.foldersDeclaring.filter() callback` (L90-L93) - Function
+  - `scripts.scaffold.scenario-registry.identifier` (L101-L102) - Class
+  - `scripts.scaffold.scenario-registry.identifier.name.replaceAll() callback` (L102-L102) - Function
+  - `scripts.scaffold.scenario-registry.namesIn` (L109-L114) - Class
+  - `scripts.scaffold.scenario-registry.namesIn.flatMap() callback` (L112-L112) - Function
+  - `scripts.scaffold.scenario-registry.renderCollection.imports.entries.map() callback` (L128-L129) - Function
+  - `scripts.scaffold.scenario-registry.renderCollection.declaration.entries.map() callback` (L132-L132) - Function
+  - `scripts.scaffold.scenario-registry.renderFixtureRegistry.modules` (L142-L144) - Class
+  - `scripts.scaffold.scenario-registry.renderFixtureRegistry.modules.filter() callback` (L143-L143) - Function
+  - `scripts.scaffold.scenario-registry.renderFixtureRegistry.modules.map() callback` (L144-L144) - Function
+  - `scripts.scaffold.scenario-registry.renderScenarioRegistry.named` (L160-L164) - Class
+  - `scripts.scaffold.scenario-registry.renderScenarioRegistry.named.map() callback` (L160-L164) - Function
+  - `scripts.scaffold.scenario-registry.renderPersonaIdRegistry` (L182-L195) - Class
+  - `scripts.scaffold.scenario-registry.renderPersonaIdRegistry.modules.filter() callback` (L184-L185) - Function
+  - `scripts.scaffold.scenario-registry.renderPersonaIdRegistry.modules` (L184-L186) - Class
+  - `scripts.scaffold.scenario-registry.renderPersonaIdRegistry.modules.map() callback` (L192-L192) - Function
+  - `scripts.scaffold.scenario-registry.renderDoublesRegistry` (L201-L227) - Class
+  - `scripts.scaffold.scenario-registry.renderDoublesRegistry.folders.map() callback` (L216-L216) - Function
+  - `scripts.scaffold.scenario-registry.renderDevelopmentDoublesRegistry` (L234-L261) - Class
+  - `scripts.scaffold.scenario-registry.folders.map() callback` (L244-L245) - Function
+  - `scripts.scaffold.scenario-registry.renderDevelopmentDoublesRegistry.folders.map() callback` (L249-L249) - Function
+  - `scripts.scaffold.scenario-registry.renderLeversRegistry` (L267-L294) - Class
+  - `scripts.scaffold.scenario-registry.renderLeversRegistry.folders.map() callback` (L282-L282) - Function
+  - `scripts.scaffold.scenario-registry.renderScenarioRegistries` (L323-L340) - Class
+  - `scripts.scaffold.scenario-registry.renderScenarioRegistries.then() callback` (L328-L339) - Function
+  - `scripts.scaffold.scenario-registry.renderScenarioRegistries.then() callback.SCENARIO_REGISTRY_FILES.map() callback` (L330-L333) - Function
+  - `scripts.scaffold.scenario-registry.renderScenarioRegistries.then() callback.map() callback` (L333-L337) - Function
+  - `scripts.scaffold.scenario-registry.renderScenarioRegistries.then() callback.map() callback.then() callback` (L334-L337) - Function
+  - `scripts.scaffold.scenario-registry.writeScenarioRegistries` (L348-L357) - Class
+  - `scripts.scaffold.scenario-registry.writeScenarioRegistries.then() callback` (L349-L356) - Function
+  - `scripts.scaffold.scenario-registry.writeScenarioRegistries.then() callback.files.flatMap() callback` (L350-L356) - Function
+  - `scripts.scaffold.scenario-registry.staleScenarioRegistries` (L365-L373) - Class
+  - `scripts.scaffold.scenario-registry.staleScenarioRegistries.then() callback` (L366-L372) - Function
+  - `scripts.scaffold.scenario-registry.staleScenarioRegistries.then() callback.files.filter() callback` (L368-L371) - Function
+  - `scripts.scaffold.scenario-registry.staleScenarioRegistries.then() callback.map() callback` (L372-L372) - Function
+- `scripts/scaffold/templates-code.ts`
+  - `scripts.scaffold.templates-code.localeFile.validation.attributes.filter() callback` (L70-L70) - Function
+  - `scripts.scaffold.templates-code.localeFile.validation.attributes.map() callback` (L71-L71) - Function
+  - `scripts.scaffold.templates-code.auditEntries` (L96-L105) - Class
+  - `scripts.scaffold.templates-code.auditEntries.map() callback` (L102-L105) - Function
+  - `scripts.scaffold.templates-code.rulesYaml` (L108-L121) - Class
+  - `scripts.scaffold.templates-code.rulesYaml.flatMap() callback` (L116-L119) - Function
+  - `scripts.scaffold.templates-code.authorizationYaml` (L186-L204) - Class
+  - `scripts.scaffold.templates-code.authorizationYaml.RULE_ACTIONS.flatMap() callback` (L189-L195) - Function
+  - `scripts.scaffold.templates-code.authorizationYaml.RULE_ACTIONS.map() callback` (L202-L202) - Function
+- `src/modules/locales/services/entries.ts`
+  - `src.modules.locales.services.entries.importEntries.survivors` (L333-L334) - Class
+  - `src.modules.locales.services.entries.importEntries.survivors.stored.filter() callback` (L334-L334) - Function
+- `src/modules/locales/services/keys.ts`
+  - `src.modules.locales.services.keys.findUnsafeKeySegment` (L104-L105) - Class
+  - `src.modules.locales.services.keys.findUnsafeKeySegment.find() callback` (L105-L105) - Function
+- `src/modules/locales/services/translations.ts`
+  - `src.modules.locales.services.translations.replaceEntityTranslations.deletions` (L471-L476) - Class
+  - `src.modules.locales.services.translations.replaceEntityTranslations.deletions.existing.map() callback` (L473-L473) - Function
+  - `src.modules.locales.services.translations.replaceEntityTranslations.deletions.filter() callback` (L474-L474) - Function
+  - `src.modules.locales.services.translations.replaceEntityTranslations.deletions.map() callback` (L475-L475) - Function
+
+### Bundle Orchestration & Contract Gate
+The top of the pipeline. It owns the bundle registry (the single list of every document the repo publishes — authored and generated alike), the CLI entry that assembles, writes, or --checks them, the root-document assemblers that splice module fragments into openapi.yaml / asyncapi.yaml / asyncapi.public.yaml / authorization-keys.generated.yaml with collision guards, and the AsyncAPI breaking-change gate that diffs the public catalogue against origin/main and enforces the acknowledged-breaks allow-list. This is the layer that turns the primitives of sub-component 1 into the committed/gitignored artifacts the rig serves, and the layer that fails CI when a fragment drifts or a public contract breaks.
+
+**Related Classes/Methods**:
+
+- `scripts.contracts.build-bundles.run`:105-155
+- `scripts.contracts.asyncapi-breaking.breakingChanges`:51-66
+- `scripts.contracts.authorization-assembly.fragmentBlocks`:102-122
+
+**Source Files:**
+
+- `scripts/contracts/asyncapi-breaking.ts`
+  - `scripts.contracts.asyncapi-breaking.AcknowledgedBreak` (L20-L25) - Interface
+  - `scripts.contracts.asyncapi-breaking.breakingChanges` (L51-L66) - Class
+  - `scripts.contracts.asyncapi-breaking.breakingChanges.found.filter() callback` (L65-L65) - Function
+  - `scripts.contracts.asyncapi-breaking.breakingChanges.found.filter() callback.acknowledged.every() callback` (L65-L65) - Function
+- `scripts/contracts/asyncapi-bundles.ts`
+  - `scripts.contracts.asyncapi-bundles.sectionsInScope` (L99-L102) - Class
+  - `scripts.contracts.asyncapi-bundles.sectionsInScope.ASYNC_SECTION_ORDER.filter() callback` (L102-L102) - Function
+- `scripts/contracts/asyncapi-section-fragments.ts`
+  - `scripts.contracts.asyncapi-section-fragments.RestReference` (L66-L71) - Interface
+  - `scripts.contracts.asyncapi-section-fragments.localReferencesIn` (L171-L184) - Class
+  - `scripts.contracts.asyncapi-section-fragments.localReferencesIn.Pair` (L176-L181) - Method
+- `scripts/contracts/asyncapi-webhook-events.ts`
+  - `scripts.contracts.asyncapi-webhook-events.webhookEventNames` (L36-L43) - Class
+  - `scripts.contracts.asyncapi-webhook-events.webhookEventNames.flatMap() callback` (L37-L42) - Function
+- `scripts/contracts/authorization-assembly.ts`
+  - `scripts.contracts.authorization-assembly.AuthorizationSources` (L41-L50) - Interface
+  - `scripts.contracts.authorization-assembly.FragmentBlocks` (L53-L60) - Interface
+  - `scripts.contracts.authorization-assembly.fragmentBlocks` (L102-L122) - Class
+  - `scripts.contracts.authorization-assembly.fragmentBlocks.misattributed` (L107-L109) - Class
+  - `scripts.contracts.authorization-assembly.fragmentBlocks.misattributed.filter() callback` (L108-L108) - Function
+  - `scripts.contracts.authorization-assembly.fragmentBlocks.misattributed.map() callback` (L113-L113) - Function
+  - `scripts.contracts.authorization-assembly.assembleAuthorizationKeys.blocks` (L168-L172) - Class
+  - `scripts.contracts.authorization-assembly.assembleAuthorizationKeys.blocks.sections.map() callback` (L168-L172) - Function
+  - `scripts.contracts.authorization-assembly.assembleAuthorizationKeys.rules` (L174-L174) - Class
+  - `scripts.contracts.authorization-assembly.assembleAuthorizationKeys.rules.blocks.map() callback` (L174-L174) - Function
+- `scripts/contracts/authorization-roles-assembly.ts`
+  - `scripts.contracts.authorization-roles-assembly.declareRoles.follows` (L79-L81) - Class
+  - `scripts.contracts.authorization-roles-assembly.declareRoles.follows.roles.items.findIndex() callback` (L80-L80) - Function
+  - `scripts.contracts.authorization-roles-assembly.assembleAuthorizationRoles.find.role` (L197-L197) - Class
+  - `scripts.contracts.authorization-roles-assembly.assembleAuthorizationRoles.find.role.roles.items.find() callback` (L197-L197) - Function
+- `scripts/contracts/build-bundles.ts`
+  - `scripts.contracts.build-bundles.unknown` (L42-L42) - Class
+  - `scripts.contracts.build-bundles.unknown.named.filter() callback` (L42-L42) - Function
+  - `scripts.contracts.build-bundles.bundle` (L57-L66) - Class
+  - `scripts.contracts.build-bundles.bundle.bundles.map() callback` (L59-L59) - Function
+  - `scripts.contracts.build-bundles.bundle.bundles.map() callback.then() callback` (L59-L59) - Function
+  - `scripts.contracts.build-bundles.bundle.then() callback` (L60-L66) - Function
+  - `scripts.contracts.build-bundles.report` (L83-L102) - Class
+  - `scripts.contracts.build-bundles.report.stale.map() callback` (L100-L100) - Function
+  - `scripts.contracts.build-bundles.run` (L105-L155) - Class
+  - `scripts.contracts.build-bundles.run.selected` (L111-L111) - Class
+  - `scripts.contracts.build-bundles.run.selected.named.map() callback` (L111-L111) - Function
+  - `scripts.contracts.build-bundles.run.generated` (L119-L119) - Class
+  - `scripts.contracts.build-bundles.run.generated.selected.filter() callback` (L119-L119) - Function
+  - `scripts.contracts.build-bundles.run.generated.map() callback` (L127-L127) - Function
+  - `scripts.contracts.build-bundles.run.authored` (L145-L145) - Class
+  - `scripts.contracts.build-bundles.run.authored.CONTRACT_BUNDLES.filter() callback` (L145-L145) - Function
+- `scripts/contracts/bundle-registry.ts`
+  - `scripts.contracts.bundle-registry.findBundle` (L62-L63) - Class
+  - `scripts.contracts.bundle-registry.findBundle.CONTRACT_BUNDLES.find() callback` (L63-L63) - Function
+- `scripts/contracts/check-asyncapi-breaking.ts`
+  - `scripts.contracts.check-asyncapi-breaking.then() callback` (L117-L158) - Function
+- `scripts/contracts/extends-map.ts`
+  - `scripts.contracts.extends-map.isStringList` (L15-L16) - Class
+  - `scripts.contracts.extends-map.isStringList.value.every() callback` (L16-L16) - Function
+- `scripts/contracts/fill-enum.ts`
+  - `scripts.contracts.fill-enum.Placeholder` (L39-L46) - Interface
+  - `scripts.contracts.fill-enum.isStringList` (L49-L50) - Class
+  - `scripts.contracts.fill-enum.isStringList.value.every() callback` (L50-L50) - Function
+- `scripts/contracts/generate-asyncapi-types.ts`
+  - `scripts.contracts.generate-asyncapi-types.toPascalCase` (L119-L126) - Class
+  - `scripts.contracts.generate-asyncapi-types.toPascalCase.map() callback` (L125-L125) - Function
+  - `scripts.contracts.generate-asyncapi-types.renderDomainEventSchemas.rows` (L294-L299) - Class
+  - `scripts.contracts.generate-asyncapi-types.renderDomainEventSchemas.rows.entries.map() callback` (L296-L297) - Function
+  - `scripts.contracts.generate-asyncapi-types.modelNameConstraints` (L371-L373) - Class
+  - `scripts.contracts.generate-asyncapi-types.modelNameConstraints.NAMING_FORMATTER` (L372-L372) - Method
+  - `scripts.contracts.generate-asyncapi-types.channelNamespaceBlocks` (L476-L483) - Class
+  - `scripts.contracts.generate-asyncapi-types.channelNamespaceBlocks.filter() callback` (L480-L480) - Function
+  - `scripts.contracts.generate-asyncapi-types.channelNamespaceBlocks.map() callback` (L483-L483) - Function
+  - `scripts.contracts.generate-asyncapi-types.messageTypeBlocks` (L486-L494) - Class
+  - `scripts.contracts.generate-asyncapi-types.messageTypeBlocks.map() callback` (L487-L493) - Function
+  - `scripts.contracts.generate-asyncapi-types.zodExpression` (L511-L593) - Class
+  - `scripts.contracts.generate-asyncapi-types.zodExpression.schema.enum.map() callback` (L515-L515) - Function
+  - `scripts.contracts.generate-asyncapi-types.zodExpression.members` (L524-L524) - Class
+  - `scripts.contracts.generate-asyncapi-types.zodExpression.members.schema.oneOf.map() callback` (L524-L524) - Function
+  - `scripts.contracts.generate-asyncapi-types.zodExpression.fields` (L567-L574) - Class
+  - `scripts.contracts.generate-asyncapi-types.zodExpression.fields.map() callback` (L569-L572) - Function
+  - `scripts.contracts.generate-asyncapi-types.renderZodSchemas` (L605-L612) - Class
+  - `scripts.contracts.generate-asyncapi-types.renderZodSchemas.map() callback` (L610-L611) - Function
+- `scripts/contracts/generate-error-codes.ts`
+  - `scripts.contracts.generate-error-codes.ErrorCodeEntry` (L28-L33) - Interface
+  - `scripts.contracts.generate-error-codes.OpenApiDocument` (L36-L39) - Interface
+  - `scripts.contracts.generate-error-codes.rows` (L81-L81) - Class
+  - `scripts.contracts.generate-error-codes.rows.codes.map() callback` (L81-L81) - Function
+- `scripts/contracts/generate-request-content-types.ts`
+  - `scripts.contracts.generate-request-content-types.map() callback` (L104-L117) - Function
+  - `scripts.contracts.generate-request-content-types.renderRouteRows.map() callback.methods.HTTP_METHODS.filter() callback` (L105-L105) - Function
+  - `scripts.contracts.generate-request-content-types.renderRouteRows.map() callback.methods.map() callback` (L105-L106) - Function
+  - `scripts.contracts.generate-request-content-types.renderRouteRows.map() callback.methods` (L105-L107) - Class
+- `scripts/contracts/image-upload-encoding.ts`
+  - `scripts.contracts.image-upload-encoding.isTypeList` (L22-L25) - Class
+  - `scripts.contracts.image-upload-encoding.isTypeList.value.every() callback` (L25-L25) - Function
+- `scripts/contracts/openapi-bundle.ts`
+  - `scripts.contracts.openapi-bundle.withErrorCodes` (L390-L401) - Class
+  - `scripts.contracts.openapi-bundle.withErrorCodes.codes.map() callback` (L400-L400) - Function
+  - `scripts.contracts.openapi-bundle.bundleSteps` (L547-L597) - Class
+  - `scripts.contracts.openapi-bundle.bundleSteps.<function>` (L553-L558) - Function
+- `scripts/contracts/openapi-extensions.ts`
+  - `scripts.contracts.openapi-extensions.extensionFragments.found` (L148-L164) - Class
+  - `scripts.contracts.openapi-extensions.extensionFragments.found.filter() callback` (L149-L149) - Function
+  - `scripts.contracts.openapi-extensions.extensionFragments.found.toSorted() callback` (L150-L150) - Function
+  - `scripts.contracts.openapi-extensions.extensionFragments.found.flatMap() callback` (L151-L163) - Function
+  - `scripts.contracts.openapi-extensions.extensionFragments.found.flatMap() callback.flatMap() callback` (L154-L163) - Function
+  - `scripts.contracts.openapi-extensions.checkExtensions` (L201-L220) - Class
+  - `scripts.contracts.openapi-extensions.checkExtensions.<function>` (L203-L220) - Function
+  - `scripts.contracts.openapi-extensions.withUnionExtensions` (L332-L343) - Class
+  - `scripts.contracts.openapi-extensions.withUnionExtensions.<function>` (L334-L343) - Function
+  - `scripts.contracts.openapi-extensions.withPropertyExtensions` (L414-L426) - Class
+  - `scripts.contracts.openapi-extensions.withPropertyExtensions.<function>` (L416-L426) - Function
+- `scripts/contracts/permission-security.ts`
+  - `scripts.contracts.permission-security.permissionNamesOf` (L57-L63) - Class
+  - `scripts.contracts.permission-security.permissionNamesOf.flatMap() callback` (L59-L60) - Function
+  - `scripts.contracts.permission-security.permissionNamesOf.flatMap() callback.PERMISSION_SCHEMES.flatMap() callback` (L60-L60) - Function
+- `scripts/contracts/permission-vocabulary-render.ts`
+  - `scripts.contracts.permission-vocabulary-render.readPermissionVocabulary.carried` (L158-L158) - Class
+  - `scripts.contracts.permission-vocabulary-render.readPermissionVocabulary.carried.actions.filter() callback` (L158-L158) - Function
+- `scripts/contracts/personal-data-assembly.ts`
+  - `scripts.contracts.personal-data-assembly.PersonalDataSection` (L33-L42) - Interface
+  - `scripts.contracts.personal-data-assembly.retarget` (L49-L61) - Class
+  - `scripts.contracts.personal-data-assembly.retarget.node.map() callback` (L50-L50) - Function
+  - `scripts.contracts.personal-data-assembly.retarget.map() callback` (L54-L59) - Function
+  - `scripts.contracts.personal-data-assembly.readPersonalDataSections` (L72-L86) - Class
+  - `scripts.contracts.personal-data-assembly.readPersonalDataSections.modules.flatMap() callback` (L76-L86) - Function
+  - `scripts.contracts.personal-data-assembly.readPersonalDataSections.modules.flatMap() callback.map() callback` (L80-L85) - Function
+- `scripts/contracts/personas-bundle.ts`
+  - `scripts.contracts.personas-bundle.asList.oneLine` (L23-L23) - Class
+  - `scripts.contracts.personas-bundle.asList.oneLine.entries.map() callback` (L23-L23) - Function
+- `scripts/contracts/root-assembly.ts`
+  - `scripts.contracts.root-assembly.appendMissingTags` (L86-L106) - Class
+  - `scripts.contracts.root-assembly.appendMissingTags.fragments.flatMap() callback` (L97-L97) - Function
+- `scripts/contracts/shared-rules-render.ts`
+  - `scripts.contracts.shared-rules-render.withNumericSeparators` (L80-L83) - Class
+  - `scripts.contracts.shared-rules-render.withNumericSeparators.json.replaceAll() callback` (L81-L82) - Function

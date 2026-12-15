@@ -1,33 +1,29 @@
 ---
 source: src/modules/users/services/signup.ts
-sha256: f725cc20d1635604c38c30de21951ab3f1fd19fd476764a48ba37a65d801c011
-generated_at: 2026-11-14T22:31:46.531829+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6e78c76d306af5373e58a57e6850be1ebd57cfd7c47401529cebaa874c920db5
+context_sha256: d615a577e7e17913fe500cb29302223822e100c3ecb5e9d28fcf84cd2ac173bf
+generated_at: 2026-12-14T12:25:21.476796+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/services/signup.ts
 
 ## Purpose
-
-Service layer that encapsulates the four account-creation paths (self-service, OAuth-vouched, anti-automation decoy, and the link/unlink operations) and delegates all persistence to the repository. Its primary design goal is compile-time enforcement of which fields each path is allowed to set, so a caller cannot accidentally grant a self-service signup the privileges of a provider-vouched one.
+Account-creation entry points for the users module. Each function is a thin wrapper over `userRepository`. The file exists to give each signup flow (self-service, OAuth, anti-automation decoy, OAuth link/unlink) its own narrowly typed field set, so a caller can't pass fields that flow shouldn't set.
 
 ## Key elements
-
-- **`SignupDecoyFields`** / **`buildSignupDecoy(data)`** — Anti-automation deception path. Calls `userRepository.build` (constructs a document *without* persisting). Excludes `verifiedAt`; the returned doc looks real to an attacker but was never written.
-- **`SelfServiceSignupFields`** / **`registerSelfService(data)`** — Standard email/password signup. Deliberately excludes `verifiedAt`, `active`, and `oauthAccounts`. Delegates to `userRepository.create`.
-- **`OAuthSignupFields`** / **`registerFromOAuth(data)`** — Provider-vouched signup; *may* set `verifiedAt`, `active`, and `oauthAccounts`. Body is identical to `registerSelfService` but the type constraint is the safety mechanism.
-- **`unlinkOAuthAccount(userId, provider)`** — Detaches one provider link; returns `false` if the provider was never linked.
-- **`linkOAuthAccount(userId, account, session)`** — Attaches a federated identity inside a transaction (same `ClientSession` also deletes the link token). Performs **no** verification itself.
+- `SignupDecoyFields` / `buildSignupDecoy(data)`: builds a user document through `userRepository.build` without persisting it. Signup's anti-automation path returns it, so a refused attempt looks like a real one.
+- `SelfServiceSignupFields` / `registerSelfService(data)`: creates a user via `userRepository.create`. The field set excludes `verifiedAt`, `active` and `oauthAccounts`. The account stays `unverified` until `verifiedAt` is set, which is computed rather than stored.
+- `OAuthSignupFields` / `registerFromOAuth(data)`: creates a user via `userRepository.create`. The field set includes `verifiedAt`, `active` and `oauthAccounts`, because the provider vouches for the identity. The account is a `customer` from its first request.
+- `unlinkOAuthAccount(userId, provider)`: calls `userRepository.unlinkOAuthAccount`. Resolves to a boolean saying whether a link was removed. It is `false` when the provider was never linked.
+- `linkOAuthAccount(userId, account, session)`: calls `userRepository.linkOAuthAccount` inside the caller's `ClientSession`. Resolves to `false` when the account already holds that provider.
 
 ## Relationships
-
-- **`src/modules/users/model.ts`** — Imports the `UserDocument` type; every exported `Pick<>` field type is derived from it.
-- **`src/modules/users/repository.ts`** — Imports `userRepository`; every exported function is a thin delegation to a repository method (`build`, `create`, `unlinkOAuthAccount`, `linkOAuthAccount`).
-- **`src/modules/users/friends/account.ts`** — Referenced in the `linkOAuthAccount` doc comment: `account` verifies the provider's claim *before* calling this function. No import; the contract is documented, not enforced by this file.
+- `src/modules/users/repository.ts`: every function delegates to `userRepository` (`build`, `create`, `linkOAuthAccount`, `unlinkOAuthAccount`). This file adds no persistence logic of its own.
+- `src/modules/users/model.ts`: `UserDocument` is the source of every `Pick<...>` field type. Only the type is imported.
+- `src/modules/users/friends/account.ts`: the orchestration layer these functions serve. It runs the anti-automation checks, the duplicate-email pre-check and the verification email around them. It also verifies the provider's claim before calling `linkOAuthAccount`.
 
 ## Notes
-
-- `buildSignupDecoy` uses `userRepository.build` (non-persisting) rather than `create`; this is the only export that does not write to the database.
-- `registerFromOAuth` is intentionally kept as a separate function from `registerSelfService` despite an identical one-line body — the *type* is the guard. Merging them would lose the compile-time distinction.
-- `linkOAuthAccount` accepts a `ClientSession` parameter, meaning the caller is responsible for wrapping it in a transaction alongside the link-token deletion.
-- The `account` module (orchestration layer) is responsible for anti-automation checks, duplicate-email pre-checks, verification emails, and provider verification. This file contains none of that logic.
+- `registerSelfService` and `registerFromOAuth` have identical bodies. They are kept separate on purpose, so the compiler rejects a caller that passes the wrong field set.
+- These functions are not the admin-panel `create()` path. That path handles role assignment and admin audit/analytics, and these don't.
+- `linkOAuthAccount` does no verification itself and relies on the caller having verified the provider's claim. The `session` is the transaction that also deletes the link token.

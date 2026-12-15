@@ -1,34 +1,40 @@
 ---
 source: shared/cases/log-redaction.cases.yaml
-generated_at: 2026-11-22T02:21:28.237623+00:00
+generated_at: 2026-12-14T10:18:37.839362+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/cases/log-redaction.cases.yaml
 
 ## Purpose
-A shared, language-neutral test-case table that pins what a log line hides. The header says it is run by BEnode and by the PHP twin against their own loggers, so both backends redact identically. Every `redact` case is paired with a `keep` case that bounds it (to prevent over-redaction).
+A shared, language-neutral table of test cases that pins what a log line or trace span must hide. Both the Node backend (BEnode) and its PHP twin run these cases against their own loggers, so the two implementations stay behaviourally identical. Each `redact` case is paired with a `keep` case that bounds it.
 
 ## Key elements
-The file has a single top-level `cases:` list. Each entry has `name`, `kind`, and `expect`, plus `key` or `input` depending on kind.
+The file has a header comment defining the case kinds, followed by a single `cases:` list. Each entry has `name`, `kind`, an input (`key` or `input`), and `expect`.
 
-- **kind `key`** (`key`, `expect: redact|keep`): whether the value under a log field or header name is replaced or left alone.
-  - Redacted: `password`, `newPassword`, `x-api-key`, `Antibot-Challenge-Token`, the `__Host-device`, `__Host-oauth_state` and `__Host-oauth_deletion_challenge` cookies, `webhookSecret`, `x-hub-signature`, the bare `key`, and `email` (pseudonymised).
-  - Kept: `idempotencyKey`, `statusCode`, `code`, `linkCount`, `to`.
-- **kind `message`** (`input` → `expect`): address-shaped text in a free-text message becomes a pseudonym. `{hash:X}` in `expect` stands for the keyed digest of X, the same digest the `email` field gets.
-  - Covered: emails (plus tags, Unicode local parts and domains, subdomains, trailing full stop, several per line, uppercase lowercased before hashing); IPv4 (port kept outside the hash); IPv6 (compressed, full, loopback, IPv4-mapped, uppercase lowercased).
-  - Left alone: `@types/node`, a retina image suffix (`@2x.png`), clock times, ObjectIds, `999.1.1.1`, `1.2.3.4.5`, `Cache::get`, an existing `hmac:…` digest, and messages with nothing to hide.
-- **kind `traceUrl`** (`input` → `expect`): a request target as a span would record it.
-  - A listed secret parameter's value becomes `REDACTED` (for example `email`, and the OAuth `code` and `state`).
-  - An email or IP in any other parameter's value becomes `{hash:X}`.
-  - A query with no secret is unchanged.
+- **kind `key`**: asks whether the value under a given key name is replaced (`expect: redact`) or left (`expect: keep`).
+  - Redacted: `password`, `newPassword`, `x-api-key`, `Antibot-Challenge-Token`, `__Host-session`, `webhookSecret`, `x-hub-signature`, bare `key`, and `email`.
+  - Kept: `idempotencyKey`, `statusCode`, bare `code`, `linkCount`, and `to`.
+  - camelCase, snake_case and kebab-case spellings are treated as the same key.
+- **kind `message`**: free text where address-shaped content becomes a pseudonym. `{hash:X}` in `expect` stands for the keyed digest of X, the same digest the `email` field gets.
+  - X is lowercased and has no port.
+  - Covered: emails (plus tags, Unicode local part and domain, trailing full stop, subdomains), IPv4 (port kept), and IPv6 (compressed, full, loopback, IPv4-mapped, lowercased).
+  - Negative cases are left unchanged: `@types/node`, a retina image suffix (`@2x.png`), clock times, ObjectIds, `999.1.1.1`, `1.2.3.4.5`, `Cache::get`, an existing `hmac:` digest, and plain text.
+- **kind `traceUrl`**: a request target as a span would record it. `expect` is what a span may carry.
+  - Listed secrets, and parameters named in `sensitiveFields` or containing a `sensitiveKeyFragments` entry, become `REDACTED`. Examples: `code`, `state`, `access_token`, `token`, `api_key`, `x-api-key`, and `email`.
+  - An email or IP in any other parameter becomes its `{hash:X}` digest.
+  - Cases cover a credential as a parameter value, a parameter name, or a path segment.
+- **Credential shapes** (in `message` and `traceUrl`):
+  - An API key is `sk_` + 8 characters + `_` + 43 or more of `[A-Za-z0-9_-]`.
+  - A session id is `ses_` + 43 or more of those characters.
+  - The secret part becomes `[REDACTED]` in messages and `REDACTED` in URLs. The prefix stays.
+  - Shorter lookalikes are left alone: a 42-character secret, a bare `sk_a1b2c3d4`, `sk_test_abc123`, and `addresses_<uuid>`.
 
 ## Relationships
-- `shared/cases/crypto.cases.yaml` is a sibling case file in the same directory. Both are shared case tables, but nothing in this file's content references it directly.
+- `shared/rules/log-redaction.yaml` is the rule set that the cases exercise. The header refers to its configuration names (`sensitiveFields`, `sensitiveKeyFragments`). The mask itself is code in each backend, and these rows pin it.
+- `shared/cases/money.cases.yaml` sits in the same `shared/cases/` directory. It follows the same cross-backend case-file pattern, but this file shows no direct interaction with it.
 
 ## Notes
-- The mask itself is code in each backend. These rows only pin its behavior.
-- `X` in `{hash:X}` is the address as hashed: lowercased, without the port. That is why `203.0.113.7:443` yields `{hash:203.0.113.7}:443`.
-- The `traceUrl` marker is `REDACTED` without brackets, matching the OTel `url.query` convention.
-- In `traceUrl`, the percent-encoded `ada%40example.com` is handled whatever its encoding. The `Ada%40Example.com` case shows it is decoded and lowercased before hashing.
-- Several `keep` cases guard against substring over-matching: `idempotencyKey` vs the bare `key`, and `linkCount` vs `linkurl`.
+- `{hash:X}` is a placeholder. The test runner must substitute the keyed digest of X, with X given as it is hashed (lowercased, without the port).
+- The marker differs by kind: `[REDACTED]` in messages, bare `REDACTED` in `traceUrl`. This follows the OTel `url.query` convention.
+- Credential-shape matching has no word boundary, so a shape glued to other text is still hidden.

@@ -1,34 +1,48 @@
 ---
 source: tests/unit/infrastructure/http/request.test.ts
-sha256: f3a2ec3164d42ad4c014911c70f38d61002105caf6b2578f469d87fc17741175
-generated_at: 2026-11-08T10:17:58.078886+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 212a537a588c53e8d969964a1e2c30656582bf17ea4a5a7c3d9309bdd5b2de57
+context_sha256: 0783572daf853aadfd99ef553ef47520ea9989a2cf7e957856537aae9513e6c8
+generated_at: 2026-12-14T13:51:26.269762+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/request.test.ts
 
 ## Purpose
-
-Unit tests for `readInput` and its transport-decoding helpers (`parseFormBoolean`, `parseFormCsvList`, `callerContextOf`) from `@infrastructure/http/request`. They lock down the surface-based source precedence chain, ID fallback semantics, and the multipart-only type coercion rules that every controller depends on, using a minimal hand-built express Request stub rather than a full integration harness.
+Unit tests for `readInput` and the related form-parsing helpers in `@infrastructure/http/request`. `readInput` is reached by every controller, but the integration and contract suites never test it directly. This file pins its rules one by one: source precedence, dropping undefined keys, multipart-only transport decoding, no defaulting, and requests with no body at all. Express 5 leaves `request.body` undefined when a request has none, where Express 4 defaulted it to `{}`.
 
 ## Key elements
-
-- **`makeRequest(overrides)`** – Factory returning an `asStub<Request>` with `params`, `body`, `query`, and a realistic `is()` method (returns the matched type string, `false` on mismatch, `null` when no body). This is the only way the tests model express content-type negotiation.
-- **`describe('readInput') > 'precedence'`** – Verifies which source wins for each surface (`search`→body, `write`→params, `delete`→params, `path`→params), that lower-precedence sources are read only when the higher one is absent, that keys unique to one source survive, that invisible sources are truly ignored, that `undefined`-valued keys are dropped, and that a body-less request (`body === undefined`, express 5) does not throw.
-- **`describe('readInput') > 'ids'`** – Covers the `ids` option: first source with a non-empty value wins, empty strings fall through, a repeated key (array) is preserved as an array so downstream validation can 422, and a wholly absent key is not injected.
-- **`describe('readInput') > 'transport decoding'`** – Asserts that booleans, CSV string arrays, and numbers are coerced **only** when `Content-Type` is multipart/form-data. JSON bodies pass through untouched so schema validators see the original type error. Unparseable numbers stay as strings (not `NaN`); empty strings stay empty (not `0`).
+- `makeRequest(overrides)`: builds an Express `Request` stub (via `asStub`) with `params`, `body`, `query` and `contentType`. Its `is()` returns the type on a match, `false` on a mismatch, and `null` when no `contentType` was given, which stands for "no body".
+- `OBJECT_ID`, `JSON_TYPE`, `FORM_TYPE`: shared constants for a valid 24-hex id and the two content types.
+- `describe('readInput')` has three groups:
+  - **precedence**:
+    - A table test sends the same key in params, body and query. It expects `search` to resolve to body, and `write`, `delete` and `path` to resolve to params.
+    - Other cases cover fallback to a lower-precedence source and keys that only one source carries.
+    - `path` ignores query and body entirely.
+    - Keys whose value is explicitly `undefined` are dropped.
+    - A request with no body doesn't crash.
+    - Absent `page` and `pageSize` stay `undefined`, with no default applied.
+  - **ids** (the `ids` option):
+    - The first declared source with a value wins.
+    - The body is the fallback when the param is absent.
+    - A route param is still read when the request has no body.
+    - An empty value falls through to a better one. It is kept only if nothing better exists.
+    - A repeated key stays an array, so id validation can reject it with a 422.
+    - A missing key is not present on the result at all.
+  - **transport decoding**:
+    - Multipart bodies get decoded for the `booleans`, `stringArrays` and `numbers` options.
+    - An unparseable number stays the original string, not `NaN`.
+    - A blank number stays `''`, not `0`.
+    - `'0'` decodes to `0`.
+    - The visible part of the file ends partway through a case about JSON number strings staying untouched.
 
 ## Relationships
-
-- **`src/infrastructure/http/request.ts`** – The module under test; all four exported symbols (`readInput`, `callerContextOf`, `parseFormBoolean`, `parseFormCsvList`) are exercised here.
-- **`tests/support/stub.ts`** – `asStub` is used to give the hand-built request object a `Request` type without pulling in a full express test harness.
-- **`tests/support/callers.ts`** – `asCustomer` constructs the caller object passed into `callerContextOf` tests (visible in the import; exercised in the truncated portion of the file).
-- **`src/kernel/permissions.ts`** – `callerInScope` is imported for the `callerContextOf` cases that verify scope-gated access.
+- Tests `readInput` from `src/infrastructure/http/request.ts`. That module also exports `callerContextOf`, `parseFormBoolean` and `parseFormCsvList`, which this file imports. The visible portion only exercises `readInput`.
+- Imports `callerInScope` from `src/kernel/permissions.ts`, and `asCustomer` from `tests/support/callers.ts`. Neither is used in the visible cases, so they probably serve later tests in the file.
+- Uses `asStub` from `tests/support/stub.ts` to type the fake `Request`.
 
 ## Notes
-
-- **Express 5 body is `undefined`, not `{}`.** Several tests explicitly set `body: undefined` (via omitted `contentType`) to reproduce the real crash path. If the codebase ever pins back to express 4, those cases will need revisiting.
-- **`is()` return contract.** The stub mimics express: matched type string → truthy, mismatched type → `false`, no body → `null`. Any test that skips `contentType` is exercising the "no body at all" branch.
-- **Transport-conditional coercion is intentional and asymmetric.** JSON `"101"` for a number field must remain a string so `z.number()` rejects it; the same string in multipart must become `101`. Tests on both sides guard this.
-- **`undefined` values are dropped, not spread.** A body like `{ text: undefined }` yields an empty object, not `{ text: undefined }`. This matters because Mongoose interprets `field: undefined` as a filter clause.
-- **Defaults and pagination bounds are out of scope here.** `readInput` reports absence; `normalizePagination` (in `@infrastructure/persistence/search`) applies defaults and 1–100 bounds. See `tests/cross-cutting/search-pagination.test.ts`.
+- Number decoding applies only to multipart bodies. A JSON body keeps its types so the validator still sees type errors. In this API, `price` on the image-carrying product routes is the only numeric multipart field.
+- Failed or blank number decoding is left alone on purpose. Downstream validation should reject the caller's real input, and `Number('')` being `0` would turn a missing value into a valid free price.
+- The precedence table asserts the winner per surface rather than per ad-hoc `sources` array, so precedence is a property of the surface.
+- Pagination defaults, the 1-100 bounds and the page-size fallback are deliberately not applied by `readInput`. A comment says they live in `normalizePagination` in `@infrastructure/persistence/search`.

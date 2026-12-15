@@ -1,37 +1,36 @@
 ---
 source: scripts/contracts/generate-request-content-types.ts
-generated_at: 2026-11-22T01:57:08.946028+00:00
+source_sha256: 36e18853ba3c28becf4d14453060c83ec5ee70638538d3b50a332514bf4ff7ae
+context_sha256: 527e4c7591cbd5374ba0ea846a989dbd80aa0837865354c4e64025322e1a7b67
+generated_at: 2026-12-14T10:01:14.856443+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-request-content-types.ts
 
 ## Purpose
-A generator script that reads the bundled `openapi.yaml` and writes two TypeScript files under `api.generated/`. The first is a request media-type table. The second is a per-path route table (written as `operation-routes.ts`, beside the first). The backend uses these tables so the 415 content-type guard and the 405 method-not-allowed handler need no hand-written route knowledge and compile no regexes at boot. The frontend does not use them.
+A `tsx` script that reads the bundled `openapi.yaml` and generates two TypeScript files under `api.generated/`. One is a request media-type table that the 415 content-type guard uses to refuse bodies in undeclared types. The other is a route table that the 405 handler uses to answer a known path called with the wrong method with 405 + `Allow`, not 404. Only the backend uses it. The frontend has no server to guard.
 
 ## Key elements
-- `INPUT` / `OUTPUT` / `document`: input is `<REPO_ROOT>/openapi.yaml`, parsed with `parseOpenApi`. `OUTPUT` comes from the required `--out` argument.
-- `compileTemplate(template)`: turns a contract path such as `/products/{id}/restore` into the source text of a case-insensitive regex literal. Each `{param}` becomes `[^/]+`, and the text between params is regex-escaped. It also returns `parameterCount`. Params may sit inside a segment, as in `products-{page}.xml`.
-- `renderRows()`: builds one row per write operation (`WRITE_METHODS`) with `method`, `pattern`, `parameterCount` and `types`.
-  - `types` holds the request body's content types. A write with no `requestBody` gets `types: []`, so any body is refused.
-  - Rows are sorted by fewest parameters first, then by key.
-- `renderRouteRows()`: builds one row per path with `pattern`, `parameterCount`, `module`, `methods` and `securityOpenMethods`.
-  - `module` is the first `x-module` found across the path's operations, or `null`.
-  - `securityOpenMethods` comes from `securityOpenMethods(operations)`.
-  - Rows use the same ordering as above.
-- `output` / `routesOutput`: the full file text, with a "DO NOT EDIT" header. They export `RequestContentType` and `REQUEST_CONTENT_TYPES`, and `OperationRoute` and `OPERATION_ROUTES`.
-- The last two lines call `writeOrCheck` for both files. The routes file is placed in the same folder as `--out`.
+- `INPUT` / `OUTPUT`: `INPUT` is the resolved `openapi.yaml` at the repo root. `OUTPUT` is the content-types file path taken from `--out`. The routes file is written next to it, in the same folder.
+- `document`: the parsed contract, from `parseOpenApi`.
+- `compileTemplate(template)`: turns a contract path such as `/products/{id}/restore` into the text of a case-insensitive, anchored regex literal. Each `{param}` becomes `[^/]+`, which also works for params inside a segment. Regex metacharacters in the static text are escaped. It returns `{ literal, parameterCount }`.
+- `renderRows()`: builds the `REQUEST_CONTENT_TYPES` rows, one per write operation (`WRITE_METHODS`) found in the contract. Each row has the method, pattern, parameter count and the media types from `requestBody.content`. A write with no `requestBody` gets `types: []`, so any body is refused.
+- `renderRouteRows()`: builds the `OPERATION_ROUTES` rows, one per path. Each row has the pattern, parameter count, the owning `x-module` (or `null`), the declared methods, and `securityOpenMethods` (methods with `security: []`).
+- `output` / `routesOutput`: the full text of the two generated files, including the `OperationRoute` and `RequestContentType` interfaces and a "DO NOT EDIT" header.
+- The final two `writeOrCheck` calls write both files, or compare them with disk under `--check`.
 
 ## Relationships
-- `scripts/contracts/openapi-document.ts`: supplies `parseOpenApi`, `HTTP_METHODS`, `WRITE_METHODS` and `securityOpenMethods`.
-- `scripts/contracts/generated-file.ts`: supplies `writeOrCheck`, which writes the files or, under `--check`, compares them with disk and exits 1 on a mismatch.
-- `scripts/cli.ts`: supplies `requiredPath`, which parses `--out`.
-- `scripts/modules-on-disk.ts`: supplies `REPO_ROOT`, used to resolve the contract input and `--out`.
-- `tests/cross-cutting/contract-error-declarations.test.ts`: listed as a graph neighbor. The file's content shows no direct interaction with it.
+- `scripts/cli.ts`: `requiredPath('out', REPO_ROOT)` reads the `--out` argument.
+- `scripts/contracts/generated-file.ts`: `writeOrCheck` writes each file. Under `--check` it writes nothing and exits 1 on a mismatch.
+- `scripts/contracts/openapi-document.ts`: provides `parseOpenApi`, `HTTP_METHODS`, `WRITE_METHODS` and `securityOpenMethods`.
+- `scripts/modules-on-disk.ts`: provides `REPO_ROOT`, used to locate the contract file and to resolve `--out`.
+- `tests/cross-cutting/contract-error-declarations.test.ts`: a graph neighbor. The file's content shows no direct interaction with it.
 
 ## Notes
-- The script runs at import time (top-level execution) and has no exports. Run it as `tsx scripts/contracts/generate-request-content-types.ts --out <path> [--check]`.
-- Output is invoked via `npm run gen:api`, which rebuilds `api.generated/` from scratch.
-- Regexes are case-insensitive because Express routing is, so `/Account` must reach the same gate as `/account`.
-- Specific paths sort before parameterized ones, so static segments such as `/products/search` match before `/products/{id}`.
-- A write method with no declared body is listed with empty `types`. This stops a gateway that strips bodies from changing a request, and stops a body sent to a button endpoint from being silently dropped with a 200.
+- Rows are sorted by fewest path parameters, then by key or route. A static segment such as `/products/search` is therefore tried before `/products/{id}`, and regeneration gives a stable diff.
+- Matching is case-insensitive because Express routing is, so `/Account` reaches the `/account` routes.
+- The regexes are emitted as literals so the guard compiles nothing at boot.
+- The content-types table covers only write methods (POST, PUT, PATCH, DELETE). The routes table covers every method in `HTTP_METHODS`.
+- The script is run through `npm run gen:api`.
+- The script does its work at module load. It parses the contract and writes files on import, with no exported API.

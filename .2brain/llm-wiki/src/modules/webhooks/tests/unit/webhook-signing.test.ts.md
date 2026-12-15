@@ -1,43 +1,36 @@
 ---
 source: src/modules/webhooks/tests/unit/webhook-signing.test.ts
-sha256: e640045b8ba1de981b5fcbd124df8c645f38b92298ddac083820b7496fa4286f
-generated_at: 2026-11-08T09:10:50.508060+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:45:28.821746+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/unit/webhook-signing.test.ts
 
 ## Purpose
-
-Unit tests that validate `signWebhookPayload` against the **Standard Webhooks** specification's own reference test vector (copied verbatim from the upstream repo) and confirm that the test-fixture verifier (`verifyWebhookSignatureForTest`) round-trips correctly. A byte-for-byte match here asserts interoperability with any conforming consumer, not just internal consistency.
+Unit tests for `signWebhookPayload`. They check it against a test vector copied verbatim from the Standard Webhooks reference implementation (its `"sign function works"` case). A match therefore shows interoperability with the spec, not just internal consistency. The file also round-trips signatures through a test-only verifier and covers secret rotation.
 
 ## Key elements
-
-- **`describe('signWebhookPayload — against the spec published test vector')`** — three cases:
-  - Reproduces the upstream reference implementation's exact `webhook-id`, `webhook-timestamp`, and `webhook-signature` headers.
-  - Confirms a secret *without* the `whsec_` prefix yields the identical signature (prefix is stripped, never part of the decoded key).
-  - Confirms a `Buffer` body produces the same signature as the equivalent UTF-8 string body.
-
-- **`describe('verifyWebhookSignatureForTest — round-tripping signWebhookPayload')`** — six cases:
-  - Accepts a self-signed payload (happy path).
-  - Rejects when the verification body differs from the signed bytes (verifies over raw body, not re-serialized JSON).
-  - Rejects a tampered/garbage `webhook-signature` value.
-  - Rejects when `signatureHeader` is `undefined`.
-  - Rejects timestamps outside a 300 s tolerance window (both past and future).
-  - Accepts the same timestamp when `toleranceSeconds` is widened to 3600.
-
-- **`describe('a secret ring rotation — two active secrets, one header')`** — two cases:
-  - With two secrets in the ring, `webhook-signature` contains two space-separated `v1,…` entries; a consumer holding *either* secret verifies successfully during the overlap.
-  - Once the old secret is removed from the ring, a consumer holding only the old secret correctly fails.
+- **Spec test vector suite** (`signWebhookPayload — against the spec published test vector`):
+  - Signing id `msg_p5jXN8AQM9LWM0D4loKWxJek`, timestamp `1614265330` and body `{"test": 2432232314}` with the secret `whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw` must yield the headers `webhook-id`, `webhook-timestamp` and `webhook-signature` (`v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=`).
+  - A secret without the `whsec_` prefix produces the same signature.
+  - A `Buffer` body produces the same signature as the equivalent string.
+- **Round-trip suite** (`verifyWebhookSignatureForTest — round-tripping signWebhookPayload`):
+  - Accepts its own signature over the exact bytes signed.
+  - Rejects a different body (verification is over the raw body, not re-serialized JSON).
+  - Rejects a tampered signature.
+  - Rejects a missing (`undefined`) signature header.
+  - Rejects timestamps 400s in the past or future with `toleranceSeconds: 300`.
+  - Accepts a 400s-old timestamp with `toleranceSeconds: 3600`.
+- **Secret ring rotation suite**:
+  - Signing with two secrets gives two space-separated `v1,...` entries in `webhook-signature`.
+  - A verifier holding only the new secret and one holding only the old secret both accept that header.
+  - A header signed only with the new secret fails against the old secret.
 
 ## Relationships
-
-- **`src/modules/webhooks/transport/webhook-signing.ts`** — provides `signWebhookPayload`, the sole unit under test. All signing assertions go through this function.
-- **`src/modules/webhooks/tests/verify-signature.fixture.ts`** — provides `verifyWebhookSignatureForTest`, a test-only verifier used to close the sign→verify loop without pulling in the full HTTP transport layer.
+- Imports `signWebhookPayload` from `src/modules/webhooks/transport/webhook-signing.ts` (via the `@modules/webhooks/transport/webhook-signing` alias). This is the code under test. The tests call it with `{ id, timestamp, body, secrets }` and read `headers` from the result.
+- Imports `verifyWebhookSignatureForTest` from `src/modules/webhooks/tests/verify-signature.fixture.ts` (imported as `../verify-signature.fixture`). This is the independent verifier used in the round-trip and rotation tests. It takes `{ id, timestamp, body, signatureHeader, secrets, toleranceSeconds? }` and returns a boolean.
 
 ## Notes
-
-- The spec vector (id, timestamp, body, secret, expected signature) is hard-coded and must stay in sync with the Standard Webhooks reference implementation. If upstream changes the algorithm or test vector, this test will fail.
-- `verifyWebhookSignatureForTest` is a **test fixture**, not the production verifier; it exists so these tests stay in `tests/unit/` without importing transport-level dependencies.
-- The `whsec_` prefix is metadata for operators; the signer strips it before base64-decoding. Tests with and without the prefix must always produce the same signature — a regression here indicates the prefix is (incorrectly) being fed into the HMAC input.
-- Tolerance is asymmetric around "now": both `tooOld` and `tooNew` timestamps are rejected by default, but a wider `toleranceSeconds` overrides the window in both directions.
+- The spec vector uses a fixed timestamp. The round-trip and rotation tests use `Math.floor(Date.now() / 1000)`, so they depend on the real clock.
+- The test named "rejects an empty payload signed for a different one" signs an empty string `''` and verifies against a different body.
+- The tolerance tests use ±400s against a 300s window. The wider-tolerance test uses 3600s.

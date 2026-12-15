@@ -1,49 +1,56 @@
 ---
 source: src/modules/users/services/remove.ts
-sha256: 87c5d299de9d605ecf0d591af3d4cca7b78222840724caf01590c0b9b9779183
-generated_at: 2026-11-14T22:31:10.172063+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:24:37.652325+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/services/remove.ts
 
 ## Purpose
-
-Implements the full user deletion and restoration lifecycle: soft delete (stamp `deletedAt`, revoke sessions), hard delete (transactional erasure cascade across all registered personal-data hooks), and undoing either form. It exists as the single implementation layer beneath the route handlers so that soft-delete, hard-delete, restore, and scheduled-purge-cancel all share one set of transaction and audit guarantees.
+Implements soft delete, hard delete (erasure), and restore for user accounts. A hard delete runs a transactional cascade of every registered personal-data eraser, deletes the user row, and enqueues an outbox event. Soft delete only stamps `deletedAt`.
 
 ## Key elements
-
-- **`remove(user, hardDelete?, context?)`** — Core entry. Soft path stamps `deletedAt`, calls `markSessionsEnded`, saves, records audit. Hard path delegates to `erase`. Idempotent on already-soft-deleted docs.
-- **`erase(user, context?, claim?, erasedAt?)`** — Hard delete. Opens a transaction, optionally runs a `claim` predicate (to lose a race against a concurrent restore), then `runErasureCascade` → commit → `runAfterErase` → image removal → audit. Returns `false` only when a claim is lost.
-- **`runErasureCascade(user, session, erasedAt?)`** *(private)* — Iterates `personalDataErasers()` **sequentially** within the session, collects `AfterErase` callbacks, anonymises hold-setters, deletes the user document, and enqueues a `USER_ERASED` outbox event.
-- **`runAfterErase(userId, deferred)`** *(private)* — Fires deferred post-commit callbacks. Each is individually caught so one failure never skips the rest; the only signal is a log line.
-- **`restoreById(id, context)`** — Undoes a soft delete. Routes to `restoreScheduled` when `deletedBy === 'owner'` (grace-period check + outbox `USER_DELETION_CANCELED`); otherwise clears `deletedAt`/`deletedBy` and saves.
-- **`restoreScheduled(user, context)`** *(private)* — Conditional restore of an owner-requested deletion; returns 409 `USER_ERASURE_DUE` if grace has expired.
-- **`removeById(id, hardDelete?, context)`** — Public-facing wrapper: resolves the document via `withClearedAccount` (staff-permission gate), then delegates to `remove`.
+- `erase(user, context?, claim?, erasedAt?)`: the hard delete, marked `@internal`.
+  - It runs the cascade inside `withTransaction`. An optional `claim` is the first write of the transaction. If it resolves `false`, the erasure is abandoned and `erase` returns `false`.
+  - After commit it nudges the outbox, runs the deferred post-erase steps, removes the user's image via `imageStore`, and records an audit row (`SYSTEM_USER_ERASED` or `ADMIN_USER_ERASED`).
+  - It returns `true` when this call erased the account.
+- `remove(user, hardDelete=false, context?)`: marked `@internal`.
+  - A hard delete calls `erase` and returns 200 with `undefined`.
+  - A soft delete on an already-deleted user returns 200 with that user unchanged, so DELETE is safe to retry.
+  - Otherwise it sets `deletedAt`, calls `markSessionsEnded`, and sets `deletedBy = 'reaper'` when the caller is a system caller. It then saves and records `SYSTEM_USER_SOFT_DELETED` or `ADMIN_USER_SOFT_DELETED`.
+- `restoreById(id, context)`:
+  - It returns 409 `USER_NOT_DELETED` if the user is not soft-deleted.
+  - If `deletedBy === 'owner'`, it delegates to `restoreScheduled`.
+  - Otherwise it clears `deletedAt` and `deletedBy`, saves, and records `ADMIN_USER_RESTORED`.
+- `removeById(id, hardDelete, context)`: the public entry point. It runs `remove` through `withClearedAccount`, which refuses staff accounts the caller may not manage.
+- `runErasureCascade` (private):
+  - It builds the erasure subject and runs each eraser from `personalDataErasers()` sequentially, collecting the `AfterErase` callbacks they return.
+  - It then calls `deleteJobsMentioning` for the subject's addresses, deletes the user, and enqueues `USER_ERASED` in the same transaction.
+- `runAfterErase` (private): runs the deferred callbacks and logs failures without rejecting.
+- `restoreScheduled` (private):
+  - It cancels an owner-requested deletion while its grace period lasts.
+  - It returns 409 `USER_ERASURE_DUE` if `purgeAt` is missing or already past.
+  - Otherwise it calls `restoreScheduledDeletion` and announces `USER_DELETION_CANCELED` through `announceInTransaction`.
+  - It records the audit row and reloads the user.
 
 ## Relationships
-
-- **`src/infrastructure/runtime/database.ts`** — `withTransaction` wraps every hard-delete and scheduled-restore write so the cascade is atomic.
-- **`src/infrastructure/http/response.ts`** — All public functions return `ResponseSuccess` / `ResponseReject` built via `generateSuccess` / `generateReject`.
-- **`src/infrastructure/i18n/index.ts`** — `t()` localises the error messages returned in reject responses.
-- **`src/infrastructure/i18n/context.ts`** — Provides the i18n context used for message resolution.
-- **`src/infrastructure/observability/audit.ts`** — `recordAudit` writes a trail row on every soft delete, hard delete, and restore.
-- **`src/infrastructure/adapters/image-store.ts`** — The image adapter is used post-commit during hard delete to remove the user's stored image.
-- **`src/infrastructure/adapters/logger.ts`** — The logger is used in `runAfterErase` as the sole failure signal for post-commit steps.
-- **`src/kernel/outbox.ts`** — `enqueueOutboxEvent` (third-party `USER_ERASED`), `announceInTransaction` (scheduled-cancel event), `nudgeOutbox` (flush after commit).
-- **`src/kernel/registry.ts`** — `AfterErase` type defines the deferred-callback contract each eraser may return.
-- **`src/modules/users/erasure-registry.ts`** — `personalDataErasers()` supplies the ordered list of hooks the cascade runs.
-- **`src/modules/users/audit.ts`** — `usersAuditActions` provides the action constants for audit rows.
-- **`src/modules/users/events.ts`** — `USER_ERASED` and `USER_DELETION_CANCELED` event names for the outbox.
-- **`src/modules/users/repository.ts`** — `userRepository` for `save`, `deleteOne`, `forgetHoldSetter`, `restoreScheduledDeletion`, `findById`.
-- **`src/modules/users/model.ts`** — `UserDocument` type used throughout.
-- **`src/modules/users/services/cleared-account.ts`** — `withClearedAccount` gates `restoreById` and `removeById` with the caller's staff-permission check.
+- **Persistence**:
+  - `userRepository` (`src/modules/users/repository.ts`) does the save, delete, `findById`, and `restoreScheduledDeletion` calls.
+  - `withTransaction` (`src/infrastructure/runtime/database.ts`) wraps the cascade.
+  - `deleteJobsMentioning` (`src/infrastructure/persistence/job-store.ts`) removes jobs that were held while the broker was down.
+- **Erasure hooks**: `personalDataErasers` (`src/modules/users/erasure-registry.ts`) supplies the erasers. `AfterErase` is the type imported from `src/kernel/registry.ts`.
+- **Outbox**: `src/kernel/outbox.ts` provides `enqueueOutboxEvent` and `nudgeOutbox` for hard delete, and `announceInTransaction` for restore. The event names `USER_ERASED` and `USER_DELETION_CANCELED` come from `src/modules/users/events.ts`.
+- **Audit**: `recordAudit` (`src/infrastructure/observability/audit.ts`) writes the rows, using the action constants from `src/modules/users/audit.ts`.
+- **Images**: the `imageStore` adapter (`src/infrastructure/adapters/image-store.ts`) deletes the user's image after commit.
+- **Responses and i18n**: `generateSuccess` and `generateReject` (`src/infrastructure/http/response.ts`) build the responses, and `t` (imported from `@infrastructure/i18n`, i.e. `src/infrastructure/i18n/index.ts`) provides the reject messages. `src/infrastructure/i18n/context.ts` is a graph neighbor, but this file's code does not use it directly.
+- **Logging**: `src/infrastructure/adapters/logger.ts` logs post-erase failures.
+- **Model**: `UserDocument` comes from `src/modules/users/model.ts`.
+- **Sibling services**: `markSessionsEnded` (`./credentials`), `withClearedAccount` (`./cleared-account`), and `addressesOf` and `erasureSubjectOf` (`./personal-data-subject`).
 
 ## Notes
-
-- Erasers run **sequentially**, not in parallel: a Mongoose `ClientSession` permits only one in-flight operation, and concurrent access throws a misleading "sharded cluster" error.
-- `erase` and `remove` are marked `@internal` (unpublished) because a sibling caller could erase an administrator with no permission check; only `removeById` / `restoreById` are the sanctioned public doors.
-- Soft delete is idempotent — a second `DELETE` on an already-soft-deleted user returns 200 without re-stamping.
-- `deletedBy` is set to `'reaper'` **only** when the caller is a system caller (`context.caller.system`), so the scheduled purge is the only path that may later hard-delete the account.
-- Post-erasure deferred work (`runAfterErase`) **never rejects**: the account is already committed as gone, so a failure cannot be surfaced as a failed erasure; the log is the only observable trace.
-- The `claim` parameter on `erase` exists to resolve a race between the scheduled purge and a concurrent `restoreById`; if the claim resolves `false`, nothing is written and the function returns `false`.
+- Erasers run sequentially on purpose. A `ClientSession` runs one operation at a time, and concurrent use fails with a misleading "sharded cluster" error.
+- `runAfterErase` never rejects, because the account is already gone. Each step is caught on its own, and the log is the only signal.
+- Hard delete does not check the staff-role guard. `remove` and `erase` are `@internal` so that callers go through `removeById` or the named doors (`softDeleteInactive`, `eraseInactive`, the purge).
+- Soft delete bumps the session epoch via `markSessionsEnded`, so a restore does not bring the old tokens back. The account owner must log in again.
+- `restoreScheduled` clears the deletion only if `purgeAt > now`. This is the mirror of the purge's claim, so the restore and the purge cannot both win.
+- When `context` is absent, no audit row is recorded.

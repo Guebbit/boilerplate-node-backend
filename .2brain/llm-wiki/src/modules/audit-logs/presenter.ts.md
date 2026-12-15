@@ -1,25 +1,24 @@
 ---
 source: src/modules/audit-logs/presenter.ts
-source_sha256: caba403552d725ff28e1d9b4f2b4e164d50de97415eba69db87f3924663fc45f
+source_sha256: a9ddd4bc12c9e329e0736aac7c5f2211f47070c39023ff77b1f772b40223d657
 context_sha256: cab7a97557b6b9063182d5fa33d7a8e64b4dbf23c8d54eff72120c3485db15d8
-generated_at: 2026-11-22T04:27:22.863989+00:00
+generated_at: 2026-12-14T11:50:30.659561+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/audit-logs/presenter.ts
 
 ## Purpose
-Defines how the platform operator sees an audit entry. The tenant view returns a stored entry as the repository normalised it. The operator view differs in one way: the IP address is replaced by a digest. Repeated attempts from one address still correlate, and the operator never reads a shop visitor's raw IP.
+Defines how the platform operator sees an audit entry. The tenant view returns a stored entry as the repository normalised it. The operator view differs in one way: the IP address is replaced by a digest. Repeated attempts from one address still correlate, and the operator never reads a tenant's visitors' IPs.
 
 ## Key elements
-- `presentIncidentEntry(item: AuditEntryItem): AuditEntryItem` is the only export. It returns a shallow copy of the entry. If `item.ip` is defined, the copy's `ip` is `correlationDigest(item.ip)`. All other fields pass through unchanged.
+- `presentIncidentEntry(item: AuditEntryItem): AuditEntryItem`: returns a copy of the entry. If `item.ip` is defined, it is replaced with `correlationDigest(item.ip)`. All other fields pass through unchanged.
 
 ## Relationships
-- `src/infrastructure/security/pseudonymise.ts` provides `correlationDigest`, which produces the digest that replaces the IP.
-- `src/types/index.ts` provides the `AuditEntryItem` type, imported through the `@types` alias. It is both the input and output type.
-- `src/modules/audit-logs/service.ts` is a graph neighbor. This file's content doesn't show how the two interact.
+- `@infrastructure/security/pseudonymise` (`src/infrastructure/security/pseudonymise.ts`): supplies `correlationDigest`, which produces the digest that replaces the IP.
+- `@types` (`src/types/index.ts`): supplies the `AuditEntryItem` type for both input and output.
+- `src/modules/audit-logs/service.ts`: a graph neighbor of this file. This file's content does not show how the two interact.
 
 ## Notes
-- Entries with no `ip` (`undefined`) are returned with no `ip` key added.
-- The input is not mutated. The function builds a new object.
-- The output keeps the `AuditEntryItem` type, so the `ip` field holds a digest string rather than a real address. Callers can't tell this from the type alone.
+- The function is pure. It spreads the input into a new object and doesn't mutate the stored entry.
+- If `ip` is `undefined`, the key is omitted from the spread, so no `ip` field is added and none is set to a digest.

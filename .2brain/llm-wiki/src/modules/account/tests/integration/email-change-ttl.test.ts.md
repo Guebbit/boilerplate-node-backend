@@ -1,32 +1,34 @@
 ---
 source: src/modules/account/tests/integration/email-change-ttl.test.ts
 source_sha256: a09bcd8d4baa5089bf2bccdb23628b529e81a729da89b46d8ce21ee91798df7d
-context_sha256: eb19fd740bfda4becffa6e97e0c93b0edbbc9399094954b871ab9d2f99b8bfe2
-generated_at: 2026-11-22T03:54:36.062118+00:00
+context_sha256: 232a58ab4d79e2fcc2fd7f84c554f9a04a3a68574a4be6d7aa6c1e2fad1a5f3d
+generated_at: 2026-12-14T11:30:17.421677+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/email-change-ttl.test.ts
 
 ## Purpose
-Integration test that pins the lifetimes of the two tokens issued when a user requests an email change: the confirmation link sent to the new address and the undo link sent to the old one. Durations are asserted against literal values (24 hours and 7 days) rather than the constants the production code reads, so the test reflects what the account page and mail promise to users.
+An integration test that pins the lifetimes of the two tokens issued by an email change request. The confirmation link sent to the new address must last 24 hours. The undo link sent to the old address must last 7 days. The expected values are written as literal durations rather than imported constants. This means the test checks what the account page and the mail promise, not what the code happens to read.
 
 ## Key elements
-- `HOUR_MS`: local constant, one hour in milliseconds, used to express the expected lifetimes.
-- `describe('an email change request')` with a single test: authenticates as a `'user'`, POSTs `/account/email-change` with `{ email: 'new@example.com' }`, expects a 200, then reads the user's token rows.
-- `lifetimeOf(type)`: local helper that finds the token row of a given type and returns `expiresAt - sentAt` in milliseconds (or `undefined` if no such row exists).
-- Assertions:
-  - `email-change` token lifetime is `24 * HOUR_MS`.
-  - `email-change-undo` token lifetime is `7 * 24 * HOUR_MS`.
-- `beforeEach` sets `NODE_MAIL_TRANSPORT` to `'outbox'` via `setEnvironment`.
+- **`setupTestDb()`**: called at module level to prepare the test database.
+- **`beforeEach`**: calls `setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' })` so mail goes to an outbox instead of being sent.
+- **`HOUR_MS`**: one hour in milliseconds. The expected durations are built from it.
+- **`describe('an email change request')`** has one test:
+  - It authenticates as a `'user'` with `authenticateAs`.
+  - It sends `POST /account/email-change` with `{ email: 'new@example.com' }` and the bearer token, and expects a 200.
+  - It loads the user's token rows with `tokenRowsOf(user.id)`.
+  - It computes each token's lifetime as `expiresAt - sentAt` through the local `lifetimeOf(type)` helper.
+  - It asserts `email-change` is 24 × `HOUR_MS` and `email-change-undo` is 7 × 24 × `HOUR_MS`.
 
 ## Relationships
-- `src/modules/account/tests/factories.ts`: supplies `tokenRowsOf(userId)`, which returns the user's token rows from which lifetimes are computed.
-- `tests/support/http.ts`: supplies `api()` (the HTTP client used for the request) and `authenticateAs('user')` (returns the `user` and a `bearer` Authorization value).
-- `tests/support/setup-test-db.ts`: `setupTestDb()` is called at module level to set up the test database.
-- `tests/support/environment.ts`: `setEnvironment` is used to configure the mail transport per test.
+- `../factories` (`src/modules/account/tests/factories.ts`): provides `tokenRowsOf`, which reads the user's stored token rows.
+- `@tests/http` (`tests/support/http.ts`): provides `api` (the HTTP client for requests) and `authenticateAs` (creates a user and a bearer credential).
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): provides `setupTestDb`, which handles database setup for the suite.
+- `@tests/environment` (`tests/support/environment.ts`): provides `setEnvironment`, used to set the mail transport.
+- `tests/support/api.ts` is listed as a graph neighbor. This file does not import it directly, so any link is indirect.
 
 ## Notes
-- Lifetimes are measured as `expiresAt - sentAt` on the stored rows, so the test depends on both timestamps being set on the token rows.
-- If a token type is missing from the rows, `lifetimeOf` returns `undefined` and the assertion fails.
-- The literal durations are deliberate: changing the production constants should require updating this test.
+- The lifetime is measured from the stored `sentAt` to `expiresAt`, not against the current time. The test therefore doesn't depend on wall-clock timing.
+- If `lifetimeOf` finds no row of a given type, it returns `undefined`, so the `toBe` assertion fails.

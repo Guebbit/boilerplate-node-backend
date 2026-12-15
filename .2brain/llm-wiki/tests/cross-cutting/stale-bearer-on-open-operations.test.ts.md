@@ -1,34 +1,35 @@
 ---
 source: tests/cross-cutting/stale-bearer-on-open-operations.test.ts
-sha256: 4751fe031f52eba6328cbdb2e0f43c95b617133857ab45bade86894d9c345446
-generated_at: 2026-11-08T09:33:07.172998+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:02:28.059208+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/stale-bearer-on-open-operations.test.ts
 
 ## Purpose
-
-Guarantees that every operation whose OpenAPI contract declares `security: []` still answers a client holding a stale (unresolvable) bearer token — i.e., the auth middleware must not short-circuit those routes with a 401 `invalid_token` challenge. The exempt set is read dynamically from the bundled spec so new open endpoints are covered automatically.
+A cross-cutting test that checks one rule. A bearer token that names no live session gets a 401 `invalid_token` challenge on operations that can accept a sign-in (`getAuth`). It must never get that challenge on operations whose contract declares `security: []`, such as the config read. A client holding a stale token must still be answered there.
 
 ## Key elements
-
-- **`openOperations`** – Derived at module-load time from `openapi.yaml`: every `(method, path)` pair whose operation object has `security: []`. Path parameters (`{id}`) are replaced with a fixed UUID-shaped string so the URL is routable.
-- **`STALE_BEARER`** – A hard-coded `Bearer stale.bearer.token` value that no token resolver accepts (not a JWT, not an `sk_` key).
-- **`INVALID_TOKEN`** – The exact `WWW-Authenticate` header value (`Bearer error="invalid_token"`) that `getAuth` returns for a rejected bearer.
-- **Sanity check test** (`finds the open operations…`) – Asserts the spec parsed to a non-empty list and that `/account/login` is present, preventing a vacuous pass.
-- **`it.each` test** (`does not challenge %s with invalid_token`) – Sends `STALE_BEARER` to every open operation and asserts the response does **not** carry the `invalid_token` challenge.
-- **Canary test** (`is the same bearer that a sign-in-accepting operation refuses`) – Hits `/products` with the same bearer and asserts 401 + `invalid_token`, proving the token is genuinely rejected and the `it.each` cases are meaningful.
+- `SpecDocument`: the slice of the parsed spec the file reads, `paths` mapped to verb mapped to `{ security? }`.
+- `METHODS`: the HTTP verbs checked (`get`, `post`, `put`, `patch`, `delete`).
+- `STALE_BEARER`: `Bearer stale.bearer.token`, which is neither a JWT nor an `sk_` key.
+- `INVALID_TOKEN`: the `www-authenticate` value `Bearer error="invalid_token"`.
+- `spec`: `openapi.yaml` at the repo root, read and parsed with `yaml`.
+- `openOperations`: every operation whose `security` is an empty array. `{param}` segments are replaced with a 24-character `000…0` placeholder so a real URL can be built.
+- Test cases:
+  - Sanity check: `openOperations` is non-empty and includes `/config`.
+  - `it.each` over every open operation: send the stale bearer, and the `www-authenticate` header must not equal `INVALID_TOKEN`.
+  - Canary: `GET /notes` with the same bearer must return 401 with the `invalid_token` challenge.
 
 ## Relationships
-
-- **`tests/support/http.ts`** – Provides the `api()` helper used to issue HTTP requests against the mounted app.
-- **`tests/support/paths.ts`** – Exports `REPO_ROOT`, used to resolve the path to `openapi.yaml`.
-- **`tests/support/setup-test-db.ts`** – Called once at module scope to provision a test database before any test runs.
+- `tests/support/http.ts` supplies `api()`, the request helper used to send requests through the real mounted chain.
+- `tests/support/setup-test-db.ts` supplies `setupTestDb()`, which is called at module load to prepare the test database.
+- `tests/support/paths.ts` supplies `REPO_ROOT`, used to locate `openapi.yaml`.
+- `tests/support/api.ts` is listed as a graph neighbor, but this file doesn't import it directly.
 
 ## Notes
-
-- The exempt-operation list is **not** hard-coded; it is derived from the spec at load time. Adding a new `security: []` operation to `openapi.yaml` automatically adds a test case.
-- The canary test is load-bearing: without it, a bearer that was never actually invalid would pass every `it.each` case silently.
-- `openOperations` replaces `{param}` segments with a 24-char zero string, which may matter if a route validator enforces UUID format.
-- The `SpecDocument` interface intentionally models only the `paths → method → security` slice; the rest of the spec is ignored.
+- The exempt set comes from the spec, not a hardcoded list. A newly declared `security: []` operation is covered automatically.
+- Open operations are sent `{}` as a body unless the method is `get`.
+- The assertion only requires that the header isn't the `invalid_token` challenge. It doesn't check status codes for open operations.
+- The two guard tests stop the suite from passing vacuously. One catches an empty or unparsed spec. The other, the canary, catches a bearer that was never actually stale.
+- The file's header comment references `docs/understand/security.md#where-token-verification-happens` for the design background.

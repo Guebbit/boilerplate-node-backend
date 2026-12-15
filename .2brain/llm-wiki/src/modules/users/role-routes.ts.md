@@ -1,31 +1,30 @@
 ---
 source: src/modules/users/role-routes.ts
-sha256: 92e68aedb6c1d5a5e17d23829b747f798bc0d98fee03895aefff94cbac765e81
-generated_at: 2026-11-14T22:25:13.485927+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a864925809171788247b76f1d50a13651d366652be9fc0699faa42e16532093e
+context_sha256: 359406c269901aa3f6d69fcc26e7a8b65c4d1e788bb8a75ddaa480eab167b9dd
+generated_at: 2026-12-14T12:20:29.176380+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/role-routes.ts
 
 ## Purpose
-
-Dedicated Express router that exposes the only two staff-role mutation endpoints — `POST /users/:id/assign-role` and `POST /users/:id/revoke-role`. It exists as a separate router (rather than living in `./routes`) so that it can require `isAuth` exclusively, rejecting API-key callers with a 401 before any role logic runs.
+Express router for the "role door": `POST /users/:id/assign-role` and `POST /users/:id/revoke-role`. These are the only way an existing account gets a staff role or loses one. It lives in its own router because it uses `isAuth` rather than `isAuthOrCredential`. The `assign:Role` permission is `credential: false`, so an API key must never manage staff roles.
 
 ## Key elements
-
-- **`router`** (export) — the sole export; an Express `Router` instance with two `POST` routes.
-- **`/:id/assign-role`** — grants the named role to an existing account. Guard chain: `getAuth → isAuth → requirePermission('assign','Role') → postAssignRole`.
-- **`/:id/revoke-role`** — removes the account's staff role. Same guard chain, terminating in `postRevokeRole`.
+- `router`: the exported Express `Router`.
+- `POST /:id/assign-role`: runs `getAuth`, `isAuth`, `requirePermission('assign', 'Role')`, then `postAssignRole`. It gives the account the role named.
+- `POST /:id/revoke-role`: runs the same guard chain, then `postRevokeRole`. It takes the account's staff role away.
 
 ## Relationships
-
-- **`src/kernel/middlewares/authorizations.ts`** — source of `getAuth`, `isAuth`, and `requirePermission`; the three middlewares that gate every route in this file.
-- **`src/modules/users/controllers/post-user-role.ts`** — provides the two controller handlers (`postAssignRole`, `postRevokeRole`) that execute after the guards pass.
-- **`src/modules/users/module.ts`** — mounts this router *after* the general `./routes` router, ensuring a key's request is answered by the earlier router (401) and never reaches the `isAuth` guard here.
-- **`src/modules/users/tests/unit/role-routes.test.ts`** — unit tests for the two routes and their guard ordering.
+- `@kernel/middlewares/authorizations` supplies `getAuth`, `isAuth` and `requirePermission`. The guards are attached to each route, not to the router.
+- `./controllers/post-user-role` supplies the handlers `postAssignRole` and `postRevokeRole`.
+- `src/modules/users/module.ts` is a neighbor in the graph. The file says this router is mounted after the router in `./routes`, so it should be wired up in the module.
+- `src/modules/users/tests/unit/role-routes.test.ts` is the unit test for this router.
 
 ## Notes
-
-- Guards are attached **per route**, not on the router itself, so a stray key request to any other `/users` path is handled by the earlier router and never short-circuited to a 401 from this file.
-- `assign:Role` is declared `credential: false` in the access model; the router's choice of `isAuth` (vs. `isAuthOrCredential`) is the enforcement point. The permission rule itself also carries the step-up requirement and the `ROLE_MANAGEMENT_REQUIRED` refusal — no extra middleware is needed.
-- No `If-Match` / ETag concurrency control: the last caller naming different roles wins; a repeat of the same role returns **409**.
+- **Mount order matters.** The router in `./routes` lets API keys in and is mounted first. A key's request to a role path falls through to this router, where `isAuth` answers 401.
+- **Guards are per route on purpose.** If they were on the router, a key calling any other `/users` path would get a 401 from here instead of its own answer from the earlier router.
+- **No extra checks in this file.** `assign:Role` carries the critical step-up and the `ROLE_MANAGEMENT_REQUIRED` refusal itself, through its rule in `access`.
+- **No `If-Match` concurrency control.** If two callers name different roles, the last one wins. A repeated request answers 409.
+- Further docs are in `docs/modules/users.md#the-role-door`.

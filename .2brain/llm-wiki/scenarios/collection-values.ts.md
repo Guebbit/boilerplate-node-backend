@@ -1,26 +1,25 @@
 ---
 source: scenarios/collection-values.ts
 source_sha256: 22ccfa8e45dd7594b7e8194be4f1006140d6ee2dc2ede86234ffe53581ecf55c
-context_sha256: 0660275ade2660d68b4fd1b7fcf6ef2c9507a550695553f67f53490ed4f4376a
-generated_at: 2026-11-22T01:42:05.775744+00:00
+context_sha256: a23a45ca73587dd65fffeafc114c57365d51e4eb04a0cfd8ff7c790f05b692cd
+generated_at: 2026-12-14T09:50:21.802056+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scenarios/collection-values.ts
 
 ## Purpose
-Defines the `CollectionValues` interface: the shape of what a single module contributes as example values for the generated API client collections. Each module keeps its values next to its other fixtures in `scenarios/values/<module>.ts`, so they travel with the module and nothing central needs to list them.
+Defines the `CollectionValues` interface: the shape of one module's contribution of example request values to the generated API client collections. Each module keeps its values beside its other fixtures in `scenarios/values/<module>.ts`, so they travel with the module and no central file has to name them.
 
 ## Key elements
-- `CollectionValues` (interface, the only export). All fields are optional:
-  - `byProperty` – read-only map of property name → `string | number | boolean`, used wherever a generated body or query carries that property.
-  - `tokens` – read-only map of `{{token}}` names a probe may use to the string each resolves to.
-  - `pathParam(name, template)` – returns a path parameter's value given its name and the path template it appears in, or `undefined` if the module has no opinion.
+- `CollectionValues` (exported interface). All fields are optional:
+  - `byProperty`: a read-only map of property name to a `string | number | boolean`. The value is used wherever a generated body or query carries that property.
+  - `tokens`: a read-only map of `{{token}}` names to the string each resolves to. Probes may use these names.
+  - `pathParam(name, template)`: returns a value for a path parameter, given the parameter's name and the path template it appears in. Returns `undefined` when the module has no opinion.
 
 ## Relationships
-- `scripts/contracts/client-collections-bundle.ts` scans `scenarios/values/<module>.ts` and merges what each exports as `collectionValues`.
-- `scenarios/values/cart.ts`, `orders.ts` and `products.ts` are module value files that provide `collectionValues` conforming to this shape.
+- `scripts/contracts/client-collections-bundle.ts` is the consumer. Per the module doc, the bundler scans `scenarios/values/<module>.ts` and merges what each file exports as `collectionValues` into the example values for the generated client collections.
 
 ## Notes
-- Modules must export their contribution under the name `collectionValues` for the bundler to pick it up.
-- This file holds types only, with no runtime logic.
+- This file holds only the type. Modules supply their values by exporting a `collectionValues` object from their own `scenarios/values/<module>.ts`.
+- Returning `undefined` from `pathParam` means "no opinion", not "empty value".

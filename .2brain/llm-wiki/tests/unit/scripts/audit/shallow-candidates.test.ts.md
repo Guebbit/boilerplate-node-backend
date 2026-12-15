@@ -1,33 +1,47 @@
 ---
 source: tests/unit/scripts/audit/shallow-candidates.test.ts
-sha256: b2164b9ce62f03c1e01332ad81448b353500dd811284a3e06f8063c2ffe1569a
-generated_at: 2026-11-08T10:31:41.638865+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a91317dd34b2149655d7ba686bcdbd335f705d64cd8dac034e02f9dafa209cc1
+context_sha256: a3a4d3d5765914fcb5107142d8357165272454da1d94ad0db90eef6a00e25779
+generated_at: 2026-12-14T14:04:51.293149+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/shallow-candidates.test.ts
 
 ## Purpose
-
-Unit tests for the `findShallowCandidates` function in the code-shape audit. Each test builds a tiny in-memory TypeScript program (via a custom `CompilerHost`) so that candidate counts and classifications can be verified against code small enough to inspect by eye.
+Unit tests for `findShallowCandidates`, the analysis behind the `code-shape` audit. Each case builds a tiny in-memory TypeScript program, so the expected counts can be verified by eye.
 
 ## Key elements
-
-- **`analyse(files, scope?)`** — helper that wires an in-memory `ts.CompilerHost` (rooted at `/repo`), creates a `ts.Program` with `noLib: true` and `setParentNodes` enabled, then calls `findShallowCandidates`. Accepts a map of repo-relative paths to source text and an optional scope (defaults to `['src']`).
-- **`namesOf(entries)`** — extracts the `name` or `file` field from a mixed candidate list for simple assertions.
-- **`describe('smallAndRare')`** — verifies detection of ≤ 3-line bodies with 1–2 callers, renamed-import / shorthand-property reference counting, exclusion of > 2 users, zero-reference (dead) code, > 3-line bodies, test-file references, and exclusion of functions living inside a module's own `tests/` folder.
-- **`describe('passThroughs')`** — verifies that a single-statement body forwarding its own parameters is flagged (with `forwardsTo`), while partial application, argument reordering, and multi-statement block bodies are *not*.
-- **`describe('optionalNeverPassed')`** — verifies that an optional/defaulted parameter never supplied at any call site is reported, and is dropped when any caller passes it or the function is used as a callback.
-- **`describe('lazyFiles')`** — verifies flagging of files with ≤ 2 exports and ≤ 2 importers, exclusion of files with > 2 exports, and exclusion of files that are part of a recognized module layout.
-- **`describe('published')`** — verifies the `published` flag is set when a symbol (or its file) is reachable through a barrel `export *` chain, even through intermediate `index.ts` re-exports.
+- `ROOT` (`/repo`): the virtual repo root for all in-memory files.
+- `analyse(files, scope = ['src'])`: builds a `ts.CompilerHost` over a map of repo-relative path to source text, creates a program, and returns `findShallowCandidates(program, ROOT, scope)`.
+  - Uses `noLib: true`, ESNext modules and Bundler resolution.
+  - Source files are created with parent pointers set, because the analysis walks up the tree.
+- `namesOf(entries)`: maps a candidate list to names, or to file paths for file entries.
+- Test groups, one per report section:
+  - `smallAndRare`:
+    - Lists short functions with few users, and records the line, body line count, reference count and `referencedFrom`.
+    - Counts renamed imports as uses of the same function.
+    - Excludes functions with more than two users, with no users (dead code is knip's job), or with a body over three lines.
+    - Counts tests as users without listing anything in them.
+    - Never lists functions inside a module's own `tests` folder.
+  - `passThroughs`:
+    - Reports the callee in `forwardsTo`, e.g. `repo.find` or `Math.max`.
+    - Excludes partial applications, reorderings and multi-statement block bodies.
+  - `optionalNeverPassed`:
+    - Lists optional parameters that no call site supplies.
+    - Excludes them once any caller passes the parameter, or when the function is also passed as a callback.
+  - `lazyFiles`:
+    - Lists files with one export and one importer, with fields `file`, `exports`, `importedBy` and `published`.
+    - Excludes files with more than two exports and the files the module layout asks for, such as `routes.ts`, `controllers/*` and `module.ts`.
+  - `published`:
+    - Marks what a module barrel re-exports, including through an intermediate index.
+    - Treats a named re-export as publishing only that name.
+    - Follows aliases back to the source name.
+    - Publishes the whole file when it is also re-exported with `export *`.
 
 ## Relationships
-
-- **`scripts/audit/code-shape/scripts/shallow-candidates.ts`** — the module under test; this file imports `findShallowCandidates` and the `ShallowReport` type from it.
+Imports `findShallowCandidates` and the `ShallowReport` type from `scripts/audit/code-shape/scripts/shallow-candidates.ts`, and tests it only through the TypeScript compiler API.
 
 ## Notes
-
-- `ts.createSourceFile` is called with `setParentNodes = true` (4th argument); the audit walks parent pointers, so this flag is required for correct analysis.
-- `noLib: true` is set because the in-memory programs never need the standard library; it also prevents accidental resolution of ambient globals.
-- Functions that live under a `tests/` directory inside a module (e.g. `src/modules/shop/tests/…`) are excluded from the candidate list, but test files *outside* the scope (e.g. `tests/…` at the repo root) still count as references.
-- Zero-reference (dead) functions are deliberately **not** reported here — the comment notes that is Knip's job.
+- Tests use `describe`/`it`/`expect` without importing them, so they rely on the test runner's globals.
+- The `published` tests build `src/modules/<name>/index.ts` barrels, so they depend on that module layout.

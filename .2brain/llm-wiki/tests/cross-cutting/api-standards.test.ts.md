@@ -1,37 +1,33 @@
 ---
 source: tests/cross-cutting/api-standards.test.ts
-sha256: c10561c6101178cb0dfc32cd87093d0ef8c57ca0eee63fd7265e657db8875f1a
-generated_at: 2026-11-14T23:01:08.332556+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 31009eed57ded611523f091029202b530b1c38943e8844085a9dd2f4a29de41d
+context_sha256: d77041d204eb8b97ac1dd8cedd06475c56150f39d49f1f3541168f88612e0ec0
+generated_at: 2026-12-14T12:53:29.209794+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/api-standards.test.ts
 
 ## Purpose
-
-Enforces two REST-contract standards as executable checks against **source** files (module `openapi.yaml` fragments and `.ts` code), so a module author cannot ship a resource or a 409 response that violates the rules stated in `docs/theory/tactical-ddd.md` and `docs/api/write-methods.md`. Failures name the file a human edits, not a generated bundle.
+Turns two REST standards stated in prose (the contract docs and module layout) into executable checks, so a new module can't follow them only partway. Both rules are read from source (module `openapi.yaml` fragments and `.ts` files under `src`), not from the generated bundle, so a failure points at a file someone edits.
 
 ## Key elements
-
-- **`contracts`** (module-level constant) — discovers every module directory under `MODULES_ROOT` that ships an `openapi.yaml`, parses it with the `yaml` library, and narrows the result to the `Fragment` interface.
-- **`Fragment` / `SchemaNode` / `OperationNode`** — minimal structural interfaces describing only the slice of OpenAPI the tests read (error codes, paths, component schemas, `$ref`, `enum`, `allOf`, `required`, `properties`).
-- **`enumValues(fragment, node)`** — resolves a schema's `enum` by following local `#/components/schemas/…` `$ref`s and flattening `allOf` wrappers.
-- **`sourceFiles(directory)`** — recursively collects `.ts` files, skipping any `tests/` sub-directory.
-- **`callText(source, start)`** — returns the text of a call expression (name through matching closing paren) starting at a character offset.
-- **`describe('a resource with a lifecycle status publishes required actions')`** — three tests: (1) a canary floor (≥ 3 records found), (2) every non-exempt record lists `actions` in its `required` array, (3) no entry in the `EXEMPT` map still qualifies (i.e. the exemption hasn't gone stale).
-- **`describe('a 409 refusal carries an error code')`** — three tests: (1) a canary floor (≥ 20 refusals found), (2) every 409 call site references a `code` key or `ERROR_CODES`, (3) every `ERROR_CODES.*` identifier used in source is declared in some module fragment's `x-error-codes` or in the shared root contract.
-- **`EXEMPT`** (local to first describe) — a hand-maintained map of `module.Schema` → reason, for records that legitimately carry a multi-valued `status` without publishing their own `actions`.
-- **`NOT_A_RECORD`** (local to first describe) — a regex (`Search|Export|Update|Create|Observability` prefix) that excludes request-body / log-row schemas from the sweep.
-- **`CALL`** (local to second describe) — a regex matching `generateReject(…409)` and `refuse(…409)` call sites.
+- **`contracts`**: every module under `MODULES_ROOT` that has an `openapi.yaml`, parsed with `yaml` into a `Fragment`.
+- **`SchemaNode` / `OperationNode` / `Fragment`**: minimal typed slices of the OpenAPI structure the checks read.
+- **`enumValues(fragment, node)`**: returns a schema's enum values, following `enum`, `allOf` branches and local `#/components/schemas/` `$ref`s.
+- **`sourceFiles(directory)`**: recursively lists `.ts` files, skipping any `tests` folder.
+- **`callText(source, start)`**: extracts a call's text up to its matching closing parenthesis.
+- **Rule 1, "a resource with a lifecycle status publishes required actions"**:
+  - `lifecycleRecords` are schemas with a `status` enum of more than one value. Names matching `NOT_A_RECORD` (`Search|Export|Update|Create|Observability` prefixes) are excluded.
+  - Checks: a canary that at least 3 records are found, that `actions` is a property and listed in `required` on every record, and that no `EXEMPT` entry has since published required `actions`. `EXEMPT` is currently empty.
+- **Rule 2, "a 409 refusal carries an error code"**:
+  - `CALL` matches `generateReject(409`, `refuse(409` and `rejectResponse(x, 409` in `src`. `refusals` records each call's `file:line` and text.
+  - Checks: a canary of at least 20 refusals, that each names a `code` or `ERROR_CODES`, and that every code referenced through `ERROR_CODES` in a refusal's call text is declared under `x-error-codes` in a module fragment or in `shared/contracts/openapi.root.yaml`.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — imports `MODULES_ROOT` (used to locate per-module contract fragments) and `REPO_ROOT` (used as the base for walking `src/` and for resolving the shared root contract path).
+- Imports `MODULES_ROOT` and `REPO_ROOT` from `tests/support/paths.ts` (via the `@tests/paths` alias). They locate the module fragments, the `src` tree and the shared root contract.
 
 ## Notes
-
-- The 409-detection regex (`CALL`) is intentionally narrow: it only catches the named helper functions it matches. A new 409-emitting helper that doesn't use one of these will silently escape the sweep.
-- The `EXEMPT` map is a **negative** allow-list: adding a new record that legitimately has no `actions` requires an entry here, and the third test in the first `describe` will fail if you forget to remove an entry once the record *does* publish `actions`.
-- `enumValues` only resolves `$ref`s whose target lives in the **same** fragment (`#/components/schemas/…`); cross-fragment refs will silently return `[]`.
-- The `sourceFiles` walker excludes directories named `tests` at any depth, so helper utilities under `src/**/tests/` are not scanned for 409 calls.
-- Both `describe` blocks include a "finds the records/refusals" canary test with a `toBeGreaterThanOrEqual` floor. If a fragment layout change or a source restructure drops the count below the floor, the canary fails *before* the real assertion can pass vacuously.
+- The canary tests (minimum counts of 3 records and 20 refusals) exist so a layout change can't leave a sweep empty and passing. The 3-record floor is set to what the core modules alone clear.
+- The 409 detection is regex-based. It only sees the three call shapes in `CALL`, and the code check looks for `code` or `ERROR_CODES` in the call text.
+- The test globals `describe`, `it` and `expect` are not imported, so they come from the test runner's globals.

@@ -1,33 +1,33 @@
 ---
 source: src/modules/api-keys/controllers/post-api-key.ts
-source_sha256: 36c785a243bd646f45149c280a4fbdb4d66175ba93f205c9006b039fe37d9286
+source_sha256: 9a22bcfac8c46e15be6275ab0b43f417aa90066a9b7705176e7f768f780f4910
 context_sha256: 12d3625b695e9ac946fe722d31e46149b73a8ac35778557e11c8aa595843b2a6
-generated_at: 2026-11-22T04:20:52.281350+00:00
+generated_at: 2026-12-14T11:44:56.638745+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/controllers/post-api-key.ts
 
 ## Purpose
-Express controller for `POST /api-keys`. It validates the request body, asks the API keys service to mint a credential, and returns a 201 Created response with the new key's location.
+Express controller for `POST /api-keys`. It validates the request body, asks the API keys service to mint a credential, and returns a `201 Created` response with a `Location` path to the new key.
 
 ## Key elements
-- `mintApiKey(request, response)`: the exported handler.
-  1. Parses `request.body` with the `CreateApiKeyBody` zod schema via `parseBody`. If parsing fails it returns early (`parseBody` is passed `response`).
-  2. Calls `apiKeysService.mintApiKey(body, tenantCallerContextOf(request))`.
-  3. If `refused(response, result)` is true, it returns without further action.
-  4. Otherwise it sends `createdResponse<ApiKeyCreated>(response, result.data, '/api-keys/<id>')`.
-  5. Any promise rejection goes to `catchAs(response, 'createApiKey')`.
+- `mintApiKey(request, response)` is the only export, and it is the request handler.
+  - It validates `request.body` with `parseBody(CreateApiKeyBody, ...)`. `CreateApiKeyBody` is imported from `@api/schemas.zod`. If validation fails, the handler returns early.
+  - It calls `apiKeysService.mintApiKey(body, tenantCallerContextOf(request))`.
+  - If `refused(response, result)` reports that the service refused the request, it returns early.
+  - Otherwise it calls `createdResponse<ApiKeyCreated>(response, result.data, "/api-keys/<id>")`.
+  - Any rejection is handled by `.catch(catchAs(response, 'createApiKey'))`.
 
 ## Relationships
-- `src/infrastructure/http/controller.ts`: provides `parseBody` (schema validation), `refused` (turns a service refusal into an HTTP response) and `catchAs` (error handler).
-- `src/infrastructure/http/request.ts`: `tenantCallerContextOf` builds the tenant and caller context passed to the service.
-- `src/infrastructure/http/response.ts`: `createdResponse` builds the success response.
-- `src/modules/api-keys/services/index.ts`: exports `apiKeysService`, which does the minting.
-- `src/types/index.ts` (imported as `@types`): provides the `CreateApiKeyRequest` and `ApiKeyCreated` types.
-- `src/modules/api-keys/routes.ts`: this is the expected place where the handler is mounted. The route wiring is not visible in this file.
+- `src/infrastructure/http/controller.ts` provides `parseBody`, `refused` and `catchAs`. These handle body validation, service-refusal responses and error mapping.
+- `src/infrastructure/http/request.ts` provides `tenantCallerContextOf`, which builds the tenant/caller context from the request for the service call.
+- `src/infrastructure/http/response.ts` provides `createdResponse`, which builds the success response.
+- `src/modules/api-keys/services/index.ts` provides `apiKeysService`, which does the minting.
+- `src/types/index.ts` provides the `CreateApiKeyRequest` and `ApiKeyCreated` types.
+- `src/modules/api-keys/routes.ts` is a graph neighbor. This file only exports the handler, so the route wiring presumably lives there. That wiring is not visible here.
 
 ## Notes
-- Per the doc comment, `permissions` must be a subset of the caller's own permissions. The service enforces this and responds 422 naming the offending keys. The controller does not check it.
+- Per the doc comment, `permissions` must be a subset of the caller's own permissions, and each one must be usable by a key. The service answers 422 naming the offending keys when this is violated. The controller does not check this itself.
+- The handler is not `async`. It returns the promise chain, or `undefined` on the early returns.
 - The error label passed to `catchAs` is `'createApiKey'`, which differs from the handler name `mintApiKey`.
-- The handler returns promises or `undefined` and does not use `async`/`await`.

@@ -1,46 +1,49 @@
 ---
 source: src/modules/account/tests/integration/idle-timeout.test.ts
-source_sha256: c8cedbf295f3e4b95d7f678df81829d51e76b2725eb7220901bca51b0b98e9f9
-context_sha256: a0fd7b368f1ec500d43b42ce94e1751aea116aecb59e3ecd72598ae241f09ac7
-generated_at: 2026-11-22T03:55:45.626955+00:00
+source_sha256: c1ae6aa61f0b9f63030b3dfe2ef2ea8df39108dfe8dc7202ec6451b14e7a470a
+context_sha256: 4971018a53244748e27af7a42bbf6121572181bab6fc80e9a267eddb42e36016
+generated_at: 2026-12-14T11:31:16.656280+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/idle-timeout.test.ts
 
 ## Purpose
-Integration test suite that exercises the staff idle timeout and staff session lifetime cap over real HTTP, in both session modes (`jwt` and `cookie`). It verifies that idle staff sessions are ended with `401 SESSION_IDLE` and revoked, that shoppers are never idled out, and that requests marked passive don't count as activity.
+Integration tests that exercise the staff idle timeout and staff session lifetime cap over real HTTP, in both session modes (`jwt` and `cookie`). They check that an idle staff session ends with `401 SESSION_IDLE` and is revoked, that customers are never idled out, and that requests marked passive don't count as activity. They also check the `activity` countdown fields returned to clients.
 
 ## Key elements
-- `MODES` — `['jwt', 'cookie']`; the suites run under `describe.each` for each mode.
-- `LIMIT` (1800 s) — the staff idle limit, set via `NODE_SESSION_IDLE_TIME_STAFF` in a top-level `beforeEach`.
-- `signInAs(role, remember?)` — creates a verified `customer` or `editor` user, logs in via `POST /account/login` with `transport: 'bearer'`, and returns the user plus a `Bearer` header.
-- `idleFor(userId, seconds)` — back-dates `lastUsedAt` on the user's sessions via `sessionModel.updateMany`.
-- `signInStaff()` — logs in a staff user without a bearer transport and returns the `__Host-session` refresh cookie (via `cookieHeader`).
-- `signedInFor(userId, seconds)` — back-dates `startedAt` while keeping `lastUsedAt` current.
-- `CAP` (86,400 s) — the staff lifetime cap used in the lifetime suite.
-- Test groups:
-  - **Idle timeout per mode**:
-    - Within-limit sessions carry on.
-    - Past-limit sessions get `401 SESSION_IDLE` and their session rows are removed. This also applies to public reads such as `/products`.
-    - Shoppers are never idled out.
-    - A limit of `0` disables the timeout.
-    - Ordinary requests update `lastUsedAt`; requests with the `Session-Passive: true` header do not.
-    - The `activity` payload on `GET /account` reports `idleTimeoutSeconds`, `idleRemainingSeconds` and `lifetimeRemainingSeconds`. Staff get these values; shoppers don't. Lifetime is omitted when the cap is `0`.
-    - `POST /account/sessions/current/touch` returns the idle clock for staff only, and `lastActiveAt` for shoppers.
-  - **`POST /account/refresh` (jwt mode)** — an idled-out staff family gets `401 SESSION_IDLE` and the family is removed. A family within the limit refreshes with 200.
-  - **Lifetime cap per mode** — a busy staff session older than the cap gets a plain `401 UNAUTHORIZED` and is revoked. Sessions inside the cap, shoppers, and a disabled cap are all unaffected.
+- `MODES`: `['jwt', 'cookie']`. Used with `describe.each` to run the suites in each session mode.
+- `LIMIT` (1800 s): the staff idle limit. It is set through `NODE_SESSION_IDLE_TIME_STAFF` in a top-level `beforeEach`.
+- `CAP` (86 400 s): the staff lifetime cap, set through `NODE_SESSION_LIFETIME_STAFF`.
+- `signInAs(role, remember?)`: creates a verified `customer` or `editor`, logs in with `transport: 'bearer'`, and returns `{ user, bearer }`.
+- `idleFor(userId, seconds)`: backdates `lastUsedAt` on the user's sessions in `sessionModel`.
+- `signedInFor(userId, seconds)`: backdates `startedAt` and sets `lastUsedAt` to now.
+- `signInStaff()`: logs in an editor with the default transport and returns the `__Host-session` refresh cookie via `cookieHeader`.
+- Test suites:
+  - **Idle timeout, per mode:**
+    - A session within the limit carries on.
+    - A session past the limit gets `401 SESSION_IDLE` and its session rows are removed. Public reads such as `/locales` also return `SESSION_IDLE`.
+    - Customers are never idled out, and setting the limit to `0` disables the timeout.
+    - An ordinary request refreshes `lastUsedAt`, while a request with the `Session-Passive: true` header does not.
+    - `activity.idleRemainingSeconds` and `activity.idleTimeoutSeconds` are checked, counted from the saved stamp for passive requests and from now otherwise.
+    - `activity.lifetimeRemainingSeconds` is present for staff under a cap. It is absent for customers, and absent for staff when the cap is `0`.
+    - `POST /account/sessions/current/touch` returns the idle clock for staff and none for customers, who get `lastActiveAt` only.
+  - **`POST /account/refresh` (jwt mode):** an idled-out staff family gets `401 SESSION_IDLE` and is removed. A family within the limit refreshes with `200`.
+  - **Lifetime cap, per mode:** a busy staff session past the cap gets a plain `401 UNAUTHORIZED` and is revoked. A session inside the cap carries on, and customers are never capped. The visible cases here stop partway, and the file continues beyond them.
 
 ## Relationships
-- `tests/support/http.ts` (`api`), `tests/support/setup-test-db.ts` (`setupTestDb`), `tests/support/environment.ts` (`setEnvironment`) and `tests/support/cookies.ts` (`cookieHeader`) provide the HTTP client, DB lifecycle, env overrides and cookie extraction.
-- `src/modules/users/tests/factories.ts` supplies `createUser` and `PLAIN_PASSWORD`.
-- `src/modules/account/model.ts` supplies `sessionModel`, which is used to manipulate session timestamps directly.
-- `src/modules/account/tests/factories.ts` supplies `sessionRowsOf`, used to assert sessions were revoked.
-- `src/kernel/access/tenant.ts` (`DEPLOYMENT_TENANT_ID`) and `src/modules/access/tests/factories.ts` (`seedMembership`) are imported. Their use is not visible in the shown portion of the file.
+- `@tests/http` (`tests/support/http.ts`): provides `api()`, the HTTP client used for all requests.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): `setupTestDb()` is called at module level to prepare the test database.
+- `@tests/environment` (`tests/support/environment.ts`): `setEnvironment` sets the session mode, idle limit and lifetime cap per test.
+- `@tests/cookies` (`tests/support/cookies.ts`): `cookieHeader` extracts the refresh cookie from a login response.
+- `@modules/users/tests/factories`: `createUser` and `PLAIN_PASSWORD` for creating and logging in test users.
+- `../../model`: `sessionModel`, used to backdate session timestamps directly.
+- `../factories` (`src/modules/account/tests/factories.ts`): `sessionRowsOf` reads a user's remaining session rows to confirm revocation.
+- `@kernel/access/tenant` (`src/kernel/access/tenant.ts`) and `@modules/access/tests/factories`: `DEPLOYMENT_TENANT_ID` and `seedMembership` are imported. Their use isn't visible in the portion shown.
+- `tests/support/api.ts` is listed as a neighbor, but the file doesn't import it directly.
 
 ## Notes
-- Time is simulated by rewriting `lastUsedAt` and `startedAt` in the DB rather than by faking clocks.
-- The last-used stamp is written off the request path, so tests wait 100 ms before reading it.
-- Reported `idleRemainingSeconds` is floored, so the client countdown never outlasts the server's. Assertions use narrow ranges to allow for this.
-- With a passive request, remaining idle time is computed from the saved stamp. With an ordinary request, it is computed from now.
-- Idle expiry returns `SESSION_IDLE`. Lifetime-cap expiry returns a generic `UNAUTHORIZED`.
+- Tests are time-based. They backdate DB timestamps rather than waiting or faking timers.
+- The activity-stamp tests sleep 100 ms because the stamp is written off the request's path.
+- The idle-remaining assertions allow a window of a few seconds, because the value is floored so the client's countdown never outlasts the server's.
+- An idle staff session returns `SESSION_IDLE`. A lifetime-cap expiry returns a generic `UNAUTHORIZED`.

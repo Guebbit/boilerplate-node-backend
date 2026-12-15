@@ -1,32 +1,31 @@
 ---
 source: tests/unit/infrastructure/config/rate-limits-schema.test.ts
-sha256: 4904355c5437e23a7adba5e22bf1006d9a39e45e1c044354fd6478231e391a93
-generated_at: 2026-11-08T10:11:55.074182+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8bc2097386b0f9bad67389de386eb7226b274e8c401f686e4d5f293337a48ef7
+context_sha256: fe23dfda47aa8c15f67df24011b23c762c78482206a1cfbdfe73102f2a95bbbd
+generated_at: 2026-12-14T13:45:24.970539+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/config/rate-limits-schema.test.ts
 
 ## Purpose
-
-Unit tests that lock down the shape accepted by `rateLimitsBlockSchema`, ensuring each module's single YAML rate-limit block is validated correctly. Values (e.g. specific max numbers) are pinned elsewhere by per-module budget tests; this file only checks the schema's structural contract.
+Unit tests for `rateLimitsBlockSchema`, the schema that validates the single YAML rate-limit block each module declares. It checks the structural rules of that data: key naming, allowed fields, and value types. The actual values are pinned by each module's own budget tests, not here.
 
 ## Key elements
-
-- **`entry`** — A single valid rate-limit record used as a baseline fixture. Each test mutates one field to verify the schema's rejection logic in isolation.
-- **`describe('rateLimitsBlockSchema')`** — The suite covering five assertions:
-  - Accepts an entry keyed by its camelCase namespace (`cartMerge`).
-  - Rejects entries keyed by any other string.
-  - Rejects unknown extra fields (behavior must live in code, not config).
-  - Rejects non-positive-integer `defaultMax` values (`0`, `-1`, `1.5`).
-  - Accepts `windowMs` as a number (ms) **or** the literal string `'shared'`; rejects other strings like `'hourly'`.
+- `entry`: a valid baseline budget entry (`Checkouts`, namespace `cart-merge`, env var `NODE_CART_MERGE_RATE_LIMIT_MAX`, `defaultMax: 10`, `windowMs: 'shared'`, `audited: true`). Each test breaks one field of it.
+- `parsed(audited)`: helper that returns whether the schema accepts the entry with the given `audited` value.
+- `describe('rateLimitsBlockSchema')` cases:
+  - Accepts an entry keyed by its namespace in camelCase (`cartMerge`) and rejects other keys (`merge`).
+  - Rejects unknown fields (e.g. `skip: true`), because behaviour belongs in code.
+  - Rejects `defaultMax` of `0`, `-1` and `1.5` (via `it.each`).
+  - `windowMs` takes a number of milliseconds (e.g. `900_000`) or `'shared'`. It rejects other strings such as `'hourly'`.
+  - `audited` takes `true`, `false` or `'first'`. It rejects `'sometimes'`.
+  - Rejects a per-budget `onStoreError` field, since every budget counts in memory when Redis is down.
 
 ## Relationships
-
-- **`src/infrastructure/config/shared-rules/rate-limits.ts`** — Sole import target. The test calls `rateLimitsBlockSchema.safeParse(…)` exclusively; no other exports from that module are exercised here.
+- Imports `rateLimitsBlockSchema` from `src/infrastructure/config/shared-rules/rate-limits.ts`, the only code under test.
+- `tests/support/webhook-receiver.ts` is a graph neighbor, but this file doesn't use it.
 
 ## Notes
-
-- The schema enforces strict key matching on the camelCase namespace — a common pitfall when adding a new module (e.g. `cartMerge` vs `cart-merge` vs `merge`).
-- The "no unknown fields" rule means any new behavioral flag must be added to the schema in `rate-limits.ts` *before* it can appear in a budget block.
-- `windowMs` is a union type (`number | 'shared'`); the literal string `'shared'` is the only permitted non-numeric value.
+- All tests are pure `safeParse(...).success` checks. They assert accept or reject and don't inspect error messages.
+- The camelCase key rule appears to be derived from the entry's `namespace` (`cart-merge` → `cartMerge`).

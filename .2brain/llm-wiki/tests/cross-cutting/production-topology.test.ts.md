@@ -1,40 +1,40 @@
 ---
 source: tests/cross-cutting/production-topology.test.ts
-sha256: 6e5f269dae5f2942d5ba96253af314fb3346d0550b41e0187fbbeb98f80f550d
-generated_at: 2026-11-14T23:06:05.975820+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f58db341b9fbd589e6590b2b0bce9e86db9bf77b3c4516daa56fefcf9d75f547
+context_sha256: 1e473a5f57cf2d0a06d7178d1493f7e4bd1a6597183def68f530cde89f5339a6
+generated_at: 2026-12-14T12:59:43.780478+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/production-topology.test.ts
 
 ## Purpose
-
-A security-posture guard that re-reads `docker-compose.production.yml` and `docker/Dockerfile.production` on every push, asserting the specific hardening, isolation, and network-binding decisions those files encode. It exists because those properties are invisible to type-checkers, linters, and functional tests — they break a deployment silently in production, not in CI.
+A guard test that reads `compose.production.yaml` and the `build` and `runtime` stages of `docker/Dockerfile`, then asserts the production deployment's security posture. These properties (writable root filesystems, published data ports, leftover `--inspect` flags, and similar) break nothing in tests, types or lint, so this file checks them on every push. It is deliberately narrow. It covers only the properties that were reasoned about, not a census of every compose key.
 
 ## Key elements
-
-- **`parsedCompose` / `compose`** — The production compose file parsed with `{ merge: true }` so YAML merge keys (`x-hardening`, `x-app-env`) resolve into each service. Guarded by `isComposeFile` type-narrowing.
-- **`dockerfile`** — Raw text of `docker/Dockerfile.production`; asserted against for absence (no package-manager invocation at startup).
-- **`OWN_CODE_SERVICES`** — `['app', 'cron', 'setup']`; the three services sharing this repo's image and hardening block.
-- **`BACKING_SERVICES`** — The eight data/monitoring services (database, cache, limits, queue, prometheus, alertmanager, loki, alloy) that must not publish a host port.
-- **`hostInterfaceOf(port)`** — Extracts the bound host interface from either the short-string or long-mapping port spelling.
-- **`describe` blocks** (one per property):
-  - *container logs are bounded* — every service sets `max-size`/`max-file`.
-  - *containers are hardened* — own-code services are `read_only`, `cap_drop: [ALL]`, `no-new-privileges`.
-  - *data services are hardened* — backing stores drop all caps, re-add only the five the entrypoint needs.
-  - *no data port published* — backing services have no `ports:`; any published port must bind `127.0.0.1`.
-  - *bundled database TLS* — mongod command includes `--tlsCAFile` and optional client certs.
-  - *cron config gate* — `cron` runs a config-check before `exec supercronic`.
-  - *cron volumes ⊇ app volumes* — every mount on `app` appears on `cron` (derived, not re-listed).
-  - *no package manager in image* — Dockerfile starts with `node`, not `npm`/`yarn`.
+- **`ComposeFile` / `PortMapping`**: minimal types for the compose fields the test reads. `PortMapping` covers both the short string form and the long form with `host_ip`.
+- **`isComposeFile`**: type guard that narrows the `yaml` parse result. The module throws if `compose.production.yaml` doesn't parse to an object with `services`.
+- **`compose`**: the compose file parsed with `merge: true` and `maxAliasCount: 1000`. Merge keys must be applied because services pull in the shared `x-hardening` and `x-app-env` blocks with `<<: *hardening`. Without them, every service would look unhardened. The alias limit is raised because many services alias the shared logging and hardening blocks.
+- **`stageOf(name)`**: extracts one `FROM … AS <name>` stage from the Dockerfile text. It throws if the stage is missing.
+- **`dockerfile`**: the `build` and `runtime` stages joined. The dev stage is excluded because it runs lifecycle scripts on purpose.
+- **`OWN_CODE_SERVICES`**: `app`, `worker`, `worker-heavy`, `cron`, `setup`. These share one image and one hardening verdict.
+- **`BACKING_SERVICES`**: `database`, `cache`, `limits`, `queue`, `prometheus`, `alertmanager`, `loki`, `alloy`. These hold data or expose unauthenticated UIs.
+- **`hostInterfaceOf(port)`**: returns the bound host interface for a port mapping, or `undefined` when none is named (all interfaces).
+- **Test groups (`describe` blocks)**:
+  - Every service has a bounded log config: driver `${CONTAINER_LOG_DRIVER:-json-file}`, `max-size` 10m, `max-file` 5.
+  - Own-code services are `read_only`, use `cap_drop: [ALL]`, and set `no-new-privileges:true`.
+  - Data services (`database`, `mongo-rs-init`, `cache`, `limits`, `queue`) drop all capabilities and add back only `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID`. They also set `no-new-privileges`.
+  - Backing services map no host ports. Every published port, with `app` required to be among them, must bind `127.0.0.1`.
+  - The bundled database's `command` array includes `--tlsCertificateKeyFile`, `--tlsCAFile` and `--tlsAllowConnectionsWithoutCertificates`, so mongod can boot with requireTLS.
+  - A cron section on refusing a bad environment before scheduling anything. Its content is not visible here.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — Supplies `REPO_ROOT`, the absolute path prefix used to locate both the compose file and the Dockerfile relative to the test runner's CWD. Without it the file reads could resolve to the wrong directory in monorepo or worktree setups.
+- Imports `REPO_ROOT` from `tests/support/paths.ts` (via the `@tests/paths` alias) to locate the compose file and Dockerfile it reads.
+- Imports `composeImage` from `tests/support/compose-image.ts` via the `@tests/compose-image` alias. The visible part of the file doesn't show how it is used.
 
 ## Notes
-
-- `parse(..., { merge: true })` is **load-bearing**. Without it, YAML 1.1 merge keys (`<<: *hardening`) remain as a literal `<<` key, every service appears to lack hardening, and the entire file fails on a no-op refactor.
-- The file is intentionally a set of narrow property assertions, not a full inventory of compose keys. Adding a "census" style assertion (e.g., exact match on the whole object) will break on the next legitimate edit and trains contributors to delete the test rather than update it.
-- `BACKING_SERVICES` includes `loki` and `alloy` (the Grafana Alloy collector), which are monitoring-adjacent rather than application data stores but still must not expose a host port.
-- The cron volume check is **derived** from `app`'s volume list rather than hard-coded, so adding a new mount to `app` automatically extends the assertion without editing this file.
+- The file parses the compose and Dockerfile at module load, so a parse failure or missing stage fails the whole file.
+- It reads both files directly and does not run Docker.
+- The tests use `it.each` keyed by service name, so a failure names the offending service.
+- The published-ports test asserts that `app` is present. Otherwise a deployment publishing nothing would pass vacuously.
+- Reading the Dockerfile as text means its assertions are about what the `build` and `runtime` stages do not contain.

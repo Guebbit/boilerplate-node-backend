@@ -1,33 +1,29 @@
 ---
 source: tests/support/setup-test-db.ts
-sha256: 0b44ea2b8ef7c77a21bce051a31b9cf0a96091a3a302ca04783d1d19d39806a7
-generated_at: 2026-11-08T10:00:13.452094+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:31:52.606820+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/setup-test-db.ts
 
 ## Purpose
-
-A single-function helper that wires up the MongoDB lifecycle for any test suite that persists data. It gives each `it()` a dedicated, empty database on the shared in-memory mongod so tests can assert absolute document counts without depending on execution order. It also ensures background outbox event-relay passes finish before the next test starts.
+Provides a single call, `setupTestDb()`, that gives a Jest suite a clean MongoDB lifecycle. Each test file gets its own database on the run's shared in-memory mongod. The database is empty at the start of every `it()`, and background outbox work is drained so it can't leak across tests or files.
 
 ## Key elements
-
-- **`setupTestDb()`** (default and only export) — registers four Jest hooks:
-  - `beforeAll(connect)` — opens the test connection.
-  - `beforeEach(clearAll)` — wipes every collection so each test starts from an empty database.
-  - `afterEach(settleOutboxNudges)` — waits for in-flight outbox relay passes to complete.
-  - `afterAll(() => settleOutboxNudges().then(disconnect))` — final drain, then closes the connection.
+- `setupTestDb()` is the only export. It registers four Jest hooks:
+  - `beforeAll(connect)` connects to the database.
+  - `afterEach(settleOutboxNudges)` waits for any in-flight outbox relay pass to finish.
+  - `afterAll(() => settleOutboxNudges().then(disconnect))` settles the outbox one last time, then disconnects.
+  - `beforeEach(clearAll)` wipes the database before every test.
 
 ## Relationships
-
-- **`src/kernel/outbox.ts`** — imports `settleOutboxNudges`, the function that awaits pending event-relay passes. Called in both `afterEach` and `afterAll`.
-- **`./database`** (sibling module) — imports `connect`, `disconnect`, and `clearAll` for the in-memory mongod lifecycle.
-- **All listed test files** (access, account contract/integration suites) — each calls `setupTestDb()` at the top level of its file to obtain the per-test empty-database guarantee before writing its own `describe` blocks.
+- Imports `connect`, `disconnect` and `clearAll` from `./database` (the sibling module in `tests/support`) for the actual connection and wipe operations.
+- Imports `settleOutboxNudges` from `@kernel/outbox` (`src/kernel/outbox.ts`). That function waits for the background relay passes that listeners run in after a write announces an event.
+- It is called from the account module's contract tests: `account-view`, `api`, `code-delivery`, `lifecycle`, `login-paths`, `oauth`, `reauth`, `session-view` and `two-factor`.
+- It is called from the integration tests `access.test.ts`, `auth-events.test.ts`, `auth-hardening.test.ts`, `auth-races.test.ts` and `auth-storage.test.ts`.
 
 ## Notes
-
-- Must be called at the **top level** of the test file, not inside a `describe`. Hooks registered inside a `describe` only scope to that block, leaving tests outside it without the connection or wipe.
-- `settleOutboxNudges` is declared as `afterEach` **before** any file-level `afterEach` (e.g. `resetDomainEvents`) because jest-circus runs `afterEach` hooks in declaration order; the drain must complete while listeners are still registered.
-- It deliberately **seeds no data**. Tests are expected to create their own fixtures via the owning module's `tests/factories.ts`, keeping each case's dependencies self-evident.
-- The per-test `deleteMany` cost is negligible against an in-memory server; the trade-off is eliminating order-dependent failures when tests are reordered or run in isolation.
+- Call it once at the top level of a test file, not inside a `describe`. Otherwise the hooks only wrap that block.
+- The wipe runs per test, not per file, so tests don't depend on order. Cases can assert absolute counts, and `it.only` or a new case above an existing one won't break a suite.
+- The `afterEach` drain is declared before any hooks the test file adds. jest-circus runs `afterEach` hooks in declaration order, so the drain runs before the file's own `afterEach` unregisters listeners. Without the drain, a relay pass could write into the next test's wiped database, outlive `resetDomainEvents`, or touch the client after `disconnect`.
+- It seeds no data. Tests create what they need through a module's own `tests/factories.ts`, so each case's dependencies are visible in the case itself.

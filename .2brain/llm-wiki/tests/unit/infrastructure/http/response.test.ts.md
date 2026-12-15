@@ -1,36 +1,55 @@
 ---
 source: tests/unit/infrastructure/http/response.test.ts
-sha256: 139cccb8855eae720dbc1577453a6d3d7a3476f8da93e0ce227515315a615377
-generated_at: 2026-11-08T10:18:13.821963+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3d0566cf64e40cc740d0f76b8614b6eafc71b3a451fe8d24cfa9329924010226
+context_sha256: a5967e36cd8fb54d9df3050ff947efb292ae94e1e6e108d7bb1b4a365b3ead01
+generated_at: 2026-12-14T13:51:37.318587+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/response.test.ts
 
 ## Purpose
-
-Unit tests for the API response envelope module. They pin the public contract every endpoint must follow: the shape of success vs. reject responses, the status→code mapping, the i18n behaviour of error messages, and the normalisation rules that guarantee `errors` is never empty on a failure.
+Unit tests for the API response envelope in `src/infrastructure/http/response.ts`. The file's header comment treats the envelope rules as the API's public dialect, not an implementation detail. Those rules are: `errors` is never empty on a failure, `code` is what clients branch on and `message` is what they display, and status is written to both the HTTP status and the body.
 
 ## Key elements
-
-- **`describe('generateSuccess')`** — Asserts that `generateSuccess` returns data unchanged (no Mongo normalisation), defaults to 200, honours an explicit status, omits the `errors` key at runtime, and preserves an `undefined` `data` key.
-- **`describe('generateReject')`** — The bulk of the file. Verifies structured error-item construction, default status (400), synthesised fallback items, and the normalisation of mixed string/structured error arrays.
-- **`codeFor(status)`** (local helper) — Calls `generateReject(status, ['y'])` and extracts `errors[0].code`; used by every code-assertion test.
-- **`it.each` status→title table** — 17 statuses pinned to their exact English `message` string (RFC 9110 phrasing, plus 418 and the two catch-alls 499/599).
-- **`it.each` status→i18n key table** — Confirms each fallback error item is resolved through `t('generic.error-*')` in the active language; a separate Italian `translator('it')` check proves translations differ from English.
-- **`it.each` status→code table** — Asserts UPPER_SNAKE(RFC 9110 name) for each catalogued status, that `ERROR_CODES` contains the key, and that every code has a matching locale key.
-- **Catch-all code rules** — 5xx ≠ 503 collapses to `INTERNAL_SERVER_ERROR`; uncatalogued 4xx (418, 410) → `CLIENT_ERROR`; 499 explicitly client-side (guards the `>= 500` boundary).
-- **Normalisation edge cases** — Empty-string `code` or `message` on a structured item is filled from the status; `details: undefined` is omitted from the serialised object.
+- **`generateSuccess` tests**
+  - Plain objects and primitives pass through unchanged, with no Mongo normalization.
+  - Status defaults to 200, and an explicit status is honoured.
+  - The runtime keys are exactly `data`, `status` and `success`, with no `errors` key.
+  - `data: undefined` keeps the `data` key.
+- **`generateRateLimited` tests**
+  - Produces a 429 with code `RATE_LIMITED`, the translated `generic.error-rate-limited` text, and `details.retryAfter`.
+  - A caller-supplied code, message and details are kept, but the `retryAfter` argument wins a clash.
+- **`generateReject` tests**
+  - Plain strings become structured error items.
+  - Structured items are preserved.
+  - Mixed lists of strings and items are normalised, and a custom code passes through untouched.
+  - The default status is 400, with a synthesised fallback item when no errors are given.
+  - `data` is always a present-but-undefined key.
+- **Status tables (`it.each`)**
+  - Status to English top-level title, checked through both `generateReject(...).message` and `resolveErrorTitle`. This covers 17 statuses, including the 418, 499 and 599 catch-alls.
+  - Status to `generic.*` translation key for the fallback `errors[0].message`.
+  - Status to UPPER_SNAKE code. Each code must also exist in `ERROR_CODES`.
+- **`codeFor(status)`** is a local helper that returns `generateReject(status, ['y']).errors[0].code`.
+- **Code-mapping rules asserted**
+  - Every 5xx except 503 collapses to `INTERNAL_SERVER_ERROR`.
+  - 499 maps to `CLIENT_ERROR`, which pins the `>= 500` boundary.
+  - Uncatalogued 4xx statuses such as 418 and 410 map to `CLIENT_ERROR`.
+  - Every derived code has a same-named `generic.error-*` locale key.
+- **i18n checks**
+  - Fallback messages come from `t(key)`.
+  - A `translator('it')` check confirms that selected keys have Italian text different from the English.
+- The file also imports `fieldError`, `createdOrOk`, `createdResponse`, `noContentResponse`, `acceptedResponse`, `rejectResponse` and `makeResponseStub`. The visible portion does not show how they are tested.
 
 ## Relationships
-
-- **`src/infrastructure/http/response.ts`** — Module under test. Every public function (`generateSuccess`, `generateReject`, `resolveErrorTitle`, `fieldError`, `successResponse`, `createdOrOk`, `noContentResponse`, `rejectResponse`) is imported and exercised.
-- **`src/infrastructure/i18n/context.ts` / `index.ts`** — Supply `t()` and `translator()` used to assert that fallback error messages are locale-resolved and that Italian output differs from English.
-- **`tests/support/express.ts`** — Provides `makeResponseStub`, the chainable `res.status().json()` mock used by the Express-level response helpers (`successResponse`, `createdOrOk`, `noContentResponse`, `rejectResponse`) tested in the (truncated) lower portion of the file.
+- **`src/infrastructure/http/response.ts`** is the module under test. It supplies `generateSuccess`, `generateReject`, `generateRateLimited`, `resolveErrorTitle` and the other builders.
+- **`src/infrastructure/i18n/index.ts`** supplies `t` and `translator`. The tests use them to compute expected fallback messages and to check Italian text.
+- **`src/infrastructure/i18n/context.ts`** is a graph neighbor. The visible portion does not use it directly.
+- **`tests/support/express.ts`** supplies `makeResponseStub`, imported as `@tests/express`. It is an Express response stub with a chainable `status().json()`.
+- **`@api/error-codes`** supplies `ERROR_CODES` and `ErrorCode`, used to validate the status-to-code mapping.
 
 ## Notes
-
-- The file also imports `ERROR_CODES` from `@api/error-codes` (not listed in the graph) to cross-check that every derived code is a registered catalogue entry.
-- The `it.each` tables are intentionally exhaustive: the file comments call partial coverage "worse than none" because an unasserted status leaves a client-facing wording unread.
-- `errors` key is asserted absent from successful responses via `Object.keys`, not just `expect(response.errors).toBeUndefined()` — the concern is the key *existing* with an `undefined` value in JSON output.
-- The `code: '' as ErrorCode` and `message: ''` test cases deliberately use falsy-but-typed values to exercise the `||` fallback branch that the type system does not prevent.
+- The top-level `message` stays English, per the AIP-193 comment. Only `errors[0].message` is translated.
+- Callers cannot pass a message, so a given status always reads the same way. The tests assert every mapped status plus the catch-alls, because partial coverage would leave unread wording.
+- Expected translations are computed with `t(key)` rather than hard-coded strings, so the tests depend on the active locale (English by default).
+- Several tests carry comments explaining which regression they guard against, such as `> 500` versus `>= 500` and the 400 default.

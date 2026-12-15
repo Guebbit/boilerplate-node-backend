@@ -1,27 +1,24 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/idempotency-retention.test.ts
-sha256: 04a1ab3de09a37d904a82b208f33607d99abeee3f9706cedec252e8f8f818efb
-generated_at: 2026-11-08T10:13:51.919052+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 04a1ab3de09a37d904a82b208f33607d99abeee3f9706cedec252e8f8f818efb
+context_sha256: f3d9c026eecafb39fd1d7116232ee6024aa26b0358d00b188423b4a7b67b26ce
+generated_at: 2026-12-14T13:47:21.061531+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/idempotency-retention.test.ts
 
 ## Purpose
-
-Unit test that verifies the idempotency ledger retains keys for exactly 24 hours. It exists to lock in the TTL contract that retrying clients depend on: a request retried a day later must still be replayed (idempotent) rather than treated as a fresh write.
+A unit test that pins down how long the idempotency ledger remembers a key. The module comment describes this as the TTL index's window, which a client relies on when it retries a request a day later and expects a replay instead of a second write. The test guards that retention number against accidental change.
 
 ## Key elements
-
-- **`describe('the idempotency ledger retention')`** — top-level suite; no setup/teardown hooks.
-- **`it('remembers a key for 24 hours by default')`** — single assertion. Walks the Mongoose schema's registered indexes (`idempotencyRecordModel.schema.indexes()`), locates the one with a non-undefined `expireAfterSeconds`, and asserts it equals `24 * 60 * 60` (86 400 s).
+- `describe('the idempotency ledger retention')`: the single test suite.
+- `it('remembers a key for 24 hours by default')`: reads the schema's indexes with `idempotencyRecordModel.schema.indexes()`. It finds the first index whose options define `expireAfterSeconds`, then asserts that value is `24 * 60 * 60` (86,400 seconds).
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/idempotency-model.ts`** — the sole import target. Provides `idempotencyRecordModel`, a Mongoose model whose schema definition (specifically its TTL index) is the unit under test. The test has no other collaborators.
+- Imports `idempotencyRecordModel` from `@infrastructure/http/middlewares/idempotency-model` (`src/infrastructure/http/middlewares/idempotency-model.ts`). The test only inspects the model's schema index definitions. It does not call the middleware or save any records.
 
 ## Notes
-
-- The test introspects the compiled Mongoose schema rather than reading a named constant, so the assertion will still pass if the retention is redefined as a different expression that evaluates to 86 400, but will break silently if the TTL index is removed or renamed (the `find` simply returns `undefined` and `ttl?.[1]` is `undefined`, causing the `toBe` to fail).
-- `24 * 60 * 60` is written inline; there is no shared `RETENTION_SECONDS` export to cross-reference. If the production constant changes, this test must be updated in lockstep.
-- Only one test case exists — there is no coverage for edge cases (e.g., a custom TTL override or a missing index).
+- The test inspects schema metadata only, so it needs no database connection.
+- The lookup returns the first index with `expireAfterSeconds` set. If the schema had no TTL index, `ttl?.[1].expireAfterSeconds` would be `undefined` and the assertion would fail.
+- "By default" in the test name refers to the schema's declared TTL. The test doesn't exercise any override.

@@ -1,37 +1,33 @@
 ---
 source: tests/unit/scripts/contracts/permission-vocabulary-render.test.ts
-sha256: 771649a0ccd73a904670f3d1c2fe750fef3880a0f6310417c83caabc84b0456b
-generated_at: 2026-11-08T10:34:11.274747+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 12c1b17affd534625485cb47ebe443c26aecc1984dceda9b984a6c902f83cb65
+context_sha256: b951fd4f3523fac0b15681fbd96a36a1c2384f0ea5853a277d2913184ff65f3b
+generated_at: 2026-12-14T14:08:31.552797+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/permission-vocabulary-render.test.ts
 
 ## Purpose
-
-Unit tests for the `readPermissionVocabulary` and `renderPermissionVocabulary` pair. Verifies that a permission-vocabulary YAML document is parsed into a structured object with correct ordering and validation, and that that object renders to a deterministic TypeScript type-definition string.
+Unit tests for `readPermissionVocabulary` and `renderPermissionVocabulary` from `scripts/contracts/permission-vocabulary-render`. They check that a YAML permission document is parsed into a normalized vocabulary, that malformed documents are refused with specific error messages, and that the rendered TypeScript source has the expected constants, union types and ordering.
 
 ## Key elements
-
-- **`DOCUMENT`** — shared fixture: a small valid vocabulary (actions, scopes, stepUp tiers, rules, sets) used as the base for every test case.
-- **`mapping(key, value)`** — tiny helper that formats a YAML key→list-of-scalar-mappings block.
-- **`yamlOf(overrides?)`** — serializes `DOCUMENT` (merged with optional overrides) into the exact YAML string the reader consumes. Handles both flat string lists and object-lists (rules).
-- **`describe('readPermissionVocabulary')`** — asserts:
-  - Happy-path: every list returned in declared order; subjects in first-seen order; `ruleIds` derived as `action:Subject`.
-  - A table of refusal cases (empty lists, duplicate actions/sets/rules, undeclared action/scope/stepUp reference) via `it.each`.
-  - Edge rejections: empty string input, non-string entry in `actions`, rule missing `subject`.
-- **`describe('renderPermissionVocabulary')`** — asserts:
-  - Each vocabulary dimension emits a `const` array + `type … = (typeof …)[number]` in the expected order and format.
-  - The `PERMISSION_PAIRS` map and the generic `ActionOn<S>` helper type appear.
-  - **Determinism**: running the read→render pipeline twice yields byte-identical output.
+- `DOCUMENT`: a small valid fixture (actions `read`/`sweep`, scopes `tenant`/`platform`, stepUp `critical`, three rules, sets `OrderOwn`/`CartShopping`). Each refusal test breaks one aspect of it.
+- `mapping(key, value)`: builds a YAML mapping block whose keys are the given names (used for `scopes` and `stepUp`).
+- `yamlOf(overrides)`: serializes `DOCUMENT` merged with overrides into the YAML text the reader accepts. Actions and rules are written as lists, scopes and stepUp as mappings, and sets as `- name:` entries.
+- `describe('readPermissionVocabulary')`:
+  - Checks the full result: `actions`, `subjects` (first-seen order), `ruleIds` (`action:Subject`), `setNames`, `scopes`, `stepUpTiers` and `pairs`.
+  - A declared action that no rule uses is dropped, and `pairs` follows only the subjects that have rules.
+  - A table of refusals (`it.each`): empty or repeated actions, scopes, stepUp, sets or rules, and rules using an undeclared action, scope or stepUp tier.
+  - Further refusals: an empty document, a non-string entry in the action list (`list of strings`), and a rule missing `subject` (`lacks a \`subject\``).
+- `describe('renderPermissionVocabulary')`:
+  - For each of `PERMISSION_ACTIONS`, `PERMISSION_SUBJECTS`, `PERMISSION_RULE_IDS`, `PERMISSION_SET_NAMES`, `AUTHORIZATION_SCOPES` and `STEP_UP_TIERS`, checks the `export const X = [...] as const;` block and the matching `export type ... = (typeof X)[number];`.
+  - Checks the `PERMISSION_PAIRS` map and the `ActionOn<S extends PermissionSubject>` type.
+  - Checks that rendering is deterministic.
 
 ## Relationships
-
-- **`scripts/contracts/permission-vocabulary-render.ts`** — the module under test; supplies `readPermissionVocabulary` and `renderPermissionVocabulary`.
+Tests only the two exports of `scripts/contracts/permission-vocabulary-render.ts`. The reader's output feeds the renderer directly, and nothing else is imported or mocked.
 
 ## Notes
-
-- YAML serialization is hand-rolled (`yamlOf`, `mapping`) rather than using a YAML library; the format must match what the reader expects exactly (indentation, list-item syntax differ between scalar lists and object lists).
-- Refusal messages are matched by **regex**, not exact string — the reader may prefix/suffix the message.
-- The stepUp-tier refusal regex expects the tier name in double quotes (`"lunar"`), unlike action/scope rejections which use backticks — a convention baked into the implementation's error strings.
-- The renderer test asserts exact multi-line strings including 4-space indentation inside array literals; a formatting change in the renderer will break these without changing semantics.
+- Several error tests use string replacement on the generated YAML (for example `subjct` instead of `subject`, or `3` in place of `sweep`). They depend on the exact layout `yamlOf` produces.
+- Assertions on rendered output match exact whitespace: 4-space indentation and `,\n    ` separators.

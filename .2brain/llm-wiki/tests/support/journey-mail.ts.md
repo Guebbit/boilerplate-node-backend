@@ -1,31 +1,29 @@
 ---
 source: tests/support/journey-mail.ts
-sha256: f00e3fe74f65973fdf0c570edd233add1732b417b2a67f9f8b0045f9a1772c44
-generated_at: 2026-11-08T09:56:04.805585+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d5bf88ff4df710efbf2eed12dea5817a39459ddb4e4b0ac300438c36385467e4
+context_sha256: bb2e6f22b2ee3a14925fa2c9481c46dbc3e7bc5190adb3cca885760350826f0e
+generated_at: 2026-12-14T13:27:36.981110+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/journey-mail.ts
 
 ## Purpose
-
-Provides lookup and polling helpers for the in-memory mail outbox used by journey (integration) tests. It lets a test assert *which* emails reached *which* recipient under *which* template, and wait for mail that is sent after the HTTP response (e.g. signup, reset links).
+Test helper for reading the mail a journey test caused. The `outbox` mail transport keeps every send in memory, and this file provides the lookup by recipient and template that journey tests assert through.
 
 ## Key elements
-
-- **`useOutboxMail()`** — Sets `NODE_MAIL_TRANSPORT` to `'outbox'` and `NODE_RABBITMQ_ENABLED` to `'0'` so all mail lands in the in-memory outbox instead of a real broker. Intended for `beforeEach`.
-- **`mailsTo(to, template)`** — Filters the outbox by recipient address and template name; returns the matching list (oldest first).
-- **`waitForMail(to, template)`** — Polls via `eventually` until at least one matching mail exists, then returns the newest one. Throws if none arrives.
+- `useOutboxMail()` — sets `NODE_MAIL_TRANSPORT` to `outbox` through `setEnvironment`, so the case's mail goes to the in-memory outbox. Meant for `beforeEach`, since overrides reset per case.
+- `mailsTo(to, template)` — returns every outbox mail of one template sent to one address, oldest first. It filters `readDemoOutbox()` and reverses the result.
+- `waitForMail(to, template)` — polls with `eventually` until at least one matching mail exists, then returns the newest. It throws `Error("no <template> mail reached <to>")` if none is found.
 
 ## Relationships
-
-- **`scenarios/support/doubles/mail-outbox.ts`** — Source of `readDemoOutbox()` and the `DemoOutboxEmail` type; this file is the read-side API over that store.
-- **`tests/support/environment.ts`** — Supplies `setEnvironment`, which `useOutboxMail` calls to flip the transport and disable RabbitMQ.
-- **`tests/support/eventually.ts`** — Supplies the polling primitive that `waitForMail` uses to await async sends.
-- **Journey tests** (e.g. `bought-returned-refunded`, `the-hold-that-was-never-paid`, `quiet-for-three-years`, `the-provider-disagrees`, `an-accounts-whole-security-life`) — Import these three exports to assert mail side-effects in their steps.
+- `scenarios/support/doubles/mail-outbox.ts` — supplies `readDemoOutbox` and the `DemoOutboxEmail` type that this file filters and returns.
+- `tests/support/environment.ts` — supplies `setEnvironment`, used to select the outbox transport.
+- `tests/support/eventually.ts` — supplies `eventually`, used by `waitForMail` to poll.
+- `tests/integration/journeys/an-accounts-whole-security-life.test.ts` — a journey test in the same neighborhood that asserts on mail through these helpers.
 
 ## Notes
-
-- The outbox is **never cleared** between steps. A journey may assert "sent exactly once"; clearing would mask a duplicate send. Cross-test isolation relies on unique per-journey addresses rather than state reset.
-- `useOutboxMail` must run in `beforeEach` so each case gets a clean override scope and the mail path stays inline (no broker).
-- `waitForMail` reads the system clock through `eventually` for its deadline — **do not call it while a fake/frozen clock is active**, or it will hang or misbehave.
+- The outbox is never cleared between steps. A journey can therefore assert "sent exactly once", and a clear would hide a second send.
+- Addresses are unique per journey, so mail from other cases in the same process never matches.
+- Signup and reset mail is sent after the response, so use `waitForMail` for it instead of reading once with `mailsTo`.
+- Do not call `waitForMail` while the clock is frozen. `eventually` reads the clock for its deadline.

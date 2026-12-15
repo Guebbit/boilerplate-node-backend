@@ -1,36 +1,48 @@
 ---
 source: src/modules/account/tests/integration/step-up-otp.test.ts
 source_sha256: c05e22857835069ff9d0899b58d0809db109428e0017304dde8e3927715e45e9
-context_sha256: 03cbe51e92ca00b1a8e54c468b84d403ad18877794cd6e97a26962f288d068a1
-generated_at: 2026-11-22T04:02:37.479689+00:00
+context_sha256: d8b5723d233d6370ef663ebf86c435f3c8201764c9a7817b9e9ddd6bbe7d91b9
+generated_at: 2026-12-14T11:37:01.825600+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/step-up-otp.test.ts
 
 ## Purpose
-Integration tests for step-up authentication on accounts with a second factor (TOTP). They check that the identity routes (email change, password change, account deletion) require an `otp` proof in the session. They also check that `POST /account/reauth` grants only what it proved, and that an email change can be undone from a link mailed to the old address. Accounts without 2FA are expected to see no new requirement.
+Integration test suite for step-up authentication on accounts with a second factor (TOTP). It checks that the identity routes (email change, password change, account deletion) demand an `otp` proof in the session, that re-authenticating earns only what it proved, and that an email change can be undone from the old address's link. Accounts without 2FA are expected to see no new requirements.
 
 ## Key elements
-- `mockOutbox` and the `jest.mock` of `@infrastructure/adapters/mailer`: `enqueueEmail` is replaced so each queued mail (`to`, `template`, `data`) is pushed to an in-memory array. The rest of the mailer module is kept real. The outbox is cleared in `beforeEach`.
-- `sessionWith(userId, amr)`: mints a refresh token with `continueSession` and an access token with `createAccessToken`. It returns a `Bearer` header value and a `__Host-session` cookie. It stands in for a session that existed before the factor was armed.
-- `tokenOfLastMail(template)`: extracts the `token=` query value from the latest mail of that template's `linkUrl`. It throws if no such mail exists.
-- `armedAccount(email?)`: creates a verified user, logs in, runs TOTP setup and confirm via `/account/2fa/methods/totp/*`, and calls `forgetSessionEpoch`. It returns the user and the backup codes.
-- `statusOf`, `emailOf`, `undo`, `requestChange`: small helpers for awaiting a status, reading the stored email, spending an undo token and requesting an email change.
-- `requested()`: creates a user with email `old@example.com`, requests a change, and returns the undo token (template `account.email-change-notice`) and the confirm token (template `account.verify-request`).
-- Test groups:
-  - **Identity routes with 2FA**: a `pwd`-only session gets 401 `REAUTH_REQUIRED` with `details.methods: ['otp']`. A session with `['pwd','otp']` passes. Password change and deletion are gated the same way. An account without 2FA is unaffected.
-  - **`POST /account/reauth` with an otp**: a password-only reauth drops `otp` from the session. A valid code (a backup code) earns `otp`. A wrong code returns 422 and a locked account returns 429. A wrong password does not spend an MFA attempt (`mfaFailures` stays 0). An otp sent for an account with no 2FA returns 422.
-  - **Undoing an email change**: undo after confirm returns 204, restores `old@example.com`, clears `previousEmail` and sets `tokensValidAfter`. Undo of a pending change cancels it and invalidates its confirmation link. The visible part of the file ends partway through this group.
+- **`mockOutbox` and the `enqueueEmail` mock**: `jest.mock` replaces `enqueueEmail` from `@infrastructure/adapters/mailer`, keeping the rest of the real module. Each queued mail (`to`, `template`, `data`) is pushed to `mockOutbox`, which is cleared in `beforeEach`.
+- **`sessionWith(userId, amr)`**: mints a session through `continueSession` and `createAccessToken`, claiming the given `amr` list. It returns a `Bearer` header value and a `__Host-session` cookie. It is a re-mint standing in for a session that predates the account arming its factor.
+- **`tokenOfLastMail(template)`**: parses the `token=` value out of the latest mail's `linkUrl` for that template. It throws if none was mailed.
+- **`armedAccount(email?)`**: creates a verified user, logs in, runs TOTP setup and confirm using `codeFor`, then calls `forgetSessionEpoch`. It returns the user and the backup codes.
+- **`statusOf`, `emailOf`, `undo`, `requestChange`**: small helpers. They read a response status, read the stored email via `userRepository.findByIdWithCredentials`, post to `/account/email-change/undo`, and post to `/account/email-change`.
+- **`requested()`**: creates a user with `old@example.com`, requests a change, and returns the undo token (`account.email-change-notice` mail) and the confirm token (`account.verify-request` mail).
+- **Test groups**:
+  - *The identity routes, for an account with a second factor*:
+    - A session with only `pwd` gets 401 `REAUTH_REQUIRED` with `details.methods: ['otp']`.
+    - A session with `pwd` and `otp` passes.
+    - Password change and deletion are gated the same way.
+    - An account without 2FA is unaffected.
+  - *`POST /account/reauth` with an otp*:
+    - A password-only reauth drops `otp`, so the route returns 401 again.
+    - A valid code (a backup code) earns `otp`.
+    - A wrong code gives 422, and a locked account gives 429.
+    - A wrong password does not spend a code attempt (`mfaFailures` stays 0).
+    - A code from an account with no 2FA gives 422.
+  - *Undoing an email change*:
+    - After confirmation, undo returns 204 and restores the old email. It clears `previousEmail` and sets `tokensValidAfter`.
+    - Undo of a pending change clears `pendingEmail` and kills the confirmation link.
 
 ## Relationships
-- `src/modules/account/session/jwt.ts`: supplies `createAccessToken` and `continueSession` for minting sessions with chosen `amr` claims.
-- `src/modules/account/tests/factories.ts`: supplies `plantToken` and `removeTokensOfKind`, which are imported (not used in the visible portion).
-- `src/modules/users/tests/factories.ts`: supplies `createUser`, `userRepository`, `PLAIN_PASSWORD` and `REPLACEMENT_PASSWORD`.
-- `src/modules/users/repository.ts`: reached through `userRepository` (`findByIdWithCredentials`, `updateMany`) to read stored state and to set MFA lockout fields.
-- `tests/support/http.ts` (`api`), `setup-test-db.ts` (`setupTestDb`), `environment.ts` (`setEnvironment`, which sets `NODE_MAIL_TRANSPORT: 'outbox'`), `totp.ts` (`codeFor`) and `session-epoch.ts` (`forgetSessionEpoch`) provide the test harness.
+- `tests/support/*` (`http`/`api`, `setup-test-db`, `environment`, `totp`, `session-epoch`): the HTTP client, test database lifecycle, env overrides (`NODE_MAIL_TRANSPORT: 'outbox'`), TOTP code generation, and clearing the session epoch after 2FA setup.
+- `src/modules/users/tests/factories.ts`: provides `createUser`, `userRepository`, `PLAIN_PASSWORD` and `REPLACEMENT_PASSWORD`.
+- `src/modules/users/repository.ts`: this is the repository behind `userRepository`. It is used to read stored credentials and to run `updateMany` that sets `mfaFailures` and `mfaLockedUntil`.
+- `src/modules/account/session/jwt.ts`: `createAccessToken` and `continueSession` mint the sessions under test.
+- `src/modules/account/tests/factories.ts`: the file imports `plantToken` and `removeTokensOfKind`. The visible part of the file doesn't use them.
+- `scenarios/support/demo.ts` and `tests/support/api.ts`: listed as graph neighbors, but the visible content doesn't show any direct interaction.
 
 ## Notes
-- `sessionWith` is a re-mint, not a first-session mint. The comment says a first-session mint would refuse to create these sessions.
-- `armedAccount` calls `forgetSessionEpoch` after confirming TOTP, so the setup bearer token is not left as a live session.
-- Test titles are phrased as continuations of their `describe` text (e.g. "challenge a session that proved only a password").
+- Imports use the `@tests/…` alias for support modules (for example, `@tests/http`), while the neighbor list shows these under `tests/support/`.
+- Sessions made with `sessionWith` skip the real login flow on purpose. A first-session mint would refuse an account that already has a factor armed.
+- The email-change tests assert on the contents of mailed links (tokens extracted from `linkUrl`), not on a real mail transport.

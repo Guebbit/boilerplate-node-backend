@@ -1,32 +1,43 @@
 ---
 source: tests/unit/infrastructure/i18n/catalog.test.ts
-sha256: 7025f372fc1f95c3b7b5d24ed640d376549b986a69f08626d6136203d9690c9f
-generated_at: 2026-11-08T10:19:22.247545+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a8e0011e4faaac347acb2a0759a1dbe26f09c380ef7c3680e209e502654462d6
+context_sha256: c2ead524348250a7de081cbca9ed19204f1d9de8ce02bfdfcd4e736ca3c39c47
+generated_at: 2026-12-14T13:52:59.886527+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/i18n/catalog.test.ts
 
 ## Purpose
-
-Unit tests for the i18n catalog module, covering locale discovery (listing, caching, env-var override), per-module dictionary merging, the shape handed to `i18next.init()`, the merged-dictionary cache's copy-on-read semantics, and the locale-candidate chain builder. The tests exist to guard against drift between the locale list i18next registered from and what the API advertises, and to ensure cached dictionaries are never shared mutable objects.
+Unit tests for the i18n catalog: how locale dictionaries are discovered, merged per module, cached, and shaped for `i18next.init()`. It also covers how a requested locale expands into a candidate chain. The most important guarded behavior is that the supported-locale list is cached, so it cannot drift from the resources i18next registered at init.
 
 ## Key elements
-
-- **`describe('locale discovery')`** — Verifies `listSupportedLocales` returns expected locales, honours `NODE_SUPPORTED_LOCALES` (via `setEnvironment` + `resetSupportedLocales`), is cached after first read (env change post-initialisation does not alter the list), and that `readLocaleDictionary` merges shared + module namespaces. Also asserts `loadLocaleResources` produces the `{ locale: { translation: … } }` shape and that resolution is cwd-independent.
-- **`describe('the merged dictionary cache')`** — Confirms `readLocaleDictionary` returns equal-but-distinct objects (no shared tree), that mutations to one result don't leak into the next read, and that `registerLocaleDirectories` (accessed through a fresh `jest.isolateModulesAsync` import of `@infrastructure/i18n/catalog`) picks up newly registered directories.
-- **`describe('localeCandidatesFor')`** — Validates the exact → base → fallback candidate chain, including deduplication when the requested locale equals the fallback or when the fallback itself is region-tagged.
-- **Fixtures** — Static imports of `en.json`/`it.json` from `shared/locales` and `@modules/users/locales` serve as expected-value baselines for merge and shape assertions.
+- **`locale discovery`**
+  - Lists every dictionary in `shared/locales` (expects at least `en` and `it`).
+  - Honours `NODE_SUPPORTED_LOCALES` (e.g. `'en, it ,'` gives `['en', 'it']`), then resets the cache in `finally`.
+  - Checks that the list is cached: changing the env var to `kl` after the first call does not change the result.
+  - `readLocaleDictionary('it')` carries the shared JSON verbatim and layers module namespaces on top. It asserts `users` explicitly so a dropped contribution fails.
+  - `loadLocaleResources()` returns `{ en: { translation }, it: { translation } }`.
+  - Dictionaries are found regardless of `process.cwd()`. The test does `chdir('/')` and restores the directory afterwards.
+- **`the merged dictionary cache`**
+  - Each read returns an equal but not identical object.
+  - Mutating one result does not leak into the next read.
+  - `registerLocaleDirectories([dir])` picks up new directories.
+  - A dictionary file whose name is mis-cased (an upper-case `EN` base name) is read as language `en`.
+  - Two files in one directory that name the same language, differing only in case, throw `/same language \(en\)/`.
+- **`localeCandidatesFor`**
+  - Builds the chain exact, base, fallback: `it-CH` gives `['it-CH', 'it', 'en']`.
+  - Does not repeat a base tag or the fallback.
+  - Canonicalizes tags: `IT-ch` gives `it-CH`.
+  - Handles a region-tagged fallback: `pt-BR` with fallback `pt-BR` gives `['pt-BR', 'pt']`.
 
 ## Relationships
-
-- **`src/infrastructure/i18n/index.ts`** — The test imports `listSupportedLocales`, `loadLocaleResources`, `localeCandidatesFor`, `readLocaleDictionary`, and `resetSupportedLocales` from the `@infrastructure/i18n` barrel, which re-exports them from `catalog.ts`.
-- **`src/infrastructure/i18n/catalog.ts`** — The module under test. One test bypasses the barrel (`jest.isolateModulesAsync` + direct `import('@infrastructure/i18n/catalog')`) to access the non-exported `registerLocaleDirectories` and verify dynamic directory registration.
-- **`tests/support/environment.ts`** — Provides `setEnvironment`, used to inject `NODE_SUPPORTED_LOCALES` and `NODE_FALLBACK_LOCALE` before calling the catalog functions.
+- Imports `listSupportedLocales`, `loadLocaleResources`, `localeCandidatesFor`, `readLocaleDictionary` and `resetSupportedLocales` from `@infrastructure/i18n` (`src/infrastructure/i18n/index.ts`).
+- Imports `@infrastructure/i18n/catalog` (`src/infrastructure/i18n/catalog.ts`) directly inside isolated-module tests, to get a fresh module copy and call `registerLocaleDirectories`.
+- Uses `setEnvironment` from `@tests/environment` (`tests/support/environment.ts`) to set `NODE_SUPPORTED_LOCALES` and `NODE_FALLBACK_LOCALE`.
+- Compares results against the real `shared/locales/{en,it}.json` and `@modules/users/locales/{en,it}.json`.
 
 ## Notes
-
-- The caching test deliberately sets `NODE_SUPPORTED_LOCALES` *after* the first `listSupportedLocales()` call to prove the list is frozen at initialisation time; forgetting this ordering makes the test vacuous.
-- The mutation-leak test relies on `toEqual` (deep) vs `toBe` (reference) to distinguish "correctly equal" from "accidentally the same object."
-- The `registerLocaleDirectories` test uses `jest.isolateModulesAsync` to get a fresh module instance, because the shared module singleton already holds the app's registered directories. It also creates/cleans a temp directory with `mkdtempSync`/`rmSync`.
-- The cwd-independence test does `process.chdir('/')` inside a `try/finally` to restore the original directory; if the assertion throws, the `finally` still restores cwd, but the test process continues in `/` until that line executes.
+- The isolated-module tests write temporary directories under `os.tmpdir()` and remove them in `finally`. They use a fresh catalog copy because the shared one holds the directories the app registered.
+- The cache test does not reset `NODE_SUPPORTED_LOCALES` afterwards, so it relies on the test environment setup to restore the env.
+- `NODE_FALLBACK_LOCALE` is set to `en` in a `beforeEach` for the `localeCandidatesFor` tests.

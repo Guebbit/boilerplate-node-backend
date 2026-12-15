@@ -1,35 +1,32 @@
 ---
 source: tests/unit/scripts/docs/repo-references.test.ts
-sha256: 279026c0efe951971df866a2d2b26662b59c201f4311d4f0da0aab5b53eca436
-generated_at: 2026-11-08T10:36:15.556960+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8c22d648753daa313ae7f589cd2b30434f8e3aab921c0854da77b293889475f9
+context_sha256: 603bd9f54bc55b99bb75964910232fd016336b1d0142619e604e295ed4213c81
+generated_at: 2026-12-14T14:11:20.604288+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/docs/repo-references.test.ts
 
 ## Purpose
-
-Unit tests for the two public helpers in `scripts/docs/repo-references.ts`: `gitEnvironment` (env-sanitisation for nested `git` calls inside a pre-commit hook) and `trackedTargets`/`resolves` (the tracked-file set against which documentation references are validated). The tests exist to pin down exact boundary behaviour — what gets stripped, what gets left, and which paths are allowed to resolve.
+Unit tests for `scripts/docs/repo-references.ts`, the module that builds the tracked-file set against which documentation references/citations are resolved. The tests cover three exports: `gitEnvironment` (cleaning git env vars), `trackedTargets` (which paths a citation can resolve to), and `allowed` (paths a clean checkout legitimately lacks).
 
 ## Key elements
-
-- **`describe('gitEnvironment')`** — three cases:
-  - Confirms `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` are removed from the returned env object when set.
-  - Confirms unrelated vars (e.g. `PATH`) pass through untouched.
-  - Confirms the function is a plain copy (no mutation) when none of the three vars are present.
-- **`describe('trackedTargets')`** — two cases, each run against a real scratch git repo created in `os.tmpdir()`:
-  - `resolves(trackedTargets(root).targets, 'src/kept.ts')` returns `true` for a file that exists in the index.
-  - `resolves(trackedTargets(root).targets, 'src/gone.ts')` returns `false` when only a `.2brain/llm-wiki` mirror of the path is tracked, preventing a stale mirror page from vouching for a deleted source file.
-- **`run`** — promisified `execFile`; used for `git init` / `git add` in the `trackedTargets` setup.
-- **`HOOK_VARS`** — typed tuple of the three git-hook env vars; used to build the "none set" scenario and documents which keys the harness restores after each case.
+- **`gitEnvironment` tests** – set `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` (simulating a pre-commit hook), then assert the returned environment has all three removed. A second test asserts other variables (e.g. `PATH`) are unchanged.
+- **`trackedTargets` tests** – each case builds a scratch git repo in an OS temp dir (`mkdtemp`, `git init`, create files, `git add .`; no commit needed because the index is what gets listed). Cases:
+  - a tracked source file resolves;
+  - a `.2brain` mirror page for a source file that no longer exists does **not** vouch for that missing source file;
+  - a file removed from the working tree but not yet staged does **not** resolve.
+- **`allowed` tests** – accepts paths under an allowlisted prefix and the prefix directory itself (a `tmp/reports` path), a directory on the way to an allowlisted prefix, and a generated file given by its trailing path segment. It refuses paths that are neither allowlisted nor on the way to one.
+- **`run`** – `promisify(execFile)`, used for the non-blocking `git` calls in test setup.
 
 ## Relationships
-
-- **`scripts/docs/repo-references.ts`** — the module under test. This file imports `gitEnvironment`, `resolves`, and `trackedTargets` and asserts their contract.
-- **`tests/support/environment.ts`** — provides `setProcessEnvironment`, which safely sets/unsets `process.env` keys and restores them after each test case (the "put back after every case by the harness" mentioned in the header comment).
+- **`scripts/docs/repo-references.ts`** – the module under test; provides `allowed`, `gitEnvironment`, `resolves` and `trackedTargets`. `trackedTargets(root).targets` is passed to `resolves(...)`.
+- **`tests/support/environment.ts`** – supplies `setProcessEnvironment` (imported via the `@tests/environment` alias), used to inject the fake hook `GIT_*` variables.
+- **`scripts/git-base.ts`** – not imported by this file; no direct interaction is visible here.
 
 ## Notes
-
-- The `trackedTargets` suite uses a **real** `git init` + `git add` (no commit) in a temp directory; `ls-files` reads the index, so a commit is unnecessary. This means the tests depend on `git` being available on `PATH`.
-- `gitEnvironment` is intentionally passed as `env` to every `git` subprocess call in the `trackedTargets` setup — this both exercises the helper and ensures the scratch repo isn't accidentally pointed at the developer's real repository.
-- `setProcessEnvironment` from the test harness is the only way env vars are mutated; raw `process.env` assignment is avoided so the harness can guarantee cleanup.
+- The first line, `citation-fixture: …`, marks the `docs/…` strings in this file as checker inputs rather than real citations, so the reference checker should not flag them.
+- Setup passes `gitEnvironment()` as `env` to its own `git` calls, so the scratch repo is created correctly even when the tests run inside a git hook.
+- The `gitEnvironment` tests set env vars through `setProcessEnvironment`. The file does not restore them itself, so any cleanup presumably happens in that helper or in global test setup.
+- The file uses the global `describe`/`it`/`expect` functions, with no imports for them.

@@ -1,33 +1,29 @@
 ---
 source: src/infrastructure/persistence/normalize-email.ts
-source_sha256: b59a9b868d16fec473caf5671951834f80a0c96d23c1ec6898f7fc188d601600
-context_sha256: 64f097ff66042be026065db2b7dd6abf0733c8a40b764e4651170be9a1774ad6
-generated_at: 2026-11-22T03:03:29.763364+00:00
+source_sha256: 83e0f7ee7ab367730508836dd696e57eb0acd8d8267f6ad0591cbb7dab3a0d79
+context_sha256: b2b7358042aaf1e6db02f69e350834ba574a0e98e18f4df7f3ca4c131e0fea4e
+generated_at: 2026-12-14T10:53:10.521114+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/persistence/normalize-email.ts
 
 ## Purpose
-Defines the single email normalisation used across the app before an address is stored, looked up or compared: trim, then lowercase. It also provides a stricter "mailbox" canonicalisation used only for budgets (rate or mail limits), so that different casings or `+tag` variants of one inbox are not counted as separate callers.
+Defines the single email normalisation used across the app before an address is stored, looked up or compared: trim, then lowercase. It also provides a stricter "mailbox" canonicalisation used only for budgets (rate limits and similar), so that variants of one inbox can't be treated as separate callers.
 
 ## Key elements
-- `normalizeEmail(email)`: returns `email.trim().toLowerCase()`. This is the only normalisation applied to stored or compared addresses.
-- `canonicalMailbox(email)`: returns the `local@domain` mailbox an address delivers to. It:
-  - applies `normalizeEmail` first;
-  - returns the normalised string unchanged if there is no `@`, or `@` is at index 0 (`at < 1`);
-  - drops a `+tag` from the local part, but only when the `+` comes after at least one character and before the `@` (so `+@x` is left as is);
-  - for `gmail.com` and `googlemail.com`, removes dots from the local part and rewrites the domain to `gmail.com`;
-  - leaves other domains' dots and domains untouched.
-- `DOT_INSENSITIVE_DOMAINS` (module-private): the set `gmail.com`, `googlemail.com`.
+- `normalizeEmail(email)`: returns `email.trim().toLowerCase()`. This is the one normalisation for storage, lookup and comparison.
+- `canonicalMailbox(email)`: normalises the address, then drops a `+tag` from the local part and returns `local@domain`. For `gmail.com` and `googlemail.com` it also removes dots from the local part and rewrites the domain to `gmail.com`.
+- `DOT_INSENSITIVE_DOMAINS` (module-private): the set `gmail.com` / `googlemail.com`.
 
 ## Relationships
-The file imports nothing. The neighbor list gives only dependency-graph links; the source does not show which function each neighbor calls, so only the intent stated in the module doc is described here.
-- The module doc says the shared normalisation is meant for `users`' schema-level cast, for an infrastructure budget keyed on a submitted address, and for other modules' own email fields.
-- Consumers in the graph include `rate-limit.ts`, `job-store.ts`, `mail-budget.ts`, `email-change.ts`, `emails.ts`, `device-cookie.ts`, `login-observability.ts`, the orders repository, `contact.ts` and `personal-data-subject.ts`.
-- `normalize-email.test.ts` (unit) and `normalize-email-conformance.test.ts` (cross-cutting) test it.
+Neighbors in the dependency graph include HTTP rate-limit middleware, the job store, account email/mail-budget/email-change services, device-cookie and login-observability session code, and the users personal-data-subject service. The file's own doc comments say the helper is shared by schema-level casts, infrastructure budgets keyed on a submitted address, and other modules' email fields. I can't tell from this file which neighbor uses `normalizeEmail` and which uses `canonicalMailbox`.
+
+Two test files cover it: `tests/unit/infrastructure/persistence/normalize-email.test.ts` and `tests/cross-cutting/normalize-email-conformance.test.ts`.
 
 ## Notes
-- Never use `canonicalMailbox` for storage or uniqueness. `a@x` and `a+shop@x` may legitimately be separate accounts, and rewriting a stored address would change the identity the account records. It is for budgets only.
-- `canonicalMailbox` finds the tag with `indexOf('+')` and the domain with `lastIndexOf('@')`, so the tag is stripped only if the first `+` falls before the last `@`.
-- Gmail canonicalisation always outputs `@gmail.com`, so `googlemail.com` and `gmail.com` addresses map to the same mailbox.
+- `canonicalMailbox` is for budgets only. It must never be used for storage or uniqueness. `a@x` and `a+shop@x` may legitimately be separate accounts, and rewriting a stored address would change who the account says it is.
+- A tag is dropped only after a non-empty local part, so `+@x` is left as is.
+- If the input has no `@` or the `@` is at index 0 (`lastIndexOf('@') < 1`), `canonicalMailbox` returns the normalised string unchanged.
+- The tag is found with the first `+` in the string. It is stripped only if that `+` falls after position 0 and before the last `@`.
+- A `googlemail.com` address is rewritten to `gmail.com` in the output.

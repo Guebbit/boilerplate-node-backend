@@ -1,29 +1,30 @@
 ---
 source: tests/unit/scripts/scaffold/options.test.ts
-sha256: ceed672719db58a90df6801f710a84d4c6847516be61f473e9f0a49539b85426
-generated_at: 2026-11-08T10:42:03.421641+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a77e935e03129333e9a8f531c393bd7df04cb688773873da7093d71966b7b05d
+context_sha256: 88d3a30d249638f5f9db3cf4f61a1f6d944f7f43657fa8544929a4f883d7d78a
+generated_at: 2026-12-14T14:17:03.343307+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/scaffold/options.test.ts
 
 ## Purpose
-
-Unit tests for the CLI argument-parsing layer (`parseArguments`, `isRefusal`) of the scaffold script. It locks down the default module shape, full flag parsing (including value-bearing flags and negations), and every rejection path, so the higher-level CLI shell can be exercised without re-testing parsing.
+Unit tests for the scaffold script's command-line parsing. They pin down the defaults, every supported flag, and each refusal case, so the CLI shell that calls the parser can stay untested.
 
 ## Key elements
-
-- **`describe('parseArguments')`** — the single test suite in the file.
-  - *defaults test* — asserts that a bare module name resolves to `group: 'foundation'`, a TODO summary, and both `audit`/`regenerate` set to `true`.
-  - *full-flag test* — passes `--group`, `--entity`, `--summary`, `--no-audit`, `--no-regenerate` alongside the name and asserts the parsed object matches, verifying value tokens aren't misread as the name.
-  - *refusal table (`it.each`)* — five cases covering: missing name, unexpected extra argument, invalid module name characters, non-PascalCase `--entity`, and out-of-domain `--group`. Each asserts `isRefusal` is true and the `.error` message matches a regex.
+- **`describe('parseArguments')`** – the only suite, with three groups of cases.
+- **Defaults test** – `parseArguments(['field-notes'])` returns `name: 'field-notes'`, `tier: 'core'`, `summary: 'TODO: one sentence on what field-notes is for.'`, `audit: true`, `regenerate: true`. No `entity` key is present.
+- **All-flags test** – covers `--tier shop`, `--entity Box`, `--summary '...'`, `--no-audit` and `--no-regenerate`. The flags are given in an order where `--tier shop` comes before the positional name `boxes`. This checks that a flag's value is not mistaken for the module name.
+- **Refusal table (`it.each`)** – each case checks that `isRefusal(result)` is true and that `result.error` matches a message:
+  - `[]` → "name is required"
+  - `['a', 'b']` → `Unexpected argument "b"`
+  - `['Bad_Name']` → "not a usable module name"
+  - `['notes', '--entity', 'lower']` → "not a PascalCase"
+  - `['notes', '--tier', 'other']` → `"core" or "shop"`
 
 ## Relationships
-
-- **`scripts/scaffold/options.ts`** — the module under test. This file imports `parseArguments` and `isRefusal` directly and exercises both their success and failure contracts.
+Imports `parseArguments` and `isRefusal` from `scripts/scaffold/options.ts`, the only module under test. `parseArguments` returns either the parsed options or a refusal object with an `error` string. `isRefusal` tells the two apart.
 
 ## Notes
-
-- The test file deliberately imports only the two pure functions; it does **not** import or invoke any command-dispatch or I/O code, keeping the CLI shell out of scope.
-- Refusal assertions use `isRefusal(result)` as a type-guard before accessing `result.error`, so a future change that returns a plain string instead of a tagged object will surface here as a type error, not just a runtime failure.
-- The `it.each` table is the canonical list of rejection rules. Adding a new guard in `options.ts` without a corresponding row here is the most likely way to regress silently.
+- Refusals are returned as values, not thrown. Tests check them with `isRefusal` and a regex match on `error`.
+- The default summary is a placeholder that interpolates the module name.

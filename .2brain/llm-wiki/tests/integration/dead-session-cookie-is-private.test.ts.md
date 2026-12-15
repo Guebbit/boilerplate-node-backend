@@ -1,39 +1,35 @@
 ---
 source: tests/integration/dead-session-cookie-is-private.test.ts
-sha256: accef869baab5acdbf6c333ef9365d55aa44880493db387e01b148ba1c6c0768
-generated_at: 2026-11-14T23:12:37.698972+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9983781ad1b272099a0a0dd5d5bd4193c47f9036392c005bc278f11e37063cf1
+context_sha256: 8d973f661c998be06a710bacee9af606be876133f38bcc76df80e012b0f2ef37
+generated_at: 2026-12-14T13:07:43.138982+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/dead-session-cookie-is-private.test.ts
 
 ## Purpose
-
-Integration test verifying that a **dead session cookie** sent to a public, cacheable read endpoint (`GET /products`) in cookie session mode produces a `private, no-cache` response that also clears the cookie via `Set-Cookie`. This guards against a shared intermediary cache replaying the cookie-clear to every visitor (RFC 9111 §7.3). A second concern is confirmed: a visitor with *no* cookie still receives the shared `public, max-age=…` response, and the `Vary` header correctly includes/excludes `Cookie` depending on session mode.
+Integration test for cookie session mode. It checks that a public cached read (`GET /locales/en`) is not answered as `public` when the request carries a dead session cookie. In that case `getAuth` clears the cookie with a `Set-Cookie` delete and continues as a guest. A shared cache could replay that clear to every visitor and log them out (RFC 9111 §7.3). A visitor with no cookie must still get the shared, cacheable answer.
 
 ## Key elements
-
-- **`signedInWithCookie()`** – Creates a verified user, performs `POST /account/login`, extracts the `__Host-session=…` value from the response's `Set-Cookie` header, and returns `{ user, cookie }`.
-- **`describe('GET /products in cookie mode')`**
-  - *Dead-cookie test*: Seeds a product, signs in, calls `dropAllSessions`, then sends the stale cookie. Asserts 200, `Set-Cookie` contains `__Host-session=;`, and `Cache-Control` is `private, no-cache`.
-  - *No-cookie test*: Asserts the same endpoint with no cookie returns `public, max-age=…` and sets no `Set-Cookie`.
-- **`describe('Vary on a public read')`**
-  - In cookie mode the `Vary` header must list `Cookie`.
-  - In jwt mode (set via `setEnvironment`) it must not.
+- `setupTestDb()`: called at module level to prepare the test database.
+- `beforeEach`: sets `NODE_SESSION_MODE` to `cookie` through `setEnvironment`.
+- `signedInWithCookie()`: creates a verified user and logs in through `POST /account/login` with `PLAIN_PASSWORD`. It finds the `__Host-session=` cookie in `Set-Cookie` and returns `{ user, cookie }`, where `cookie` is the `name=value` pair for a `Cookie` header. It throws if the login sets no session cookie.
+- `GET /locales/en in cookie mode` tests:
+  - After `dropAllSessions(user.id)`, a request with the stale cookie returns 200, a `Set-Cookie` that clears `__Host-session=`, and `Cache-Control: private, no-cache`.
+  - A request with no cookie has no `Set-Cookie` and gets `Cache-Control: public, no-cache`.
+- `Vary on a public read` tests:
+  - In cookie mode, `Vary` contains `Cookie`.
+  - After switching to `jwt` mode, `Vary` does not contain `Cookie`.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `tests/support/setup-test-db.ts` | `setupTestDb()` resets the database before all tests. |
-| `tests/support/environment.ts` | `setEnvironment({ NODE_SESSION_MODE: … })` switches session strategy per test. |
-| `tests/support/http.ts` | `api()` provides the supertest-style HTTP client used for every request. |
-| `src/modules/users/tests/factories.ts` | `createUser` and `PLAIN_PASSWORD` seed a login-able account. |
-| `src/modules/products/tests/factories.ts` | `createProduct` seeds the resource the GET returns. |
-| `src/modules/account/tests/factories.ts` | `dropAllSessions` invalidates the session server-side to simulate expiry. |
+- `@tests/http` (`tests/support/http.ts`): provides `api()`, the HTTP client used for all requests.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): provides `setupTestDb`.
+- `@tests/environment` (`tests/support/environment.ts`): provides `setEnvironment`, which switches the session mode between `cookie` and `jwt`.
+- `src/modules/users/tests/factories.ts`: provides `createUser` and `PLAIN_PASSWORD`.
+- `src/modules/account/tests/factories.ts`: provides `dropAllSessions`, which invalidates a user's sessions server-side.
+- `tests/support/api.ts` is listed as a neighbor, but this file does not import it directly.
 
 ## Notes
-
-- The cookie name is `__Host-session` (IETF Host-prefixed). The helper and assertions depend on this exact prefix; renaming the cookie in production would break the tests.
-- `beforeEach` sets cookie mode globally, but the jwt `Vary` test overrides it inside the test body—subsequent tests in the same file still run in cookie mode because `setEnvironment` is called fresh each time via `beforeEach`.
-- The test does **not** assert on `Set-Cookie` ordering or additional attributes (path, SameSite, etc.)—only the presence of the empty-value clear pattern.
+- The cookie name is `__Host-session`. The test asserts the clearing header by matching the substring `__Host-session=;`.
+- The `jwt`-mode test overrides the environment set in `beforeEach`.

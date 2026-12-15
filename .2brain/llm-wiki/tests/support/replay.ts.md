@@ -1,27 +1,25 @@
 ---
 source: tests/support/replay.ts
-sha256: 006389493e2c0994f66a7fc843d7288495d49e7647de7a7ec499a01de771db83
-generated_at: 2026-11-15T00:24:10.675565+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 006389493e2c0994f66a7fc843d7288495d49e7647de7a7ec499a01de771db83
+context_sha256: 61a94339993135becf583171193d606f719b5866aaf42dd0fa3ea7450b48f7bf
+generated_at: 2026-12-14T13:29:40.428648+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/replay.ts
 
 ## Purpose
-
-Test helper that simulates a client sending the same idempotent request twice (as a retry after a lost response), handling the race where the ledger's "attempt done" flag is set before the response is awaited, causing the immediate retry to receive a 409 while the first request is still settling.
+Test helper that sends one keyed request twice, imitating a client that retries after a lost response. The idempotency ledger marks an attempt done without being awaited. A retry that arrives in that gap gets a 409 because the first attempt is "still running". The helper therefore resends until the 409 clears.
 
 ## Key elements
-
-- **`sendTwice(send: () => PromiseLike<Response>)`** — Calls `send()` once for the initial response, then calls it again. If the retry receives a 409, it polls (up to 40 × 25 ms) until the status is no longer 409. Returns `{ first, retry }`.
+- `sendTwice(send)` is the only export. It takes a function that performs one attempt and returns a `PromiseLike<Response>` (a supertest `Response`). It returns `{ first, retry }`, which are the two responses in order.
+  - It calls `send()` once for `first`.
+  - It calls `send()` again for `retry`. While `retry.status === 409`, it waits 25 ms and sends again, up to 40 extra attempts, so it waits at most about 1 second.
+  - After the loop it returns whatever the last retry produced. That may still be a 409 if the conflict never cleared.
 
 ## Relationships
-
-- Consumed by every integration test in the graph neighbors (idempotent-create, idempotent-add, idempotent-note in orders and tasks) to assert the two-response contract of an idempotency-key replay.
-- Also used by `tests/contract/product-write.test.ts` and `tests/cross-cutting/contract-search-parity.test.ts` for the same replay-then-verify pattern.
+- `src/modules/notes/tests/contract/api.contract.test.ts` is the listed neighbor, and it is the likely consumer. It would pass a `send` closure that issues the same request each time. The file content does not show this directly.
 
 ## Notes
-
-- The 40 × 25 ms retry loop is a bounded back-off, not a configurable option; if a test times out in CI, the ceiling of ~1 s total wait may need raising.
-- `send` is expected to be a zero-arg thunk (the test supplies the already-configured request), not a URL/method pair—callers wrap their supertest call in a closure.
-- The 409 polling assumes the *only* reason for a 409 here is the ledger's un-awaited "done" mark; a genuine conflict (different body under the same key) would loop to exhaustion and return the last 409 as `retry`.
+- The caller must make every `send()` carry the same `Idempotency-Key` and the same body. Otherwise the retry is not a true replay.
+- There is no throw on exhaustion. A persistent 409 is returned as the `retry` response, so the test has to assert on it.

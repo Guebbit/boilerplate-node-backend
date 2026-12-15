@@ -1,38 +1,47 @@
 ---
 source: tests/unit/infrastructure/surfaces/create-update-controller.test.ts
-sha256: 1a6a2405ced5469f5e377bc9bc983e1a4a1bbb9f9013a80874e1f729285f9ac3
-generated_at: 2026-11-08T10:25:51.539470+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ff76d2fbfc5fb427781943d4a60953f98908907ed347b9193e5621bb6af312d1
+context_sha256: 2900c9a4fff4f41368eb58e9a538b2c83969507cb95e37add447c5347427d984
+generated_at: 2026-12-14T13:59:18.046457+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/surfaces/create-update-controller.test.ts
 
 ## Purpose
-
-Unit tests for the `createUpdateController` factory. Verifies the core pipeline contract — PUT fills omitted clearable fields with `null` before calling `update()`, PATCH passes only caller-supplied fields — plus the supporting behaviors: `clearableFields` enumeration, `keptWhenOmitted`, multipart boolean decoding, `idFrom` vs path-param id resolution, error short-circuits (404/422/service rejection), and conditional-write (ETag / `If-Match`) enforcement. The `clearableFields` helper is pinned in its own block because a route-level test that never omits a field would not catch a mutant in that helper.
+Unit tests for `createUpdateController`, the shared PUT/PATCH controller factory. They pin the pipeline described in the module's docblock. PUT fills every omitted clearable field with `null` before calling the module's own `update()`. PATCH passes on only what the caller sent. The helpers `clearableFields` and `fillOmittedWithNull` are tested separately because every route's PUT depends on them, and a route-level test that never omits a field would miss a mutation in either.
 
 ## Key elements
-
-- **`replaceSchema` / `patchSchema`** – Zod schemas used across every case. `replaceSchema` has one required string, one nullable+optional clearable field, and one optional non-nullable boolean; `patchSchema` is `.partial()` of the same shape.
-- **`makeController(overrides?, idSource?)`** – Builds a `createUpdateController` instance with a default successful `update()`, identity `present()`, and a path-id `notFoundKey`. Each test overrides only what it exercises.
-- **`makeRequest(body, id?, multipart?, ifMatch?)`** – Returns an `asStub<Request>` carrying `params.id`, `body`, a selective `is()` for multipart, and a selective `get()` for `If-Match`.
-- **`describe('createUpdateController')`** – Main block. Tests PUT null-filling, `completeReplace` invocation order, `keptWhenOmitted` (omission keeps, explicit `null` clears), PATCH omission semantics, explicit-null passthrough, multipart boolean decoding, 404 on malformed id (before body read), 422 on schema violation, service-rejection forwarding (e.g. 409), `present()` shaping, and `idFrom` as an alternative id source.
-- **`describe('clearableFields')`** – Asserts the helper returns exactly the fields whose schema permits `null`.
-- **`describe('createUpdateController — conditional writes')`** – Uses `savingUpdate` (wraps `fencedSave`) and a response stub with `setHeader`. Verifies 412 on stale `If-Match`, 200 on matching revision, and that unversioned resources ignore `If-Match` entirely.
-- **`LOADED_REVISION`** – Constant revision number shared by the conditional-write cases.
-- **`VALID_ID`** – A well-formed 24-char hex ObjectId; `requireId` rejects anything else with 404.
+- **`replaceSchema` / `patchSchema`**: a strict zod schema with a required `title`, a nullable optional `note` (clearable), and an optional `featured` boolean that can't be `null`. The PATCH schema is `replaceSchema.partial()`.
+- **`makeController(overrides, idSource?)`**: builds a controller with `entity: 'widget'`, `versioned: true`, a succeeding `update` mock and an identity `present`. The id source defaults to `notFoundKey: 'widgets.not-found'`.
+- **`makeRequest(body, id, multipart, ifMatch, method)`**: an Express `Request` stub. It sets `params.id`, answers `is('multipart/form-data')`, and returns the `If-Match` header from `get`.
+- **`makeResponse()`**: a response stub extended with `setHeader` and `req.headers`, so the controller can set an `ETag`.
+- **`savingUpdate(write)`**: an `update()` mock that calls `fencedSave` on a row loaded at `LOADED_REVISION` (4), as a real service would.
+- **`describe('createUpdateController')`** covers:
+  - PUT null-filling.
+  - `completeReplace`: PUT calls it with the filled set and feeds its result to `update()`. PATCH never calls it.
+  - `keptWhenOmitted`: an omitted field is left out of the change-set, but an explicit `null` is still passed.
+  - PATCH sends only the fields the caller sent.
+  - An explicit `null` passes straight through.
+  - Multipart boolean decoding through `input.booleans`.
+  - A malformed id gives 404, and the 404 comes before the body is read.
+  - A schema violation gives 422.
+  - A service refusal such as 409 is sent as returned.
+  - Success responds through `present()` with status 200.
+  - `idFrom` replaces the path id, for self-service resources like `/account`.
+- **`describe('clearableFields')`**: asserts `clearableFields(replaceSchema)` equals `['note']`.
+- **`describe('createUpdateController — conditional writes')`**: covers `If-Match` handling:
+  - A stale `If-Match` gives 412 and no write.
+  - A matching `"<revision>.x"` value writes and returns 200.
+  - A stale `If-Match` on an unversioned resource (`versioned: false`) is ignored. The visible portion of that case ends mid-test.
 
 ## Relationships
-
-- **`src/infrastructure/surfaces/create-update-controller.ts`** – Module under test. Imports `createUpdateController`, `createPatchController`, `clearableFields`, and the `UpdateControllerSpec` / `UpdateIdSource` types.
-- **`src/infrastructure/http/response.ts`** – Provides `generateSuccess` / `generateReject` used to shape `update()` return values and verify service-rejection forwarding.
-- **`src/infrastructure/persistence/versioning.ts`** – Provides `etagOf` (to craft a matching `If-Match` header) and `fencedSave` (wrapped inside `savingUpdate` to simulate a real revision-guarded write).
-- **`tests/support/express.ts`** – `makeResponseStub` supplies the Express `Response` mock every case passes to the controller.
-- **`tests/support/stub.ts`** – `asStub` casts a plain object into a typed `Request` stub without implementing the full Express interface.
+- Imports `createUpdateController`, `clearableFields`, `createPatchController` and the types `UpdateControllerSpec` and `UpdateIdSource` from `src/infrastructure/surfaces/create-update-controller.ts`. That module is the unit under test.
+- Uses `generateSuccess` and `generateReject` from `src/infrastructure/http/response.ts` to build the service results that `update()` mocks return.
+- Uses `fencedSave` from `src/infrastructure/persistence/versioning.ts` in `savingUpdate`. That is how the `If-Match` / 412 cases run through the real versioning logic.
+- Uses `makeResponseStub` from `tests/support/express.ts` and `asStub` from `tests/support/stub.ts`, both via the `@tests/*` aliases.
 
 ## Notes
-
-- The file deliberately pins `clearableFields` in isolation: the docblock explains that a mutant in `fillOmittedWithNull` or `clearableFields` would pass any route test that always sends every field, so the helper needs its own assertion.
-- `keptWhenOmitted` is semantically distinct from regular clearable fields: omission *preserves* the stored value (field absent from the change-set), but an explicit `null` still clears it. This models uploaded-file fields where the client cannot echo back the current value.
-- The multipart boolean test exists because `multer` (or similar) delivers boolean form fields as the strings `"true"` / `"false"`; the controller must decode before Zod validation.
-- The 404-on-malformed-id test uses a *bad body* (`title: ''`) simultaneously to prove the id check runs before body parsing, so a schema violation cannot mask the 404.
+- `VALID_ID` (`507f1f77bcf86cd799439011`) is a well-formed ObjectId, because `requireId` returns 404 for anything else.
+- `update` is the controller's PATCH handler and `replace` is its PUT handler. The tests destructure them as `{ update: patch }` and `{ replace }`.
+- The id check runs before body parsing. The test sends an invalid body with a bad id and expects 404, not 422.

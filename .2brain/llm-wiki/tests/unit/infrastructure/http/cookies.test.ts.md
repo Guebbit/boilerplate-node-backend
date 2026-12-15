@@ -1,27 +1,24 @@
 ---
 source: tests/unit/infrastructure/http/cookies.test.ts
-sha256: 1fd364251fb1e034afec5beb5436bcc373eac91666293c332ba277bffd68f962
-generated_at: 2026-11-08T10:12:21.679311+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1fd364251fb1e034afec5beb5436bcc373eac91666293c332ba277bffd68f962
+context_sha256: 1e0815501e8444e91383c09256dfdebc62a86f6f44a3cb596e05c308afed854e
+generated_at: 2026-12-14T13:45:52.198019+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/cookies.test.ts
 
 ## Purpose
-
-Unit tests for the `cookieOf` utility, verifying that it extracts a single named cookie value from a request-like object and returns `undefined` when that cookie is absent.
+Unit tests for `cookieOf`, the helper that reads a single named cookie from a request. The tests pin down two behaviors: it returns the cookie's value when present, and `undefined` when the cookie was never set.
 
 ## Key elements
-
-- **`describe('cookieOf', …)`** — the sole test suite in the file.
-  - **`'returns the named cookie'`** — asserts `cookieOf({ cookies: { jwt: 'abc', … } }, 'jwt')` yields `'abc'`.
-  - **`'returns undefined for a cookie that was never set'`** — asserts the same call with a missing key yields `undefined`.
+- `describe('cookieOf')`: the only test suite in the file.
+  - `returns the named cookie`: passes `{ cookies: { jwt: 'abc', other: 'x' } }` with the name `'jwt'` and expects `'abc'`. The other cookie shows that lookup is by name.
+  - `returns undefined for a cookie that was never set`: passes `{ cookies: { other: 'x' } }` with the name `'jwt'` and expects `undefined`.
 
 ## Relationships
-
-- **Imports `cookieOf` from `@infrastructure/http/cookies`** — the function under test lives in `src/infrastructure/http/cookies.ts`; this file exercises only that single export.
+- Imports `cookieOf` from `@infrastructure/http/cookies`, which resolves to `src/infrastructure/http/cookies.ts`. That module is the only code under test.
 
 ## Notes
-
-- The test input is a plain object shaped `{ cookies: Record<string, string> }`; the function is not given a real HTTP request object. If the production signature changes to accept a full request, these tests will need updating.
-- Only the "present" and "absent" paths are covered; edge cases (empty string value, non-string values) are not exercised here.
+- The tests use plain object literals of the form `{ cookies: {...} }` as the request, so no real HTTP request or framework object is needed. This suggests `cookieOf` only reads a `cookies` map from its first argument.
+- The tests use the global `describe`, `it` and `expect`, with no imports for them, so a test runner that provides these globals (Jest or Vitest with globals enabled) is assumed.

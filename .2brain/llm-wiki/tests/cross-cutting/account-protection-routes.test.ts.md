@@ -1,32 +1,29 @@
 ---
 source: tests/cross-cutting/account-protection-routes.test.ts
-sha256: 63a9d4e9a63fea677ac8beb62c23a1b7d19095d388ac2e09ec3de646ad48a021
-generated_at: 2026-11-14T23:00:10.458885+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 63a9d4e9a63fea677ac8beb62c23a1b7d19095d388ac2e09ec3de646ad48a021
+context_sha256: b6ac347934fe363d8829307749945ea82b273783a1ef55636760c11200f3eb7a
+generated_at: 2026-12-14T12:52:15.734569+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/account-protection-routes.test.ts
 
 ## Purpose
-
-Guarantees that every state-changing (write) route mounted on the `users` module is explicitly accounted for in the account-protection matrix. A route must appear either as a row in `PROTECTION_ROWS` or as an entry in `UNOWNED_WRITES` with a justification; any unlisted write route causes the test to fail, and any listed route that is no longer mounted (or is listed twice) also fails. This keeps the protection matrix honest as routes are added or removed.
+A completeness guard for the account-protection matrix. Every write route (POST, PUT, PATCH, DELETE) mounted by the `users` module must be either a row in `PROTECTION_ROWS` or an entry in `UNOWNED_WRITES`, which records the reason it is exempt. Adding a new write route makes this test fail until someone decides which list it belongs in.
 
 ## Key elements
-
-- **`WRITE_METHODS`** — `Set` of `POST | PUT | PATCH | DELETE`; the definition of "write" for this test.
-- **`mountedWrites()`** — Collects every write route of the `users` module (via `routersOfModule` + `effectiveRouteTable`) and returns them as strings in the form `` `users ${method} ${path}` ``.
-- **Test 1** (`lists every write route…`) — Asserts `mountedWrites()` ⊆ listed routes (no unclassified write).
-- **Test 2** (`has no stale entry…`) — Asserts listed routes ⊆ `mountedWrites()` (no orphaned rows or exemptions).
-- **Test 3** (`never lists a route as both…`) — Asserts `PROTECTION_ROWS` and `UNOWNED_WRITES` are disjoint on route keys.
+- `WRITE_METHODS`: the set of state-changing HTTP methods, `POST`, `PUT`, `PATCH` and `DELETE`.
+- `mountedWrites()`: collects the route tables of all routers of the `users` module. It keeps only write methods and formats each route as `users ${METHOD} ${path}`.
+- Test "lists every write route of users, as a row or as unowned": no mounted write route may be missing from the union of row routes and `UNOWNED_WRITES` keys.
+- Test "has no stale entry": every row route and every exemption key must match a mounted write route.
+- Test "never lists a route as both a row and unowned": the row routes and the `UNOWNED_WRITES` keys must not overlap.
+- Four `jest.mock` calls replace the `cache`, `route-flag`, `upload` and `rate-limit` middlewares with mocks from `@tests/routes`. These are `cacheMock`, `routeFlagMock`, `storageMock` and `securityMock`, each loaded with `jest.requireActual`.
 
 ## Relationships
-
-- **`tests/support/account-protection-rows.ts`** — Source of `PROTECTION_ROWS` (the classified rows) and `UNOWNED_WRITES` (exemptions with reasons). This test is the completeness/liveness check for that file.
-- **`tests/support/routed-modules.ts`** — Provides `routersOfModule('users')`, the entry point for discovering which routers belong to the `users` module.
-- **`tests/support/routes.ts`** — Provides `effectiveRouteTable(router)`, which flattens a router into a list of `{ method, path }` entries consumed by `mountedWrites()`.
+- `tests/support/account-protection-rows.ts` supplies `PROTECTION_ROWS` (each row has a `route`) and `UNOWNED_WRITES` (an object keyed by route). The test checks these lists against the real routes.
+- `tests/support/routed-modules.ts` supplies `routersOfModule('users')`, which returns the module's routers.
+- `tests/support/routes.ts` (imported as `@tests/routes`) supplies `effectiveRouteTable(router)`, which lists a router's method and path pairs. It also supplies the four middleware mock factories.
 
 ## Notes
-
-- The `jest.mock` blocks target infrastructure middleware modules (`cache`, `route-flag`, `upload`, `rate-limit`) and source their factories from `@tests/routes` via `jest.requireActual`. This couples the mock definitions to the same support module that defines `effectiveRouteTable`.
-- Route strings are the identity key across all three checks. If a route's spelling changes (e.g., a parameterised path format), both the support file and any manual entries in `PROTECTION_ROWS`/`UNOWNED_WRITES` must be updated in lockstep.
-- The test only inspects the `users` module. Other modules are not checked here; the file docstring frames the rule as applying to "every write route on `users`".
+- Route identifiers must match the format `users ${METHOD} ${path}` exactly. Entries in the rows file and in `UNOWNED_WRITES` need to be spelled the same way.
+- The middlewares are mocked so the routers can be loaded and their route tables read. The test never sends requests.

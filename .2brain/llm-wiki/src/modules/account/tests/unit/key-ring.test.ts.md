@@ -1,29 +1,29 @@
 ---
 source: src/modules/account/tests/unit/key-ring.test.ts
-source_sha256: 36c216ecd5a359ef4d572df0675fcfcd1e3f1c929218c8f079b8a63c2abb0025
+source_sha256: 40d338fcb267fdba5b8586deebb878594e028b9bae75525af9dd84bb1194c148
 context_sha256: 4a7620757e4565e4a52978857edc57dddad04b3b9062157d38af9998c39b2cbd
-generated_at: 2026-11-22T04:06:18.952796+00:00
+generated_at: 2026-12-14T11:40:17.014986+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/unit/key-ring.test.ts
 
 ## Purpose
-Unit tests for the pure `kid` (key ID) math in `src/modules/account/session/key-ring.ts`. The tests cover only key-ID derivation and lookup. No signing happens here.
+Unit tests for the pure `kid` (key ID) math in `src/modules/account/session/key-ring.ts`, which the JWT verification code checks tokens against. The file covers only key-ID derivation and lookup. Signing is deliberately excluded and is tested in `session-jwt.test.ts` against the real library.
 
 ## Key elements
-- **`describe('keyId')`**
-  - Same secret gives the same ID (stable).
-  - Distinct secrets give distinct IDs, so two ring members can't collide and a token signed with one can't verify against the other.
-  - The ID is derived from the secret, not from its position. Dropping the oldest ring entry must not repoint an existing token's `kid` at a different key.
-- **`describe('keyForId')`**, using the ring `['newest-secret', 'oldest-secret']`:
-  - Returns the ring member that a `kid` names. The test looks up `oldest-secret`.
-  - Returns `undefined` for a `kid` that names no current member, such as a retired key. The caller is expected to turn this into a rejection, not a crash.
-  - Returns `undefined` for an absent (`undefined`) `kid`. It must not default to `ring[0]`, because that would let an unkeyed forgery pass as signed by the newest secret.
+- **`keyId` tests**
+  - The same secret always yields the same ID.
+  - Distinct secrets yield distinct IDs. This is the property a ring depends on: if two members collided, a token signed with one could verify against the other.
+- **`keyForId` tests** (using the ring `['newest-secret', 'oldest-secret']`)
+  - Returns the ring member that a `kid` names.
+  - Returns the same member after the ring is reordered or its oldest entry is dropped. This guards against a positional scheme silently repointing an existing token's `kid` at a different key.
+  - Returns `undefined` for a `kid` that names no current member, such as a retired secret. The caller turns this into a rejection rather than a crash.
+  - Returns `undefined` for an absent (`undefined`) `kid`. It does not default to `ring[0]`, so a token with no `kid` can't pass as signed by the newest secret.
 
 ## Relationships
-- Imports `keyId` and `keyForId` from `@modules/account/session/key-ring` (`src/modules/account/session/key-ring.ts`), the only module under test.
+- Imports `keyId` and `keyForId` from `src/modules/account/session/key-ring.ts`, the only module under test. It uses no mocks.
 
 ## Notes
-- The tests are pure and deterministic, with no mocks or I/O.
-- The comments record security-relevant invariants: no collisions, no positional IDs, and no fallback to the newest key.
+- `keyForId` returns `undefined` in two cases: the `kid` is unknown, and the `kid` is missing. Both are asserted explicitly, so the safe behavior is locked in.
+- The test names say that `kid` is derived from the secret's content, not its position in the ring.

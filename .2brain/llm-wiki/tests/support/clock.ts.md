@@ -1,28 +1,28 @@
 ---
 source: tests/support/clock.ts
-sha256: 5aede5179d5d716b87400dae53c44859a6e715594f5d779267871046ee05a30a
-generated_at: 2026-11-08T09:52:31.527542+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 866baf46857cfa9e79eacb60dbb211a035418a1fd37e46723b7e3cb34b743ab4
+context_sha256: 13ec44dd0b2a5458f71473911f352a1a1ce7c5555e6896338755734add27af51
+generated_at: 2026-12-14T13:24:02.452420+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/clock.ts
 
 ## Purpose
-
-Provides a controlled wall clock for tests that also talk to a real MongoDB instance. It freezes `Date` (via Jest fake timers) while deliberately leaving every real timer primitive untouched, so the Mongo driver's internal timers (heartbeats, socket timeouts, server selection) keep running and the round-trip does not hang.
+Provides a controlled wall clock for tests that also talk to a real Mongo. It moves only `Date`, so tests can freeze and advance time without freezing the driver's own timers (heartbeats, socket timeouts, server selection). Faking those timers would hang the database round trip. Moving `Date` alone is enough because the rules under test read the clock in JavaScript (`Date.now()`, `new Date()`), not from the server.
 
 ## Key elements
-
-- **`REAL_TIMERS`** — A frozen array of the timer primitives (`setTimeout`, `setInterval`, `nextTick`, `performance`, `queueMicrotask`, etc.) that Jest's modern fake timers would otherwise replace. Used as the `doNotFake` list.
-- **`freezeDate(at?)`** — Activates Jest modern fake timers with all `REAL_TIMERS` excluded, then pins the system clock to `at` (defaults to current time). Call `jest.useRealTimers()` in teardown to restore.
-- **`advanceDate(ms)`** — Moves the already-frozen clock forward by `ms` milliseconds without waiting in real time and without firing any scheduled callbacks.
+- `REAL_TIMERS` (internal): the list of primitives passed to jest's `doNotFake`. It holds `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `setImmediate`, `clearImmediate`, `nextTick`, `hrtime`, `performance` and `queueMicrotask`. In other words, everything jest's modern fake timers would replace except `Date`.
+- `freezeDate(at = Date.now())`: calls `jest.useFakeTimers({ doNotFake: [...REAL_TIMERS] })` and then `setSystemTime(at)`. `at` can be a number or a `Date`. `Date.now()` returns that instant until the clock is moved again.
+- `advanceDate(ms)`: calls `jest.setSystemTime(Date.now() + ms)`. It moves the frozen clock forward without waiting and without firing any scheduled timers.
 
 ## Relationships
-
-Imported by integration and contract tests across every domain module (account, api-keys, cart, delivery, invoicing, orders) that exercises time-sensitive logic against a live Mongo connection. Examples include session-mode, JWT expiry, credit-note issuance, and order export tests. All of them use `freezeDate`/`advanceDate` to assert "now"-dependent behaviour without sleeping.
+The neighbors listed are all test files, and they use this helper to control time in their scenarios:
+- Account module integration tests: `auth-events`, `email-change-door`, `jwt`, `oauth-links`, `session-family`, `session-modes`.
+- API keys integration tests: `activity` and `outcomes`.
+- Cross-module tests: `an-accounts-whole-security-life`, `persistence/revision` and `security-events`.
 
 ## Notes
-
-- Must be paired with `jest.useRealTimers()` in an `afterEach` or `finally`; the module does **not** auto-restore.
-- Only `Date` is faked. Do not add `setTimeout` or `setImmediate` to the fake set — the Mongo driver depends on real timers for heartbeats and server selection, and freezing them will deadlock the test.
-- `advanceDate` does **not** execute any pending `setTimeout`/`setInterval` callbacks; it only shifts the reported wall time.
+- Pair `freezeDate` with `jest.useRealTimers()` in an `afterEach` or a `finally`. The file itself never restores real timers.
+- `advanceDate` is meant for a clock already frozen by `freezeDate`. It does not run timers, so time-based callbacks never fire.
+- Code that reads server time (for example Mongo-side time) is not affected by this clock.

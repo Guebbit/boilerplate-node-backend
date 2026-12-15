@@ -1,26 +1,27 @@
 ---
 source: tests/unit/scripts/contracts/section-order.test.ts
-sha256: 088f53d5b17d09bf4bba326cc20bd995397585431c6c534aeec25504b3370957
-generated_at: 2026-11-08T10:35:06.881749+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 088f53d5b17d09bf4bba326cc20bd995397585431c6c534aeec25504b3370957
+context_sha256: d59765ef6a35e96603b4a12a3a8be322fa350a623fbfed1bcd21ef66773e48d3
+generated_at: 2026-12-14T14:09:25.991683+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/section-order.test.ts
 
 ## Purpose
-Unit tests for the `orderSections` contract function. They verify that section ordering follows a preferred sequence, gracefully handles missing or extra modules, and produces a deterministic empty result — guarding the contract that other code relies on for section arrangement.
+Unit tests for `orderSections` from `scripts/contracts/section-order`. They pin down how a preferred section ordering is reconciled with the set of sections that actually exist.
 
 ## Key elements
-- **`describe('orderSections')`** — test suite block scoping all assertions to the single imported function.
-- **`preferred` constant** (`['products', 'cart', 'users']`) — the fixed preference list used across every test case.
-- **Test: keeps the preferred order** — asserts that when all preferred sections are present (regardless of input order), the output matches the preference list.
-- **Test: drops a deleted section** — asserts that a preferred entry absent from the actual modules is omitted from the result.
-- **Test: appends unknown modules alphabetically** — asserts that modules not in the preference list are sorted alphabetically and placed *after* the known preferred ones.
-- **Test: empty input** — asserts an empty array in yields an empty array out.
+- `orderSections(preferred, existing)` is the function under test. The tests call it with `preferred = ['products', 'cart', 'users']`.
+- Test cases, each checked with `toEqual`:
+  - **Preferred order is kept.** `['users','products','cart']` becomes `['products','cart','users']`.
+  - **Deleted sections are dropped.** A preferred section absent from the existing list is omitted: `['users','cart']` becomes `['cart','users']`.
+  - **Unknown sections are appended alphabetically.** `['zeta','users','alpha']` becomes `['users','alpha','zeta']`. Sections not in the preference list come after the preferred ones, sorted.
+  - **Empty input gives empty output.** `[]` becomes `[]`.
 
 ## Relationships
-- **`scripts/contracts/section-order.ts`** — the sole dependency. The test imports `orderSections` from this module and exercises its public contract. No other files are involved.
+- Imports `orderSections` directly from `scripts/contracts/section-order.ts`, its only dependency. It is a test of that module's public behavior.
 
 ## Notes
-- The "alphabetical" placement of unknown modules is a specific contract detail: they come *after* all known preferred sections, not interleaved. If the implementation changes to interleave or sort everything together, this test will catch the regression.
-- The tests only cover the happy-path ordering rules; they do not test duplicate entries in the input array or case-sensitivity of section names.
+- The tests use the global `describe`/`it`/`expect`, with no explicit imports. This implies a Jest-style runner with globals enabled.
+- The result is based on the existing list. Preferred entries only filter and order it, and they never add entries.

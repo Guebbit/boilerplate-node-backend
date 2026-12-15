@@ -1,34 +1,39 @@
 ---
 source: tests/integration/scenarios/apply.test.ts
-sha256: c2f69177e432eb95efd8dbb38e4863f31af344c95db911013751d03c3f78806d
-generated_at: 2026-11-08T09:46:47.833462+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b052e2fc8a21e17e02498daae4d67ef7694c1f1aff6bfa4cc28da40f72407c54
+context_sha256: 284eaaa1f4b0d9a1935c652491548b6aa51be44af64cbd2f83b0e76da8ec4157
+generated_at: 2026-12-14T13:15:17.215427+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/scenarios/apply.test.ts
 
 ## Purpose
-
-Integration test for the `scenarios/apply.ts` CLI. It exercises the three runtime gates (NODE_ENV refusal, non-empty-database refusal, `--reset` re-seeding) plus the `--describe-to` output, by spawning the real script as a child process against a fresh database on the shared test Mongo server.
+Integration suite for the gates and flags of `scenarios/apply.ts`: the refusal outside development/test, the non-empty-database skip, the seed-marker (`done`/`running`) handling, `--reset`, and `--describe-to`. Each case runs the script as a real child process, because importing it seeds on import and a shared jest worker can't control `process.argv`/`process.env` per case. This also exercises the same entry point as `npm run scenario:apply`.
 
 ## Key elements
-
-- **`runApply(args, dbUri, nodeEnv?)`** — Spawns `scenarios/apply.ts` via `execFile` + `tsx` with controlled env (Redis/RabbitMQ disabled), and resolves to an `ApplyResult`. The `execFile` callback error is intentionally ignored; the `close` event carries the exit status.
-- **`ApplyResult`** — `{ status: number | null, stdout, stderr }` returned by `runApply`.
-- **`freshDbUri()`** — Returns a unique `mongodb://…/apply-<uuid8>` URI on the shared test server, built via `URL.pathname` mutation (not string concat) to avoid clobbering the `?replicaSet=` query parameter.
-- **`NAMED_ACCOUNT_COUNT`** — `Object.keys(seedCredentials).length`; the expected user count after a `blank` seed.
-- **`APPLY_TIMEOUT_MS`** (30 s) — Jest timeout for a single apply run; the compound seed→refuse→reset test uses `3 × APPLY_TIMEOUT_MS`.
-- **Three tests** — (1) NODE_ENV gate for `production`/`staging`/unset; (2) seed → refuse-non-empty → `--reset` re-seed; (3) `--describe-to` writes a JSON report into a pre-created nested directory.
+- `runApply(args, dbUri, nodeEnv = 'test', extraEnv = {})`: runs the `tsx` binary (under the repo's `node_modules`) on `scenarios/apply.ts ...args` asynchronously with `execFile`, setting `NODE_ENV` and `NODE_DB_URI`. It resolves `{ status, stdout, stderr }` on `close` and ignores the `execFile` callback error, since non-zero exits are expected cases.
+- `ApplyResult`: the shape of that result. `status` is `null` if a signal killed the process.
+- `freshDbUri()`: builds a new `apply-<uuid8>` database URI from `NODE_TEST_MONGO_URI`. It sets `URL.pathname` rather than concatenating strings, so the replica-set query string stays intact.
+- `TSX_BIN`, `APPLY_TIMEOUT_MS` (30s), `NAMED_ACCOUNT_COUNT` (`Object.keys(seedCredentials).length`): constants.
+- Test cases:
+  - Refuses `NODE_ENV` of `production`, `staging` or empty. It exits 1, prints "not development or test", and leaves no collections behind.
+  - Seeds an empty DB, then reseeds after `--reset` ("Database emptied"). The user count stays at `NAMED_ACCOUNT_COUNT`.
+  - Skips a DB with one stray `users` document, exits 0, logs "already holds data" and leaves the document untouched.
+  - Leaves `seed_marker` `{_id:'seed', state:'done'}` after a seed, and skips on it even after all other collections are emptied.
+  - Seeds a DB that holds only a `leases` row.
+  - Rebuilds from scratch when the marker is `running`. It logs "died before it finished", removes the stray row and restores `done`.
+  - `--describe-to=<path>` creates missing directories and writes JSON with `scenario: 'blank'` and `accounts` keys that match `seedCredentials`.
 
 ## Relationships
-
-- **`scenarios/accounts.ts`** — Imports `seedCredentials` to derive the expected account count and to assert that `--describe-to` output enumerates exactly those named accounts.
-- **`tests/support/paths.ts`** — Imports `REPO_ROOT` to locate the `tsx` binary (`node_modules/.bin/tsx`) and to set the child process `cwd`.
+- `scenarios/accounts.ts`: `seedCredentials` supplies the expected user count and the account keys checked in the describe output.
+- `tests/support/paths.ts`: `REPO_ROOT` is used for the tsx path and the child's `cwd`.
+- `tests/support/database.ts`: `JEST_DRIVER_OPTIONS` is used when the tests open their own mongoose connections to inspect or prepare each database.
+- The shared Mongo server from `NODE_TEST_MONGO_URI` hosts each test's database.
 
 ## Notes
-
-- **Async spawn is load-bearing.** `spawnSync` would block Jest's event loop; Jest is what drains the shared `mongod`'s stdout pipe. A blocked loop means `mongod` fills its pipe, holds its logging latch, and the child deadlocks. See `docs/reference/tests.md`.
-- **Subprocess, not import.** Importing `scenarios/apply.ts` executes a seed against whatever `process.argv`/`process.env` the Jest worker happens to have. A child process lets each test case control its own env.
-- **`freshDbUri` uses `URL`, not concatenation.** The shared Mongo is a replica set, so its URI carries `?replicaSet=…`. Appending a db name via string concat silently merges into the query value instead of the path.
-- **NODE_ENV test includes `''`.** An empty string simulates "unset" — `dotenv/config` would fill a truly absent variable from `.env`, but an explicitly empty one passes through, so the gate sees a falsy value.
-- **Redis/RabbitMQ disabled per-run.** The `.env` file references docker-compose hostnames; leaving them enabled costs a real DNS failure per run with no functional benefit to these tests.
+- The child must be async. `spawnSync` blocks jest's event loop, so jest stops draining the shared `mongod`'s stdout. A seed fills that pipe, `mongod` stalls, and the child hangs.
+- Each test uses its own fresh database, so cases don't interfere.
+- Timeouts scale with the number of seed runs in a case (`APPLY_TIMEOUT_MS` × 1–3).
+- The seed marker lives in the `seed_marker` collection under `_id: 'seed'`. The "done" test deletes every other collection so that only the marker explains the skip.
+- See `docs/reference/tests.md#the-suites`.

@@ -1,37 +1,40 @@
 ---
 source: src/modules/api-keys/repository.ts
-generated_at: 2026-11-22T04:22:44.321326+00:00
+source_sha256: 745f78ccce1121cffcfe073f3156b0715ddacf0e000980f0ea15583530ef94b1
+context_sha256: 89af918eafa6ac56afe22d75629672ed96aa1e7202fe0c1e140f184da57db929
+generated_at: 2026-12-14T11:46:03.275523+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/repository.ts
 
 ## Purpose
-Data-access layer for the `apikeys` collection. It wraps the shared repository factory's generic CRUD and adds the queries that factory has no shape for. The most important is the credential-resolve lookup, which filters revoked and expired rows in the query itself. A revoked or expired key therefore fails lookup the same way a never-minted one does.
+Data-access layer for the `apikeys` collection. It wraps the shared `createRepository` factory's CRUD and adds API-key-specific queries the factory has no shape for. The most important is the credential-resolve lookup, which filters revoked and expired rows in the query itself so they fail exactly like a key that was never minted.
 
 ## Key elements
-- `StoredApiKey`: the wire `ApiKey` minus `status` and `actions`. `src/modules/api-keys/services/api-keys.ts` adds `status` after the read, because whether the minter can still sign in depends on another collection.
-- `base`: `createRepository(apiKeyModel, …)` with `applyApiKeyTransform`. The admin list is sortable by `createdAt`, `expiresAt` and `lastUsedAt`, and has no free-text search.
-- `findActiveByPrefix(publicPrefix)`: returns the single non-revoked, non-expired document for a prefix, or `null`. It filters `revokedAt: null` and `expiresAt` null or in the future.
-- `findAnyByPrefix(publicPrefix)`: finds the key in any state. It exists only to explain why an active lookup missed, and must not be used to authenticate.
-- `touchLastUsed(id)`: sets `lastUsedAt` to now. It is fire-and-forget from the resolve path.
-- `deleteByUserId(userId, session?)`: deletes every key where `createdByUserId` matches, optionally inside a Mongo `ClientSession`. It supports hard account deletion.
-- `findActiveByMinter(userId)`: returns the minter's keys that are not revoked and not expired.
-- `revokeMany(ids, at)`: sets `revokedAt` only on rows where it is still `null`, and returns the modified count.
-- `mintersOf(ids)`: returns a `Map` of credential id to `createdByUserId`, projecting only that field.
-- `apiKeyRepository`: the exported object, which spreads `base` and adds the methods above. It has an explicit type annotation.
+- `StoredApiKey`: the wire `ApiKey` type minus `status` and `actions`. `status` depends on another collection (whether the minter can still sign in), so `src/modules/api-keys/services/api-keys.ts` adds it after the read.
+- `base`: `createRepository(apiKeyModel, …)` using `applyApiKeyTransform`. It has no free-text search. It only allows sorting by `createdAt`, `expiresAt` and `lastUsedAt`.
+- `findActiveByPrefix(publicPrefix)`: returns one credential that is not revoked (`revokedAt: null`) and either has no expiry or expires in the future, or `null`.
+- `findAnyByPrefix(publicPrefix)`: returns the credential in any state. It is only for explaining why an active lookup missed, never for authenticating.
+- `touchLastUsed(id)`: sets `lastUsedAt` to now. It is meant to be fire-and-forget from the resolve path, and it always writes.
+- `deleteByUserId(userId, session?)`: deletes every key the user minted, optionally inside a Mongo `ClientSession`. It is used for hard account deletion.
+- `findActiveByMinter(userId)`: returns the user's non-revoked, non-expired keys.
+- `revokeMany(ids, at)`: sets `revokedAt` only on rows that are still unrevoked, and returns the modified count.
+- `mintersOf(ids)`: returns a `Map` of credential id to `createdByUserId`. It projects only that field.
+- `apiKeyRepository`: the exported object, which spreads `base` and adds the functions above. It has an explicit type annotation.
 
 ## Relationships
-- `src/infrastructure/persistence/create-repository.ts` provides `createRepository` and the `Repository` type that `base` is built on.
-- `src/modules/api-keys/model.ts` provides `apiKeyModel`, `applyApiKeyTransform` and `ApiKeyDocument`.
-- `src/types/index.ts` provides the `ApiKey` type that `StoredApiKey` derives from.
-- The module's `services/` files (`api-keys.ts`, `actions.ts`, `resolver.ts`) and its presenter sit alongside this repository in the dependency graph. The code mentions `services/api-keys.ts` as the place that adds `status` to rows, and the credential-resolve path as the caller of `touchLastUsed`.
-- The integration tests (`api-keys`, `outcomes`, `sessions-revoked-outbox`, and `tests/integration/security-events`) exercise this repository.
+- `src/infrastructure/persistence/create-repository.ts` supplies `createRepository` and the `Repository` type.
+- `src/modules/api-keys/model.ts` supplies `apiKeyModel`, `applyApiKeyTransform` and `ApiKeyDocument`.
+- `src/types/index.ts` supplies `ApiKey`.
+- `src/modules/api-keys/services/api-keys.ts` adds `status` to the stored rows, and uses `mintersOf` to learn which minters can still sign in, per the comments in this file.
+- `./credentials` defines the public prefix that the prefix lookups take.
+- The comments say the credential-resolve path uses `findActiveByPrefix` and `touchLastUsed`, and that the resolver decides how often to touch. The neighbor `src/modules/api-keys/services/resolver.ts` is the likely caller, but this file doesn't confirm it.
+- The other services, the presenter and the integration tests listed as neighbors consume this repository. This file doesn't show which functions each one calls.
 
 ## Notes
-- `{ revokedAt: null }` matches both an explicit `null` and an absent field, so a never-revoked row needs no `$exists` clause.
-- `revokeMany` skips rows that are already revoked, so `revokedAt` stays at the first moment a key died.
-- `findActiveByMinter` leaves out expired keys on purpose. Listing them in a "these were revoked" notice would be untrue.
-- `createdByUserId` is stored as a plain string and is never converted with `toObjectId`, so `deleteByUserId` matches it as-is.
-- `touchLastUsed` is never awaited on the resolve path. A lost update only means a stale "last used" value.
-- The explicit type on `apiKeyRepository` works around TS7056, the same as other modules' repositories (see `src/modules/webhooks/repository.ts`).
+- `{ revokedAt: null }` matches both an explicit null and a missing field, so rows that were never revoked match without an `$exists` clause.
+- `revokeMany` filters on `revokedAt: null`, so a key's `revokedAt` records its first revocation and never changes. A key already revoked by a concurrent request is skipped, and its row isn't counted in the return value.
+- `findActiveByMinter` leaves out expired keys on purpose, so a "these were revoked" notice doesn't list keys that were already dead.
+- `createdByUserId` is stored as a plain string, not converted with `toObjectId`, so it is matched as-is.
+- The explicit type annotation on `apiKeyRepository` works around TS7056, as in other modules' repositories (see `src/modules/webhooks/repository.ts`).

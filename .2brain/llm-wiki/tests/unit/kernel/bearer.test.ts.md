@@ -1,28 +1,32 @@
 ---
 source: tests/unit/kernel/bearer.test.ts
-sha256: 8ac7fbd71cefa863b3462ed025910a997c32487b52c64de2d419304ab10285eb
-generated_at: 2026-11-08T10:26:44.823828+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8ac7fbd71cefa863b3462ed025910a997c32487b52c64de2d419304ab10285eb
+context_sha256: 427271a094bc6cbe435c518e1f856f7ca9b736610d9b73a6cc2984d2c198513d
+generated_at: 2026-12-14T14:00:19.229338+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/bearer.test.ts
 
 ## Purpose
-
-Unit tests for the `bearerOf` helper, verifying that it correctly extracts a token from an `Authorization: Bearer …` header string and returns `undefined` for malformed or unrelated inputs. This ensures both the auth guard and the logout flow rely on a single, well-defined parsing contract.
+Unit tests for `bearerOf`, the single `Authorization: Bearer` header parser that both the guard and the logout flow use to read tokens. The tests pin down which header values yield a token and which yield nothing.
 
 ## Key elements
-
-- **`describe('bearerOf')`** — the sole test suite in the file; no additional helpers or fixtures.
-- **Positive cases (`it.each`)** — confirms extraction for `Bearer abc.def`, `bearer abc`, and `BEARER   abc` (case-insensitive scheme, extra whitespace).
-- **Negative cases (`it.each`)** — asserts `undefined` is returned for `undefined`, `''`, `Basic abc`, `Bearer`, `Bearer a b` (token containing a space), and `Bearerabc` (missing delimiter space).
+- **`bearerOf` accepted cases** (`it.each`):
+  - `'Bearer abc.def'` returns `'abc.def'`.
+  - `'bearer abc'` returns `'abc'`, so the scheme is case-insensitive.
+  - `'BEARER   abc'` returns `'abc'`, so extra whitespace between the scheme and token is tolerated.
+- **`bearerOf` rejected cases** (`it.each`): each of these returns `undefined`:
+  - `undefined`
+  - `''`
+  - `'Basic abc'` (wrong scheme)
+  - `'Bearer'` (no token)
+  - `'Bearer a b'` (more than one token part)
+  - `'Bearerabc'` (no separator)
 
 ## Relationships
-
-- **`src/kernel/cookies.ts`** — source of the `bearerOf` function under test (imported as `@kernel/cookies`). This is the only external dependency; the test file has no other imports.
+- Imports `bearerOf` from `@kernel/cookies` (`src/kernel/cookies.ts`), the only module under test. The file's header comment says the guard and the logout both use this function.
 
 ## Notes
-
-- The token `a b` (containing a space) is treated as *invalid*, implying `bearerOf` expects a single whitespace-delimited token after the scheme.
-- `Bearerabc` (no space between scheme and token) is rejected, so the parser is not purely "take everything after 'Bearer'".
-- The test file uses the `@kernel/` import alias rather than a relative path, matching the project's path-alias convention.
+- Failure is signalled by returning `undefined`, not by throwing.
+- The test only exercises header strings and `undefined`. It does not cover cookie handling or any other exports of `cookies.ts`.

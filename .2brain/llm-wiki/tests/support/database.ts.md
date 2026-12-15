@@ -1,33 +1,35 @@
 ---
 source: tests/support/database.ts
-sha256: e9ca077638e4ea2b38ca3451ec52f6d14e2e80b2c22a55a0f0dbbe658c694660
-generated_at: 2026-11-08T09:53:49.758540+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2b5099c2833093c5b48d4035952a72af49e1e7f2cc53b7d6e95d3609510c9cd7
+context_sha256: e5697bbbb881d21a34862b68b6c6ff2e90df6103e2ce6c66403f9b8f86d2ee4a
+generated_at: 2026-12-14T13:25:29.748914+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/database.ts
 
 ## Purpose
-
-Provides the per-file database lifecycle (connect, disconnect, clearAll) for test suites. Each test file connects to a single shared in-memory Mongo (started once by `globalSetup`) and gets its own isolated database, avoiding the cost of spawning a `mongod` per file.
+Jest test helper that connects each test file to a single shared in-memory MongoDB server and gives it its own isolated database. Sharing one server avoids spawning and killing a `mongod` per test file (and per Stryker mutant), which previously left large amounts of stranded `dbpath` disk usage.
 
 ## Key elements
-
-- **`connect()`** — Reads `NODE_TEST_MONGO_URI` from the environment, applies shared Mongoose config (`configureMongoose`) and command monitoring, connects with a per-file `dbName` (8-char random UUID), hooks `observeDatabaseCommands`, and awaits `Model.init()` on every registered model so all indexes are built before the first test runs.
-- **`disconnect()`** — Drops the file's database and closes the Mongoose connection; the shared server keeps running for subsequent files.
-- **`clearAll()`** — Deletes all documents in every collection without dropping the database or closing the connection. Used between individual test cases.
+- `JEST_DRIVER_OPTIONS`: `{ runtimeAdapters: { os } }`. Passes the `os` module to the MongoDB driver. Jest's vm sandbox rejects the driver's dynamic `import('os')`, which would otherwise drop the `driver` field from the handshake. `runtimeAdapters` is `@experimental` in driver 7.9.
+- `connect()`:
+  - Reads `NODE_TEST_MONGO_URI` and throws a descriptive error if it is unset.
+  - Calls `configureMongoose()`.
+  - Runs `mongoose.connect` with a unique `test-<8 hex chars>` `dbName`, `JEST_DRIVER_OPTIONS` and `COMMAND_MONITORING`.
+  - Calls `observeDatabaseCommands(mongoose.connection)`.
+  - Awaits `model.init()` for every registered Mongoose model, so indexes exist before the first test case.
+- `disconnect()`: drops this file's database, then closes the connection. The shared server keeps running.
+- `clearAll()`: runs `deleteMany({})` on every collection of the current connection. It keeps the database and the connection.
 
 ## Relationships
-
-- **`src/infrastructure/runtime/database.ts`** — Imports `COMMAND_MONITORING` and `configureMongoose` so tests use the same Mongoose settings as production code.
-- **`src/infrastructure/persistence/command-metrics.ts`** — Imports `observeDatabaseCommands` to wire command-level metrics onto the test connection.
-- **`tests/support/setup-test-db.ts`** — The higher-level setup that calls `connect` / `disconnect` / `clearAll` from this module in `beforeAll` / `afterAll` / `beforeEach` hooks.
-- **`tests/integration/scenarios/shop.test.ts`** — A consumer suite that relies on `clearAll` for per-case isolation and on the index-wait in `connect` for unique-index assertions.
-- **`tests/integration/scripts/db/index-sync.test.ts`** — A consumer that depends on indexes being fully built before its first assertion runs.
+- `@infrastructure/runtime/database` (`src/infrastructure/runtime/database.ts`): supplies `configureMongoose` and `COMMAND_MONITORING`, so tests use the same Mongoose settings and monitoring options as real processes.
+- `@infrastructure/persistence/command-metrics` (`src/infrastructure/persistence/command-metrics.ts`): supplies `observeDatabaseCommands`, which is attached to the test connection.
+- `tests/support/setup-test-db.ts`: the `setupTestDb()` helper calls `connect` from `beforeAll`, once per test file.
+- Test files in `tests/broker/queue-broker.test.ts`, `tests/integration/mongo-down-fails-fast.test.ts`, `tests/integration/scenarios/apply.test.ts` and `tests/integration/scripts/db/index-sync.test.ts` are graph neighbors. They depend on this module, directly or through the setup helper, for Mongo connections and cleanup.
 
 ## Notes
-
-- **`NODE_TEST_MONGO_URI` is required.** If unset, `connect` throws. The variable is published by `tests/support/global-setup.ts` (wired via `globalSetup` in `jest.config.js`). Importing this module outside of Jest will fail.
-- **Index race.** Mongoose builds indexes in the background; `connect()` resolving does not guarantee a unique index is active. The `Promise.all(model.init())` wait exists specifically to prevent intermittent duplicate-insert passes under parallel workers. Removing it will surface flaky unique-index tests.
-- **Isolation model.** One database per file (random name), `clearAll` between cases, `disconnect` drops the database on exit. The server itself is never torn down here.
-- **Disk cost warning.** The docblock notes that a per-file `MongoMemoryServer` previously stranded ~88 GB across 212 `dbpath` directories in a single Stryker run. The shared-server pattern here prevents that; do not reintroduce per-file server spawning.
+- `NODE_TEST_MONGO_URI` is published by a jest `globalSetup` step that starts the shared server. `process.env` carries the URI because jest creates a fresh module registry per file, so a module-level singleton would be recreated for each file. The environment survives that boundary and crosses into worker processes.
+- The `model.init()` wait prevents an intermittent race. Mongoose builds indexes in the background, so a unique-index test (`enforces email uniqueness at the database level`) could otherwise insert a duplicate under parallel workers. It only sees models the test file has imported before `beforeAll`.
+- Do not import this module outside jest. Without the global setup, `connect()` throws.
+- Per the comments, freeing memory between files is handled in `tests/support/test-environment.ts`, not here.

@@ -1,42 +1,46 @@
 ---
 source: tests/integration/staff-second-factor.test.ts
-sha256: 51c813205451b2456f4f05c18b9efb9c9c0a760245cd3c3a09c77d5b27449a67
-generated_at: 2026-11-08T09:49:07.823053+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7fef39d518b82fd39b75f14e64eee927e08734a9fb74b9af424de6e027e423ee
+context_sha256: 24d50b50c5712c0948cc1ba3c22a1908c23f46dd7056ce6e7257b28aecd9eb01
+generated_at: 2026-12-14T13:17:31.857661+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/staff-second-factor.test.ts
 
 ## Purpose
-
-Integration test suite that verifies the "staff second-factor gate": a user holding a staff role (manager, editor, operator) cannot access staff-only endpoints until a TOTP authenticator app is enrolled. Once enrolled, the role unlocks on the next request; if the app is later disabled, any API keys minted under that staff identity are revoked. The suite also confirms that a mailed-code 2FA method does *not* satisfy the staff gate—only an authenticator app does.
+Integration tests for the rule that a staff role (e.g. `manager`, or a platform `operator`) grants nothing until an authenticator app is enrolled. Until then the account keeps customer powers and can enrol, and the staff-only endpoints answer with a distinct error code. Enrolling unlocks the role on the next request. Disabling the app revokes the API keys minted under it.
 
 ## Key elements
-
-- **`unarmedStaff(role, email?)`** – helper that creates a verified user with the given role, logs in via `POST /account/login`, and returns the user plus a bearer token.
-- **`managerWithKey()`** – helper that creates an armed manager, mints an API key scoped to `display:Order`, and returns the user, bearer, and key secret for the revocation tests.
-- **`describe('a staff role without an authenticator app', …)`** – asserts 403 + `SECOND_FACTOR_ENROLLMENT_REQUIRED` on staff endpoints, 200 on the customer `/account` endpoint (with `abilities.secondFactorRequired: true`), plain `FORBIDDEN` when the role's rule doesn't apply (editor), and the gate applying the moment a role is granted to a signed-in customer or to a platform operator.
-- **`describe('what counts as an authenticator app', …)`** – verifies that only `armAuthenticator` sets `authenticatorEnabledAt`; an email 2FA method sets `twoFactorEnabledAt` but leaves `authenticatorEnabledAt` undefined.
-- **`describe('losing the authenticator app', …)`** – after `POST /account/2fa/disable` + `settleOutboxNudges()`, the previously minted key no longer resolves (`credentialOf` returns undefined). A second test unsets the 2FA fields directly via `userRepository.updateMany` and confirms the key's resolved permissions drop to customer level.
+- `unarmedStaff(role, email?)` — helper that creates a verified user with the given role, logs in through `/account/login`, and returns the user and a `Bearer` header. The login returns a session, not a 2FA challenge.
+- `managerWithKey()` — helper that creates a verified manager, arms an authenticator, logs in, and mints an API key with `read:WebhookSubscription`. It returns the user, bearer and key secret, and throws if the mint fails.
+- `describe('a staff role without an authenticator app')`:
+  - A staff-only route (`GET /webhooks/subscriptions`) returns 403 `SECOND_FACTOR_ENROLLMENT_REQUIRED`. `GET /account` still returns 200.
+  - `/account` reports `abilities.secondFactorRequired: true` and withholds the role's tenant rules, such as `WebhookSubscription`.
+  - An `editor` gets a plain 403 `FORBIDDEN`, because the route is not one of its rules anyway.
+  - A role granted to an already signed-in customer, through `seedMembership`, is gated on the very next request.
+  - A platform operator hitting `/observability/audit` is gated the same way.
+  - After TOTP setup and confirm, the staff route returns 200 and `secondFactorRequired` is false.
+- `describe('what counts as an authenticator app')` — `armAuthenticator` sets `authenticatorEnabledAt`. An `email` 2FA method sets only `twoFactorEnabledAt`, not `authenticatorEnabledAt`.
+- `describe('losing the authenticator app')`:
+  - `POST /account/2fa/disable` with a valid TOTP code revokes the manager's minted keys. The test calls `settleOutboxNudges()` first, and `credentialOf(secret)` is then expected to be undefined (`toBeUndefined`).
+  - If the account's 2FA fields are unset directly in the DB, the key resolves with no `read:WebhookSubscription` permission. It holds no more than a customer does.
 
 ## Relationships
-
-- **`@kernel/access/tenant`** – supplies `DEPLOYMENT_TENANT_ID` for tenant-scoped membership seeding and key-mint caller context.
-- **`@kernel/outbox`** – `settleOutboxNudges()` flushes the outbox so async credential-revocation nudges complete before assertions.
-- **`@modules/access/tests/factories`** – `seedMembership` grants a role to a user for the "role granted to a signed-in customer" and "platform operator" cases.
-- **`@modules/api-keys/services/api-keys`** – `mint` creates a real API key in the `managerWithKey` setup.
-- **`@modules/users` / `@modules/users/services`** – `userService.findByIdWithCredentials` and `persistTwoFactorWrite` used to simulate an email-2FA user; `userRepository` for direct row inspection and the `$unset` revocation test.
-- **`@modules/users/tests/factories`** – `createUser` and `PLAIN_PASSWORD` for every fixture.
-- **`@tests/authenticator`** – `armAuthenticator` toggles the staff gate on; `TEST_AUTHENTICATOR_SECRET` is the TOTP secret used for the disable code.
-- **`@tests/credentials`** – `credentialOf` resolves an API-key secret to check whether it is still active.
-- **`@tests/http`** – `api()` (supertest wrapper) and `loginBearer` for HTTP calls.
-- **`@tests/session-epoch`** – `forgetSessionEpoch` clears the in-test session store after enrollment (which ends the enrolling session).
-- **`@tests/totp`** – `codeFor` generates a valid TOTP code for a given secret and time step.
-- **`@tests/setup-test-db`** – `setupTestDb()` initialises an in-memory MongoDB for the whole file.
+- `@tests/setup-test-db` (`setupTestDb`) — sets up the test DB.
+- `@tests/http` (`api`, `loginBearer`) — HTTP client and login helper.
+- `@tests/authenticator` (`armAuthenticator`, `TEST_AUTHENTICATOR_SECRET`) — enrols a test authenticator directly.
+- `@tests/totp` (`codeFor`) — generates TOTP codes.
+- `@tests/credentials` (`credentialOf`) — resolves an API key secret to a credential or caller.
+- `@tests/session-epoch` (`forgetSessionEpoch`) — works around enrolment ending the session.
+- `@modules/users/tests/factories` (`createUser`, `PLAIN_PASSWORD`, `userRepository`) — user fixtures and direct DB reads and updates.
+- `@modules/access/tests/factories` (`seedMembership`) — grants tenant or platform memberships.
+- `@modules/users/friends/account` (`accountUserService`) — used to add an email 2FA method directly.
+- `@modules/api-keys/services/api-keys` (`mint`) — mints keys in setup.
+- `@kernel/access/tenant` (`DEPLOYMENT_TENANT_ID`) — tenant scope for memberships and the mint caller.
+- `@kernel/outbox` (`settleOutboxNudges`) — flushes the async side effects of disabling 2FA.
 
 ## Notes
-
-- Enrolling a TOTP method **ends the current session**; the test calls `forgetSessionEpoch(bearer)` to mimic a client re-login before asserting the next request succeeds. Without this, the stale bearer would fail authentication.
-- The revocation path is **asynchronous via the outbox**: after `POST /account/2fa/disable`, the test must call `settleOutboxNudges()` before `credentialOf` reflects the revocation.
-- The "editor" case intentionally asserts a plain `FORBIDDEN` (not `SECOND_FACTOR_ENROLLMENT_REQUIRED`) to lock in that the 2FA gate only fires when the role's actual rule would have permitted access.
-- `managerWithKey` mints the key with `unrestricted: false` and a single `display:Order` permission, so the "customer-level" assertion in the last test is a meaningful narrowing rather than an empty set.
+- Enrolling TOTP ends the session that did it. The test keeps its old bearer and calls `forgetSessionEpoch(bearer)` to simulate a client swapping it.
+- Key revocation on disable runs through the outbox, so the test must settle the nudges before asserting.
+- `armAuthenticator` and the `TEST_AUTHENTICATOR_SECRET` code are used to disable 2FA. The enrolment tests use the secret returned by `/setup` instead.

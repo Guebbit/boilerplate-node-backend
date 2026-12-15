@@ -1,34 +1,29 @@
 ---
 source: tests/support/knobs.ts
-sha256: a9e0c61fa2205392348e69a085b07cc4dd7dfbc3df276c4399207b77d50d6eb9
-generated_at: 2026-11-08T09:56:32.013957+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 228a6b166089a133b42601ce192d28fbbc9d28f721a6659a3a01a326082b9d14
+context_sha256: 9199d68b1332b43d79dfae769db164b605ba07a34768a3a223389798d0003b24
+generated_at: 2026-12-14T13:27:43.436629+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/knobs.ts
 
 ## Purpose
-
-Centralised depth knobs for all generative test suites (property, fuzz, race). Each export resolves an environment variable to a concrete count, so a single value can scale a suite up for a bug hunt or down to fit a weaker machine, without touching any test file. Nothing under `src/` reads these variables; they only control *what a suite asks*, never what production code does.
+Central place for the "depth knobs" of the generative test suites (property tests, fuzz tests, races). Each knob is a count read from `process.env` that controls how hard a suite pushes the machine, so a weak machine can trade rigour for time and memory, or a developer can raise a value to hunt something specific. The values only change what a suite asks, because nothing under `src/` reads them.
 
 ## Key elements
-
-- **`countKnob(name, fallback, minimum)`** — Reads `process.env[name]` via `positiveInteger`, returns the parsed value clamped to `≥ minimum`, or `fallback` if the variable is unset or unparseable. Guarantees the result can never produce a vacuous (zero-case) suite.
-- **`FUZZ_RUNS_PER_OPERATION`** (env `TEST_FUZZ_RUNS`, default 12, floor 1) — Number of fuzz requests per operation. Kept low by default because each request hits a real in-memory Mongo against finite auth limiters.
-- **`PROPERTY_RUNS`** (env `TEST_PROPERTY_RUNS`, default 300, floor 10) — Cases per property over pure functions. Cheap (CPU-only); the first knob to lower on a RAM-constrained machine.
-- **`PROPERTY_RUNS_WITH_DATABASE`** (env `TEST_PROPERTY_RUNS_DB`, default 40, floor 5) — Cases per property that drives a real database. Deliberately an order of magnitude below `PROPERTY_RUNS` because each case is a write sequence against Mongo, not a function call.
+- `countKnob(name, fallback, minimum)` reads an env var through `positiveInteger`. It returns `fallback` if the var is unset or unparseable, and otherwise returns the parsed value clamped to at least `minimum`.
+- `FUZZ_RUNS_PER_OPERATION` is the `TEST_FUZZ_RUNS` knob, with default 12 and minimum 1. It sets the number of requests the fuzz suite sends to each operation.
+- `PROPERTY_RUNS` is the `TEST_PROPERTY_RUNS` knob, with default 300 and minimum 10. It sets the number of cases per property over pure functions.
 
 ## Relationships
-
-- **`scripts/testing/machine-budget.ts`** — Provides `positiveInteger`, the shared parser that `countKnob` delegates to for safe env-var → number conversion.
-- **`tests/support/race.ts`** — Race harness whose participant count is governed by the same knob pattern; the module doc explicitly lists race participant count as one of the values these knobs control.
-- **Property test suites** (`rates.property.test.ts`, `lifecycle.property.test.ts`, `totals.property.test.ts`, `money.property.test.ts`) — Pure-function property tests that consume `PROPERTY_RUNS` to size their case counts.
-- **DB property/integration suites** (`ledger.property.test.ts`, `multi-line-reserve.property.test.ts`, `checkout-money-reconciliation.test.ts`) — Database-backed property tests that consume `PROPERTY_RUNS_WITH_DATABASE`.
-- **`tests/fuzz/endpoints.fuzz.test.ts`** — Fuzz suite that consumes `FUZZ_RUNS_PER_OPERATION`.
+- Imports `positiveInteger` from `scripts/testing/machine-budget.ts`, which does the env-string parsing.
+- The property and fuzz suites are the likely consumers: `src/modules/notes/tests/unit/lifecycle.property.test.ts`, `tests/unit/domain-primitives/money.property.test.ts`, `tests/fuzz/endpoints.fuzz.test.ts` and `tests/fuzz/negative.fuzz.test.ts`.
+- `tests/support/race.ts` is listed as a neighbor. The module doc mentions race participant counts as a kind of knob, but this file defines no race knob.
 
 ## Notes
-
-- **Floor, not zero.** Both an unparseable value *and* a parsed value below `minimum` are rejected in favour of the fallback or the floor respectively. A typo therefore yields the documented default, never a green zero-case run.
-- **Two separate property knobs.** `PROPERTY_RUNS` and `PROPERTY_RUNS_WITH_DATABASE` are independent by design; scaling both from a single number would size the expensive DB suite by the cheap pure-function budget.
-- **Env-var promotion.** `jest.config.js` whitelists exactly these variable names and sets them on the main process before any worker forks; the knobs file simply reads `process.env`.
-- **Fuzz default is intentionally small.** Raising `TEST_FUZZ_RUNS` is an investigative act, not a routine setting, because each request multiplies against a real Mongo and finite auth limiters (see `tests/support/setup-environment.ts`).
+- Unparseable input is treated as unset, not as zero. A typo falls back to the default instead of producing a suite that runs no cases and passes.
+- The floors exist because `numRuns: 0` and a race of one would both pass silently, so neither value can be reached.
+- `jest.config.js` fills `process.env` from `.env` in the main process, using an allowlist of exactly these names. Workers never load `.env` themselves (see `docs/reference/tests.md#tests-never-load-env`). A new knob therefore has to be added to that allowlist to be picked up from `.env`.
+- Keep `TEST_FUZZ_RUNS` low by default. Each operation runs that many requests against a real in-memory Mongo and auth limiters that are raised but finite.
+- `TEST_PROPERTY_RUNS` costs CPU but almost no memory, so it is the last knob to turn down on a RAM-limited machine and the first to turn down to meet a deadline.

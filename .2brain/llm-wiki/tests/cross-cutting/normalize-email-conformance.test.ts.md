@@ -1,28 +1,24 @@
 ---
 source: tests/cross-cutting/normalize-email-conformance.test.ts
-sha256: 8e4c02c3f8970cdf36d91b612415017a71e6d9afa2fe88a5c8cd939fac825d4f
-generated_at: 2026-11-08T09:28:57.377776+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8e4c02c3f8970cdf36d91b612415017a71e6d9afa2fe88a5c8cd939fac825d4f
+context_sha256: 6f904417ffd2740aa868df497978610e1cd3424b9bab7473297e5c434e39b987
+generated_at: 2026-12-14T12:58:25.632548+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/normalize-email-conformance.test.ts
 
 ## Purpose
-
-Conformance test that verifies `canonicalMailbox` produces the same output as the PHP twin implementation for every case defined in the shared spec (`shared/cases/normalize-email.cases.yaml`). It exists to lock cross-language behavior and catch divergence when either side changes.
+A conformance test that runs the shared case list `shared/cases/normalize-email.cases.yaml` against the TypeScript `canonicalMailbox` function. The same cases are meant to be answered identically by the PHP twin's budget keys, so this test helps keep the two implementations in agreement.
 
 ## Key elements
-
-- **`mailboxCase`** – Zod schema extending `caseBase` with two required string fields: `email` (input address) and `mailbox` (expected canonical result).
-- **`describeCases('normalize-email', mailboxCase, fn)`** – Invokes the shared-case runner, which loads the YAML cases, validates each against `mailboxCase`, and asserts `canonicalMailbox(one.email) === one.mailbox`.
+- `mailboxCase`: a zod schema that extends `caseBase` with two string fields. `email` is the address as submitted, and `mailbox` is the mailbox it delivers to.
+- `describeCases('normalize-email', mailboxCase, ...)`: registers the test suite. For each case, the callback asserts `canonicalMailbox(one.email)` equals `one.mailbox`.
 
 ## Relationships
-
-- **`src/infrastructure/persistence/normalize-email.ts`** – Provides `canonicalMailbox`, the function under test. This file only imports and calls it; no mutation or side-effect coupling.
-- **`tests/support/cases.ts`** – Supplies the `caseBase` schema (common case-envelope fields) and the `describeCases` helper that loads, validates, and iterates the shared YAML cases.
+- `src/infrastructure/persistence/normalize-email.ts`: provides `canonicalMailbox`, the function under test.
+- `tests/support/cases.ts`: imported through the `@tests/cases` alias. It provides `caseBase` and `describeCases`, which supply the base case schema and the suite-building helper.
 
 ## Notes
-
-- Cases live in an external YAML file (`shared/cases/normalize-email.cases.yaml`); adding or changing a case does **not** require editing this test file.
-- The "cross-cutting" directory name reflects that this test enforces a contract shared by multiple language implementations (TypeScript here, PHP elsewhere), not an internal unit concern.
-- The assertion is a strict `toBe` (reference/value equality), so any formatting drift (e.g., trailing dots, case differences) will fail.
+- The test file contains no case data. The header comment names `shared/cases/normalize-email.cases.yaml` as the source, so edit that file to add or change expectations.
+- This file does not show how `describeCases` finds the YAML file. Presumably the suite name `'normalize-email'` maps to it, but check `tests/support/cases.ts` to confirm.

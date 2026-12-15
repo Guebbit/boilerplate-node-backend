@@ -1,48 +1,44 @@
 ---
 source: tests/fuzz/negative.fuzz.test.ts
-sha256: 85049df27c8be1dd2abf6ee01cd1459d000c54af65803e78d5721f11a0f1deae
-generated_at: 2026-11-14T23:10:12.515952+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 52c08812b2b01391721280999ac7151fdc5e72cb4ccdac0bc5424f5d1dd54da4
+context_sha256: f10d3bff472ac5bd79d6c440ec9edb4e9f4e8b469d82a80fe02eed37770666e6
+generated_at: 2026-12-14T13:05:06.427511+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/fuzz/negative.fuzz.test.ts
 
 ## Purpose
-
-Negative fuzzing test that replaces path and query parameters with values the OpenAPI spec does not allow, asserting the server never returns 5xx and returns 4xx whenever the parameter's schema is closed (enum, number, boolean, contract id). It complements the valid-value fuzzer (`endpoints.fuzz.test.ts`) and the 422 body sweeps by covering parameter positions they skip. A secondary block probes query-string shapes (array brackets, duplicate keys, malformed percent-encoding) that no schema describes.
+Negative fuzz test that replaces one path or query parameter at a time with a spec-invalid value for every operation in the OpenAPI spec. It complements the valid-value fuzzer (`endpoints.fuzz.test.ts`) and the 422 body sweeps. It asserts that no value ever causes a 5xx. It also asserts a 4xx where the parameter's schema is closed (enum, number, boolean, contract id).
 
 ## Key elements
-
-- **`NEVER_LEGAL`** – array of hostile raw strings (NUL byte, SQL injection, path traversal, XSS, RTL override, 5 kB string, etc.) that no closed schema can accept.
-- **`EDGE_VALUES`** – boundary strings (empty, `-1`, `1e999`, 25-digit number, `NaN`) that a loose schema might accept or reject; only the no-5xx guarantee applies.
-- **`Target`** interface – `{ kind: 'path' | 'query', name, closed }` describing one parameter slot to attack.
-- **`isClosed(node)`** – returns `true` when the resolved schema is a contract id, has an `enum`, or is typed `integer`/`number`/`boolean`.
-- **`targetsOf(operation)`** – extracts all path and query parameters of an operation, annotating each with its `closed` flag.
-- **`ATTACKABLE`** – filtered list of non-multipart operations that have at least one parameter; drives `describe.each`.
-- **`attackedUrl(operation, url, target, value)`** – rebuilds the URL with one parameter substituted (path: segment-level replacement; query: appended as a single `name=value` pair).
-- **`describe('negative fuzzing')`** – meta-test asserting the walk found > 20 operations and at least one closed target, guarding against a silent empty sweep.
-- **`describe.each(ATTACKABLE)`** – per-operation property test: for each `(target, value)` pair, sends a request and asserts status < 500, response matches contract, and (if `closed && value ∈ NEVER_LEGAL`) status ≥ 400.
-- **`describe('query-string shapes no schema describes')`** – fires a fixed set of adversarial query shapes (`a[$ne]=1`, `a[]=1&a[]=2`, bare `=1`, truncated percent-sequence, etc.) at every GET operation that accepts query parameters; asserts no 5xx.
-- **`SEED`** – resolved from `RANDOM_DATA_SEED` env var or a random 1e9 value; logged to stdout for reproduction.
+- `SEED`: read from `RANDOM_DATA_SEED`, or rolled randomly. It is printed to the console so a failing run can be reproduced.
+- `NEVER_LEGAL`: values no closed schema can accept, such as a NUL byte, SQL and NoSQL injection strings, a path traversal string, a script tag, an emoji, a bidi-override string and a 5000-character string.
+- `EDGE_VALUES`: values a loose schema may accept or refuse (`''`, `-1`, `1e999`, `NaN`, `null` and similar). The only demand here is no 5xx.
+- `Target`: a `{kind: 'path' | 'query', name, closed}` descriptor for one attackable parameter.
+- `isClosed(node)`: true for a contract id, an enum, or an `integer`, `number` or `boolean` type.
+- `targetsOf(operation)`: builds the `Target` list from an operation's path and query parameters.
+- `ATTACKABLE`: operations from `listOperations()` that are not multipart and have at least one target.
+- `attackedUrl(...)`: for query targets, appends `?name=value`. For path targets, it swaps the matching URL segment for the encoded hostile value. Both name and value are URI-encoded.
+- `describe('negative fuzzing')`: a sanity test that more than 20 attackable operations exist and at least one target is closed. This stops the suite passing by testing nothing.
+- `describe.each(ATTACKABLE)`: one property test per operation. It authenticates as `admin`, seeds a world, builds a valid URL and body, and runs `fc.asyncProperty` over `(target, value)` pairs. Each response must be below 500 and must pass `assertResponseMatchesContract`. A response below 400 is a failure when the target is closed and the value is in `NEVER_LEGAL`. It uses `numRuns: FUZZ_RUNS_PER_OPERATION`, `endOnFailure: true` and a 120s timeout.
+- `describe('query-string shapes no schema describes')`: sends odd query strings to every GET that has query parameters. The shapes are `a[$ne]=1`, repeated keys, nested brackets, a bare `=1`, `%` and a malformed percent escape. Each must answer below 500, and the test asserts more than 5 such operations exist.
 
 ## Relationships
-
-- **`tests/support/spec-walk.ts`** – `listOperations()` supplies the operation catalogue; `Operation`, `SchemaNode` types shape all target extraction.
-- **`tests/support/spec-ids.ts`** – `isContractId()` distinguishes id-typed schemas (always closed) inside `isClosed`.
-- **`tests/support/spec-arbitraries.ts`** – `bodyArbitraryFor()` generates a conforming request body so only the parameter under attack is invalid.
-- **`tests/support/spec-world.ts`** – `buildUrl`, `seedWorld`, `requiredHeadersOf` provide the valid baseline URL, seeded auth context, and mandatory headers.
-- **`tests/support/http.ts`** – `api()` and `authenticateAs('admin')` build and authenticate every request.
-- **`tests/support/response-contract.ts`** – `assertResponseMatchesContract` validates the response envelope on every run.
-- **`tests/support/knobs.ts`** – `FUZZ_RUNS_PER_OPERATION` controls the number of property-based test iterations per operation.
-- **`tests/support/setup-test-db.ts`** – `setupTestDb()` initialises the database before the suite.
-- **`tests/support/file-sandbox.ts`** – `emptyFileSandbox` (called in `afterEach`) clears any export file left by an in-flight 202.
-- **`src/modules/account/services/export.ts`** – `settleInlineExports()` drains pending export jobs so teardown does not fail on a leftover file.
-- **`src/infrastructure/runtime/readiness.ts`** – `markServerListening()` prevents `GET /readyz` from answering 503 (the real boot listener never fires in the test process).
+- `tests/support/spec-walk.ts` supplies `listOperations`, `Operation` and `SchemaNode`.
+- `tests/support/spec-ids.ts` supplies `isContractId`.
+- `tests/support/spec-world.ts` supplies `seedWorld`, `buildUrl` and `requiredHeadersOf`, which produce the valid baseline request.
+- `tests/support/spec-arbitraries.ts` supplies `bodyArbitraryFor`, used to generate request bodies.
+- `tests/support/api.ts` and `tests/support/http.ts` provide the HTTP client. The file imports `api` and `authenticateAs` through the `@tests/http` alias.
+- `tests/support/response-contract.ts` supplies `assertResponseMatchesContract`.
+- `tests/support/setup-test-db.ts` supplies `setupTestDb()`.
+- `tests/support/knobs.ts` supplies `FUZZ_RUNS_PER_OPERATION`.
+- `tests/support/file-sandbox.ts` supplies `emptyFileSandbox`.
+- `src/infrastructure/runtime/readiness.ts` supplies `markServerListening`. It is called so `GET /readyz` does not return 503 under test.
+- `src/modules/account/services/export.ts` supplies `settleInlineExports`. It is awaited in `afterEach`, before the file sandbox is emptied.
 
 ## Notes
-
-- The file mocks `@infrastructure/adapters/pdf` (no Chromium available; a missing browser is not under test). The mock is identical to the one in the valid-value fuzzer.
-- `attackedUrl` for path parameters assumes a parameter name never contains `/`, so splitting the template and the valid URL on `/` yields aligned segments. A name that did contain `/` would break the index lookup silently.
-- The `owed` assertion (`owed && response.status < 400`) is one-directional: a closed schema receiving a `NEVER_LEGAL` value *must* get 4xx, but an `EDGE_VALUES` entry on a closed schema may still get 200 (e.g., `0` on an unbounded integer) and that is acceptable.
-- The query-shape block only targets `GET` operations; mutating verbs with hostile query shapes are not exercised here.
-- Each `describe.each` case has a 120 s timeout (`120_000`), matching the valid-value fuzzer's convention for slow property-based loops.
+- Multipart operations are skipped, as in the valid-value fuzzer.
+- A free string parameter may legitimately return 200, so a 4xx is only required for closed schemas given a `NEVER_LEGAL` value.
+- Export requests write their file after the 202, and teardown fails on a leftover file. This is why `afterEach` settles inline exports first.
+- Only one parameter is attacked per request. All other parameters, headers and the body stay valid.

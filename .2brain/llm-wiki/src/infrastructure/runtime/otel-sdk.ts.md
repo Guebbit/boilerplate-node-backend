@@ -1,43 +1,48 @@
 ---
 source: src/infrastructure/runtime/otel-sdk.ts
-source_sha256: 87f6b823e76906e89ce70d57bb999ee7ba8ff63bb230f546339ee5d821d93bcc
-context_sha256: fefcb093dafd5016678ead456aae503cc20232469d73877c7d30eabd90a1e3ed
-generated_at: 2026-11-22T03:06:43.315692+00:00
+source_sha256: 0f5e2e95250151023c62901834c5f530821f3f5015afdb8f71da0686204080a8
+context_sha256: 67bd9512b6f28937228093c4bd7ddbdfb0768e15c29a9f55d547904a64b57a76
+generated_at: 2026-12-14T10:55:26.320357+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/runtime/otel-sdk.ts
 
 ## Purpose
-Bootstraps the OpenTelemetry Node SDK for the app. It must be imported before `serve` loads the instrumented libraries (express, http, mongoose, redis), because the instrumentations patch those modules at `sdk.start()`. It also holds the privacy and security policy for spans: query-string redaction, caller-address pseudonymisation, a trace-context propagator that ignores inbound trace ids, and Redis statement stripping.
+Bootstraps the OpenTelemetry Node SDK (resource, OTLP/HTTP trace export, propagators, and HTTP, Express, Mongoose and Redis instrumentations). It must be imported before `serve` loads the libraries it instruments, because the instrumentations patch modules at `sdk.start()` time. Much of the file is privacy hardening: URLs, Redis statements, caller addresses and inbound trace context are sanitised or constrained before a span leaves the process.
 
 ## Key elements
-- `redactUrlSecrets(target)` – exported. Rewrites a request target's query string. Values of parameters listed in `traceUrlSecrets` (from the `log-redaction` shared rules) become `REDACTED`. Emails and IPs in any other value are replaced by a stand-in. Returns the input unchanged if nothing changed.
-- `redisCommandOnly(commandName)` – exported. Returns only the Redis command name, so spans never carry keys or values (a rate-limit key contains a caller address).
-- `publicEndpointPropagator()` – exported. A `TextMapPropagator` that injects `traceparent` but never adopts an inbound one and never reads `baggage`. Inbound requests therefore get a root span. It is modelled on Go's `WithPublicEndpoint`.
-- `trustedIngressPropagator()` – not exported. A `CompositePropagator` of W3C trace-context and baggage, used behind a trusted ingress (`NODE_TRUSTED_INGRESS`).
-- `linkInboundTrace(span, request)` – exported. For an `IncomingMessage` with a valid `traceparent`, adds a span link to the caller's trace instead of adopting it.
-- `stampClientAddress(request, _response, next)` – exported Express middleware, mounted after `trust proxy`. It sets the server span's `client.address` from `request.ip`, because the instrumentation's own value comes from the caller-controlled `X-Forwarded-For`. It tracks server spans through a `WeakMap<IncomingMessage, Span>`.
-- Internal helpers:
-  - `standIn(address)` – picks the replacement for an address by `NODE_LOG_PERSONAL_FIELDS`: `plain` keeps it, `redact` gives `[REDACTED]`, otherwise `correlationDigest`.
-  - `redactQueryPair` and `redactIncomingUrl` – rewrite a span's `url.query`.
-  - `pseudonymiseAddresses` – applies `standIn` to `client.address` and `network.peer.address`.
-- Imports `NodeSDK`, `BatchSpanProcessor`, `NoopSpanProcessor`, `OTLPTraceExporter` (OTLP over HTTP), `resourceFromAttributes`, and the HTTP, Express, Mongoose and Redis instrumentations. The code that assembles them is beyond the part of the file shown here.
+- `redactUrlSecrets(target)`: takes a request target (path plus query) and returns it with sensitive values hidden.
+  - Parameters named in `redactionRules.traceUrlSecrets`, or matching the log's `isSensitiveKey`, get their value replaced with `REDACTED`.
+  - Credential shapes are masked in the path, in names and in values.
+  - Emails and IPs in other values are replaced by a stand-in.
+  - Returns the input unchanged when nothing needed hiding.
+- `redisCommandOnly(commandName)`: returns only the Redis command name, so a span's statement never carries keys or values. Rate-limit keys can contain caller addresses.
+- `publicEndpointPropagator()`: for a publicly reachable API. It injects `traceparent` on outgoing calls but never adopts an inbound one and never reads `baggage`; `extract` returns the context unchanged, so the HTTP span is a root.
+- `linkInboundTrace(span, request)`: for incoming requests only. If the caller sent a valid `traceparent`, adds it as a span link instead of a parent. It is parsed against `ROOT_CONTEXT` so it never mixes into the active context.
+- `trustedIngressPropagator()` (internal): the standard W3C trace-context plus baggage composite, for deployments behind a trusted ingress (`NODE_TRUSTED_INGRESS`).
+- `redactIncomingUrl(span, request)` (internal): rewrites the server span's `url.path` and `url.query` when redaction changed them. It ignores outgoing requests and writes only the path part, never an absolute-form target's scheme, userinfo or host.
+- `standIn(address)` (internal): replaces an email or IP according to `NODE_LOG_PERSONAL_FIELDS`:
+  - `hash` uses `correlationDigest`.
+  - `redact` uses `[REDACTED]`.
+  - `plain` keeps the address.
+- `REDACTED` and `URL_REDACTED`: the span and log marker is `[REDACTED]`. URL attributes use `REDACTED` without brackets, following the OTel `url.query` convention.
+- `ADDRESS_ATTRIBUTES`: the span attributes that hold a caller's IP (`client.address`, `network.peer.address`, …). The listing is cut off in the source shown here.
 
 ## Relationships
-- `./config` – supplies `isRelaxedEnvironment`, `loggingConfig` (`NODE_LOG_PERSONAL_FIELDS`) and `tracingConfig`.
-- `../security/pseudonymise` – `correlationDigest` gives the same digest a log line shows, so traces and logs correlate.
-- `../adapters/log-scrub` – `maskMessage` finds emails and IPs inside query values.
-- `./span-scrub` – `scrubbingExporter`, a wrapper for the span exporter.
-- `../config/shared-rules/load` and `../config/shared-rules/log-redaction` – `loadSharedRules` and `logRedactionSchema` load the `traceUrlSecrets` list used for query redaction.
-- `package.json` – imported for service metadata. `ATTR_SERVICE_VERSION` suggests the version comes from it.
-- Entry points and wiring, based on the neighbor list: `src/main.ts`, `src/worker.ts`, `src/app.ts`, `src/app/security.ts` and `server-lifecycle.ts`. The excerpt shown does not confirm how each uses this module.
-- Tests: `tests/unit/infrastructure/runtime/otel-sdk.test.ts`, `tests/integration/span-client-address.test.ts`, `tests/cross-cutting/log-redaction-conformance.test.ts`.
+- `./config`: supplies `loggingConfig()` (`NODE_LOG_PERSONAL_FIELDS`), `tracingConfig` and `isRelaxedEnvironment`.
+- `../adapters/log-scrub`: shares its redaction rules and helpers (`redactionRules`, `isSensitiveKey`, `normalizeKey`, `maskCredentialShapes`, `maskMessage`), so spans and logs follow one policy.
+- `../security/pseudonymise`: `correlationDigest` produces the hashed address stand-in, so traces correlate with logs.
+- `./span-scrub`: provides `scrubbingExporter`, which wraps the exporter.
+- `package.json`: imported for the service name and version resource attributes.
+- Tests: `tests/unit/infrastructure/runtime/otel-sdk.test.ts`, `tests/integration/span-client-address.test.ts` and `tests/cross-cutting/log-redaction-conformance.test.ts` cover this module's behaviour.
+
+The remaining neighbors (`src/main.ts`, `src/worker.ts`, `src/app.ts`, `src/app/security.ts`, `src/infrastructure/runtime/server-lifecycle.ts`, `scenarios/run-live.ts`) are linked in the dependency graph. The visible part of the file shows no direct interaction with them beyond the import-order requirement for entry points.
 
 ## Notes
-- Import order matters: this module must load before the instrumented libraries.
-- Imports from `./config` are relative on purpose, because path aliases are not wired yet when this file loads.
-- URL attributes use `REDACTED` without brackets, following the OTel `url.query` convention. Every other span attribute and every log uses `[REDACTED]`.
-- `client.address` is first pseudonymised from the instrumentation's value, which trusts the caller's `X-Forwarded-For`. `stampClientAddress` later replaces it with Express's resolved `request.ip`.
-- `pseudonymiseAddresses` reads attributes back through a narrowing cast to `Partial<ReadableSpan>`, because the `Span` interface cannot be read.
-- Only four instrumentations are loaded, instead of the `auto-instrumentations-node` bundle, to keep startup cheaper.
+- Import order matters. A module loaded before this one keeps its un-patched code and produces no spans.
+- The relative imports are deliberate: this file loads before path aliases are wired.
+- The default propagator posture is distrust. Inbound `traceparent` becomes a span link, not a parent, so callers cannot graft onto traces, force sampling or fill baggage. The trusting propagator is only for `NODE_TRUSTED_INGRESS`.
+- Only the four instrumentations the app uses are loaded, not the `auto-instrumentations-node` bundle.
+- Span processing uses `@opentelemetry/sdk-trace`, not `-node`.
+- Redaction rules come from `shared/rules/log-redaction.yaml` (`traceUrlSecrets`).

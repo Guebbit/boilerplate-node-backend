@@ -1,39 +1,40 @@
 ---
 source: src/modules/users/presenter.ts
-sha256: 83e318a0a9772014d0bbb5b49102717fd12aaecb125de42b2c60ca19aac2e793
-generated_at: 2026-11-14T22:24:28.706764+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 81066770642bd5a35232123b7c0875ba48cf4312fc42fd4954dd2c585641475e
+context_sha256: d8e7f3dd3922cec85b81653e21c6538217f61f703c27be09e700bbd30bd413da
+generated_at: 2026-12-14T12:20:00.768598+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/presenter.ts
 
 ## Purpose
-
-Pure mapping layer that turns a stored `UserWire` document into the three API contract shapes (`Account`, `User`, `UserListItem`). It is the single point where a persisted account becomes a wire-ready object; it contains no business logic, no lookups, and no side effects—only field selection, `Date → ISO string` conversion, and the one permitted PII decryption (phone).
+Single place where a stored account (`UserWire`) is turned into the `Account`, `User`, or `UserListItem` API contract. It is pure mapping: lookups and the rules that produce `actions` live in `./services`. Controllers in `account` reach it via `accountUserService.toAccount` rather than importing `./model` directly (the persistence wall).
 
 ## Key elements
-
-- **`presentAccount(document, role)`** — Returns the self-service `Account` shape (e.g. `/account`, signup confirmation). Includes shared fields plus version stamp; no `actions`, no staff-only flags.
-- **`presentUser(document, role, actions)`** — Returns the staff-facing `User` shape. Adds the caller-assembled `actions` block, `purgeAt`, and `purchaseHoldFlaggedAt` on top of shared fields.
-- **`presentUserListItem(document, role, actions)`** — Returns the lean `UserListItem` row for the staff list table. Omits phone, website, pending email; represents a hold only as a boolean `purchaseHeld` flag. **Does not decrypt any PII.**
-- **`sharedFields(document, role)`** *(internal)* — Assembles the common field set for `presentAccount` and `presentUser`. The sole call site for `decryptPii` (phone). ISO-stringifies all `Date` fields.
-- **`presentPurchaseHold(document)`** *(internal)* — Emits the `purchaseHold` detail object only when `activeHoldOf` returns a live hold; omits the setter's identity (audited elsewhere).
+- `readablePhone(document)`: decrypts the stored phone with `decryptPii` and a per-user AAD (`phoneAad(id)`). It returns `undefined` if there is no phone or if decryption fails. On failure it increments `usersPhoneUnreadableTotal`, records the error on the active span, and logs a warning with the user id only (never the value).
+- `optionalPhone` (private): returns `{ phone }` or `{}` so the key is omitted when the phone is missing or unreadable.
+- `sharedFields` (private): builds the fields common to `Account` and `User`. Optional fields are only included when defined, and the date fields are ISO-stringified. The tenant `role` is passed in by the caller and omitted when `null`.
+- `presentAccount(document, role)`: the account as its own holder sees it (`/account`, signup). It has no `actions`. It is wrapped in `carryVersion`.
+- `presentUser(document, role, actions)`: the staff view for `/users` reads and writes. It adds the caller-built `actions` and `purgeAt` to the shared fields, and is wrapped in `carryVersion`.
+- `presentUserListItem(document, role, actions)`: a slim staff-list row. It has no phone, website, or pending email, and no hold detail. It does not use `carryVersion`, and nothing is decrypted.
 
 ## Relationships
-
-- **`src/infrastructure/persistence/versioning.ts`** — `carryVersion` wraps the return of `presentAccount` and `presentUser` to stamp the persistence version onto the response.
-- **`src/infrastructure/security/pii-encryption.ts`** — `decryptPii` is called inside `sharedFields` to decrypt the stored phone value before it reaches the wire.
-- **`src/modules/users/model.ts`** — Provides the `UserWire` type and the `phoneAad` helper (AAD for the phone decryption). The presenter imports from here but, per the "persistence wall" convention, controllers never import `./model` directly.
-- **`src/modules/users/services/purchase-hold.ts`** — Provides `activeHoldOf`, used by `presentPurchaseHold` and `presentUserListItem` to decide whether a hold is still in force.
-- **`src/modules/users/services/index.ts` / `src/modules/users/services/read.ts`** — The service layer that calls `presentAccount` / `presentUser` / `presentUserListItem` and assembles the `actions` argument. Controllers receive the shaped result through this service boundary.
-- **`src/modules/users/friends/account.ts`** — Downstream consumer in the account module that relies on this presenter (via the service) to shape its responses.
-- **`src/types/index.ts`** — Source of the `Account`, `User`, `UserActions`, and `UserListItem` contract types that shape the output.
-- **`src/modules/users/tests/integration/service.test.ts`** — Integration tests that exercise the presenter output through the service.
+- `src/modules/users/model.ts`: supplies the `UserWire` type and `phoneAad`.
+- `src/infrastructure/security/pii-encryption.ts`: `decryptPii` for the phone.
+- `src/infrastructure/persistence/versioning.ts`: `carryVersion` copies version info from the document onto the presented `Account` or `User`.
+- `src/modules/users/metrics.ts`: `usersPhoneUnreadableTotal` counter, for the `UserPhoneUnreadable` metric.
+- `src/infrastructure/adapters/logger.ts` and `src/infrastructure/observability/tracer.ts`: the warning log and `recordErrorOnActiveSpan` on a phone read failure.
+- `src/types/index.ts`: the `Account`, `User`, `UserActions`, and `UserListItem` contracts.
+- `src/modules/users/services/export-profile.ts`: the strict counterpart. It fails when `readablePhone` leaves out a stored phone.
+- `src/modules/users/services/update.ts`: writes the phone encrypted under `NODE_PII_ENCRYPTION_KEY`.
+- `src/modules/users/services/read.ts` and `src/modules/users/services/index.ts`: the service layer. It exposes the presenter to other modules and supplies role and actions to these functions. The rules behind `actions` live in `./services/actions`, and the caller passes the result in.
+- `src/modules/users/friends/account.ts`: the `account` side that reaches the presenter through the service layer.
+- `src/modules/users/tests/unit/presenter.test.ts`: unit tests for these functions.
+- `src/modules/users/tests/integration/service.test.ts`: integration tests for the service layer.
 
 ## Notes
-
-- **One decryption site.** `decryptPii` appears only in `sharedFields`. `presentUserListItem` deliberately never decrypts—keep it that way when adding fields to the list row.
-- **`role` is always caller-supplied.** The document carries no role of its own; the caller reads it from the membership store and passes it in. `null` omits the field entirely (same pattern as every optional field).
-- **`actions` is pre-assembled.** This file only spreads it in; the rules that decide what a caller may do live in `./services/actions`. Don't add conditional action logic here.
-- **Pure / no side effects.** Safe to call multiple times with the same input; no caches, no I/O, no `new Date()` beyond the `activeHoldOf` boundary check (which is itself a pure comparison).
-- **`UserWire` over `UserDocument`.** The parameter type is the lean wire shape so that both hydrated documents and `search()`-normalized rows satisfy it without pulling in document methods.
+- An unreadable phone is deliberately swallowed, so one bad value cannot turn account pages into 500s. The data export is the strict reader.
+- `sharedFields` accepts `UserWire`, not a hydrated document. Hydrated documents satisfy it, and so do `search()`'s normalized rows, which carry no password, token, or 2FA credentials.
+- `role` is the caller's current tenant role from the membership store, never read from the document.
+- The phone is decrypted only here, for hydrated and lean documents alike.

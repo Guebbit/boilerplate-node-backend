@@ -1,36 +1,40 @@
 ---
 source: tests/support/webhook-receiver.ts
-sha256: 0e306b72c023e3e877970898ac2fa71ff0f0638f81ef095c60739b33175d1a55
-generated_at: 2026-11-08T10:02:14.684064+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c9163fa0dcf7cd78d6469fa25565437e193f35ccdde95b25792735e8e79dafb8
+context_sha256: c7b3169ec939f7dfd99058bcea84749e5e16e97076b411d7ce9e9a238dd136e6
+generated_at: 2026-12-14T13:34:29.285785+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/webhook-receiver.ts
 
 ## Purpose
-
-A local HTTPS webhook subscriber for journey tests. It starts a TLS listener on `127.0.0.1` using the demo sink's certificate, registers the SSRF exemption so the real guard and TLS client run unmodified, and records every delivery (headers, body, signature-verification result) for assertions.
+A test helper that gives integration journeys a webhook subscriber: a local HTTPS listener that records every delivery it receives and reports whether each was signed with the subscription's secret. It serves the demo sink's certificate and registers the sink's SSRF exemption, so the real SSRF guard and TLS client run unchanged.
 
 ## Key elements
-
-- **`SINK_CREDENTIALS`** — module-level constant holding the sink's leaf key/cert (loaded once from `scenarios/support/tls/`).
-- **`ReceivedWebhook`** (interface) — shape of one recorded delivery: `id`, `type`, `body`, `signed`.
-- **`WebhookReceiver`** (interface) — the handle returned to the test: `url`, `answerWith(status)`, `received(secrets)`, `stop()`.
-- **`startWebhookReceiver()`** (exported async function) — the sole entry point. Starts the HTTPS server, sets the demo-sink env var, registers the SSRF exemption, and returns the `WebhookReceiver` handle.
+- `SINK_CREDENTIALS`: the sink's key and leaf certificate, read synchronously from `scenarios/support/tls/webhook-sink-{key,cert}.pem` under `REPO_ROOT` at module load. The certificate's SAN names 127.0.0.1.
+- `ReceivedWebhook`: one delivery, with `id` (the `webhook-id` header), `type`, parsed `body`, and `signed` (whether the signature verifies).
+- `WebhookReceiver`: the handle returned by `startWebhookReceiver`.
+  - `url`: the `https://127.0.0.1:<port>` origin to subscribe.
+  - `answerWith(status)`: sets the HTTP status the endpoint returns. The default is 200, and 500 models a subscriber that is down.
+  - `received(secrets)`: returns all deliveries so far, oldest first. Each is checked against the given secrets with `verifyWebhookSignatureForTest`, using the `webhook-id`, `webhook-timestamp` and `webhook-signature` headers.
+  - `stop()`: clears SSRF exemptions, restores the original TLS roots and closes the server.
+- `startWebhookReceiver()`: does the following:
+  1. Snapshots the default CA certificates.
+  2. Starts the HTTPS test server with the sink credentials.
+  3. Sets `NODE_WEBHOOK_DEMO_SINK_URL` to the server URL.
+  4. Calls `registerWebhookSinkExemption()`.
 
 ## Relationships
-
-- **`scenarios/support/doubles/webhook-sink.ts`** — calls `registerWebhookSinkExemption()` at startup so the SSRF guard allows the sink origin.
-- **`src/infrastructure/adapters/ssrf-exemptions.ts`** — calls `clearSsrfExemptOrigins()` in `stop()` to undo the registration.
-- **`src/modules/webhooks/tests/verify-signature.fixture.ts`** — uses `verifyWebhookSignatureForTest` inside `received()` to check each delivery's signature against the caller-supplied secrets.
-- **`tests/support/https-test-server.ts`** — wraps the actual `tls.Server` creation and request capture.
-- **`tests/support/environment.ts`** — calls `setEnvironment` so the process under test sees `NODE_WEBHOOK_DEMO_SINK_URL`.
-- **`tests/support/paths.ts`** — provides `REPO_ROOT` to locate the TLS PEM files.
-- **`tests/integration/journeys/a-receiver-that-stays-down.test.ts`**, **`tests/integration/journeys/an-integrator-start-to-finish.test.ts`** — journey tests that consume the returned handle (e.g. calling `answerWith(500)` to simulate a down subscriber).
+- `tests/support/https-test-server.ts`: `startHttpsTestServer` provides the listener, its `url`, `requests()` and `close()`.
+- `tests/support/environment.ts`: `setEnvironment` sets the sink URL variable.
+- `tests/support/paths.ts`: `REPO_ROOT` locates the PEM files.
+- `scenarios/support/doubles/webhook-sink.ts`: `registerWebhookSinkExemption` is the same exemption the development doubles use. It adds the sink's CA to the process-wide roots.
+- `src/infrastructure/adapters/ssrf-exemptions.ts`: `clearSsrfExemptOrigins` is called on `stop()` to undo the exemption.
+- `src/modules/webhooks/tests/verify-signature.fixture.ts`: `verifyWebhookSignatureForTest` computes `signed`.
+- `tests/integration/journeys/a-published-note-reaches-its-receiver.test.ts`: a journey that uses this receiver.
 
 ## Notes
-
-- Must be called **inside** the test case (before the subscription is created); it mutates process-global state (env vars, TLS roots, SSRF exemptions) that is expected to be reset per case.
-- `stop()` must be awaited to restore the default CA bundle (`tls.setDefaultCACertificates`) and clear SSRF exemptions; skipping it leaks the sink's CA into subsequent cases.
-- Relies on **Node ≥ 24.5** for `tls.setDefaultCACertificates` (see the inline comment).
-- `received(secrets)` takes an array of candidate secrets so a test can verify which key a delivery was signed with; verification is lazy (per-call), not cached.
+- Call `startWebhookReceiver` inside the test case, before subscribing. It sets environment values that reset after each case.
+- Always call `stop()`. The exemption adds the sink's CA to the process-wide roots, and `stop()` is what removes it. It uses `tls.setDefaultCACertificates`, which needs Node >= 24.5.
+- `received()` parses the bodies as JSON and reads the signature headers on every call. A delivery without those headers would give `"undefined"` strings or fail verification.

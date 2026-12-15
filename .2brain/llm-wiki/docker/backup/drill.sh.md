@@ -1,46 +1,42 @@
 ---
 source: docker/backup/drill.sh
-source_sha256: 0b213aafa92ff764aa34498acb61bb61aef16ed4d63a90500d423821864ce68d
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-11-22T01:28:05.187031+00:00
+generated_at: 2026-12-14T09:35:56.402339+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/backup/drill.sh
 
 ## Purpose
-End-to-end proof of the backup system using plain `docker run` (no compose, no host ports). It builds the backup image, starts a production-style replica-set Mongo, seeds it, backs it up with restic, and checks deduplication, restore, failure detection, heartbeats and scheduling. Everything runs on one private `--internal` Docker network and is cleaned up afterwards. Run it with `npm run backup:drill` (CI job `backup-drill`).
+An end-to-end proof that the backup system works, using plain `docker run` (no compose, no host ports). It starts a real replica-set Mongo and a real Garage bucket, backs them up with the backup image into a local-disk restic repository, checks deduplication, restores into throwaway instances and compares counts, and checks that a damaged repository fails the drill. It also exercises the second-machine kit (rclone append-only server). It leaves nothing behind. Run it with `npm run backup:drill` (CI job `backup-drill`); docs are in `docs/operate/backups.md#the-restore-drill`.
 
 ## Key elements
-- **Setup variables**: `ID` (`bdrill$$`) is used as the label, network name and resource prefix. `TMP` is a temp dir holding secrets. `IMAGE` defaults to `boilerplate-backup:drill` and can be overridden with `BACKUP_DRILL_IMAGE`. `MONGO_IMAGE` and `RCLONE_IMAGE` are scraped from `compose.yaml` and `compose.backup-server.yaml`. `GATUS_IMAGE` defaults to a pinned Gatus image.
-- `step`, `die`: print a heading; fail with `BACKUP DRILL FAILED: ...`.
-- `cleanup` (EXIT trap): removes all containers, volumes and the network labelled `$ID`, deletes `$TMP`, and prints PASSED only if exit code is 0 and `PASS=1`. `BACKUP_DRILL_KEEP` skips the teardown.
-- `run`, `volume`: `docker run` / `docker volume create` with the drill label so cleanup finds them.
-- `backup_image <script> [args]`: runs one script from the backup image once, mimicking the `backup` service (user 1000, read-only, all caps dropped, secrets mounted, `/repo` and `/cache` volumes). It honours `BACKUP_REPOSITORY`, `BACKUP_HEARTBEAT_URL` and the `EXTRA` array of extra flags.
-- `raw_size`: reads restic's deduplicated raw-data size from `restic stats`.
-- `mongosh_root`: runs mongosh as root inside the database container over TLS.
-- `throwaway`: starts a fresh no-auth Mongo with the alias `restore-drill-db`.
-- `drill`: runs `backup-restore-drill` the way the `restore-drill` compose service does.
-- `heartbeat_state` / `expect_heartbeat`: query Gatus's status API for the `backup` external endpoint and wait for `success` to be `true` or `false`.
+- **Config block**: resolves `MONGO_IMAGE`, `MEDIA_IMAGE` (Garage) and `RCLONE_IMAGE` by `sed`-extracting the pinned image refs from the repo's compose files. `IMAGE` defaults to `boilerplate-backup:drill` (override with `BACKUP_DRILL_IMAGE`). `GATUS_IMAGE` is overridable with `BACKUP_DRILL_GATUS_IMAGE`.
+- **`step` / `die`**: print a heading; fail with `BACKUP DRILL FAILED: …` and exit 1.
+- **`cleanup`** (EXIT trap): removes containers and volumes labelled with `$ID`, the network, the built image (only if this run built it) and the tmp dir. Prints `BACKUP DRILL PASSED` only if the exit code is 0 and `PASS=1`. `BACKUP_DRILL_KEEP` skips the teardown.
+- **`run` / `volume`**: `docker run` and `docker volume create` with the `$ID` label and `crew=boilerplate`.
+- **`backup_image <script> [args]`**: runs one script from the backup image once, the way the `backup` service does. It runs as user 1000:1000, read-only, with all caps dropped, secrets mounted, and the repo, cache, CA and media-mirror volumes. `BACKUP_REPOSITORY` (default `/repo`) and `BACKUP_HEARTBEAT_URL` are passed through, and the `EXTRA` array adds flags.
+- **`raw_size` / `data_blobs`**: read restic's stored raw-data size and data-blob count, by sourcing the backup image's `common.sh` (installed at `/usr/local/lib/backup/common.sh` inside the image).
+- **`mongosh_root`**: runs a root-credentialed mongosh over TLS in the database container.
+- **`wait_for_garage`**: polls `/garage status` for up to 60 seconds.
+- **`throwaway`**: recreates a fresh no-auth Mongo (`restore-drill-db`) and a fresh Garage (`restore-drill-media`) for restore targets.
 
 ## Flow (as visible)
-1. Build the image from `docker/Dockerfile.backup`.
-2. Generate random secrets, create the internal network and volumes.
-3. Start Mongo with `docker/mongo-entrypoint.sh`, `docker/mongo-init.js` and `docker/mongo-rs-init.sh`, using keyFile and TLS, `--noscripting`, and the `backup` role.
-4. Seed three collections of 4000 docs each, plus an upload and mail-spool/documents files.
-5. Run backup 1, then insert 100 users and run backup 2, then backup 3 with no change. Backup 3 must add less than 1/20 of run 1's size or the drill dies.
-6. Run the restore drill against a throwaway Mongo.
-7. Start Gatus. A good run, with the token passed as a file, must report `success=true`. A run with `MONGO_BACKUP_USER=nobody` (token passed as a variable) must fail and report `success=false`.
-8. Start a scheduler container with an every-minute schedule. The visible content cuts off here.
+1. Build the backup image from `docker/Dockerfile.backup`.
+2. Generate random secrets and a heartbeat token (`drill-token`), then create an `--internal` network and volumes.
+3. Start Mongo as the production compose file does (replSet `rs0`, keyFile, TLS, an entrypoint script, an init script), then run a replica-set init script.
+4. Start Garage with a mounted `garage.toml` and upload a 2 MB random `images/photo.jpg` via rclone over S3.
+5. Seed three collections (`users`, `sessions`, `notes`) with 4000 docs each.
+6. Run `backup-job` three times (initial, after inserting 100 users, then unchanged).
+7. Assert that the unchanged third run adds at most 2 data blobs.
 
-The header comment also lists a damaged-repository failure check and a second-machine rclone append-only server kit (backup accepted, `forget` refused, maintenance prunes).
+The remaining steps (restore, damaged repository, second-machine kit) are outside the visible part of the file.
 
 ## Relationships
-This file has no graph neighbors; it is a standalone entry-point script, run directly via `npm run backup:drill` or the CI job.
+No graph neighbors; the drill is a standalone entry point with no dependency-graph links to other files.
 
 ## Notes
-- Requires a Docker daemon, `openssl`, `sed` and `xargs`. Run it from anywhere, since it `cd`s to the repo root.
-- Secret files are set to mode 0644 and the temp directories to 0755, so the non-root container user (1000) can read them.
-- Uses an uncompressed archive on purpose: unchanged data must deduplicate almost completely under restic.
-- Set `BACKUP_DRILL_KEEP` to keep resources for debugging. The cleanup output then prints the label and tmp path.
-- The Mongo and rclone image references are parsed from the compose files with `sed`, so changes to their `image:` line format can break the extraction.
+- Containers and volumes are named `boilerplate-bdrill<pid>-*`, so a leftover can be traced to its owner by name and label.
+- Deduplication is checked by counting data blobs, not bytes. A byte threshold near one chunk's size (up to 8 MiB) would flap with the dump's size. The uncompressed archive is what lets restic deduplicate.
+- Secret files are `chmod 0644` so the non-root (1000:1000) containers can read them.
+- Image refs are scraped from the compose files with `sed`, so a change in the formatting of the `image:` lines there will break resolution.
+- The drill uses its own Garage key (`MEDIA_KEY_ID`) and bucket on its private network. It never reads the live ones.

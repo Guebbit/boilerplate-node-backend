@@ -1,0 +1,1169 @@
+---
+tags:
+  - 2brain
+  - 2brain/arch
+  - project/target-repo
+type: architecture
+component: Contract_Assembly_Documentation_Generation
+---
+
+```mermaid
+graph LR
+    Runtime_Authentication_Authorization_Kernel["Runtime Authentication & Authorization Kernel"]
+    Infrastructure_Adapters_HTTP_Surface["Infrastructure Adapters & HTTP Surface"]
+    Scenario_Harness_Live_Account_Module["Scenario Harness & Live Account Module"]
+    OpenAPI_Fragment_Assembly_Documentation_Render_Pipeline["OpenAPI Fragment Assembly & Documentation Render Pipeline"]
+    Runtime_Authentication_Authorization_Kernel -- "Config and system routes read resolved configuration and HTTP response primitives to expose process-level endpoints" --> Infrastructure_Adapters_HTTP_Surface
+    Infrastructure_Adapters_HTTP_Surface -- "SSE stream lifecycle and controller chains call back into the kernel's guard for scope-aware authorization" --> Runtime_Authentication_Authorization_Kernel
+    Scenario_Harness_Live_Account_Module -- "Registers development doubles and live broker into the infrastructure adapter ports for isolated test infrastructure" --> Infrastructure_Adapters_HTTP_Surface
+    Scenario_Harness_Live_Account_Module -- "Drives credential resolution against a live server" --> Runtime_Authentication_Authorization_Kernel
+    OpenAPI_Fragment_Assembly_Documentation_Render_Pipeline -- "Build-time derivation of the OpenAPI security model and role matrix from the kernel's permission vocabulary" --> Runtime_Authentication_Authorization_Kernel
+    OpenAPI_Fragment_Assembly_Documentation_Render_Pipeline -- "Generates runtime guard tables and upload-type lists consumed by the HTTP surface middleware" --> Infrastructure_Adapters_HTTP_Surface
+    OpenAPI_Fragment_Assembly_Documentation_Render_Pipeline -- "Assembles the personas bundle from the scenario harness's root and per-module persona fragments" --> Scenario_Harness_Live_Account_Module
+    click Runtime_Authentication_Authorization_Kernel href "./Runtime_Authentication_Authorization_Kernel.md" "Details"
+    click Infrastructure_Adapters_HTTP_Surface href "./Infrastructure_Adapters_HTTP_Surface.md" "Details"
+    click Scenario_Harness_Live_Account_Module href "./Scenario_Harness_Live_Account_Module.md" "Details"
+    click OpenAPI_Fragment_Assembly_Documentation_Render_Pipeline href "./OpenAPI_Fragment_Assembly_Documentation_Render_Pipeline.md" "Details"
+```
+
+## Details
+
+Assembles the root OpenAPI contract from per-module fragments, bundles personas and permission vocabularies into a coherent security model, and generates derived documentation artifacts (role matrices, module dependency graphs, document fact sheets) for the API surface.
+
+### Runtime Authentication & Authorization Kernel [[Expand]](./Runtime_Authentication_Authorization_Kernel.md)
+The kernel's runtime security vocabulary — credential/session resolution, permission evaluation, and the route guards that enforce them. This is the source of truth that the contract pipeline's permission-security derivation reads through (findRule, holds, staffRoleWithheld, callerForSubject), so the generated security model and the live guard answer the same question. It also owns the app-level config/system routes that expose the resolved configuration.
+
+**Related Classes/Methods**:
+
+- `src.kernel.authentication.AuthResolver`:38-61
+- `src.kernel.permissions.callerInScope`:619-636
+- `src.kernel.middlewares.authorizations.cookieGuard`:853-906
+
+**Source Files:**
+
+- `src/app/config-routes.ts`
+  - `src.app.config-routes.router.get('/config') callback` (L33-L53) - Function
+  - `src.app.config-routes.router.get('/config') callback.enabledModules.map() callback` (L35-L35) - Function
+- `src/app/system-routes.ts`
+  - `src.app.system-routes.router.get('/') callback` (L21-L23) - Function
+- `src/kernel/authentication.ts`
+  - `src.kernel.authentication.StreamWatch` (L23-L31) - Interface
+  - `src.kernel.authentication.AuthResolver` (L38-L61) - Interface
+  - `src.kernel.authentication.ResolvedCredential` (L83-L86) - Interface
+  - `src.kernel.authentication.CredentialResolver` (L89-L91) - Interface
+  - `src.kernel.authentication.watchCookie` (L142-L143) - Class
+  - `src.kernel.authentication.watchCookie.then() callback` (L143-L143) - Function
+- `src/kernel/middlewares/authorizations.ts`
+  - `src.kernel.middlewares.authorizations.SessionCookieRefusedError` (L783-L783) - Class
+  - `src.kernel.middlewares.authorizations.cookieGuard` (L853-L906) - Class
+  - `src.kernel.middlewares.authorizations.cookieGuard.cookieSessionGuard` (L865-L903) - Function
+  - `src.kernel.middlewares.authorizations.cookieGuard.cookieSessionGuard.then() callback` (L881-L894) - Function
+  - `src.kernel.middlewares.authorizations.cookieGuard.cookieSessionGuard.catch() callback` (L895-L902) - Function
+  - `src.kernel.middlewares.authorizations.requirePermissionViaCookie` (L922-L931) - Class
+  - `src.kernel.middlewares.authorizations.requirePermissionViaCookie.cookieGuard('requirePermissionViaCookieGuard') callback` (L928-L929) - Function
+  - `src.kernel.middlewares.authorizations.requireSessionViaCookie` (L942-L949) - Class
+  - `src.kernel.middlewares.authorizations.requireSessionViaCookie.cookieGuard('requireSessionViaCookieGuard') callback` (L943-L949) - Function
+- `src/kernel/permissions.ts`
+  - `src.kernel.permissions.callerInScope` (L619-L636) - Function
+- `src/kernel/staff-read.ts`
+  - `src.kernel.staff-read.StaffReadTarget` (L20-L35) - Interface
+- `src/modules/account/controllers/get-refresh-token.ts`
+  - `src.modules.account.controllers.get-refresh-token.getRefreshToken` (L28-L83) - Class
+  - `src.modules.account.controllers.get-refresh-token.getRefreshToken.then() callback` (L41-L56) - Function
+  - `src.modules.account.controllers.get-refresh-token.getRefreshToken.then() callback.then() callback` (L42-L56) - Function
+  - `src.modules.account.controllers.get-refresh-token.getRefreshToken.catch() callback` (L63-L81) - Function
+- `src/modules/account/controllers/post-session-touch.ts`
+  - `src.modules.account.controllers.post-session-touch.postSessionTouch` (L18-L23) - Class
+  - `src.modules.account.controllers.post-session-touch.postSessionTouch.then() callback` (L20-L22) - Function
+- `src/modules/account/oauth/config.ts`
+  - `src.modules.account.oauth.config.OAuthCredentials` (L40-L43) - Interface
+- `src/modules/account/presenter.ts`
+  - `src.modules.account.presenter.presentOAuthLinks.links.links.map() callback` (L84-L87) - Function
+- `src/modules/account/services/refresh.ts`
+  - `src.modules.account.services.refresh.MissingRefreshTokenError` (L22-L28) - Class
+  - `src.modules.account.services.refresh.MissingRefreshTokenError.constructor` (L24-L27) - Constructor
+  - `src.modules.account.services.refresh.refreshAccessToken` (L48-L89) - Class
+  - `src.modules.account.services.refresh.refreshAccessToken.then() callback` (L56-L62) - Function
+  - `src.modules.account.services.refresh.refreshAccessToken.catch() callback` (L63-L89) - Function
+- `src/modules/account/services/sessions.ts`
+  - `src.modules.account.services.sessions.exportSessions` (L50-L53) - Class
+  - `src.modules.account.services.sessions.exportSessions.then() callback` (L53-L53) - Function
+  - `src.modules.account.services.sessions.exportSessions.then() callback.map() callback` (L53-L53) - Function
+- `src/modules/account/services/two-factor-challenge.ts`
+  - `src.modules.account.services.two-factor-challenge.buildLoginChallenge.ttlMs.armed.some() callback` (L75-L75) - Function
+  - `src.modules.account.services.two-factor-challenge.buildLoginChallenge.ttlMs` (L75-L77) - Class
+- `src/modules/account/session/account-view.ts`
+  - `src.modules.account.session.account-view.'@kernel/registry'.AppModule` (L147-L159) - Interface
+  - `src.modules.account.session.account-view.abilitiesOfUser` (L205-L209) - Class
+  - `src.modules.account.session.account-view.abilitiesOfUser.then() callback` (L207-L208) - Function
+- `src/modules/account/session/activity.ts`
+  - `src.modules.account.session.activity.recordActivity` (L16-L20) - Class
+  - `src.modules.account.session.activity.recordActivity.catch() callback` (L17-L20) - Function
+- `src/modules/account/session/auth-context.ts`
+  - `src.modules.account.session.auth-context.SessionProof` (L16-L21) - Interface
+  - `src.modules.account.session.auth-context.resolveProof` (L36-L82) - Class
+  - `src.modules.account.session.auth-context.resolveProof.then() callback` (L40-L82) - Function
+  - `src.modules.account.session.auth-context.resolveProof.then() callback.then() callback` (L43-L81) - Function
+- `src/modules/account/session/config.ts`
+  - `src.modules.account.session.config.sessionConfig` (L56-L123) - Class
+- `src/modules/account/session/cookie-strategy.ts`
+  - `src.modules.account.session.cookie-strategy.rememberOf` (L51-L52) - Class
+  - `src.modules.account.session.cookie-strategy.rememberOf.find() callback` (L52-L52) - Function
+  - `src.modules.account.session.cookie-strategy.storeSession` (L66-L93) - Class
+  - `src.modules.account.session.cookie-strategy.storeSession.then() callback` (L92-L92) - Function
+  - `src.modules.account.session.cookie-strategy.snapshotOf` (L134-L149) - Class
+  - `src.modules.account.session.cookie-strategy.snapshotOf.then() callback` (L137-L146) - Function
+  - `src.modules.account.session.cookie-strategy.replaceSession` (L155-L172) - Class
+  - `src.modules.account.session.cookie-strategy.replaceSession.then() callback` (L164-L170) - Function
+  - `src.modules.account.session.cookie-strategy.replaceSession.then() callback.then() callback` (L166-L166) - Function
+  - `src.modules.account.session.cookie-strategy.replaceSession.then() callback.catch() callback` (L167-L170) - Function
+  - `src.modules.account.session.cookie-strategy.retirePresentedSession` (L179-L188) - Class
+  - `src.modules.account.session.cookie-strategy.retirePresentedSession.then() callback` (L184-L184) - Function
+  - `src.modules.account.session.cookie-strategy.retirePresentedSession.catch() callback` (L185-L187) - Function
+  - `src.modules.account.session.cookie-strategy.findLiveRow` (L200-L210) - Class
+  - `src.modules.account.session.cookie-strategy.findLiveRow.then() callback` (L205-L209) - Function
+  - `src.modules.account.session.cookie-strategy.resolveSession` (L230-L281) - Class
+  - `src.modules.account.session.cookie-strategy.resolveSession.then() callback` (L234-L281) - Function
+  - `src.modules.account.session.cookie-strategy.resolveSession.then() callback.then() callback` (L239-L279) - Function
+  - `src.modules.account.session.cookie-strategy.resolveSession.then() callback.then() callback.then() callback` (L262-L262) - Function
+  - `src.modules.account.session.cookie-strategy.resolveSession.then() callback.then() callback.catch() callback` (L263-L265) - Function
+  - `src.modules.account.session.cookie-strategy.watchSession` (L287-L306) - Class
+  - `src.modules.account.session.cookie-strategy.watchSession.then() callback` (L288-L306) - Function
+  - `src.modules.account.session.cookie-strategy.watchSession.then() callback.then() callback` (L292-L305) - Function
+  - `src.modules.account.session.cookie-strategy.watchSession.then() callback.then() callback.ok.recheck` (L296-L303) - Method
+  - `src.modules.account.session.cookie-strategy.watchSession.then() callback.then() callback.ok.recheck.resolveInLiveFamily('cookie') callback` (L301-L301) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy` (L309-L364) - Class
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.issue` (L314-L328) - Method
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.issue.then() callback` (L316-L327) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.issue.then() callback.then() callback` (L322-L325) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.issue.then() callback.then() callback.then() callback` (L323-L324) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.reissue` (L332-L338) - Method
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.reissue.then() callback` (L334-L337) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.reissue.then() callback.then() callback` (L335-L336) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.remint` (L340-L355) - Method
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.remint.then() callback` (L342-L346) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.remint.then() callback.then() callback` (L343-L345) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.remint.catch() callback` (L348-L355) - Function
+  - `src.modules.account.session.cookie-strategy.cookieStrategy.list` (L363-L363) - Method
+- `src/modules/account/session/family-liveness.ts`
+  - `src.modules.account.session.family-liveness.resolveInLiveFamily` (L32-L77) - Class
+  - `src.modules.account.session.family-liveness.resolveInLiveFamily.then() callback` (L44-L75) - Function
+  - `src.modules.account.session.family-liveness.then() callback.then() callback` (L50-L50) - Function
+  - `src.modules.account.session.family-liveness.resolveInLiveFamily.then() callback.then() callback` (L54-L54) - Function
+  - `src.modules.account.session.family-liveness.resolveInLiveFamily.then() callback.catch() callback` (L63-L63) - Function
+- `src/modules/account/session/jwt-strategy.ts`
+  - `src.modules.account.session.jwt-strategy.mintSession` (L50-L70) - Class
+  - `src.modules.account.session.jwt-strategy.mintSession.then() callback` (L63-L70) - Function
+  - `src.modules.account.session.jwt-strategy.mintSession.then() callback.then() callback` (L66-L69) - Function
+  - `src.modules.account.session.jwt-strategy.retireRefreshToken` (L92-L100) - Class
+  - `src.modules.account.session.jwt-strategy.retireRefreshToken.then() callback` (L96-L96) - Function
+  - `src.modules.account.session.jwt-strategy.retireRefreshToken.catch() callback` (L97-L99) - Function
+  - `src.modules.account.session.jwt-strategy.retireRestOfFamily` (L106-L116) - Class
+  - `src.modules.account.session.jwt-strategy.retireRestOfFamily.then() callback` (L113-L113) - Function
+  - `src.modules.account.session.jwt-strategy.retireRestOfFamily.catch() callback` (L114-L116) - Function
+  - `src.modules.account.session.jwt-strategy.retirePresentedSession` (L124-L135) - Class
+  - `src.modules.account.session.jwt-strategy.retirePresentedSession.then() callback` (L128-L128) - Function
+  - `src.modules.account.session.jwt-strategy.retirePresentedSession.catch() callback` (L129-L134) - Function
+  - `src.modules.account.session.jwt-strategy.snapshotOf` (L142-L159) - Class
+  - `src.modules.account.session.jwt-strategy.snapshotOf.then() callback` (L148-L157) - Function
+  - `src.modules.account.session.jwt-strategy.snapshotOf.then() callback.then() callback` (L149-L157) - Function
+  - `src.modules.account.session.jwt-strategy.sessionRowOf` (L173-L198) - Class
+  - `src.modules.account.session.jwt-strategy.sessionRowOf.then() callback` (L187-L190) - Function
+  - `src.modules.account.session.jwt-strategy.sessionRowOf.catch() callback` (L193-L196) - Function
+  - `src.modules.account.session.jwt-strategy.resolveWith` (L205-L218) - Class
+  - `src.modules.account.session.jwt-strategy.resolveWith.<function>` (L207-L218) - Function
+  - `src.modules.account.session.jwt-strategy.<function>.then() callback` (L209-L210) - Function
+  - `src.modules.account.session.jwt-strategy.resolveWith.<function>.then() callback` (L214-L217) - Function
+  - `src.modules.account.session.jwt-strategy.resolveBearer` (L224-L241) - Class
+  - `src.modules.account.session.jwt-strategy.resolveBearer.then() callback.resolveInLiveFamily('jwt') callback` (L234-L234) - Function
+  - `src.modules.account.session.jwt-strategy.resolveBearer.then() callback` (L237-L240) - Function
+  - `src.modules.account.session.jwt-strategy.watchRefreshCookie` (L248-L275) - Class
+  - `src.modules.account.session.jwt-strategy.watchRefreshCookie.then() callback.then() callback` (L252-L269) - Function
+  - `src.modules.account.session.jwt-strategy.watchRefreshCookie.then() callback.then() callback.ok.recheck` (L255-L267) - Method
+  - `src.modules.account.session.jwt-strategy.watchRefreshCookie.then() callback.then() callback.ok.recheck.resolveInLiveFamily('jwt') callback` (L260-L264) - Function
+  - `src.modules.account.session.jwt-strategy.watchRefreshCookie.then() callback` (L271-L274) - Function
+  - `src.modules.account.session.jwt-strategy.unlessOtherMode` (L281-L284) - Class
+  - `src.modules.account.session.jwt-strategy.unlessOtherMode.<function>` (L283-L284) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy` (L287-L355) - Class
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.issue` (L295-L300) - Method
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.issue.mintSession() callback` (L296-L297) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.issue.then() callback` (L298-L299) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.issue.then() callback.then() callback` (L299-L299) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.snapshot` (L302-L302) - Method
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.reissue` (L304-L325) - Method
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.reissue.ready.then() callback` (L309-L323) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.reissue.ready.then() callback.then() callback` (L317-L322) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.reissue.ready.then() callback.then() callback.then() callback` (L322-L322) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.remint` (L327-L346) - Method
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.remint.then() callback` (L329-L338) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.remint.then() callback.then() callback` (L333-L336) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.remint.catch() callback` (L339-L346) - Function
+  - `src.modules.account.session.jwt-strategy.jwtStrategy.list` (L354-L354) - Method
+- `src/modules/account/session/jwt.ts`
+  - `src.modules.account.session.jwt.TokenData` (L47-L82) - Interface
+  - `src.modules.account.session.jwt.RotatedSession` (L98-L103) - Interface
+  - `src.modules.account.session.jwt.TokenRejection` (L146-L155) - Class
+  - `src.modules.account.session.jwt.TokenRejection.constructor` (L148-L154) - Constructor
+  - `src.modules.account.session.jwt.ringKeyLookup` (L205-L212) - Class
+  - `src.modules.account.session.jwt.ringKeyLookup.<function>` (L207-L212) - Function
+  - `src.modules.account.session.jwt.verifyAgainstRing` (L230-L245) - Class
+  - `src.modules.account.session.jwt.verifyAgainstRing.then() callback` (L241-L245) - Function
+  - `src.modules.account.session.jwt.verifyAccessToken` (L253-L258) - Class
+  - `src.modules.account.session.jwt.verifyAccessToken.then() callback` (L254-L258) - Function
+  - `src.modules.account.session.jwt.verifyRefreshWithRow` (L268-L287) - Class
+  - `src.modules.account.session.jwt.verifyRefreshWithRow.then() callback` (L271-L286) - Function
+  - `src.modules.account.session.jwt.verifyRefreshWithRow.then() callback.then() callback` (L272-L286) - Function
+  - `src.modules.account.session.jwt.verifyRefreshWithRow.then() callback.then() callback.then() callback` (L281-L285) - Function
+  - `src.modules.account.session.jwt.verifyRefreshToken` (L295-L296) - Class
+  - `src.modules.account.session.jwt.verifyRefreshToken.then() callback` (L296-L296) - Function
+  - `src.modules.account.session.jwt.mintRefreshToken` (L360-L414) - Class
+  - `src.modules.account.session.jwt.mintRefreshToken.then() callback` (L367-L414) - Function
+  - `src.modules.account.session.jwt.mintRefreshToken.then() callback.then() callback` (L392-L413) - Function
+  - `src.modules.account.session.jwt.then() callback.then() callback.then() callback` (L411-L411) - Function
+  - `src.modules.account.session.jwt.mintRefreshToken.then() callback.then() callback.then() callback` (L412-L412) - Function
+  - `src.modules.account.session.jwt.startSession` (L434-L443) - Class
+  - `src.modules.account.session.jwt.startSession.mintRefreshToken() callback` (L440-L443) - Function
+  - `src.modules.account.session.jwt.continueSession` (L455-L465) - Class
+  - `src.modules.account.session.jwt.continueSession.mintRefreshToken() callback` (L465-L465) - Function
+  - `src.modules.account.session.jwt.createAccessToken` (L479-L482) - Class
+  - `src.modules.account.session.jwt.createAccessToken.then() callback` (L480-L481) - Function
+  - `src.modules.account.session.jwt.TokenReuseError` (L490-L496) - Class
+  - `src.modules.account.session.jwt.TokenReuseError.constructor` (L492-L495) - Constructor
+  - `src.modules.account.session.jwt.storeSuccessor` (L508-L539) - Class
+  - `src.modules.account.session.jwt.storeSuccessor.then() callback` (L532-L538) - Function
+  - `src.modules.account.session.jwt.reissueRotated` (L552-L586) - Class
+  - `src.modules.account.session.jwt.reissueRotated.then() callback` (L557-L586) - Function
+  - `src.modules.account.session.jwt.reissueRotated.then() callback.then() callback` (L566-L585) - Function
+  - `src.modules.account.session.jwt.reissueRotated.then() callback.then() callback.liveness` (L573-L579) - Class
+  - `src.modules.account.session.jwt.reissueRotated.then() callback.then() callback.liveness.resolveInLiveFamily('jwt') callback` (L577-L577) - Function
+  - `src.modules.account.session.jwt.reissueRotated.then() callback.then() callback.then() callback` (L582-L583) - Function
+  - `src.modules.account.session.jwt.resolveLostRotation` (L600-L641) - Class
+  - `src.modules.account.session.jwt.resolveLostRotation.then() callback` (L605-L641) - Function
+  - `src.modules.account.session.jwt.resolveLostRotation.then() callback.then() callback` (L638-L640) - Function
+  - `src.modules.account.session.jwt.rotateRefreshToken` (L656-L673) - Class
+  - `src.modules.account.session.jwt.rotateRefreshToken.then() callback` (L658-L673) - Function
+  - `src.modules.account.session.jwt.rotateRefreshToken.then() callback.then() callback` (L668-L671) - Function
+  - `src.modules.account.session.jwt.rememberOfRefreshToken` (L687-L696) - Class
+  - `src.modules.account.session.jwt.rememberOfRefreshToken.then() callback` (L693-L693) - Function
+  - `src.modules.account.session.jwt.rememberOfRefreshToken.catch() callback` (L695-L695) - Function
+- `src/modules/account/session/key-ring.ts`
+  - `src.modules.account.session.key-ring.keyForId` (L32-L33) - Class
+  - `src.modules.account.session.key-ring.keyForId.ring.find() callback` (L33-L33) - Function
+- `src/modules/account/session/listing.ts`
+  - `src.modules.account.session.listing.newestPerFamily` (L26-L35) - Class
+  - `src.modules.account.session.listing.newestPerFamily.rows.filter() callback` (L34-L34) - Function
+  - `src.modules.account.session.listing.listSessions` (L59-L88) - Class
+  - `src.modules.account.session.listing.listSessions.then() callback` (L68-L88) - Function
+  - `src.modules.account.session.listing.listSessions.then() callback.rows` (L74-L80) - Class
+  - `src.modules.account.session.listing.listSessions.then() callback.rows.allRows.filter() callback` (L75-L79) - Function
+  - `src.modules.account.session.listing.listSessions.then() callback.map() callback` (L85-L86) - Function
+- `src/modules/account/session/mint-guard.ts`
+  - `src.modules.account.session.mint-guard.StaleProofError` (L49-L55) - Class
+  - `src.modules.account.session.mint-guard.StaleProofError.constructor` (L51-L54) - Constructor
+- `src/modules/account/session/resolver.ts`
+  - `src.modules.account.session.resolver.accountAuthResolver` (L24-L32) - Class
+  - `src.modules.account.session.resolver.accountAuthResolver.fromBearer` (L25-L25) - Method
+  - `src.modules.account.session.resolver.accountAuthResolver.fromCookie` (L26-L26) - Method
+  - `src.modules.account.session.resolver.accountAuthResolver.watchCookie` (L27-L27) - Method
+  - `src.modules.account.session.resolver.accountAuthResolver.cookieAuthenticates` (L28-L28) - Method
+  - `src.modules.account.session.resolver.accountAuthResolver.clearDeadCookie` (L29-L31) - Method
+- `src/modules/account/session/strategy.ts`
+  - `src.modules.account.session.strategy.IssueOptions` (L44-L57) - Interface
+  - `src.modules.account.session.strategy.SessionSnapshot` (L64-L70) - Interface
+  - `src.modules.account.session.strategy.IssuedSession` (L73-L78) - Interface
+  - `src.modules.account.session.strategy.ReissueOptions` (L81-L85) - Interface
+  - `src.modules.account.session.strategy.SessionStrategy` (L88-L154) - Interface
+  - `src.modules.account.session.strategy.SessionStrategy.issue` (L100-L105) - Method
+  - `src.modules.account.session.strategy.SessionStrategy.snapshot` (L108-L108) - Method
+  - `src.modules.account.session.strategy.SessionStrategy.reissue` (L111-L116) - Method
+  - `src.modules.account.session.strategy.SessionStrategy.remint` (L124-L129) - Method
+  - `src.modules.account.session.strategy.SessionStrategy.resolveBearer` (L132-L135) - Method
+  - `src.modules.account.session.strategy.SessionStrategy.resolveCookie` (L138-L141) - Method
+  - `src.modules.account.session.strategy.SessionStrategy.watchCookie` (L147-L147) - Method
+  - `src.modules.account.session.strategy.SessionStrategy.credentialOf` (L150-L150) - Method
+  - `src.modules.account.session.strategy.SessionStrategy.list` (L153-L153) - Method
+- `src/modules/audit-logs/repository.ts`
+  - `src.modules.audit-logs.repository.AuditLogSearchFilters` (L32-L49) - Interface
+  - `src.modules.audit-logs.repository.OwnEntriesCursor` (L129-L132) - Interface
+  - `src.modules.audit-logs.repository.OwnEntriesPage` (L135-L139) - Interface
+  - `src.modules.audit-logs.repository.cursorAfter.seen.atEdge.map() callback` (L155-L155) - Function
+  - `src.modules.audit-logs.repository.ConsultationRow` (L193-L198) - Interface
+- `src/modules/observability/services/process-snapshot.ts`
+  - `src.modules.observability.services.process-snapshot.ProcessMemorySnapshot` (L11-L23) - Interface
+  - `src.modules.observability.services.process-snapshot.ProcessSnapshot` (L26-L33) - Interface
+
+### Infrastructure Adapters & HTTP Surface [[Expand]](./Infrastructure_Adapters_HTTP_Surface.md)
+The ports-and-adapters layer that the domain modules call into — Redis cache, HTTP controller/ids/schemas/SSE/upload primitives, and the kernel's registry/translation ports. This is the runtime substrate that the contract's request/response schemas and content-type generation describe; the generated Zod schemas and x- extensions in the OpenAPI bundle mirror the shapes defined here.
+
+**Related Classes/Methods**:
+
+- `src.infrastructure.http.controller.namedHandler`:46-56
+- `src.infrastructure.http.sse.openSseStream`:107-173
+- `src.infrastructure.adapters.redis.isRedisConnectionError`:153-154
+- `src.kernel.registry.resolveTranslatables`:690-700
+
+**Source Files:**
+
+- `src/infrastructure/adapters/redis.ts`
+  - `src.infrastructure.adapters.redis.isRedisConnectionError` (L153-L154) - Class
+  - `src.infrastructure.adapters.redis.isRedisConnectionError.REDIS_CONNECTION_ERRORS.some() callback` (L154-L154) - Function
+- `src/infrastructure/http/controller.ts`
+  - `src.infrastructure.http.controller.namedHandler` (L46-L56) - Class
+  - `src.infrastructure.http.controller.namedHandler.[operation]` (L54-L54) - Method
+- `src/infrastructure/http/ids.ts`
+  - `src.infrastructure.http.ids.RequiredId` (L53-L65) - Interface
+  - `src.infrastructure.http.ids.storedAt` (L239-L248) - Class
+  - `src.infrastructure.http.ids.storedAt.value.map() callback` (L244-L244) - Function
+- `src/infrastructure/http/middlewares/cache.ts`
+  - `src.infrastructure.http.middlewares.cache.CacheOptions` (L202-L287) - Interface
+  - `src.infrastructure.http.middlewares.cache.environmentCache` (L732-L736) - Class
+  - `src.infrastructure.http.middlewares.cache.environmentCache.scopeKey` (L735-L735) - Method
+- `src/infrastructure/http/middlewares/idempotency.ts`
+  - `src.infrastructure.http.middlewares.idempotency.hasPrototypeKey` (L71-L76) - Class
+  - `src.infrastructure.http.middlewares.idempotency.hasPrototypeKey.value.some() callback` (L72-L72) - Function
+  - `src.infrastructure.http.middlewares.idempotency.hasPrototypeKey.some() callback` (L75-L75) - Function
+  - `src.infrastructure.http.middlewares.idempotency.tellStaffOutcomeUnknown` (L289-L324) - Class
+  - `src.infrastructure.http.middlewares.idempotency.tellStaffOutcomeUnknown.then() callback` (L309-L315) - Function
+  - `src.infrastructure.http.middlewares.idempotency.tellStaffOutcomeUnknown.catch() callback` (L317-L323) - Function
+  - `src.infrastructure.http.middlewares.idempotency.reclaimAbandoned` (L336-L370) - Class
+  - `src.infrastructure.http.middlewares.idempotency.reclaimAbandoned.then() callback` (L354-L370) - Function
+  - `src.infrastructure.http.middlewares.idempotency.onDuplicateKey` (L542-L588) - Class
+  - `src.infrastructure.http.middlewares.idempotency.onDuplicateKey.then() callback` (L552-L579) - Function
+  - `src.infrastructure.http.middlewares.idempotency.onDuplicateKey.catch() callback` (L580-L588) - Function
+  - `src.infrastructure.http.middlewares.idempotency.claimIdempotencyKey` (L595-L620) - Class
+  - `src.infrastructure.http.middlewares.idempotency.claimIdempotencyKey.then() callback` (L608-L611) - Function
+  - `src.infrastructure.http.middlewares.idempotency.claimIdempotencyKey.catch() callback` (L612-L619) - Function
+  - `src.infrastructure.http.middlewares.idempotency.requireIdempotencyKey` (L724-L739) - Class
+  - `src.infrastructure.http.middlewares.idempotency.requireIdempotencyKey.requireIdempotencyKey` (L725-L739) - Function
+- `src/infrastructure/http/middlewares/locale.ts`
+  - `src.infrastructure.http.middlewares.locale.setLanguageNeutralReads` (L68-L72) - Class
+  - `src.infrastructure.http.middlewares.locale.setLanguageNeutralReads.map() callback` (L70-L70) - Function
+  - `src.infrastructure.http.middlewares.locale.isLanguageNeutral` (L83-L87) - Class
+  - `src.infrastructure.http.middlewares.locale.isLanguageNeutral.languageNeutralPatterns.some() callback` (L86-L86) - Function
+- `src/infrastructure/http/middlewares/upload.ts`
+  - `src.infrastructure.http.middlewares.upload.withLocaleRestored` (L222-L229) - Class
+  - `src.infrastructure.http.middlewares.upload.withLocaleRestored.<function>` (L224-L229) - Function
+  - `src.infrastructure.http.middlewares.upload.withLocaleRestored.<function>.middleware() callback` (L225-L229) - Function
+  - `src.infrastructure.http.middlewares.upload.upload` (L540-L542) - Class
+  - `src.infrastructure.http.middlewares.upload.upload.image` (L541-L541) - Method
+- `src/infrastructure/http/schemas.ts`
+  - `src.infrastructure.http.schemas.wellFormedLocale` (L77-L81) - Class
+  - `src.infrastructure.http.schemas.wellFormedLocale.field.refine() callback` (L81-L81) - Function
+- `src/infrastructure/http/sse.ts`
+  - `src.infrastructure.http.sse.SseStream` (L81-L94) - Interface
+  - `src.infrastructure.http.sse.openSseStream` (L107-L173) - Class
+  - `src.infrastructure.http.sse.openSseStream.onClose` (L168-L170) - Method
+- `src/infrastructure/http/uploads.ts`
+  - `src.infrastructure.http.uploads.writeWithUploadedImage` (L146-L161) - Class
+  - `src.infrastructure.http.uploads.writeWithUploadedImage.then() callback` (L157-L160) - Function
+- `src/infrastructure/surfaces/create-delete-controller.ts`
+  - `src.infrastructure.surfaces.create-delete-controller.DeleteControllerSpec` (L27-L44) - Interface
+  - `src.infrastructure.surfaces.create-delete-controller.createDeleteController` (L52-L88) - Class
+  - `src.infrastructure.surfaces.create-delete-controller.createDeleteController.namedHandler() callback` (L56-L87) - Function
+  - `src.infrastructure.surfaces.create-delete-controller.createDeleteController.namedHandler() callback.withIfMatch() callback` (L79-L79) - Function
+  - `src.infrastructure.surfaces.create-delete-controller.createDeleteController.namedHandler() callback.then() callback` (L80-L85) - Function
+- `src/infrastructure/surfaces/create-item-controller.ts`
+  - `src.infrastructure.surfaces.create-item-controller.ItemControllerSpec` (L18-L34) - Interface
+  - `src.infrastructure.surfaces.create-item-controller.createItemController` (L42-L63) - Class
+  - `src.infrastructure.surfaces.create-item-controller.createItemController.namedHandler() callback` (L46-L62) - Function
+  - `src.infrastructure.surfaces.create-item-controller.createItemController.namedHandler() callback.then() callback` (L52-L60) - Function
+- `src/infrastructure/surfaces/create-list-controller.ts`
+  - `src.infrastructure.surfaces.create-list-controller.ListControllerSpec` (L17-L41) - Interface
+  - `src.infrastructure.surfaces.create-list-controller.createListController` (L49-L78) - Class
+  - `src.infrastructure.surfaces.create-list-controller.createListController.namedHandler() callback` (L58-L77) - Function
+  - `src.infrastructure.surfaces.create-list-controller.createListController.namedHandler() callback.then() callback` (L73-L75) - Function
+- `src/infrastructure/surfaces/create-restore-controller.ts`
+  - `src.infrastructure.surfaces.create-restore-controller.RestoreControllerSpec` (L23-L44) - Interface
+  - `src.infrastructure.surfaces.create-restore-controller.createRestoreController` (L52-L79) - Class
+  - `src.infrastructure.surfaces.create-restore-controller.createRestoreController.namedHandler() callback` (L61-L78) - Function
+  - `src.infrastructure.surfaces.create-restore-controller.createRestoreController.namedHandler() callback.then() callback` (L67-L76) - Function
+  - `src.infrastructure.surfaces.create-restore-controller.createRestoreController.namedHandler() callback.then() callback.then() callback` (L71-L75) - Function
+- `src/infrastructure/surfaces/create-search-controller.ts`
+  - `src.infrastructure.surfaces.create-search-controller.SearchControllerSpec` (L17-L34) - Interface
+  - `src.infrastructure.surfaces.create-search-controller.createSearchController` (L78-L104) - Class
+  - `src.infrastructure.surfaces.create-search-controller.createSearchController.namedHandler() callback` (L87-L103) - Function
+  - `src.infrastructure.surfaces.create-search-controller.createSearchController.namedHandler() callback.then() callback` (L99-L101) - Function
+- `src/infrastructure/surfaces/create-update-controller.ts`
+  - `src.infrastructure.surfaces.create-update-controller.clearableFields` (L115-L119) - Class
+  - `src.infrastructure.surfaces.create-update-controller.clearableFields.filter() callback` (L118-L118) - Function
+  - `src.infrastructure.surfaces.create-update-controller.clearableFields.map() callback` (L119-L119) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf` (L141-L204) - Class
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>` (L143-L204) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>.<function>` (L149-L204) - Function
+  - `src.infrastructure.surfaces.create-update-controller.<function>.<function>.then() callback` (L184-L187) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>.<function>.then() callback.withIfMatch() callback` (L186-L186) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>.<function>.then() callback` (L189-L201) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>.<function>.then() callback.then() callback` (L198-L200) - Function
+  - `src.infrastructure.surfaces.create-update-controller.createUpdateController.replaceFills` (L236-L238) - Class
+  - `src.infrastructure.surfaces.create-update-controller.createUpdateController.replaceFills.filter() callback` (L237-L237) - Function
+- `src/kernel/middlewares/authorizations.ts`
+  - `src.kernel.middlewares.authorizations.stillHoldsRuleViaCookie` (L981-L989) - Class
+  - `src.kernel.middlewares.authorizations.stillHoldsRuleViaCookie.then() callback` (L988-L988) - Function
+- `src/kernel/registry.ts`
+  - `src.kernel.registry.resolveTranslatables` (L690-L700) - Class
+  - `src.kernel.registry.resolveTranslatables.appModules.flatMap() callback` (L698-L698) - Function
+  - `src.kernel.registry.resolveLanguageNeutralReads` (L787-L795) - Class
+  - `src.kernel.registry.resolveLanguageNeutralReads.appModules.flatMap() callback` (L790-L791) - Function
+  - `src.kernel.registry.resolveLanguageNeutralReads.appModules.flatMap() callback.map() callback` (L791-L791) - Function
+- `src/kernel/translation.ts`
+  - `src.kernel.translation.TranslationPort` (L66-L175) - Interface
+- `src/modules/account/controllers/delete-session.ts`
+  - `src.modules.account.controllers.delete-session.deleteSession` (L25-L49) - Class
+  - `src.modules.account.controllers.delete-session.deleteSession.then() callback` (L36-L47) - Function
+- `src/modules/account/controllers/get-session.ts`
+  - `src.modules.account.controllers.get-session.getSession` (L19-L38) - Class
+  - `src.modules.account.controllers.get-session.getSession.then() callback` (L30-L36) - Function
+- `src/modules/api-keys/controllers/delete-api-key.ts`
+  - `src.modules.api-keys.controllers.delete-api-key.revokeApiKey` (L20-L32) - Class
+  - `src.modules.api-keys.controllers.delete-api-key.revokeApiKey.then() callback` (L27-L30) - Function
+- `src/modules/api-keys/controllers/get-api-key.ts`
+  - `src.modules.api-keys.controllers.get-api-key.getApiKey` (L19-L30) - Class
+  - `src.modules.api-keys.controllers.get-api-key.getApiKey.then() callback` (L25-L28) - Function
+- `src/modules/api-keys/controllers/get-api-keys.ts`
+  - `src.modules.api-keys.controllers.get-api-keys.listApiKeys` (L17-L27) - Class
+  - `src.modules.api-keys.controllers.get-api-keys.listApiKeys.runList` (L25-L26) - Method
+- `src/modules/api-keys/controllers/post-api-key.ts`
+  - `src.modules.api-keys.controllers.post-api-key.mintApiKey` (L19-L37) - Class
+  - `src.modules.api-keys.controllers.post-api-key.mintApiKey.then() callback` (L28-L35) - Function
+- `src/modules/audit-logs/controllers/get-account-consultations.ts`
+  - `src.modules.audit-logs.controllers.get-account-consultations.getAccountConsultations` (L16-L26) - Class
+  - `src.modules.audit-logs.controllers.get-account-consultations.getAccountConsultations.runList` (L24-L25) - Method
+- `src/modules/audit-logs/controllers/get-audit.ts`
+  - `src.modules.audit-logs.controllers.get-audit.getAudit` (L17-L34) - Class
+  - `src.modules.audit-logs.controllers.get-audit.getAudit.runList` (L28-L33) - Method
+- `src/modules/locales/controllers/delete-locale-entry.ts`
+  - `src.modules.locales.controllers.delete-locale-entry.deleteLocaleEntry` (L20-L38) - Class
+  - `src.modules.locales.controllers.delete-locale-entry.deleteLocaleEntry.then() callback` (L32-L36) - Function
+- `src/modules/locales/controllers/delete-locale.ts`
+  - `src.modules.locales.controllers.delete-locale.deleteLocale` (L19-L27) - Class
+  - `src.modules.locales.controllers.delete-locale.deleteLocale.then() callback` (L22-L26) - Function
+- `src/modules/locales/controllers/get-entity-translations.ts`
+  - `src.modules.locales.controllers.get-entity-translations.getEntityTranslations` (L19-L39) - Class
+  - `src.modules.locales.controllers.get-entity-translations.getEntityTranslations.id` (L24-L26) - Class
+  - `src.modules.locales.controllers.get-entity-translations.getEntityTranslations.id.notFound` (L25-L25) - Method
+  - `src.modules.locales.controllers.get-entity-translations.getEntityTranslations.then() callback` (L31-L37) - Function
+- `src/modules/locales/controllers/get-locale-entries.ts`
+  - `src.modules.locales.controllers.get-locale-entries.listEntries` (L53-L80) - Class
+  - `src.modules.locales.controllers.get-locale-entries.listEntries.then() callback` (L68-L78) - Function
+  - `src.modules.locales.controllers.get-locale-entries.getLocaleEntry` (L108-L125) - Class
+  - `src.modules.locales.controllers.get-locale-entries.getLocaleEntry.then() callback` (L120-L123) - Function
+- `src/modules/locales/controllers/get-locale-messages.ts`
+  - `src.modules.locales.controllers.get-locale-messages.getLocaleMessages` (L21-L49) - Class
+  - `src.modules.locales.controllers.get-locale-messages.getLocaleMessages.then() callback` (L41-L46) - Function
+- `src/modules/locales/controllers/get-locales.ts`
+  - `src.modules.locales.controllers.get-locales.getLocales` (L27-L35) - Class
+  - `src.modules.locales.controllers.get-locales.getLocales.then() callback` (L34-L34) - Function
+  - `src.modules.locales.controllers.get-locales.getLocale` (L41-L55) - Class
+  - `src.modules.locales.controllers.get-locales.getLocale.then() callback` (L48-L54) - Function
+- `src/modules/locales/controllers/post-locale-activation.ts`
+  - `src.modules.locales.controllers.post-locale-activation.switchLanguage` (L24-L39) - Class
+  - `src.modules.locales.controllers.post-locale-activation.switchLanguage.<function>` (L26-L39) - Function
+  - `src.modules.locales.controllers.post-locale-activation.switchLanguage.<function>.then() callback` (L28-L38) - Function
+  - `src.modules.locales.controllers.post-locale-activation.switchLanguage.<function>.then() callback.then() callback` (L33-L37) - Function
+- `src/modules/locales/controllers/post-locale-entry.ts`
+  - `src.modules.locales.controllers.post-locale-entry.createLocaleEntry` (L25-L45) - Class
+  - `src.modules.locales.controllers.post-locale-entry.createLocaleEntry.then() callback` (L34-L43) - Function
+- `src/modules/locales/controllers/post-locale.ts`
+  - `src.modules.locales.controllers.post-locale.createLocale` (L26-L59) - Class
+  - `src.modules.locales.controllers.post-locale.createLocale.then() callback` (L43-L57) - Function
+  - `src.modules.locales.controllers.post-locale.createLocale.then() callback.then() callback` (L48-L56) - Function
+- `src/modules/locales/controllers/put-locale-entry.ts`
+  - `src.modules.locales.controllers.put-locale-entry.replaceLocaleEntry` (L23-L54) - Class
+  - `src.modules.locales.controllers.put-locale-entry.replaceLocaleEntry.then() callback` (L48-L52) - Function
+- `src/modules/locales/controllers/update-entity-translations.ts`
+  - `src.modules.locales.controllers.update-entity-translations.writeEntityTranslations` (L37-L74) - Class
+  - `src.modules.locales.controllers.update-entity-translations.writeEntityTranslations.<function>` (L48-L74) - Function
+  - `src.modules.locales.controllers.update-entity-translations.writeEntityTranslations.<function>.id` (L57-L59) - Class
+  - `src.modules.locales.controllers.update-entity-translations.writeEntityTranslations.<function>.id.notFound` (L58-L58) - Method
+  - `src.modules.locales.controllers.update-entity-translations.writeEntityTranslations.<function>.withIfMatch() callback` (L65-L65) - Function
+  - `src.modules.locales.controllers.update-entity-translations.writeEntityTranslations.<function>.then() callback` (L66-L72) - Function
+- `src/modules/locales/controllers/update-locale-entries.ts`
+  - `src.modules.locales.controllers.update-locale-entries.importEntries` (L30-L68) - Class
+  - `src.modules.locales.controllers.update-locale-entries.importEntries.<function>` (L32-L68) - Function
+  - `src.modules.locales.controllers.update-locale-entries.importEntries.<function>.withIfMatch() callback` (L46-L53) - Function
+  - `src.modules.locales.controllers.update-locale-entries.importEntries.<function>.then() callback` (L55-L64) - Function
+- `src/modules/locales/module.ts`
+  - `src.modules.locales.module.onRegistered` (L40-L80) - Class
+  - `src.modules.locales.module.onRegistered.registerLocaleOverrideProvider() callback` (L47-L47) - Function
+  - `src.modules.locales.module.onRegistered.readAll` (L64-L67) - Method
+  - `src.modules.locales.module.onRegistered.readAll.then() callback` (L67-L67) - Function
+  - `src.modules.locales.module.onRegistered.readAll.then() callback.rows.map() callback` (L67-L67) - Function
+  - `src.modules.locales.module.onRegistered.canPreviewDrafts` (L69-L69) - Method
+  - `src.modules.locales.module.onRegistered.readServed` (L70-L73) - Method
+  - `src.modules.locales.module.onRegistered.readServed.then() callback` (L73-L73) - Function
+  - `src.modules.locales.module.onRegistered.readServed.then() callback.rows.map() callback` (L73-L73) - Function
+- `src/modules/locales/routes.ts`
+  - `src.modules.locales.routes.messagesCache` (L93-L99) - Class
+  - `src.modules.locales.routes.messagesCache.scopeKey` (L98-L98) - Method
+  - `src.modules.locales.routes.publicLocaleCache` (L113-L121) - Class
+  - `src.modules.locales.routes.publicLocaleCache.scopeKey` (L119-L120) - Method
+- `src/modules/locales/services/translations.ts`
+  - `src.modules.locales.services.translations.clearOmittedInPayload` (L438-L449) - Class
+  - `src.modules.locales.services.translations.clearOmittedInPayload.map() callback` (L443-L448) - Function
+- `src/modules/notes/controllers/delete-note.ts`
+  - `src.modules.notes.controllers.delete-note.deleteNote` (L23-L33) - Class
+  - `src.modules.notes.controllers.delete-note.deleteNote.withIfMatch() callback` (L27-L27) - Function
+  - `src.modules.notes.controllers.delete-note.deleteNote.then() callback` (L28-L31) - Function
+- `src/modules/notes/controllers/get-note.ts`
+  - `src.modules.notes.controllers.get-note.getNote` (L15-L19) - Class
+  - `src.modules.notes.controllers.get-note.getNote.fetch` (L18-L18) - Method
+- `src/modules/notes/controllers/get-notes.ts`
+  - `src.modules.notes.controllers.get-notes.getNotes` (L27-L31) - Class
+  - `src.modules.notes.controllers.get-notes.getNotes.runSearch` (L30-L30) - Method
+- `src/modules/notes/controllers/post-note-event.ts`
+  - `src.modules.notes.controllers.post-note-event.eventHandler` (L30-L43) - Class
+  - `src.modules.notes.controllers.post-note-event.eventHandler.namedHandler() callback` (L31-L43) - Function
+  - `src.modules.notes.controllers.post-note-event.eventHandler.namedHandler() callback.then() callback` (L36-L41) - Function
+- `src/modules/notes/controllers/post-note.ts`
+  - `src.modules.notes.controllers.post-note.postNote` (L25-L39) - Class
+  - `src.modules.notes.controllers.post-note.postNote.namedHandler('postNote') callback` (L25-L39) - Function
+  - `src.modules.notes.controllers.post-note.postNote.namedHandler('postNote') callback.then() callback` (L31-L37) - Function
+- `src/modules/notes/controllers/put-note-cover.ts`
+  - `src.modules.notes.controllers.put-note-cover.putNoteCover` (L23-L47) - Class
+  - `src.modules.notes.controllers.put-note-cover.putNoteCover.namedHandler('putNoteCover') callback` (L23-L47) - Function
+  - `src.modules.notes.controllers.put-note-cover.putNoteCover.namedHandler('putNoteCover') callback.then() callback` (L41-L45) - Function
+- `src/modules/observability/controllers/get-observability-audit.ts`
+  - `src.modules.observability.controllers.get-observability-audit.getObservabilityAuditLogs` (L21-L38) - Class
+  - `src.modules.observability.controllers.get-observability-audit.getObservabilityAuditLogs.runList` (L32-L37) - Method
+- `src/modules/observability/controllers/get-observability-events.ts`
+  - `src.modules.observability.controllers.get-observability-events.getObservabilityEvents` (L23-L40) - Class
+  - `src.modules.observability.controllers.get-observability-events.getObservabilityEvents.observabilityService.streamObservabilityMetrics() callback` (L37-L38) - Function
+- `src/modules/observability/controllers/get-observability-health.ts`
+  - `src.modules.observability.controllers.get-observability-health.getObservabilityHealth` (L24-L30) - Class
+  - `src.modules.observability.controllers.get-observability-health.getObservabilityHealth.then() callback` (L27-L29) - Function
+- `src/modules/observability/controllers/get-observability-metrics-overview.ts`
+  - `src.modules.observability.controllers.get-observability-metrics-overview.MetricSample` (L20-L23) - Interface
+  - `src.modules.observability.controllers.get-observability-metrics-overview.readCounter` (L35-L47) - Class
+  - `src.modules.observability.controllers.get-observability-metrics-overview.readCounter.then() callback` (L40-L45) - Function
+  - `src.modules.observability.controllers.get-observability-metrics-overview.histogramCounts` (L53-L54) - Class
+  - `src.modules.observability.controllers.get-observability-metrics-overview.histogramCounts.values.filter() callback` (L54-L54) - Function
+  - `src.modules.observability.controllers.get-observability-metrics-overview.sumByLabels` (L59-L62) - Class
+  - `src.modules.observability.controllers.get-observability-metrics-overview.sumByLabels.values.filter() callback` (L61-L61) - Function
+  - `src.modules.observability.controllers.get-observability-metrics-overview.sumByLabels.values.filter() callback.every() callback` (L61-L61) - Function
+  - `src.modules.observability.controllers.get-observability-metrics-overview.sumByLabels.reduce() callback` (L62-L62) - Function
+  - `src.modules.observability.controllers.get-observability-metrics-overview.getObservabilityMetricsOverview` (L69-L124) - Class
+  - `src.modules.observability.controllers.get-observability-metrics-overview.getObservabilityMetricsOverview.then() callback` (L80-L122) - Function
+  - `src.modules.observability.controllers.get-observability-metrics-overview.getObservabilityMetricsOverview.then() callback.data.database.errorsTotal.databaseCommands.filter() callback` (L111-L111) - Function
+- `src/modules/observability/http-readback.ts`
+  - `src.modules.observability.http-readback.sumMetricValues` (L23-L24) - Class
+  - `src.modules.observability.http-readback.sumMetricValues.values.reduce() callback` (L24-L24) - Function
+  - `src.modules.observability.http-readback.LatencyBucket` (L27-L31) - Interface
+  - `src.modules.observability.http-readback.aggregateLatencyBuckets.buckets.toSorted() callback` (L77-L77) - Function
+  - `src.modules.observability.http-readback.aggregateLatencyBuckets.buckets.map() callback` (L78-L78) - Function
+  - `src.modules.observability.http-readback.getHttpRequestCounters` (L119-L125) - Class
+  - `src.modules.observability.http-readback.getHttpRequestCounters.then() callback` (L121-L124) - Function
+  - `src.modules.observability.http-readback.getLatencyPercentiles` (L135-L144) - Class
+  - `src.modules.observability.http-readback.getLatencyPercentiles.then() callback` (L136-L144) - Function
+- `src/modules/observability/services/stream.ts`
+  - `src.modules.observability.services.stream.buildObservabilityPayload` (L60-L91) - Class
+  - `src.modules.observability.services.stream.buildObservabilityPayload.then() callback` (L66-L90) - Function
+  - `src.modules.observability.services.stream.metricsPusher` (L102-L127) - Class
+  - `src.modules.observability.services.stream.metricsPusher.<function>` (L105-L126) - Function
+  - `src.modules.observability.services.stream.metricsPusher.<function>.then() callback` (L113-L121) - Function
+  - `src.modules.observability.services.stream.metricsPusher.<function>.catch() callback` (L125-L125) - Function
+  - `src.modules.observability.services.stream.streamObservabilityMetrics` (L140-L181) - Class
+  - `src.modules.observability.services.stream.streamObservabilityMetrics.stream.onClose() callback` (L176-L180) - Function
+- `src/modules/users/controllers/delete-users.ts`
+  - `src.modules.users.controllers.delete-users.deleteUsers` (L24-L29) - Class
+  - `src.modules.users.controllers.delete-users.deleteUsers.remove` (L26-L27) - Method
+- `src/modules/users/controllers/get-user.ts`
+  - `src.modules.users.controllers.get-user.getUserItem` (L22-L37) - Class
+  - `src.modules.users.controllers.get-user.getUserItem.fetch` (L25-L36) - Method
+  - `src.modules.users.controllers.get-user.getUserItem.fetch.then() callback` (L26-L36) - Function
+- `src/modules/users/controllers/get-users.ts`
+  - `src.modules.users.controllers.get-users.getUsers` (L37-L48) - Class
+  - `src.modules.users.controllers.get-users.getUsers.runSearch` (L40-L47) - Method
+  - `src.modules.users.controllers.get-users.getUsers.runSearch.then() callback` (L43-L46) - Function
+  - `src.modules.users.controllers.get-users.getUsers.runSearch.then() callback.then() callback` (L46-L46) - Function
+- `src/modules/users/controllers/post-user-activation.ts`
+  - `src.modules.users.controllers.post-user-activation.switchHandler` (L24-L41) - Class
+  - `src.modules.users.controllers.post-user-activation.switchHandler.namedHandler() callback` (L25-L41) - Function
+  - `src.modules.users.controllers.post-user-activation.switchHandler.namedHandler() callback.then() callback` (L31-L39) - Function
+  - `src.modules.users.controllers.post-user-activation.switchHandler.namedHandler() callback.then() callback.then() callback` (L34-L38) - Function
+  - `src.modules.users.controllers.post-user-activation.postActivate.switchHandler('activateUserById') callback` (L44-L45) - Function
+  - `src.modules.users.controllers.post-user-activation.postActivate` (L44-L46) - Class
+  - `src.modules.users.controllers.post-user-activation.postDeactivate.switchHandler('deactivateUserById') callback` (L49-L50) - Function
+  - `src.modules.users.controllers.post-user-activation.postDeactivate` (L49-L51) - Class
+- `src/modules/users/controllers/post-user-restore.ts`
+  - `src.modules.users.controllers.post-user-restore.restoreUsers` (L16-L22) - Class
+  - `src.modules.users.controllers.post-user-restore.restoreUsers.restore` (L18-L18) - Method
+  - `src.modules.users.controllers.post-user-restore.restoreUsers.present` (L19-L19) - Method
+- `src/modules/users/controllers/post-user-role.ts`
+  - `src.modules.users.controllers.post-user-role.answer` (L27-L45) - Class
+  - `src.modules.users.controllers.post-user-role.answer.done.then() callback` (L34-L44) - Function
+  - `src.modules.users.controllers.post-user-role.answer.done.then() callback.then() callback` (L39-L43) - Function
+  - `src.modules.users.controllers.post-user-role.postAssignRole` (L48-L64) - Class
+  - `src.modules.users.controllers.post-user-role.postAssignRole.namedHandler('assignUserRole') callback` (L50-L63) - Function
+  - `src.modules.users.controllers.post-user-role.postRevokeRole` (L67-L80) - Class
+  - `src.modules.users.controllers.post-user-role.postRevokeRole.namedHandler('revokeUserRole') callback` (L69-L79) - Function
+- `src/modules/users/controllers/post-user.ts`
+  - `src.modules.users.controllers.post-user.createUser` (L23-L83) - Class
+  - `src.modules.users.controllers.post-user.createUser.writeWithUploadedImage() callback` (L58-L59) - Function
+  - `src.modules.users.controllers.post-user.createUser.then() callback` (L61-L79) - Function
+  - `src.modules.users.controllers.post-user.createUser.then() callback.then() callback` (L73-L78) - Function
+  - `src.modules.users.controllers.post-user.createUser.catch() callback` (L80-L82) - Function
+- `src/modules/users/model.ts`
+  - `src.modules.users.model.DeliveredCodeState` (L199-L211) - Interface
+  - `src.modules.users.model.TwoFactorMethodRecord` (L227-L242) - Interface
+- `src/modules/users/services/credentials.ts`
+  - `src.modules.users.services.credentials.mirrorSpentCode.entry` (L363-L363) - Class
+  - `src.modules.users.services.credentials.mirrorSpentCode.entry.user.twoFactorMethods.find() callback` (L363-L363) - Function
+- `src/modules/users/services/read.ts`
+  - `src.modules.users.services.read.getById` (L33-L36) - Class
+  - `src.modules.users.services.read.getById.then() callback` (L35-L35) - Function
+- `src/modules/users/two-factor-write.ts`
+  - `src.modules.users.two-factor-write.methodsAfter.addedMethods` (L280-L280) - Class
+  - `src.modules.users.two-factor-write.methodsAfter.addedMethods.write.added.map() callback` (L280-L280) - Function
+- `src/modules/webhooks/controllers/delete-subscription-secret.ts`
+  - `src.modules.webhooks.controllers.delete-subscription-secret.deleteWebhookSubscriptionSecret` (L19-L34) - Class
+  - `src.modules.webhooks.controllers.delete-subscription-secret.deleteWebhookSubscriptionSecret.then() callback` (L29-L32) - Function
+- `src/modules/webhooks/controllers/delete-subscription.ts`
+  - `src.modules.webhooks.controllers.delete-subscription.deleteWebhookSubscription` (L21-L34) - Class
+  - `src.modules.webhooks.controllers.delete-subscription.deleteWebhookSubscription.withIfMatch() callback` (L26-L27) - Function
+  - `src.modules.webhooks.controllers.delete-subscription.deleteWebhookSubscription.then() callback` (L29-L32) - Function
+- `src/modules/webhooks/controllers/get-deliveries.ts`
+  - `src.modules.webhooks.controllers.get-deliveries.listWebhookDeliveries` (L17-L30) - Class
+  - `src.modules.webhooks.controllers.get-deliveries.listWebhookDeliveries.runList` (L28-L29) - Method
+- `src/modules/webhooks/controllers/get-delivery.ts`
+  - `src.modules.webhooks.controllers.get-delivery.getWebhookDelivery` (L18-L29) - Class
+  - `src.modules.webhooks.controllers.get-delivery.getWebhookDelivery.then() callback` (L24-L27) - Function
+- `src/modules/webhooks/controllers/get-subscription.ts`
+  - `src.modules.webhooks.controllers.get-subscription.getWebhookSubscription` (L15-L19) - Class
+  - `src.modules.webhooks.controllers.get-subscription.getWebhookSubscription.fetch` (L18-L18) - Method
+- `src/modules/webhooks/controllers/get-subscriptions.ts`
+  - `src.modules.webhooks.controllers.get-subscriptions.listWebhookSubscriptions` (L17-L31) - Class
+  - `src.modules.webhooks.controllers.get-subscriptions.listWebhookSubscriptions.runList` (L29-L30) - Method
+- `src/modules/webhooks/controllers/post-delivery-replay.ts`
+  - `src.modules.webhooks.controllers.post-delivery-replay.replayWebhookDelivery` (L20-L32) - Class
+  - `src.modules.webhooks.controllers.post-delivery-replay.replayWebhookDelivery.then() callback` (L27-L30) - Function
+- `src/modules/webhooks/controllers/post-subscription-disable.ts`
+  - `src.modules.webhooks.controllers.post-subscription-disable.disableWebhookSubscription` (L20-L38) - Class
+  - `src.modules.webhooks.controllers.post-subscription-disable.disableWebhookSubscription.then() callback` (L30-L36) - Function
+- `src/modules/webhooks/controllers/post-subscription-enable.ts`
+  - `src.modules.webhooks.controllers.post-subscription-enable.enableWebhookSubscription` (L20-L35) - Class
+  - `src.modules.webhooks.controllers.post-subscription-enable.enableWebhookSubscription.then() callback` (L27-L33) - Function
+- `src/modules/webhooks/controllers/post-subscription-secret.ts`
+  - `src.modules.webhooks.controllers.post-subscription-secret.createWebhookSubscriptionSecret` (L21-L45) - Class
+  - `src.modules.webhooks.controllers.post-subscription-secret.createWebhookSubscriptionSecret.then() callback` (L31-L43) - Function
+- `src/modules/webhooks/controllers/post-subscription.ts`
+  - `src.modules.webhooks.controllers.post-subscription.createWebhookSubscription` (L24-L50) - Class
+  - `src.modules.webhooks.controllers.post-subscription.createWebhookSubscription.then() callback` (L34-L48) - Function
+
+### Scenario Harness & Live Account Module [[Expand]](./Scenario_Harness_Live_Account_Module.md)
+The scenario/live-test harness (ephemeral Mongo, live broker, OAuth fake) plus the account module's repository and the kernel's credential-resolution entry points (resolveBearer/resolveCookie/resolveCredential) that the harness drives. This is the runtime consumer of the personas bundle and the permission model that the contract pipeline generates — the personas seeded here are exactly the rows the role matrix renders.
+
+**Related Classes/Methods**:
+
+- `src.kernel.authentication.resolveCredential`:171-174
+- `src.modules.account.repository.supersedeSession`:184-201
+- `src.kernel.middlewares.authorizations.continueWithSession`:237-259
+
+**Source Files:**
+
+- `scenarios/support/doubles/account/oauth-fake.ts`
+  - `scenarios.support.doubles.account.oauth-fake.fakeOAuthProvider` (L32-L57) - Class
+  - `scenarios.support.doubles.account.oauth-fake.fakeOAuthProvider.authorizeUrl` (L40-L41) - Method
+  - `scenarios.support.doubles.account.oauth-fake.fakeOAuthProvider.exchangeCode` (L43-L56) - Method
+- `scenarios/support/live-broker.ts`
+  - `scenarios.support.live-broker.ManagementTarget` (L155-L162) - Interface
+  - `scenarios.support.live-broker.QUEUE_LIST` (L187-L192) - Class
+  - `scenarios.support.live-broker.QUEUE_LIST.transform() callback` (L191-L191) - Function
+- `src/kernel/authentication.ts`
+  - `src.kernel.authentication.resolveBearer` (L132-L136) - Class
+  - `src.kernel.authentication.resolveBearer.then() callback` (L136-L136) - Function
+  - `src.kernel.authentication.resolveCookie` (L146-L150) - Class
+  - `src.kernel.authentication.resolveCookie.then() callback` (L150-L150) - Function
+  - `src.kernel.authentication.resolveCredential` (L171-L174) - Class
+  - `src.kernel.authentication.resolveCredential.then() callback` (L173-L173) - Function
+- `src/kernel/middlewares/authorizations.ts`
+  - `src.kernel.middlewares.authorizations.continueWithSession` (L237-L259) - Class
+  - `src.kernel.middlewares.authorizations.continueWithSession.resolution.then() callback` (L246-L257) - Function
+  - `src.kernel.middlewares.authorizations.continueWithCookie.resolveFromCookie` (L330-L344) - Class
+  - `src.kernel.middlewares.authorizations.continueWithCookie.resolveFromCookie.continueWithSession('cookie') callback` (L340-L342) - Function
+  - `src.kernel.middlewares.authorizations.getAuth` (L393-L449) - Class
+  - `src.kernel.middlewares.authorizations.getAuth.then() callback` (L427-L436) - Function
+  - `src.kernel.middlewares.authorizations.getAuth.continueWithSession('bearer') callback` (L447-L447) - Function
+- `src/modules/account/controllers/delete-account.ts`
+  - `src.modules.account.controllers.delete-account.deleteAccount` (L22-L50) - Class
+  - `src.modules.account.controllers.delete-account.deleteAccount.then() callback` (L28-L48) - Function
+  - `src.modules.account.controllers.delete-account.deleteAccount.then() callback.then() callback` (L37-L47) - Function
+- `src/modules/account/controllers/delete-email-change.ts`
+  - `src.modules.account.controllers.delete-email-change.cancelPendingEmail` (L19-L29) - Class
+  - `src.modules.account.controllers.delete-email-change.cancelPendingEmail.then() callback` (L24-L27) - Function
+- `src/modules/account/controllers/delete-oauth-link.ts`
+  - `src.modules.account.controllers.delete-oauth-link.deleteOAuthLink` (L22-L40) - Class
+  - `src.modules.account.controllers.delete-oauth-link.deleteOAuthLink.then() callback` (L29-L39) - Function
+  - `src.modules.account.controllers.delete-oauth-link.deleteOAuthLink.then() callback.then() callback` (L36-L37) - Function
+- `src/modules/account/controllers/get-2fa.ts`
+  - `src.modules.account.controllers.get-2fa.get2fa` (L17-L31) - Class
+  - `src.modules.account.controllers.get-2fa.get2fa.then() callback` (L22-L29) - Function
+- `src/modules/account/controllers/get-account-export.ts`
+  - `src.modules.account.controllers.get-account-export.getAccountExportStatus` (L22-L34) - Class
+  - `src.modules.account.controllers.get-account-export.getAccountExportStatus.then() callback` (L27-L32) - Function
+  - `src.modules.account.controllers.get-account-export.getAccountExport` (L44-L82) - Class
+  - `src.modules.account.controllers.get-account-export.getAccountExport.then() callback` (L49-L72) - Function
+  - `src.modules.account.controllers.get-account-export.getAccountExport.catch() callback` (L73-L81) - Function
+- `src/modules/account/controllers/get-account.ts`
+  - `src.modules.account.controllers.get-account.getAccount` (L21-L50) - Class
+  - `src.modules.account.controllers.get-account.getAccount.then() callback` (L29-L48) - Function
+  - `src.modules.account.controllers.get-account.getAccount.then() callback.then() callback` (L45-L46) - Function
+- `src/modules/account/controllers/get-oauth-callback.ts`
+  - `src.modules.account.controllers.get-oauth-callback.signedInUserId` (L83-L90) - Class
+  - `src.modules.account.controllers.get-oauth-callback.signedInUserId.then() callback` (L87-L88) - Function
+  - `src.modules.account.controllers.get-oauth-callback.getOAuthCallback` (L99-L356) - Class
+  - `src.modules.account.controllers.get-oauth-callback.then() callback` (L193-L202) - Function
+  - `src.modules.account.controllers.get-oauth-callback.then() callback.then() callback` (L194-L201) - Function
+  - `src.modules.account.controllers.get-oauth-callback.catch() callback` (L212-L234) - Function
+  - `src.modules.account.controllers.get-oauth-callback.getOAuthCallback.then() callback` (L243-L312) - Function
+  - `src.modules.account.controllers.get-oauth-callback.getOAuthCallback.then() callback.then() callback.then() callback` (L292-L299) - Function
+  - `src.modules.account.controllers.get-oauth-callback.getOAuthCallback.then() callback.then() callback` (L303-L311) - Function
+  - `src.modules.account.controllers.get-oauth-callback.getOAuthCallback.catch() callback` (L313-L355) - Function
+- `src/modules/account/controllers/get-oauth-links.ts`
+  - `src.modules.account.controllers.get-oauth-links.getOAuthLinks` (L17-L21) - Class
+  - `src.modules.account.controllers.get-oauth-links.getOAuthLinks.then() callback` (L20-L20) - Function
+- `src/modules/account/controllers/get-reauth-methods.ts`
+  - `src.modules.account.controllers.get-reauth-methods.getReauthMethods` (L17-L27) - Class
+  - `src.modules.account.controllers.get-reauth-methods.getReauthMethods.then() callback` (L22-L25) - Function
+- `src/modules/account/controllers/get-sessions.ts`
+  - `src.modules.account.controllers.get-sessions.getSessions` (L17-L27) - Class
+  - `src.modules.account.controllers.get-sessions.getSessions.then() callback` (L23-L25) - Function
+- `src/modules/account/controllers/post-2fa-backup-codes.ts`
+  - `src.modules.account.controllers.post-2fa-backup-codes.post2faBackupCodes` (L20-L44) - Class
+  - `src.modules.account.controllers.post-2fa-backup-codes.post2faBackupCodes.then() callback` (L34-L42) - Function
+- `src/modules/account/controllers/post-2fa-confirm.ts`
+  - `src.modules.account.controllers.post-2fa-confirm.post2faConfirm` (L22-L67) - Class
+  - `src.modules.account.controllers.post-2fa-confirm.post2faConfirm.then() callback` (L40-L64) - Function
+  - `src.modules.account.controllers.post-2fa-confirm.post2faConfirm.then() callback.then() callback` (L43-L64) - Function
+  - `src.modules.account.controllers.post-2fa-confirm.post2faConfirm.then() callback.then() callback.then() callback` (L57-L63) - Function
+- `src/modules/account/controllers/post-2fa-disable.ts`
+  - `src.modules.account.controllers.post-2fa-disable.post2faDisable` (L22-L58) - Class
+  - `src.modules.account.controllers.post-2fa-disable.post2faDisable.then() callback` (L36-L55) - Function
+  - `src.modules.account.controllers.post-2fa-disable.post2faDisable.then() callback.then() callback` (L39-L55) - Function
+  - `src.modules.account.controllers.post-2fa-disable.post2faDisable.then() callback.then() callback.then() callback` (L52-L54) - Function
+- `src/modules/account/controllers/post-2fa-method-remove.ts`
+  - `src.modules.account.controllers.post-2fa-method-remove.post2faMethodRemove` (L23-L63) - Class
+  - `src.modules.account.controllers.post-2fa-method-remove.post2faMethodRemove.then() callback` (L41-L60) - Function
+  - `src.modules.account.controllers.post-2fa-method-remove.post2faMethodRemove.then() callback.then() callback` (L44-L60) - Function
+  - `src.modules.account.controllers.post-2fa-method-remove.post2faMethodRemove.then() callback.then() callback.then() callback` (L57-L59) - Function
+- `src/modules/account/controllers/post-2fa-method-send.ts`
+  - `src.modules.account.controllers.post-2fa-method-send.post2faMethodSend` (L20-L33) - Class
+  - `src.modules.account.controllers.post-2fa-method-send.post2faMethodSend.then() callback` (L28-L31) - Function
+- `src/modules/account/controllers/post-2fa-setup.ts`
+  - `src.modules.account.controllers.post-2fa-setup.post2faSetup` (L22-L42) - Class
+  - `src.modules.account.controllers.post-2fa-setup.post2faSetup.then() callback` (L34-L40) - Function
+- `src/modules/account/controllers/post-account-export.ts`
+  - `src.modules.account.controllers.post-account-export.postAccountExport` (L19-L31) - Class
+  - `src.modules.account.controllers.post-account-export.postAccountExport.then() callback` (L24-L29) - Function
+- `src/modules/account/controllers/post-account-restore.ts`
+  - `src.modules.account.controllers.post-account-restore.postAccountRestore` (L20-L38) - Class
+  - `src.modules.account.controllers.post-account-restore.postAccountRestore.then() callback` (L29-L33) - Function
+  - `src.modules.account.controllers.post-account-restore.postAccountRestore.catch() callback` (L34-L37) - Function
+- `src/modules/account/controllers/post-email-change-confirm.ts`
+  - `src.modules.account.controllers.post-email-change-confirm.postEmailChangeConfirm` (L26-L56) - Class
+  - `src.modules.account.controllers.post-email-change-confirm.postEmailChangeConfirm.then() callback` (L38-L45) - Function
+  - `src.modules.account.controllers.post-email-change-confirm.postEmailChangeConfirm.catch() callback` (L46-L55) - Function
+- `src/modules/account/controllers/post-email-change-resend.ts`
+  - `src.modules.account.controllers.post-email-change-resend.postPendingEmailResend` (L18-L29) - Class
+  - `src.modules.account.controllers.post-email-change-resend.postPendingEmailResend.then() callback` (L24-L27) - Function
+- `src/modules/account/controllers/post-email-change-undo.ts`
+  - `src.modules.account.controllers.post-email-change-undo.postEmailChangeUndo` (L22-L48) - Class
+  - `src.modules.account.controllers.post-email-change-undo.postEmailChangeUndo.then() callback` (L35-L42) - Function
+  - `src.modules.account.controllers.post-email-change-undo.postEmailChangeUndo.catch() callback` (L43-L47) - Function
+- `src/modules/account/controllers/post-email-change.ts`
+  - `src.modules.account.controllers.post-email-change.postEmailChange` (L21-L39) - Class
+  - `src.modules.account.controllers.post-email-change.postEmailChange.then() callback` (L30-L37) - Function
+  - `src.modules.account.controllers.post-email-change.postEmailChange.then() callback.then() callback` (L34-L35) - Function
+- `src/modules/account/controllers/post-login-2fa-send.ts`
+  - `src.modules.account.controllers.post-login-2fa-send.postLoginTwoFactorSend` (L23-L54) - Class
+  - `src.modules.account.controllers.post-login-2fa-send.postLoginTwoFactorSend.then() callback` (L42-L49) - Function
+  - `src.modules.account.controllers.post-login-2fa-send.postLoginTwoFactorSend.catch() callback` (L50-L53) - Function
+- `src/modules/account/controllers/post-login-2fa.ts`
+  - `src.modules.account.controllers.post-login-2fa.postLoginTwoFactor` (L36-L109) - Class
+  - `src.modules.account.controllers.post-login-2fa.postLoginTwoFactor.then() callback` (L61-L104) - Function
+  - `src.modules.account.controllers.post-login-2fa.then() callback.then() callback` (L75-L79) - Function
+  - `src.modules.account.controllers.post-login-2fa.postLoginTwoFactor.then() callback.then() callback` (L88-L102) - Function
+  - `src.modules.account.controllers.post-login-2fa.then() callback.then() callback.then() callback` (L95-L95) - Function
+  - `src.modules.account.controllers.post-login-2fa.postLoginTwoFactor.then() callback.then() callback.then() callback` (L96-L102) - Function
+  - `src.modules.account.controllers.post-login-2fa.postLoginTwoFactor.catch() callback` (L105-L108) - Function
+- `src/modules/account/controllers/post-login-restore.ts`
+  - `src.modules.account.controllers.post-login-restore.postLoginRestore` (L31-L71) - Class
+  - `src.modules.account.controllers.post-login-restore.postLoginRestore.then() callback` (L47-L67) - Function
+  - `src.modules.account.controllers.post-login-restore.postLoginRestore.then() callback.then() callback` (L58-L65) - Function
+  - `src.modules.account.controllers.post-login-restore.then() callback.then() callback.then() callback` (L60-L60) - Function
+  - `src.modules.account.controllers.post-login-restore.postLoginRestore.then() callback.then() callback.then() callback` (L61-L65) - Function
+  - `src.modules.account.controllers.post-login-restore.postLoginRestore.catch() callback` (L68-L70) - Function
+- `src/modules/account/controllers/post-login.ts`
+  - `src.modules.account.controllers.post-login.postLogin` (L37-L141) - Class
+  - `src.modules.account.controllers.post-login.postLogin.then() callback` (L84-L133) - Function
+  - `src.modules.account.controllers.post-login.then() callback.then() callback` (L99-L101) - Function
+  - `src.modules.account.controllers.post-login.postLogin.then() callback.then() callback` (L121-L131) - Function
+  - `src.modules.account.controllers.post-login.then() callback.then() callback.then() callback` (L123-L123) - Function
+  - `src.modules.account.controllers.post-login.postLogin.then() callback.then() callback.then() callback` (L124-L131) - Function
+  - `src.modules.account.controllers.post-login.postLogin.catch() callback` (L134-L140) - Function
+- `src/modules/account/controllers/post-logout-everywhere.ts`
+  - `src.modules.account.controllers.post-logout-everywhere.postLogoutEverywhere` (L19-L37) - Class
+  - `src.modules.account.controllers.post-logout-everywhere.postLogoutEverywhere.then() callback` (L22-L35) - Function
+- `src/modules/account/controllers/post-logout.ts`
+  - `src.modules.account.controllers.post-logout.postLogout` (L20-L31) - Class
+  - `src.modules.account.controllers.post-logout.postLogout.then() callback` (L25-L29) - Function
+- `src/modules/account/controllers/post-oauth-link-start.ts`
+  - `src.modules.account.controllers.post-oauth-link-start.postOAuthLinkStart` (L37-L66) - Class
+  - `src.modules.account.controllers.post-oauth-link-start.postOAuthLinkStart.then() callback` (L46-L64) - Function
+- `src/modules/account/controllers/post-password-change.ts`
+  - `src.modules.account.controllers.post-password-change.postPasswordChange` (L26-L97) - Class
+  - `src.modules.account.controllers.post-password-change.then() callback` (L50-L59) - Function
+  - `src.modules.account.controllers.post-password-change.then() callback.then() callback` (L59-L59) - Function
+  - `src.modules.account.controllers.post-password-change.postPasswordChange.then() callback` (L61-L92) - Function
+  - `src.modules.account.controllers.post-password-change.postPasswordChange.then() callback.then() callback` (L75-L78) - Function
+  - `src.modules.account.controllers.post-password-change.postPasswordChange.then() callback.catch() callback` (L79-L91) - Function
+  - `src.modules.account.controllers.post-password-change.postPasswordChange.catch() callback` (L93-L96) - Function
+- `src/modules/account/controllers/post-password-check.ts`
+  - `src.modules.account.controllers.post-password-check.postPasswordCheck` (L16-L25) - Class
+  - `src.modules.account.controllers.post-password-check.postPasswordCheck.then() callback` (L21-L23) - Function
+- `src/modules/account/controllers/post-reauth-method-send.ts`
+  - `src.modules.account.controllers.post-reauth-method-send.postReauthMethodSend` (L20-L33) - Class
+  - `src.modules.account.controllers.post-reauth-method-send.postReauthMethodSend.then() callback` (L28-L31) - Function
+- `src/modules/account/controllers/post-reauth.ts`
+  - `src.modules.account.controllers.post-reauth.postReauth` (L25-L65) - Class
+  - `src.modules.account.controllers.post-reauth.postReauth.then() callback` (L40-L60) - Function
+  - `src.modules.account.controllers.post-reauth.postReauth.then() callback.then() callback` (L55-L58) - Function
+  - `src.modules.account.controllers.post-reauth.postReauth.catch() callback` (L61-L64) - Function
+- `src/modules/account/controllers/post-reset-confirm.ts`
+  - `src.modules.account.controllers.post-reset-confirm.postResetConfirm` (L21-L57) - Class
+  - `src.modules.account.controllers.post-reset-confirm.postResetConfirm.then() callback` (L43-L52) - Function
+  - `src.modules.account.controllers.post-reset-confirm.postResetConfirm.catch() callback` (L53-L56) - Function
+- `src/modules/account/controllers/post-signup.ts`
+  - `src.modules.account.controllers.post-signup.postSignup` (L31-L129) - Class
+  - `src.modules.account.controllers.post-signup.postSignup.then() callback` (L55-L124) - Function
+  - `src.modules.account.controllers.post-signup.postSignup.then() callback.catch() callback` (L96-L102) - Function
+  - `src.modules.account.controllers.post-signup.postSignup.then() callback.then() callback` (L116-L123) - Function
+  - `src.modules.account.controllers.post-signup.postSignup.catch() callback` (L125-L128) - Function
+- `src/modules/account/controllers/post-verify-confirm.ts`
+  - `src.modules.account.controllers.post-verify-confirm.postVerifyConfirm` (L21-L45) - Class
+  - `src.modules.account.controllers.post-verify-confirm.postVerifyConfirm.then() callback` (L33-L40) - Function
+  - `src.modules.account.controllers.post-verify-confirm.postVerifyConfirm.catch() callback` (L41-L44) - Function
+- `src/modules/account/controllers/post-verify-request.ts`
+  - `src.modules.account.controllers.post-verify-request.postVerifyRequest` (L18-L29) - Class
+  - `src.modules.account.controllers.post-verify-request.postVerifyRequest.then() callback` (L24-L27) - Function
+- `src/modules/account/oauth/providers/github.ts`
+  - `src.modules.account.oauth.providers.github.githubOAuthProvider` (L101-L130) - Class
+  - `src.modules.account.oauth.providers.github.githubOAuthProvider.authorizeUrl` (L109-L115) - Method
+  - `src.modules.account.oauth.providers.github.githubOAuthProvider.exchangeCode` (L117-L129) - Method
+  - `src.modules.account.oauth.providers.github.exchangeCode.then() callback` (L119-L127) - Function
+  - `src.modules.account.oauth.providers.github.exchangeCode.then() callback.then() callback` (L123-L123) - Function
+  - `src.modules.account.oauth.providers.github.githubOAuthProvider.exchangeCode.then() callback.then() callback` (L124-L125) - Function
+  - `src.modules.account.oauth.providers.github.githubOAuthProvider.exchangeCode.then() callback` (L129-L129) - Function
+- `src/modules/account/oauth/providers/google.ts`
+  - `src.modules.account.oauth.providers.google.googleOAuthProvider` (L63-L82) - Class
+  - `src.modules.account.oauth.providers.google.googleOAuthProvider.authorizeUrl` (L70-L76) - Method
+  - `src.modules.account.oauth.providers.google.googleOAuthProvider.exchangeCode` (L78-L81) - Method
+  - `src.modules.account.oauth.providers.google.googleOAuthProvider.exchangeCode.then() callback` (L79-L80) - Function
+- `src/modules/account/oauth/providers/port.ts`
+  - `src.modules.account.oauth.providers.port.OAuthIdentity` (L13-L27) - Interface
+  - `src.modules.account.oauth.providers.port.OAuthExpectation` (L30-L38) - Interface
+  - `src.modules.account.oauth.providers.port.OAuthProvider` (L41-L69) - Interface
+  - `src.modules.account.oauth.providers.port.OAuthProvider.authorizeUrl` (L55-L55) - Method
+  - `src.modules.account.oauth.providers.port.OAuthProvider.exchangeCode` (L68-L68) - Method
+- `src/modules/account/repository.ts`
+  - `src.modules.account.repository.supersedeSession` (L184-L201) - Class
+  - `src.modules.account.repository.supersedeSession.then() callback` (L201-L201) - Function
+  - `src.modules.account.repository.sessionFamilyActivity.then() callback.stamps.rows.flatMap() callback` (L371-L372) - Function
+  - `src.modules.account.repository.sessionFamilyActivity.then() callback.stamps` (L371-L373) - Class
+  - `src.modules.account.repository.userIdsWithLiveVerificationToken` (L615-L622) - Class
+  - `src.modules.account.repository.userIdsWithLiveVerificationToken.then() callback` (L622-L622) - Function
+- `src/modules/account/services/deletion-sign-in.ts`
+  - `src.modules.account.services.deletion-sign-in.buildDeletionPending` (L34-L46) - Class
+  - `src.modules.account.services.deletion-sign-in.buildDeletionPending.then() callback` (L39-L45) - Function
+- `src/modules/account/services/logout.ts`
+  - `src.modules.account.services.logout.isOwnFamily` (L36-L48) - Class
+  - `src.modules.account.services.logout.isOwnFamily.then() callback` (L45-L46) - Function
+  - `src.modules.account.services.logout.sessionRevoke` (L59-L75) - Class
+  - `src.modules.account.services.logout.sessionRevoke.then() callback` (L66-L74) - Function
+  - `src.modules.account.services.logout.sessionRevoke.then() callback.then() callback` (L67-L74) - Function
+- `src/modules/account/services/oauth.ts`
+  - `src.modules.account.services.oauth.OAuthEmailUnverifiedError` (L38-L44) - Class
+  - `src.modules.account.services.oauth.OAuthEmailUnverifiedError.constructor` (L40-L43) - Constructor
+  - `src.modules.account.services.oauth.OAuthAccountUnverifiedError` (L57-L63) - Class
+  - `src.modules.account.services.oauth.OAuthAccountUnverifiedError.constructor` (L59-L62) - Constructor
+  - `src.modules.account.services.oauth.OAuthAccountUnavailableError` (L71-L77) - Class
+  - `src.modules.account.services.oauth.OAuthAccountUnavailableError.constructor` (L73-L76) - Constructor
+  - `src.modules.account.services.oauth.OAuthAccountExistsError` (L87-L95) - Class
+  - `src.modules.account.services.oauth.OAuthAccountExistsError.constructor` (L89-L94) - Constructor
+  - `src.modules.account.services.oauth.OAuthIdentityTakenError` (L102-L108) - Class
+  - `src.modules.account.services.oauth.OAuthIdentityTakenError.constructor` (L104-L107) - Constructor
+  - `src.modules.account.services.oauth.OAuthLinkExpiredError` (L114-L120) - Class
+  - `src.modules.account.services.oauth.OAuthLinkExpiredError.constructor` (L116-L119) - Constructor
+  - `src.modules.account.services.oauth.linkProviderToSignedInAccount` (L183-L237) - Class
+  - `src.modules.account.services.oauth.linkProviderToSignedInAccount.then() callback` (L194-L237) - Function
+  - `src.modules.account.services.oauth.then() callback.then() callback` (L205-L222) - Function
+  - `src.modules.account.services.oauth.linkProviderToSignedInAccount.then() callback.then() callback.spendThen() callback` (L208-L213) - Function
+  - `src.modules.account.services.oauth.linkProviderToSignedInAccount.then() callback.then() callback.catch() callback` (L214-L221) - Function
+  - `src.modules.account.services.oauth.linkProviderToSignedInAccount.then() callback.then() callback` (L223-L236) - Function
+  - `src.modules.account.services.oauth.linkProviderToSignedInAccount.then() callback.then() callback.then() callback` (L232-L235) - Function
+  - `src.modules.account.services.oauth.loginOrCreateFromOAuth` (L362-L420) - Class
+  - `src.modules.account.services.oauth.loginOrCreateFromOAuth.then() callback` (L376-L420) - Function
+  - `src.modules.account.services.oauth.loginOrCreateFromOAuth.then() callback.then() callback` (L391-L419) - Function
+  - `src.modules.account.services.oauth.loginOrCreateFromOAuth.then() callback.then() callback.then() callback` (L406-L409) - Function
+- `src/modules/account/services/sessions.ts`
+  - `src.modules.account.services.sessions.sessionGet` (L38-L43) - Class
+  - `src.modules.account.services.sessions.sessionGet.then() callback` (L43-L43) - Function
+  - `src.modules.account.services.sessions.sessionGet.then() callback.rows.find() callback` (L43-L43) - Function
+- `src/modules/account/services/two-factor-enrollment.ts`
+  - `src.modules.account.services.two-factor-enrollment.entryFor.existing` (L67-L67) - Class
+  - `src.modules.account.services.two-factor-enrollment.entryFor.existing.user.twoFactorMethods.find() callback` (L67-L67) - Function
+  - `src.modules.account.services.two-factor-enrollment.announceInTransaction() callback` (L111-L121) - Function
+  - `src.modules.account.services.two-factor-enrollment.announceInTransaction() callback.then() callback` (L115-L115) - Function
+  - `src.modules.account.services.two-factor-enrollment.outcome.withOwnAccount() callback.then() callback` (L337-L340) - Function
+  - `src.modules.account.services.two-factor-enrollment.outcome.withVerifiedCode() callback` (L558-L561) - Function
+  - `src.modules.account.services.two-factor-enrollment.outcome.withVerifiedCode() callback.then() callback` (L574-L574) - Function
+- `src/modules/account/session/account-view.ts`
+  - `src.modules.account.session.account-view.accountViewOf` (L184-L197) - Class
+  - `src.modules.account.session.account-view.accountViewOf.accountViews.map() callback` (L188-L188) - Function
+  - `src.modules.account.session.account-view.accountViewOf.then() callback` (L188-L197) - Function
+  - `src.modules.account.session.account-view.withAccountView` (L219-L231) - Class
+  - `src.modules.account.session.account-view.withAccountView.then() callback` (L227-L230) - Function
+  - `src.modules.account.session.account-view.withAccountView.then() callback.then() callback` (L229-L229) - Function
+- `src/modules/account/session/login-observability.ts`
+  - `src.modules.account.session.login-observability.recordLoginSuccess` (L55-L86) - Class
+  - `src.modules.account.session.login-observability.recordLoginSuccess.then() callback` (L63-L86) - Function
+- `src/modules/account/session/mint-guard.ts`
+  - `src.modules.account.session.mint-guard.SecondFactorRequiredError` (L20-L26) - Class
+  - `src.modules.account.session.mint-guard.SecondFactorRequiredError.constructor` (L22-L25) - Constructor
+
+### OpenAPI Fragment Assembly & Documentation Render Pipeline [[Expand]](./OpenAPI_Fragment_Assembly_Documentation_Render_Pipeline.md)
+The build-time contract assembly and documentation rendering pipeline. It assembles the root OpenAPI document from per-module fragments (paths, tags, section ordering), bundles the persona and permission vocabularies into a closed security model, derives the per-operation error-code surface from the kernel's rules, renders the permission vocabulary into TypeScript, and generates the derived documentation artifacts (role matrix, module dependency graph, document fact checks). Pure assembly functions take text and return text; the --check mode asserts generated files are not stale.
+
+**Related Classes/Methods**:
+
+- `scripts.contracts.personas-bundle.asList`:22-27
+- `scripts.docs.generate-role-matrix.effectiveTable`:197-208
+
+**Source Files:**
+
+- `scripts/contracts/permission-security.ts`
+  - `scripts.contracts.permission-security.sendsEnrollment` (L72-L108) - Class
+  - `scripts.contracts.permission-security.sendsEnrollment.PRESET_ROLES.some() callback` (L77-L106) - Function
+  - `scripts.contracts.permission-security.sendsEnrollment.PRESET_ROLES.some() callback.some() callback` (L78-L106) - Function
+- `scripts/contracts/permission-vocabulary-render.ts`
+  - `scripts.contracts.permission-vocabulary-render.assertUnique.repeat` (L101-L101) - Class
+  - `scripts.contracts.permission-vocabulary-render.assertUnique.repeat.list.find() callback` (L101-L101) - Function
+  - `scripts.contracts.permission-vocabulary-render.renderList.rows` (L176-L176) - Class
+  - `scripts.contracts.permission-vocabulary-render.renderList.rows.items.map() callback` (L176-L176) - Function
+  - `scripts.contracts.permission-vocabulary-render.renderPermissionVocabulary.pairRows.map() callback.list` (L194-L194) - Class
+  - `scripts.contracts.permission-vocabulary-render.renderPermissionVocabulary.pairRows.map() callback.list.actions.map() callback` (L194-L194) - Function
+- `scripts/contracts/personas-bundle.ts`
+  - `scripts.contracts.personas-bundle.asList` (L22-L27) - Class
+  - `scripts.contracts.personas-bundle.asList.entries.map() callback` (L26-L26) - Function
+- `scripts/contracts/root-assembly.ts`
+  - `scripts.contracts.root-assembly.ModuleFragment` (L33-L44) - Interface
+  - `scripts.contracts.root-assembly.appendMissingTags.used` (L100-L100) - Class
+  - `scripts.contracts.root-assembly.appendMissingTags.used.fragments.flatMap() callback` (L100-L100) - Function
+- `scripts/contracts/section-order.ts`
+  - `scripts.contracts.section-order.orderSections.extra` (L23-L23) - Class
+  - `scripts.contracts.section-order.orderSections.extra.present.filter() callback` (L23-L23) - Function
+- `scripts/docs/check-references.ts`
+  - `scripts.docs.check-references.run.roots` (L261-L261) - Class
+  - `scripts.docs.check-references.run.roots.ALLOWED.map() callback` (L261-L261) - Function
+- `scripts/docs/document-facts.ts`
+  - `scripts.docs.document-facts.DocumentPage` (L16-L21) - Interface
+  - `scripts.docs.document-facts.FactFinding` (L26-L31) - Interface
+  - `scripts.docs.document-facts.missingFrontMatter.flatMap() callback.valid` (L121-L124) - Class
+  - `scripts.docs.document-facts.missingFrontMatter.flatMap() callback.valid.audience.every() callback` (L124-L124) - Function
+- `scripts/docs/generate-module-graph.ts`
+  - `scripts.docs.generate-module-graph.SUBDOMAIN` (L83-L85) - Class
+  - `scripts.docs.generate-module-graph.SUBDOMAIN.map() callback` (L84-L84) - Function
+- `scripts/docs/generate-role-matrix.ts`
+  - `scripts.docs.generate-role-matrix.modules` (L87-L87) - Class
+  - `scripts.docs.generate-role-matrix.modules.PERMISSION_RULES.map() callback` (L87-L87) - Function
+  - `scripts.docs.generate-role-matrix.cell` (L156-L168) - Class
+  - `scripts.docs.generate-role-matrix.cell.map() callback` (L162-L166) - Function
+  - `scripts.docs.generate-role-matrix.legend` (L174-L194) - Class
+  - `scripts.docs.generate-role-matrix.legend.shown` (L175-L179) - Class
+  - `scripts.docs.generate-role-matrix.legend.shown.personas.flatMap() callback` (L176-L177) - Function
+  - `scripts.docs.generate-role-matrix.legend.shown.personas.flatMap() callback.modules.flatMap() callback` (L177-L177) - Function
+  - `scripts.docs.generate-role-matrix.effectiveTable` (L197-L208) - Class
+  - `scripts.docs.generate-role-matrix.effectiveTable.personas.map() callback` (L201-L207) - Function
+  - `scripts.docs.generate-role-matrix.effectiveTable.personas.map() callback.modules.map() callback` (L205-L205) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody` (L278-L306) - Class
+  - `scripts.docs.generate-role-matrix.moduleBody.callers` (L279-L279) - Class
+  - `scripts.docs.generate-role-matrix.moduleBody.callers.personas.map() callback` (L279-L279) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.PERMISSION_RULES.filter() callback` (L280-L280) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.rows` (L280-L294) - Class
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.map() callback` (L281-L293) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.map() callback.callers.map() callback` (L291-L291) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.personas.map() callback` (L297-L297) - Function
+  - `scripts.docs.generate-role-matrix.pages` (L309-L316) - Class
+  - `scripts.docs.generate-role-matrix.pages.map() callback` (L311-L315) - Function
+- `scripts/docs/module-catalog.ts`
+  - `scripts.docs.module-catalog.CatalogPage` (L27-L32) - Interface
+  - `scripts.docs.module-catalog.CatalogEntry` (L35-L46) - Interface
+  - `scripts.docs.module-catalog.bullet.deeper` (L126-L129) - Class
+  - `scripts.docs.module-catalog.bullet.deeper.entry.pages.map() callback` (L128-L128) - Function
+  - `scripts.docs.module-catalog.SidebarItem` (L149-L156) - Interface
+  - `scripts.docs.module-catalog.SidebarSection` (L159-L166) - Interface
+- `scripts/docs/repo-references.ts`
+  - `scripts.docs.repo-references.throughAliases.alias.aliases.find() callback` (L268-L269) - Function
+  - `scripts.docs.repo-references.throughAliases.alias` (L268-L270) - Class
+- `src/infrastructure/http/errors.ts`
+  - `src.infrastructure.http.errors.ConflictError` (L42-L45) - Class
+  - `src.infrastructure.http.errors.databaseErrorInterpreter` (L71-L134) - Function
+- `src/kernel/ability.ts`
+  - `src.kernel.ability.holds` (L170-L183) - Class
+  - `src.kernel.ability.holds.some() callback` (L182-L182) - Function
+  - `src.kernel.ability.holdsSet` (L192-L203) - Class
+  - `src.kernel.ability.heldRules` (L209-L210) - Class
+  - `src.kernel.ability.heldRules.map() callback` (L210-L210) - Function
+- `src/kernel/access/query.ts`
+  - `src.kernel.access.query.coerce` (L65-L72) - Class
+  - `src.kernel.access.query.coerce.userId` (L71-L71) - Method
+- `src/kernel/middlewares/authorizations.ts`
+  - `src.kernel.middlewares.authorizations.takesNoSignIn.operation` (L274-L276) - Class
+  - `src.kernel.middlewares.authorizations.takesNoSignIn.operation.OPERATION_ROUTES.find() callback` (L275-L275) - Function
+  - `src.kernel.middlewares.authorizations.requirePermission` (L633-L776) - Class
+  - `src.kernel.middlewares.authorizations.requirePermission.requirePermissionGuard` (L660-L768) - Function
+  - `src.kernel.middlewares.authorizations.stillSignedInViaCookie` (L998-L1002) - Class
+  - `src.kernel.middlewares.authorizations.stillSignedInViaCookie.then() callback` (L1001-L1001) - Function
+  - `src.kernel.middlewares.authorizations.requireFreshAuth` (L1031-L1080) - Class
+  - `src.kernel.middlewares.authorizations.requireFreshAuth.<function>` (L1033-L1080) - Function
+  - `src.kernel.middlewares.authorizations.requireFreshAuth.<function>.hasRequiredMethods.every() callback` (L1062-L1063) - Function
+  - `src.kernel.middlewares.authorizations.requireFreshAuth.<function>.hasRequiredMethods` (L1062-L1064) - Class
+  - `src.kernel.middlewares.authorizations.requireFreshAuthWhen` (L1099-L1115) - Class
+  - `src.kernel.middlewares.authorizations.requireFreshAuthWhen.<function>` (L1105-L1115) - Function
+- `src/kernel/permissions.ts`
+  - `src.kernel.permissions.PERMISSION_RULES` (L307-L314) - Class
+  - `src.kernel.permissions.PERMISSION_RULES.keysDocument.rules.map() callback` (L307-L314) - Function
+  - `src.kernel.permissions.undeclared` (L332-L332) - Class
+  - `src.kernel.permissions.undeclared.set.rules.filter() callback` (L332-L332) - Function
+  - `src.kernel.permissions.scopeOfSubject` (L663-L665) - Class
+  - `src.kernel.permissions.scopeOfSubject.PERMISSION_RULES.find() callback` (L665-L665) - Function
+- `src/kernel/registry.ts`
+  - `src.kernel.registry.resolvePublicEvents` (L715-L725) - Class
+  - `src.kernel.registry.resolvePublicEvents.appModules.flatMap() callback` (L723-L723) - Function
+  - `src.kernel.registry.resolveSitemapSources` (L738-L758) - Class
+  - `src.kernel.registry.resolveSitemapSources.appModules.flatMap() callback` (L746-L755) - Function
+  - `src.kernel.registry.resolveSitemapSources.appModules.flatMap() callback.map() callback` (L748-L754) - Function
+  - `src.kernel.registry.resolveStaffReadPurposes` (L767-L778) - Class
+  - `src.kernel.registry.resolveStaffReadPurposes.appModules.flatMap() callback` (L771-L775) - Function
+  - `src.kernel.registry.resolveStaffReadPurposes.appModules.flatMap() callback.map() callback` (L774-L774) - Function
+  - `src.kernel.registry.resolveFigures` (L824-L834) - Class
+  - `src.kernel.registry.resolveFigures.appModules.flatMap() callback` (L828-L831) - Function
+  - `src.kernel.registry.resolveFigures.appModules.flatMap() callback.map() callback` (L830-L830) - Function
+- `src/kernel/translation.ts`
+  - `src.kernel.translation.applyTranslations.resolved` (L368-L373) - Class
+  - `src.kernel.translation.applyTranslations.resolved.items.map() callback` (L370-L370) - Function
+- `src/modules/access/repository.ts`
+  - `src.modules.access.repository.tenantRepository` (L15-L38) - Class
+  - `src.modules.access.repository.tenantRepository.upsertBySlug` (L20-L37) - Method
+  - `src.modules.access.repository.membershipRepository` (L41-L112) - Class
+  - `src.modules.access.repository.membershipRepository.findByUserId` (L43-L44) - Method
+  - `src.modules.access.repository.membershipRepository.findOne` (L47-L52) - Method
+  - `src.modules.access.repository.membershipRepository.upsertRole` (L59-L76) - Method
+  - `src.modules.access.repository.membershipRepository.deleteById` (L83-L87) - Method
+  - `src.modules.access.repository.membershipRepository.deleteByUserId` (L94-L96) - Method
+  - `src.modules.access.repository.membershipRepository.findByUserIds` (L99-L104) - Method
+  - `src.modules.access.repository.membershipRepository.findUserIdsByRoles` (L107-L111) - Method
+- `src/modules/access/services/grants.ts`
+  - `src.modules.access.services.grants.AccessInvariantError` (L31-L37) - Class
+  - `src.modules.access.services.grants.AccessInvariantError.constructor` (L33-L36) - Constructor
+  - `src.modules.access.services.grants.GrantRefusal` (L44-L49) - Interface
+- `src/modules/access/services/memberships.ts`
+  - `src.modules.access.services.memberships.assignRole.attempt` (L69-L73) - Class
+  - `src.modules.access.services.memberships.attempt.then() callback` (L70-L70) - Function
+  - `src.modules.access.services.memberships.assignRole.attempt.then() callback` (L82-L93) - Function
+  - `src.modules.access.services.memberships.revokeRole.attempt` (L126-L138) - Class
+  - `src.modules.access.services.memberships.revokeRole.attempt.then() callback.then() callback` (L137-L137) - Function
+  - `src.modules.access.services.memberships.revokeRole.attempt.then() callback` (L150-L161) - Function
+  - `src.modules.access.services.memberships.eraseMemberships` (L176-L177) - Class
+  - `src.modules.access.services.memberships.eraseMemberships.then() callback` (L177-L177) - Function
+  - `src.modules.access.services.memberships.rolesOf` (L190-L199) - Class
+  - `src.modules.access.services.memberships.rolesOf.then() callback` (L194-L199) - Function
+  - `src.modules.access.services.memberships.rolesOf.then() callback.tenant.memberships.find() callback` (L196-L196) - Function
+  - `src.modules.access.services.memberships.rolesOf.then() callback.platform.memberships.find() callback` (L198-L198) - Function
+  - `src.modules.access.services.memberships.rolesOfMany` (L207-L219) - Class
+  - `src.modules.access.services.memberships.rolesOfMany.then() callback` (L217-L218) - Function
+  - `src.modules.access.services.memberships.rolesOfMany.then() callback.memberships.map() callback` (L218-L218) - Function
+- `src/modules/access/services/protection.ts`
+  - `src.modules.access.services.protection.holdsStaffRole` (L35-L36) - Class
+  - `src.modules.access.services.protection.holdsStaffRole.then() callback` (L36-L36) - Function
+  - `src.modules.access.services.protection.staffHoldersAmong` (L45-L49) - Class
+  - `src.modules.access.services.protection.staffHoldersAmong.then() callback` (L49-L49) - Function
+  - `src.modules.access.services.protection.canChangeAccount` (L71-L80) - Class
+  - `src.modules.access.services.protection.canChangeAccount.then() callback` (L77-L78) - Function
+  - `src.modules.access.services.protection.roleProtectedRefusal` (L102-L116) - Class
+  - `src.modules.access.services.protection.roleProtectedRefusal.then() callback` (L106-L116) - Function
+- `src/modules/antibot/controllers/get-antibot-challenge.ts`
+  - `src.modules.antibot.controllers.get-antibot-challenge.getAntibotChallenge` (L20-L38) - Class
+  - `src.modules.antibot.controllers.get-antibot-challenge.then() callback` (L22-L22) - Function
+  - `src.modules.antibot.controllers.get-antibot-challenge.getAntibotChallenge.then() callback` (L23-L37) - Function
+  - `src.modules.antibot.controllers.get-antibot-challenge.getAntibotChallenge.then() callback.then() callback` (L36-L36) - Function
+- `src/modules/api-keys/repository.ts`
+  - `src.modules.api-keys.repository.touchLastUsed` (L62-L66) - Class
+  - `src.modules.api-keys.repository.touchLastUsed.then() callback` (L66-L66) - Function
+  - `src.modules.api-keys.repository.deleteByUserId` (L73-L79) - Class
+  - `src.modules.api-keys.repository.deleteByUserId.then() callback` (L77-L79) - Function
+  - `src.modules.api-keys.repository.revokeMany` (L103-L107) - Class
+  - `src.modules.api-keys.repository.revokeMany.then() callback` (L107-L107) - Function
+  - `src.modules.api-keys.repository.mintersOf` (L116-L120) - Class
+  - `src.modules.api-keys.repository.mintersOf.then() callback` (L120-L120) - Function
+  - `src.modules.api-keys.repository.mintersOf.then() callback.rows.map() callback` (L120-L120) - Function
+- `src/modules/api-keys/services/resolver.ts`
+  - `src.modules.api-keys.services.resolver.CurrentMinter` (L31-L34) - Interface
+  - `src.modules.api-keys.services.resolver.currentCallerOf` (L54-L78) - Class
+  - `src.modules.api-keys.services.resolver.currentCallerOf.then() callback` (L55-L78) - Function
+  - `src.modules.api-keys.services.resolver.currentCallerOf.then() callback.then() callback` (L58-L77) - Function
+  - `src.modules.api-keys.services.resolver.missFor` (L86-L92) - Class
+  - `src.modules.api-keys.services.resolver.missFor.then() callback` (L87-L92) - Function
+  - `src.modules.api-keys.services.resolver.fromBearerToken` (L101-L185) - Class
+  - `src.modules.api-keys.services.resolver.fromBearerToken.then() callback` (L105-L184) - Function
+  - `src.modules.api-keys.services.resolver.fromBearerToken.then() callback.then() callback` (L109-L183) - Function
+  - `src.modules.api-keys.services.resolver.then() callback.then() callback.catch() callback` (L133-L139) - Function
+  - `src.modules.api-keys.services.resolver.fromBearerToken.then() callback.then() callback.catch() callback` (L149-L155) - Function
+  - `src.modules.api-keys.services.resolver.fromBearerToken.then() callback.then() callback.held` (L162-L162) - Class
+  - `src.modules.api-keys.services.resolver.fromBearerToken.then() callback.then() callback.held.apiKey.permissions.filter() callback` (L162-L162) - Function
+- `src/modules/webhooks/metrics.ts`
+  - `src.modules.webhooks.metrics._webhookDeliveriesOverdue` (L50-L62) - Class
+  - `src.modules.webhooks.metrics._webhookDeliveriesOverdue.collect` (L54-L61) - Method
+- `src/modules/webhooks/services/actions.ts`
+  - `src.modules.webhooks.services.actions.Standing` (L23-L30) - Interface
+  - `src.modules.webhooks.services.actions.standingOn` (L36-L40) - Class
+  - `src.modules.webhooks.services.actions.standingOn.reads` (L39-L39) - Method
+  - `src.modules.webhooks.services.actions.SubscriptionState` (L43-L50) - Interface
+- `src/modules/webhooks/services/catalog.ts`
+  - `src.modules.webhooks.services.catalog.AsyncApiChannelsDocument` (L27-L29) - Interface
+  - `src.modules.webhooks.services.catalog.CatalogEvent` (L32-L37) - Interface
+  - `src.modules.webhooks.services.catalog.listWebhookEventCatalog` (L105-L110) - Class
+  - `src.modules.webhooks.services.catalog.listWebhookEventCatalog.catalogue.map() callback` (L106-L110) - Function
+  - `src.modules.webhooks.services.catalog.unknownEventTypes.known` (L120-L120) - Class
+  - `src.modules.webhooks.services.catalog.unknownEventTypes.known.catalogue.map() callback` (L120-L120) - Function
+  - `src.modules.webhooks.services.catalog.unreadableEventTypes` (L134-L140) - Class
+  - `src.modules.webhooks.services.catalog.unreadableEventTypes.catalogue.filter() callback` (L137-L137) - Function
+  - `src.modules.webhooks.services.catalog.unreadableEventTypes.filter() callback` (L138-L138) - Function
+  - `src.modules.webhooks.services.catalog.unreadableEventTypes.map() callback` (L139-L139) - Function
+- `src/modules/webhooks/services/deliveries.ts`
+  - `src.modules.webhooks.services.deliveries.list` (L53-L94) - Class
+  - `src.modules.webhooks.services.deliveries.list.then() callback` (L68-L94) - Function
+  - `src.modules.webhooks.services.deliveries.list.then() callback.items.map() callback` (L74-L74) - Function
+  - `src.modules.webhooks.services.deliveries.list.then() callback.items.filter() callback` (L77-L77) - Function
+  - `src.modules.webhooks.services.deliveries.list.then() callback.map() callback` (L77-L77) - Function
+  - `src.modules.webhooks.services.deliveries.list.then() callback.then() callback` (L79-L93) - Function
+  - `src.modules.webhooks.services.deliveries.list.then() callback.then() callback.items.items.map() callback` (L80-L91) - Function
+  - `src.modules.webhooks.services.deliveries.get` (L103-L126) - Class
+  - `src.modules.webhooks.services.deliveries.get.then() callback` (L107-L126) - Function
+  - `src.modules.webhooks.services.deliveries.get.then() callback.then() callback` (L112-L125) - Function
+- `src/modules/webhooks/services/publish.ts`
+  - `src.modules.webhooks.services.publish.fanOut.then() callback.then() callback.failures` (L112-L112) - Class
+  - `src.modules.webhooks.services.publish.fanOut.then() callback.then() callback.failures.outcomes.filter() callback` (L112-L112) - Function
+- `src/modules/webhooks/services/subscriptions.ts`
+  - `src.modules.webhooks.services.subscriptions.list` (L131-L155) - Class
+  - `src.modules.webhooks.services.subscriptions.list.then() callback` (L151-L154) - Function
+  - `src.modules.webhooks.services.subscriptions.list.then() callback.items.items.map() callback` (L152-L152) - Function
+  - `src.modules.webhooks.services.subscriptions.getById` (L163-L171) - Class
+  - `src.modules.webhooks.services.subscriptions.getById.then() callback` (L169-L170) - Function
+- `src/types/auth-context.ts`
+  - `src.types.auth-context.AuthContext` (L22-L96) - Interface
+  - `src.types.auth-context.SessionClock` (L101-L109) - Interface
+  - `src.types.auth-context.TenantCaller` (L140-L163) - Interface
+  - `src.types.auth-context.PlatformCaller` (L166-L178) - Interface
+  - `src.types.auth-context.CallerContext` (L189-L244) - Interface
+  - `src.types.auth-context.TenantCallerContext` (L255-L257) - Interface
+  - `src.types.auth-context.ResolveOptions` (L270-L276) - Interface

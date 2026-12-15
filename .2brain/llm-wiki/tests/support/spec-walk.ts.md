@@ -1,40 +1,46 @@
 ---
 source: tests/support/spec-walk.ts
-sha256: d58a307b037b23b8b3bd6e19d7847be56dcaab4bebd90e27c8675bc4473f7520
-generated_at: 2026-11-08T10:01:11.321823+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 19d2319393658e39448a8d8d6f66803592a98bb92cb2cdd9533cbb0203a06cb3
+context_sha256: 5f6ddbc76a6d557664337b4deb43276a85df80f3bfa50f1585510d0e4de3917e
+generated_at: 2026-12-14T13:33:10.417946+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/spec-walk.ts
 
 ## Purpose
-
-Enumerates every operation declared in `openapi.yaml` and resolves each one into the flat structure the spec-driven fuzzer needs (path, method, parameters, body schemas, auth flag). It exists so the endpoint list is *derived* from the spec on every run rather than hand-maintained, meaning a new route in the spec is automatically covered by the fuzzer without a separate test-file edit.
+Enumerates every operation declared in `openapi.yaml` so the spec-driven fuzz suite derives its endpoint list from the spec instead of a hand-maintained list. Adding a route to the spec brings it under fuzz coverage automatically. It is intentionally a small walker, not a general OpenAPI library. It resolves `$ref`, request bodies, path and query parameters, and auth requirements. A tripwire, `assertSpecVocabulary`, is meant to fail when the spec uses a keyword the walk silently ignores. The visible part of the file only references that function in a comment, so its implementation is not shown here.
 
 ## Key elements
-
-- **`readSpec()`** – Reads and YAML-parses `openapi.yaml` once; result is module-level cached so every test file shares a single parse of the ~120 KB document.
-- **`Operation`** (type) – The resolved shape of one endpoint: path, method, path/query parameter names and schemas, required headers, `application/json` and `application/merge-patch+json` body schemas, `isMultipart`, and `requiresAuth`.
-- **`SchemaNode`** (type) – The subset of JSON Schema / OpenAPI 3.1 keywords this repo actually uses (`type`, `allOf`, `oneOf`, `additionalProperties`, `exclusiveMinimum`, etc.).
-- **`resolveSchema(schema, spec?, seen?)`** – Walks a schema node, resolving `$ref`s into `components.schemas`, folding `allOf` via `mergeAllOf`, collapsing `oneOf: [X, {type:'null'}]` into a nullable `X`, and recursing into `properties`, `items`, and `additionalProperties`. The `seen` set guards against self-referential schemas (e.g. a category tree).
-- **`mergeAllOf(own, parts)`** – Merges `allOf` members with the owning node's sibling keywords. Siblings overwrite parts; `properties` are shallow-merged; `required` arrays are unioned.
-- **`isNullable(node)`** (exported) – Returns `true` when the node's `type` (string or array) includes `'null'`.
-- **`requiredHeadersOf(operation, status, spec)`** – Resolves the response for a given status (following `$ref` into `components.responses`), then returns the lower-cased names of headers marked `required: true` (following `$ref` into `components.headers`).
-- **`parametersIn` / `queryParametersOf`** (internal) – Resolve `components.parameters` `$ref`s and filter by `in: query` or `in: path`.
-- **`HttpMethod`** (type) – The five verbs the walk scans: `get`, `post`, `put`, `patch`, `delete`.
+- `HttpMethod` – union of `get | post | put | patch | delete`. A private `METHODS` array holds the same verbs for scanning path items.
+- `SchemaNode` – the JSON Schema subset the repo's spec uses. It covers type (including the 3.1 array form), format, enum, numeric, string and array bounds, `pattern`, `required`, `properties`, `items`, `additionalProperties`, `oneOf`/`anyOf`/`allOf` and `$ref`.
+- `Operation` – one resolved endpoint:
+  - Identity: `path`, `method`, `operationId`.
+  - Parameters: `pathParameters`, `pathParameterSchemas`, `queryParameters`, `requiredHeaders`.
+  - Bodies: `bodySchema` and `mergePatchSchema` (the `application/merge-patch+json` variant).
+  - Flags: `isMultipart` (the fuzzer skips these) and `requiresAuth`.
+- `QueryParameter` – `{ name, required, schema }`.
+- `readSpec()` – parses `openapi.yaml` once and caches it in a module variable. The file is about 120 KB.
+- `resolveSchema(schema, spec?, seen?)` – resolves `$ref`, folds `allOf`, and recurses into `properties`, `items` and object-valued `additionalProperties`. A `seen` set stops self-referential schemas, which resolve to `{ type: 'object' }` on re-entry.
+- `isNullable(node)` – true if `type` is `'null'` or an array containing it.
+- `mergeAllOf` (internal) – merges `allOf` parts. Later parts win for scalar keywords, and the node's own siblings win over all parts. `properties` are merged and `required` is unioned.
+- `foldNullUnion` (internal) – turns `oneOf: [X, {type:'null'}]` into `X` with `'null'` added to its `type`.
+- `parametersIn` (internal) – resolves `components.parameters` refs and filters by `query`, `path` or `header`.
 
 ## Relationships
-
-- **Depends on** `tests/support/pattern-samples.ts` – imports `sampleForPattern` and `usesLookaround` (used when building concrete values from regex `pattern` keywords).
-- **Read by** the consumer test suites: `tests/contract/ownership-contract.test.ts`, `tests/contract/request-contract.test.ts`, `tests/cross-cutting/contract-responses-never-null.test.ts`, `tests/fuzz/endpoints.fuzz.test.ts`, `tests/integration/malformed-ids.test.ts` – all call `readSpec` / `resolveSchema` to obtain the operation list and schemas they assert against.
-- **Sits alongside** the other spec-support modules (`spec-arbitraries.ts`, `spec-world.ts`, `spec-ids.ts`, `shopper-routes.ts`, `response-contract.ts`) which build on the `Operation` and `SchemaNode` types defined here.
-- **Tested by** `tests/unit/support/spec-walk.test.ts`.
-- **Reads** `openapi.yaml` (resolved relative to `tests/support/../../openapi.yaml`), the bundle produced by `npm run contracts:bundle`.
+- Imports `sampleForPattern` and `usesLookaround` from `./pattern-samples`, which generate values for `pattern` constraints.
+- Reads the `x-error-codes` and `components` parts of the spec through its `SpecDocument` type. `components` includes `headers` and `responses`, with `ResponseObject` and `HeaderReference` types.
+- It sits in the dependency graph beside these consumers, which presumably import its operation and schema helpers:
+  - the fuzz tests (`tests/fuzz/endpoints.fuzz.test.ts`, `negative.fuzz.test.ts`)
+  - the contract tests
+  - the cross-cutting tests (error declarations, responses never null, limiters before idempotency key, replace/patch parity)
+  - the integration tests (`malformed-ids`, `method-not-allowed`)
+  - support modules (`customer-routes`, `etag-answers`, `response-contract`)
+  
+  The visible portion does not show the exact imports.
 
 ## Notes
-
-- The spec path is computed from `__dirname` at module load; if the file is copied or run from a different working directory the path breaks silently (the read happens once, lazily, on first `readSpec()` call).
-- `resolveSchema` returns `{ type: 'object' }` as a sentinel when a `$ref` cycle is detected (self-referential schema) instead of recursing infinitely. Downstream arbitrary builders must tolerate this degenerate node.
-- `mergeAllOf` intentionally gives *sibling* keywords precedence over `allOf` members (the spec writes `type: string` next to an `allOf: [$ref]` wrapper for orval's benefit). Do not "fix" this to last-member-wins.
-- The file's doc comment names `assertSpecVocabulary` as a tripwire that fails when the spec starts using a keyword the walk silently ignores (e.g. `discriminator`, `callbacks`, `links`). The design intent is to stay deliberately small; if a new OpenAPI feature is needed, reach for a real library rather than extending this walker.
-- `exclusiveMinimum` / `exclusiveMaximum` follow the OpenAPI 3.1 numeric form (the bound value itself), not the OpenAPI 3.0 boolean form.
+- The spec path is built as `path.join(__dirname, '..', '..', 'openapi.yaml')`, so it resolves two directories above `tests/support`, at the repository root. The file's own comment calls this the root bundle, built by `npm run contracts:bundle`. It is a generated artifact, so run that script if it is missing.
+- Keep the walker small. If the spec starts needing `discriminator`, callbacks or links, the file's own guidance is to use a real tool rather than extend this one.
+- `resolveSchema` creates a fresh `seen` set per branch (`new Set(seen)`), so only true ancestor cycles are cut. Sibling reuse of a schema is not.
+- `anyOf` appears in `SchemaNode`, but the visible resolution code does not fold it.

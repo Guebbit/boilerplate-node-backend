@@ -1,41 +1,41 @@
 ---
 source: src/modules/users/tests/integration/profile-changed-announce.test.ts
-sha256: 61285291eb84b274d8304eff708d241a560e1c86bfc506e849793caccd8a75a6
-generated_at: 2026-11-14T22:36:12.002475+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 850330874b3056a19af972b415dd0d2b21a1e0405309bbf488bf13aac699e21b
+context_sha256: c107bcca8194e266c47c6ec2c59bf59f5c8b08302ff7c7f2cc023a4fe8a5dbb6
+generated_at: 2026-12-14T12:28:18.087482+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/integration/profile-changed-announce.test.ts
 
 ## Purpose
-
-Integration tests for the `user.profile_changed` outbox event (the event behind the `user.updated` webhook). Verifies that the event is written in the save's own transaction only when a real profile field actually changed, that it names the changed fields without carrying their values, and that no-op writes and preference-only updates produce no event.
+Integration tests for the `user.profile_changed` outbox event, which backs the `user.updated` webhook. They check that the event is written in the same transaction as a real profile change, that no event is written for a no-op, and that the event never contains field values.
 
 ## Key elements
-
-- **`changedRows()`** — Queries `outboxEventModel` for rows where `name === 'user.profile_changed'`; returns lean documents.
-- **`payloads()`** — Maps the above rows to their `payload` objects, in insertion order.
-- **`describe('user.profile_changed')`** — Six cases covering:
-  - Admin edit emits one event listing only the fields that moved (`username`, `website`).
-  - Owner's own edit emits an event for the changed field.
-  - Re-sending identical values does **not** emit a second event (accounts for random-IV phone encryption).
-  - A preference-only change (`locale`) emits **no** event.
-  - Email change confirmation and its undo each emit their own `['email']` event, both within `withTransaction`.
-  - No event payload ever contains an actual field value (asserted via regex over serialised rows).
+- `setupTestDb()`: sets up the test database for the suite.
+- `changedRows()`: returns the plain outbox rows named `user.profile_changed`.
+- `payloads()`: returns the payload of each of those rows, in order.
+- Test cases in the `user.profile_changed` suite:
+  - **Admin edit:** `userService.updateById` with an admin caller writes one event whose payload lists `changed: ['username', 'website']`. The row's `aggregateId` is the user id.
+  - **Owner edit:** `accountUserService.updateOwnProfile` writes an event with `changed: ['phone']`.
+  - **Same values resent:** no new event. Only the first phone set is recorded, even though the stored phone text differs because of its random IV.
+  - **Clearing an unreadable phone:** the phone was encrypted with another account's AAD (`phoneAad('another')`). Clearing it still writes an event.
+  - **Clearing a phone that was never set:** no event.
+  - **Preference-only change:** a `locale` update writes no event.
+  - **Email change:** `applyEmailChange` and `restorePreviousEmail`, each run in `withTransaction`, write two events, each with `changed: ['email']`.
+  - **No values:** the serialized rows do not contain the new username, the phone number or the email address.
 
 ## Relationships
-
-- **`src/kernel/outbox.ts`** — Source of `outboxEventModel`; the tests read directly from this collection to assert event presence, count, and payload shape.
-- **`src/modules/users/services/index.ts`** — Provides the `userService` imported by the tests as the admin-path entry point for triggering profile updates.
-- **`src/modules/users/friends/account.ts`** — Provides `accountUserService`, which the tests use for owner-initiated profile edits and the email-change/restore flows.
-- **`src/modules/users/model.ts`** — Provides `userModel`, used to load user documents that are passed into the account-service calls.
-- **`src/infrastructure/runtime/database.ts`** — Source of `withTransaction`, which wraps the email-change and restore service calls so the tests confirm the event lands in the same transaction.
-- **`src/modules/users/tests/factories.ts`** — Source of `createUser`, which provisions a fresh user per test case.
-- **`tests/support/callers.ts`** — Source of `callerContextAs('admin')`, which injects an admin caller context into the service calls.
-- **`tests/support/setup-test-db.ts`** — Source of `setupTestDb()`, which initialises the ephemeral database before the suite runs.
+- `@kernel/outbox` (`outboxEventModel`): the model the tests query to inspect the events.
+- `@modules/users/services` (`userService`): the admin update path, `updateById`.
+- `../../friends/account` (`accountUserService`): the owner's own edit (`updateOwnProfile`) and the email-change flow (`applyEmailChange`, `restorePreviousEmail`).
+- `../../model` (`userModel`, `phoneAad`): loads and directly modifies users, and supplies the AAD used to seal a phone for another account.
+- `@infrastructure/security/pii-encryption` (`encryptPii`): seals the phone for the unreadable-phone case.
+- `@infrastructure/runtime/database` (`withTransaction`): provides the session for the email-change calls.
+- `@modules/users/tests/factories` (`createUser`): creates the users under test.
+- `@tests/callers` (`callerContextAs`): builds the admin caller context.
+- `@tests/setup-test-db`: the source of `setupTestDb`.
 
 ## Notes
-
-- The phone field is encrypted with a random IV, so two writes of the *same* number produce different stored strings. The no-op test sends the same number back and asserts only **one** event was written, relying on the service comparing the decrypted value.
-- The "never carries a value" test serialises every row to JSON and regex-scans for the secret username, phone digits, and email — a deliberate guard against future regressions that embed raw data in the payload.
-- Events are expected to be written in the **same transaction** as the document save (per the module doc comment); the email-change tests make this explicit by wrapping the service calls in `withTransaction`.
+- The tests rely on the service layer for change detection. The no-op case works because a phone compares by its decrypted value, not its stored ciphertext.
+- Every assertion starts from an empty outbox for `user.profile_changed`. The expected counts assume nothing else writes that event during `createUser`.

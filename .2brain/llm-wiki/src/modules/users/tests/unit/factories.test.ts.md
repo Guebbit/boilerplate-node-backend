@@ -1,28 +1,37 @@
 ---
 source: src/modules/users/tests/unit/factories.test.ts
-sha256: 0a6a0be3d014fb749b9c3ca4c42fa779837f205b074156a1f52f3fca30ac495e
-generated_at: 2026-11-08T08:58:28.601337+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 80b590a8c5f45b542086a99279c9c7e0e85e038984f80c3dce75a82e40cb7bc6
+context_sha256: 94ab3dbf98373083fcb92c99f511e659285fb1fc97c0c3c6367206de56a600d0
+generated_at: 2026-12-14T12:30:57.208814+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/unit/factories.test.ts
 
 ## Purpose
-Unit tests for the `makeUser` fixture builder and the shared password constants. Verifies that the fixture produces a complete, insertable user document with correct override semantics, and that every password constant in the test vocabulary actually satisfies (or violates) the real signup policy rather than a hand-written copy of it.
+Unit tests for the user test fixtures. They cover `makeUser`, the account fixture builder, and the shared password constants. The password tests check the constants against the real signup password policy. If the policy changes, a failure names the constant that stopped working, so the other signup failures don't look like unrelated 422s.
 
 ## Key elements
-- **`describe('makeUser')`** — asserts default field values, override behavior, omission of unspecified fields, preservation of explicit `false`, ISO-string→`Date` conversion, and ObjectId-derived `createdAt`.
-- **`describe('the password vocabulary')`** — parameterized checks that `PLAIN_PASSWORD`, `REPLACEMENT_PASSWORD`, `MINIMAL_PASSWORD`, `PASSPHRASE_PASSWORD` pass the policy; `WEAK_PASSWORD` fails it; `MINIMAL_PASSWORD` is exactly `signupBodyPasswordMin` chars; none of the settable constants appear in the bundled breach list; all five constants are pairwise distinct.
-- **`satisfiesPolicy(password)`** — local helper that runs the value through `SignupBody.shape.password.safeParse` and returns a boolean, so tests assert against the *actual* Zod schema.
-- **`HEX`** — a 24-char hex string used as a known ObjectId to verify `createdAt` derivation.
+- **`HEX`**: a fixed valid ObjectId string, used so expectations can name an id.
+- **`satisfiesPolicy(password)`**: returns whether `SignupBody.shape.password.safeParse` succeeds, i.e. the real policy as a yes/no.
+- **`describe('makeUser')`**: verifies that `makeUser`:
+  - builds a user with an `ObjectId` `_id`, `username` `'testuser'` and `email` `'user@example.com'` when given no overrides;
+  - stores `PLAIN_PASSWORD` in plaintext, because the model's pre-save hook hashes it;
+  - lets overrides replace any default;
+  - omits `role`, `verifiedAt` and `deletedAt` when they aren't specified, so schema defaults apply;
+  - keeps an explicit `active: false`, so falsy values aren't stripped;
+  - converts a `deletedAt` ISO string to a `Date`;
+  - takes an `id` override and sets `createdAt` from that ObjectId's timestamp.
+- **`describe('the password vocabulary')`**: verifies that:
+  - `PLAIN_PASSWORD`, `REPLACEMENT_PASSWORD`, `MINIMAL_PASSWORD` and `PASSPHRASE_PASSWORD` pass the policy;
+  - `WEAK_PASSWORD` fails it;
+  - `MINIMAL_PASSWORD` has exactly `signupBodyPasswordMin` characters;
+  - all five constants are distinct.
 
 ## Relationships
-- **`src/modules/users/factories.ts`** — source of `makeUser` and `PLAIN_PASSWORD` under test.
-- **`src/modules/users/tests/factories.ts`** — source of `PASSPHRASE_PASSWORD`, `MINIMAL_PASSWORD`, `REPLACEMENT_PASSWORD`, `WEAK_PASSWORD`; this file validates those constants.
-- **`src/infrastructure/security/breached-passwords/index.ts`** — provides `isInBundledBreachList`, used to guard against fixtures that would silently fail the pre-signup breach check.
+- **`src/modules/users/factories.ts`**: provides `makeUser` and `PLAIN_PASSWORD`, which this file tests.
+- **`src/modules/users/tests/factories.ts`**: provides `PASSPHRASE_PASSWORD`, `MINIMAL_PASSWORD`, `REPLACEMENT_PASSWORD` and `WEAK_PASSWORD`, which this file validates.
 
 ## Notes
-- `PLAIN_PASSWORD` is intentionally plaintext. The Mongoose pre-save hook hashes it on save; storing a pre-computed hash would be double-hashed, causing login tests to fail in a way that looks like a broken auth flow rather than a bad fixture.
-- The `active: false` test exists specifically to catch a `stripUndefined` implementation that tests truthiness instead of `=== undefined`.
-- Password policy assertions call the real Zod schema. Tightening the policy in the app will (correctly) break these tests; the failure message names *which* constant stopped working, so downstream 422s read as consequences rather than unrelated errors.
-- Breach-list checks are per-constant (`it.each`), so a collision surfaces as "this constant is in the list" rather than a generic signup failure.
+- Fixtures store the password in plaintext on purpose. A pre-hashed value would be hashed again by the model hook, so login tests would fail in a way that looks like a broken login.
+- The `MINIMAL_PASSWORD` length test and the distinctness test guard the boundary and "password changed" tests. A longer or colliding constant would make those tests pass without testing anything.

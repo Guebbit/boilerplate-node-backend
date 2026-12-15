@@ -1,31 +1,35 @@
 ---
 source: tests/unit/scripts/eslint/barrel-allowed-sources.test.ts
-sha256: 5b6de604b21d16e481aa48850e7084ea3182a06101216360bf2266fa89177321
-generated_at: 2026-11-08T10:36:26.870302+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dcc5a5caa9b6f55c5c497764782abfebd75e936cf9fb59a00dc6b387cb56d26e
+context_sha256: 18292c15d49e8c2ac215e133e7a54fa8e10004a51ef82f92fb075e84125dbbed
+generated_at: 2026-12-14T14:11:43.315796+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/barrel-allowed-sources.test.ts
 
 ## Purpose
-Unit tests for the `barrelAllowedSources` ESLint rule. The rule enforces that barrel files (`index.ts`) do not re-export repository, wiring, or presenter *values*—only types may leave those sources. The tests cover every branch the rule guards (star export, named export, model-name heuristic, source-less re-export, path-scoped allowance) with one valid and one invalid case per branch rather than a shared case table, because each path independently prevents a different leak scenario.
+Unit tests for the `barrelAllowedSources` ESLint rule. The rule controls which sibling files a module barrel (`index.ts`) may re-export. Each rule check gets one known-bad input rather than a case table. The checks are star exports, named exports and the model-name heuristic. Each one independently guards against a repository or a wiring file leaving the barrel.
 
 ## Key elements
-- **`tester`** — `eslint.RuleTester` instance configured with `@typescript-eslint/parser` (required because `export type *` is TypeScript-only syntax the default espree parser cannot handle), `ecmaVersion: 'latest'`, and `sourceType: 'module'`.
-- **`valid` cases** — Five entries confirming what the rule *allows*: `export type *` from `./model`, `./presenter`, `./presenters`; a named pick from `./tax` or `./config` but *only* when the linted file is `src/modules/products/index.ts`.
-- **`invalid` cases** — Ten entries, each asserting a specific `messageId`:
-  - `modelAsValue` — bare `export * from './model'`
-  - `repositoryExport` — star or named re-export of a repository (including the source-less `import … ; export { name }` form)
-  - `wiringExport` — even a type-only star from a wiring file (e.g. `./routes`)
-  - `modelNamedValue` — a named pick from `./model` whose name matches a schema/model convention (e.g. `userSchema`)
-  - `notAllowed` — the same `./tax` pick from a *different* module's barrel (scope check)
-  - `presenterAsValue` / `presenterNamedValue` — star or named value re-exports from a presenter (including source-less form)
+- `tester`: an ESLint `RuleTester` configured with the `@typescript-eslint/parser`, `ecmaVersion: 'latest'` and `sourceType: 'module'`. The TypeScript parser is required because `export type *` is TypeScript-only syntax.
+- `tester.run('barrel-allowed-sources', barrelAllowedSources as never, …)`: runs the valid and invalid cases below.
+- **Valid cases**: `export type * from` `./model`, `./presenter` and `./presenters`. The plural form covers a module that presents more than one resource shape.
+- **Invalid cases**, by `messageId`:
+  - `modelAsValue`: `export * from './model'`.
+  - `repositoryExport`: `export * from './repository'`, a named `productRepository` re-export, and the source-less `import … ; export { productRepository }` form.
+  - `wiringExport`: `export type * from './routes'`. Wiring is refused even as a type-only star export.
+  - `modelNamedValue`: `export { userSchema } from './model'`.
+  - `notAllowed`: `export { resolveTaxRate } from './tax'`, linted with `filename: 'src/modules/notes/index.ts'`.
+  - `presenterAsValue`: `export * from './presenter'`.
+  - `presenterNamedValue`: `export { presentProduct } from './presenter'`, and the source-less form.
 
 ## Relationships
-- **`scripts/eslint/barrel-allowed-sources.ts`** — The rule under test. This file imports `barrelAllowedSources` and feeds it synthetic source strings via `RuleTester`. The rule's import map (used to resolve source-less `export { x }` statements back to their original `import … from '…'`) is exercised implicitly by two invalid cases that omit `from`.
+- Imports `barrelAllowedSources` from `scripts/eslint/barrel-allowed-sources.ts` and exercises it through `RuleTester`. The rule is cast `as never` to satisfy the tester's typing.
 
 ## Notes
-- The TypeScript parser is **not optional**: removing it makes `export type *` cases fail to parse, silently skipping several branches.
-- The `tax` / `config` allowance is **path-scoped**: the rule reads the file path being linted (`filename` option on each test case) to grant the exception only to `src/modules/products/index.ts`. A sibling module with an identically-named `./tax` file gets the generic `notAllowed` error.
-- The header comment cross-references `comment-links.test.ts` for the repository-wide convention that each rule test carries exactly one known-bad input per CHECK rather than a shared table—this keeps the "why" local to each case.
-- `as never` cast on the rule in `tester.run` silences a type mismatch between `RuleTester`'s expected rule shape and the actual rule object; it is a test-harness artifact, not a runtime concern.
+- The header comment refers to `comment-links.test.ts` for the reasoning behind the one-bad-input-per-check style.
+- The model may leave a barrel only as types. Named value picks from `./model` are judged by name: `userSchema` reads as the mongoose schema by the repo's naming convention. A genuinely pure helper is the stated exception.
+- The presenter has no such named exception. Its output type is the only thing it may publish, and `export type *` already covers that.
+- The source-less cases (`import … ; export { x }`) check that the rule resolves the export through its own import map, since the export statement carries no `from`.
+- The `productRepository` named case is in the file because that name reached a barrel undetected once.

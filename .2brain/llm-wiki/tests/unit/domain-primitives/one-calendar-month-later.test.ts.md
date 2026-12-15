@@ -1,33 +1,30 @@
 ---
 source: tests/unit/domain-primitives/one-calendar-month-later.test.ts
-sha256: f9439fbf4e9079b82cc5bcea4374970be870b4127ed680fdd43db4fd895dd761
-generated_at: 2026-11-08T10:04:32.130802+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f9439fbf4e9079b82cc5bcea4374970be870b4127ed680fdd43db4fd895dd761
+context_sha256: 4fac000b488aba9611c7b9b2cff0e1dc8f4795a9c8e9e6ab7f085d854bf2f43e
+generated_at: 2026-12-14T13:37:21.221346+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/domain-primitives/one-calendar-month-later.test.ts
 
 ## Purpose
-
-Unit test for `oneCalendarMonthLaterUtc`, verifying that the EDPB-style "add one calendar month" calculation (Guidelines 01/2022 v2 ¶160, Ex. 32–33) correctly clamps to shorter months and handles year rollover.
+Unit tests for `oneCalendarMonthLaterUtc`, which implements the EDPB way of counting a month (Guidelines 01/2022 v2 ¶160, Examples 32–33). The tests focus on clamping to a shorter month and on year rollover.
 
 ## Key elements
-
-- **`describe('oneCalendarMonthLaterUtc')`** — single test block; no setup/teardown.
-- **`it.each` table (6 cases)** — parameterised assertions comparing `oneCalendarMonthLaterUtc(new Date(from)).toISOString()` against an expected UTC-midnight string:
-  - Normal same-length month (Mar 5 → Apr 5)
-  - Clamp to 30-day month (Aug 31 → Sep 30)
-  - Clamp to 28-day February (Jan 31 → Feb 28)
-  - Leap-year February (Jan 31 2028 → Feb 29)
-  - Year rollover, mid-month (Dec 15 → Jan 15 next year)
-  - Year rollover, end-of-month (Dec 31 → Jan 31 next year)
+- `describe('oneCalendarMonthLaterUtc')`: the single suite. It uses one `it.each` table, and each row is `[name, from, expected]`.
+- Each case passes `new Date(from)` to `oneCalendarMonthLaterUtc` and compares `.toISOString()` with the expected string.
+- Cases covered:
+  - 5 March 14:30 gives `2026-04-05T00:00:00.000Z` (EDPB Ex. 32).
+  - 31 August gives 30 September (EDPB Ex. 33).
+  - 31 January clamps to 28 February (2026).
+  - 31 January clamps to 29 February in the leap year 2028.
+  - 15 December 23:59:59.999 rolls into `2027-01-15`.
+  - 31 December gives 31 January 2027.
 
 ## Relationships
-
-- **`src/domain-primitives/time.ts`** — source of the `oneCalendarMonthLaterUtc` function under test (imported via the `@domain-primitives/time` alias). This test is the primary behavioural contract for that export.
+- Imports `oneCalendarMonthLaterUtc` from `@domain-primitives/time`, which resolves to `src/domain-primitives/time.ts`. That function is the only code under test.
 
 ## Notes
-
-- The function always returns **UTC midnight** (`T00:00:00.000Z`) regardless of the input's time-of-day; the test asserts this via the expected strings.
-- The import uses the `@domain-primitives` path alias, not a relative path — keep in mind when searching for the implementation.
-- The doc comment explicitly frames the *subject* as the clamp + rollover logic, not the trivial "same day next month" case.
+- Every expected result is at `00:00:00.000Z`, whatever the time of day in the input. In the 5 March case the input time is 14:30 and the expected output is midnight UTC.
+- Inputs are given as UTC ISO strings, and outputs are compared as UTC ISO strings.

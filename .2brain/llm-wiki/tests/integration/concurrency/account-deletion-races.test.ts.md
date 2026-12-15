@@ -1,37 +1,40 @@
 ---
 source: tests/integration/concurrency/account-deletion-races.test.ts
-sha256: 7219e587de32d2779898f3f1d0ffa9784cf2aa38e4e3c127aa1c7332c975a787
-generated_at: 2026-11-14T23:10:45.345149+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6586fdf6748cd8e85cdaf5a396a7b7e383b3c23377b921ed1ee61bd84f54f687
+context_sha256: 9132247c7137e1b43bb685fadab8ed16d80e62360060c8a93b319ce0ec89fa5f
+generated_at: 2026-12-14T13:06:47.298311+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/concurrency/account-deletion-races.test.ts
 
 ## Purpose
-
-Verifies the invariant that a concurrent account **erase** (purge) and **restore** at the grace-period boundary resolves to exactly one outcome per account — erased *or* restored, never both, never an error. The test simulates the worst-case split: two app nodes whose clocks disagree by one second, so both the purge predicate (`purgeAt <= now`) and the restore predicate (`purgeAt > now`) are simultaneously true from each node's perspective.
+Integration test for a race between two operations on a self-deleted account sitting at the edge of its grace period: the purge (`eraseScheduledDeletion`) and the owner's restore (`restoreOwnAccount`). It simulates two app nodes with disagreeing clocks, where the restore node still sees the grace running and the purge node sees it over. It asserts that each account ends up either erased or restored, never both and never an error.
 
 ## Key elements
-
-- **`onTheEdge(index)`** — factory helper that creates a user with `deletedAt` = 1 day ago, `deletedBy = 'owner'`, and `purgeAt` = `now − 1 s`, placing the account exactly on the grace boundary.
-- **`describe('restore against the purge at the boundary')`** — single test that fires `RACE_SIZE` concurrent erase/restore pairs via `Promise.allSettled` and asserts the XOR invariant per account.
-- **Erase call** — `accountUserService.eraseScheduledDeletion(user, systemCallerContext('User'), new Date())`: uses the real "now", so the purge predicate is satisfied.
-- **Restore call** — `accountUserService.restoreOwnAccount(user, new Date(purgeAt − 1), session)`: wrapped in `withTransaction`, uses a clock 1 ms behind `purgeAt`, so the restore predicate is also satisfied.
-- **Final assertion loop** — checks both promises fulfilled, exactly one returned truthy (`erasedOk !== restoredOk`), and `userRepository.findById` confirms the row's final state matches.
+- `setupTestDb()`: sets up the test database for the suite.
+- `beforeEach` / `afterEach`: registers `accountModule` and `usersModule`, then calls `resetDomainEvents()` after each test.
+- `onTheEdge(index)`: creates a user with `deletedAt` one day ago, `deletedBy: 'owner'` and `purgeAt` one second in the past. It returns `{ user, purgeAt }`.
+- Test `gives each account to exactly one of them`:
+  - Creates `RACE_SIZE` edge accounts.
+  - For each account, runs both operations concurrently with `Promise.allSettled`:
+    - `accountUserService.eraseScheduledDeletion(user, systemCallerContext('User'), new Date())`.
+    - `accountUserService.restoreOwnAccount(user, purgeAt - 1ms, session)`, run inside `withTransaction`.
+  - Asserts both promises are fulfilled.
+  - Asserts the erase result and the restore result differ (`erasedOk !== restoredOk`).
+  - Asserts `userRepository.findById` returns `null` exactly when the erase result is true.
 
 ## Relationships
-
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` bootstraps an isolated database before the suite.
-- **`tests/support/checkout-modules.ts`** — `registerCheckoutModules()` wires the module graph in `beforeEach`.
-- **`src/kernel/events.ts`** — `resetDomainEvents()` clears the domain-event bus in `afterEach` to prevent cross-test leakage.
-- **`src/kernel/permissions.ts`** — `systemCallerContext('User')` supplies the caller identity required by the erase path.
-- **`src/modules/users/tests/factories.ts`** — provides `createUser` (test fixture) and `userRepository` (post-race state check).
-- **`src/modules/users/friends/account.ts`** — `accountUserService` exposes the two competing operations under test.
-- **`tests/support/race.ts`** — exports `RACE_SIZE`, the number of concurrent account pairs to create.
-- **`src/infrastructure/runtime/database.ts`** — `withTransaction` wraps the restore so it runs as an atomic write, mirroring the production erase-transaction path.
+- `@kernel/registry`, `@modules/account/module`, `@modules/users/module`: modules registered before each test.
+- `@kernel/events`: `resetDomainEvents` cleans up between tests.
+- `@kernel/permissions`: `systemCallerContext('User')` supplies the caller context for the purge.
+- `@modules/users/friends/account`: `accountUserService` is the system under test.
+- `@modules/users/tests/factories`: `createUser` seeds accounts, and `userRepository` checks the final state.
+- `@infrastructure/runtime/database`: `withTransaction` supplies the session for the restore.
+- `@tests/race`: provides `RACE_SIZE`.
+- `@tests/setup-test-db`: provides `setupTestDb`.
 
 ## Notes
-
-- The "two nodes" are simulated in a single process by passing different `Date` values to the two service methods; there is no actual network or multi-process concurrency.
-- `Promise.allSettled` (not `Promise.all`) is deliberate: both operations must complete even if one would throw, so the test can assert the *result* rather than aborting on the first failure.
-- The core correctness guarantee is expected to come from the database layer (unique constraint, row-level locking, or `purgeAt` re-read inside the transaction), not from application-level checks — this test exercises that guarantee.
+- The file's header comment says the purge claims a row with `purgeAt <= now` as the first write of its erase transaction, and that a restore matches only `purgeAt > now`. With a single clock the two can never both match.
+- The clock skew is simulated by passing the restore a time 1 ms before `purgeAt`, while the purge uses the real current time.
+- The test treats the boolean return values as "did this operation win", and `erased` is also compared with `stored === null`. A rejection from either operation fails the test.

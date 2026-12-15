@@ -1,31 +1,27 @@
 ---
 source: tests/unit/scripts/testing/jest-config.test.ts
-sha256: 20da46b1165cab3865431ef22ba2bbb17de1cd6a81e367d9328a3ed366b8862c
-generated_at: 2026-11-08T10:43:27.500275+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1b5886964c7380220c6ba79719531ce9f91218e7bc0fc4bd1170e63a3ef046e2
+context_sha256: 26d242ebb96ac0d0c3e83d5e4626c63ad8d6bc801da74dbdcd4457c04ba0d11f
+generated_at: 2026-12-14T14:18:02.375695+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/testing/jest-config.test.ts
 
 ## Purpose
-
-Verifies that the repository's Jest configuration files set `workerIdleMemoryLimit` correctly as a function of the worker count. Because Jest treats an undefined limit as a signal to run a single worker in-band, the tests pin down when that field is present versus absent across `jest.config.js` and `jest.config.mutation.js`.
+Unit tests verifying that the repo's jest configs set `workerIdleMemoryLimit` only when more than one worker runs. Jest runs a one-worker run in band only while that limit is undefined, so the limit must follow the worker count.
 
 ## Key elements
-
-- **`WorkerSettings`** — minimal interface (`maxWorkers`, optional `workerIdleMemoryLimit`) describing the slice of config the tests assert on.
-- **`loadWith(file, workers)`** — sets `JEST_WORKERS` in the process environment, then uses `jest.isolateModules` to `require` the target config fresh so its top-level code re-runs against the new value. Returns the config's worker settings.
-- **`describe('jest.config.js worker recycle limit')`** — three cases:
-  - Limit matches a `…MB` pattern when `JEST_WORKERS=3`.
-  - Limit is `undefined` when `JEST_WORKERS=1` (lets Jest choose in-band execution).
-  - In `jest.config.mutation.js`, `maxWorkers` is forced to 1 and the limit is `undefined`, even with `JEST_WORKERS=3`.
+- `WorkerSettings` (interface): the slice of a jest config the tests read, `maxWorkers` and optional `workerIdleMemoryLimit` (e.g. `"512MB"`).
+- `loadWith(file, workers)`: sets `JEST_WORKERS` through `setProcessEnvironment`, then `require`s the config inside `jest.isolateModules`. The config's top-level code therefore re-runs against the current environment. It throws `Error` if the config did not load.
+- Test cases in `describe('jest.config.js worker recycle limit')`:
+  - With 3 workers, `jest.config.js` sets a limit matching `/MB$/`.
+  - With 1 worker, `jest.config.js` leaves the limit `undefined`.
+  - With 3 workers, `jest.config.mutation.js` has `maxWorkers` of 1 and an `undefined` limit. It narrows the pool to one after spreading the base config.
 
 ## Relationships
-
-- **`tests/support/environment.ts`** — imported as `@tests/environment`; provides `setProcessEnvironment`, which writes `JEST_WORKERS` into `process.env` for the duration of a test case. The harness restores the environment after each case, so no mutation leaks between tests.
+- Imports `setProcessEnvironment` from `@tests/environment`, which resolves to the neighboring `tests/support/environment.ts`. This sets `JEST_WORKERS` for each case. A comment in the file says the harness restores the environment after each case, so nothing leaks into later files.
 
 ## Notes
-
-- The config under test is plain CommonJS with no TypeScript types, so `loadWith` uses `require` (hence the eslint-disable) and casts the result to `WorkerSettings`.
-- `jest.isolateModules` is essential: without it, a second call with a different worker count would reuse the cached module and the env-var change would be invisible to the config's top-level code.
-- The file intentionally does **not** snapshot the full config; it only asserts the two fields in `WorkerSettings`, keeping the tests resilient to unrelated config changes.
+- The configs are CommonJS with no types. `loadWith` loads them via `require` with an ESLint `no-require-imports` suppression, and casts the result to `WorkerSettings`.
+- The require path `../../../../${file}` depends on this file's directory depth, so moving the test breaks it.

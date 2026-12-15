@@ -1,36 +1,36 @@
 ---
 source: tests/fuzz/ssrf-guard.fuzz.test.ts
-sha256: eab4339777aafeb9a3cd695c6e64567b43ec29de100a7d7afe0eda168786dea9
-generated_at: 2026-11-08T09:34:39.137990+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2f4024b4a03a5092f88d8f54c52a18799c5fea6c67dfe9a3c0ea936e15952833
+context_sha256: 779e82524f6ca8517d19afd03dcc9f9e00df295d1ef7eb6e4167e2db20045188
+generated_at: 2026-12-14T13:05:17.932805+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/fuzz/ssrf-guard.fuzz.test.ts
 
 ## Purpose
-
-Fixed-table test suite that validates `resolveSafeOutboundTarget` against a comprehensive catalogue of hostile URL patterns (private/loopback/link-local ranges, encoded IPv4 literals, IPv6 tunnel encodings, DNS-to-private, credentials, insecure schemes). Despite living under `tests/fuzz/`, it is deliberately deterministic: every case has one correct answer (refuse with a specific reason, or accept), so it uses a hand-written table rather than `fast-check` arbitrary generation.
+Jest test suite that runs `resolveSafeOutboundTarget` (the SSRF guard) against a deterministic table of hostile URLs. It covers private, loopback and link-local ranges (including the cloud metadata endpoint), IPv6-mapped, 6to4, Teredo and NAT64 literals, decimal/octal/hex IPv4 forms, DNS names that resolve to private space, and credentials in URLs. It sits under `tests/fuzz/`, not under a module's own fuzz directory. The guard is infrastructure, so deleting a calling module must not delete the guard's only tests.
 
 ## Key elements
-
-- **Jest mock of `node:dns/promises`** — `resolve4`/`resolve6` are fully mocked so no test ever depends on a real DNS server.
-- **`mockDns(v4, v6)`** — helper that configures the DNS mocks to resolve (or reject) with given addresses for a single test case.
-- **`describe` blocks / `it.each` table** (~30 entries) covering:
-  - Literal-IP hostiles: RFC 1918, loopback, link-local (cloud metadata), CGN, broadcast, unspecified, multicast, IPv6 loopback/ULA/link-local, IPv4-mapped IPv6, decimal/octal/hex-encoded IPv4, NAT64, 6to4, Teredo, benchmarking, class E, IETF, documentation, site-local.
-  - Scheme & credential hostiles (refused before any DNS query).
-  - DNS-resolving-to-private (fail-closed: one private among many still refuses; mixed-family still refuses; neither-record → `dns-resolution-failed`).
-  - Literal IP never triggers a DNS query.
-  - Pinned lookup: the returned `target.lookup` always answers the validated address (both `all: false` and `all: true` shapes), never re-resolving.
-  - Registered exempt origin: exact-origin allowance, other-port refusal, other-host refusal, scheme/credential checks still apply, and re-refusal after `clearSsrfExemptOrigins()`.
+- **`mockDns(v4, v6?)`**: configures the mocked `resolve4`/`resolve6` to resolve with an array or reject with an `Error`. `v6` defaults to an `ENODATA` rejection.
+- **`jest.mock('node:dns/promises')`**: replaces `resolve4` and `resolve6` with `jest.fn()`s, so the suite never depends on a real DNS server. A `beforeEach` resets them.
+- **Literal IP table (`it.each`)**: about 30 literals, each expected to reject with `SsrfRefusedError` and `reason: 'unsafe-address'`. It includes:
+  - RFC 1918, loopback, link-local, CGNAT, broadcast, unspecified and multicast addresses.
+  - IPv6 loopback, ULA and link-local.
+  - IPv4-mapped, NAT64, 6to4 and Teredo forms.
+  - Non-routable ranges that a known-bad list would miss: `0.1.2.3`, benchmarking, class E, IETF assignments, documentation, local-use NAT64 and site-local.
+- **Scheme and credentials tests**: expect `insecure-scheme` for `http://`, `credentials-in-url` for `user:pass@`, and `invalid-url` for non-URLs. The first two also assert that no DNS query was made.
+- **DNS-answer tests**: refuse if any resolved address is private (fail closed), including a private v4 answer next to a public v6 one. Public answers are accepted. If neither record type resolves, the reason is `dns-resolution-failed`.
+- **Literal-IP test**: a public literal IPv4 is accepted with no `resolve4`/`resolve6` calls.
+- **Pinned lookup test**: `target.lookup` answers the already-validated address, in both `{all:false}` and `{all:true}` shapes. It never re-resolves, and `resolve4` is called exactly once.
+- **Exempt origin tests**: register `https://127.0.0.1:8443` and check that the exemption covers the whole origin only.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/ssrf-guard.ts`** — system under test. This file imports `resolveSafeOutboundTarget` and `SsrfRefusedError`, and asserts on the `reason` field of the thrown error for every case.
-- **`src/infrastructure/adapters/ssrf-exemptions.ts`** — imported for `registerSsrfExemptOrigin` / `clearSsrfExemptOrigins`; used to set up and tear down the exempt-origin state around the exemption describe block.
+- **`ssrf-guard.ts`**: the unit under test. The file imports `resolveSafeOutboundTarget` and `SsrfRefusedError` from it. It checks the `reason` codes `unsafe-address`, `insecure-scheme`, `credentials-in-url`, `invalid-url`, `dns-resolution-failed` and `unsafe-port`. It also checks `resolvedAddress` and the pinned `lookup` on the returned target. The header points to that module's docblock for why 6to4 and Teredo literals matter (`embeddedIPv4()` never unwraps them).
+- **`ssrf-exemptions.ts`**: supplies `registerSsrfExemptOrigin` and `clearSsrfExemptOrigins`. They are used in the exempt-origin block's `beforeEach`/`afterEach`, and the last test calls `clearSsrfExemptOrigins` itself.
 
 ## Notes
-
-- **Location rationale:** the file lives at `tests/fuzz/` (top-level), not under `src/modules/webhooks/tests/fuzz/`, because the guard is infrastructure; deleting the `webhooks` module must not delete these tests. The sibling `webhook-ssrf.fuzz.test.ts` keeps only redirect/timeout/plain-HTTP cases specific to `deliverWebhook`.
-- **6to4 & Teredo literals** are included specifically because the guard's `embeddedIPv4()` helper does *not* unwrap them, making them a real bypass vector that a naïve range-list would miss.
-- **Exemption tests use literal IPs** (e.g. `127.0.0.1:8443`) so that `resolveAllAddresses` returns the literal directly and no `mockDns` call is needed.
-- The "pinned lookup" test asserts `dns.resolve4` was called exactly **once** across the entire scenario, proving the returned `lookup` closure does not re-query DNS.
+- The table is deliberately not a `fast-check` arbitrary. Every case has one correct answer, and the useful inputs are known bypass techniques.
+- Exempt-origin tests use literal IPs, so they need no `mockDns`. The guard returns a literal straight back without calling DNS.
+- An exemption covers the whole origin: scheme, host and port. A different port or host on an exempt origin gives `unsafe-port`, and a non-exempt private host without a port gives `unsafe-address`. `http:` and URL credentials are still refused for the exempted host. After the exemption is cleared, the former origin gives `unsafe-port`.
+- The module's own fuzz test keeps redirect, timeout and plain-HTTP delivery cases. The header refers to `docs/understand/defences/ssrf.md#ranges-refused-and-why`.

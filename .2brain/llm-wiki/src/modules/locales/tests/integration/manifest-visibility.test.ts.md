@@ -1,28 +1,29 @@
 ---
 source: src/modules/locales/tests/integration/manifest-visibility.test.ts
-source_sha256: 7bacd2cac735f73499c4ee459538c134e2752a928703cfe66fad9ec3b903b956
-context_sha256: 7bb92d9ce30aa802a840434711caa5d5edd1dcb37b5eb906de540acba6b3a56e
-generated_at: 2026-11-22T05:50:08.674115+00:00
+source_sha256: 96cf8ed3102288dfb327dd999ab6a5272a363cd376aa9500bb7824abeb7a26fb
+context_sha256: 0d90db2e1fbe08cef74eb6326290ec09fb74a6e0444628f518dfc445735a1852
+generated_at: 2026-12-14T11:56:18.571488+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/integration/manifest-visibility.test.ts
 
 ## Purpose
-Integration test for `GET /locales` covering who the manifest offers a switched-off language to. A language with a deployed dictionary file is always among the supported ones, so dropping a switched-off row in the scoped read was not enough: the file-backed language still came back as `active: true`. The test asserts that every caller now sees it as `active: false`, so a client bundling the language itself can stop offering it, and that activating it flips it back to `true`.
+Integration test that checks how `GET /locales` reports a language that has a deployed dictionary file but is switched off in the database. Such a language is always among the supported ones, and the scoped read that drops a switched-off row wasn't enough. The file-backed language came back as `active: true`. The test pins the fixed behavior: every caller sees it as `active: false`, so a client that bundles the language itself can stop offering it. The module doc also notes that a sitemap, on a tier that has one, lists only active languages and so leaves it out.
 
 ## Key elements
-- `setupTestDb()` — called at module level to prepare the test database.
-- `manifestTags(bearer?)` — helper that calls `GET /locales` (optionally with an `Authorization` header), asserts status 200, and returns `[tag, active]` pairs from `response.body.locales`.
-- Test: lists `it` as `['it', false]` for both an anonymous visitor and an admin, while `['en', true]` is present for the visitor.
-- Test: after `POST /locales/it/activate` as admin (status 200), a visitor sees `['it', true]`.
-- Test: a file-backed language with no row at all (`it`) is still listed as `['it', true]`.
+- `setupTestDb()`: called at module level to prepare the test database.
+- `manifestTags(bearer?)`: helper that calls `GET /locales`, optionally with an `Authorization` header. It asserts a 200 status and returns `[tag, active]` pairs from `response.body.locales`.
+- Test: lists `it` as `['it', false]` for both an anonymous visitor and an admin. It also checks that `['en', true]` is present for the visitor.
+- Test: after an admin calls `POST /locales/it/activate` (expects 200), a visitor sees `['it', true]`.
+- Test: with no row for `it` at all, the manifest still lists `['it', true]` because the language is file-backed.
 
 ## Relationships
-- `../factories` — `givenLocale('it', { active: false })` creates the switched-off locale row.
-- `tests/support/http.ts` — provides `api()` (HTTP request client) and `authenticateAs('admin')` (returns a `bearer` token).
-- `tests/support/setup-test-db.ts` — provides `setupTestDb`, imported via the `@tests/setup-test-db` alias.
+- `../factories` (`src/modules/locales/tests/factories.ts`): `givenLocale('it', { active: false })` creates the switched-off locale row.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): `setupTestDb` sets up the DB for the suite.
+- `@tests/http` (`tests/support/http.ts`): provides `api()` (the request client) and `authenticateAs('admin')`, which returns a `bearer` header value.
+- `tests/support/api.ts` is a graph neighbor, but this file does not import it directly. The imports come through `@tests/http`.
 
 ## Notes
-- The tests rely on `it` having a deployed dictionary file and `en` being listed as active; neither is created in the test itself.
-- The header comment also states that the sitemap, which lists only active languages, leaves the switched-off one out. This test does not exercise the sitemap.
+- The tests use the `it` locale (the one with a deployed dictionary file), and `en` is expected to be active by default.
+- The third test relies on there being no `it` row. It does not call `givenLocale`.

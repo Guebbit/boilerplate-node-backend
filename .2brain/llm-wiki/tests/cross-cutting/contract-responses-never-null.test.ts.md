@@ -1,34 +1,31 @@
 ---
 source: tests/cross-cutting/contract-responses-never-null.test.ts
-sha256: e1ad0413bbe8f694d13c968f0d27a7632abf5d434f2dfdd67ab55cc8fda15c42
-generated_at: 2026-11-08T09:25:45.988159+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0e8dae14c904ec5db9f93051906018ca47ba534722e5b719d709e4dc78078930
+context_sha256: 8909c440ad2a5856a0d0e54e36702abef3a60f2f25fa7871b74b9c6b4d52256d
+generated_at: 2026-12-14T12:55:11.254009+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/contract-responses-never-null.test.ts
 
 ## Purpose
-
-Enforces the read-side half of the empty-value rule: no response schema in the bundled OpenAPI contract may admit `null`. `null` is treated as a write verb (PUT/PATCH "clear this"); a response signals absence by omitting the key. The test recursively walks every operation's response schemas and asserts none allow `null`.
+Guards the "read side" of the empty-value rule: no response schema in the bundled API contract may admit `null`. `null` is a write verb ("clear this", PUT/PATCH only), and a response expresses "no value" by omitting the key. Request bodies are deliberately excluded and keep their `'null'`.
 
 ## Key elements
-
-- **`Node`** — union type covering every shape the walker may encounter (object, array, scalar, null, undefined).
-- **`resolveRef(root, ref)`** — resolves a JSON-pointer `$ref` (e.g. `#/components/schemas/Foo`) by traversing the in-document object.
-- **`admitsNull(node)`** — returns `true` if `node.type` is `'null'` or an array containing `'null'`.
-- **`nullableSchemas(root, node, at, seen)`** — recursive walk returning paths where null is admitted; follows `$ref`s once each (tracked via `seen` to break self-referential cycles).
-- **`nullableInResponses()`** — entry point: iterates `spec.paths → methods → responses` and collects all nullable locations.
-- **Test 1** — asserts `nullableInResponses()` is empty.
-- **Test 2** — sanity check: walks `UpdateInventoryLevelRequest` (a *request* schema) and asserts null *is* found, proving the walker is not blind.
+- `Node`: type alias for anything the walk may encounter (object, array, or scalar).
+- `resolveRef(root, ref)`: resolves a same-document JSON-pointer `$ref`, decoding `~1` and `~0`.
+- `admitsNull(node)`: true if a schema has `type: 'null'` or lists `'null'` among its types.
+- `nullableSchemas(root, node, at, seen)`: recursively collects the paths of every schema under `node` that admits `null`. It follows each `$ref` once, using the shared `seen` set, which also stops self-referential schemas from looping.
+- `nullableInResponses()`: reads the spec and runs the walk over the `responses` of every operation under every path. It returns the nullable locations, labelled `"<method> <path>"`.
+- Tests:
+  - `admits null in no response schema`: `nullableInResponses()` must equal `[]`.
+  - `still sees null in a request body, so the walk is not blind`: running the same walk on `components.schemas.UpdateUserByIdRequest` must find something. This is a sanity check on the walker.
 
 ## Relationships
-
-- **`tests/support/spec-walk.ts`** — provides `readSpec()`, which loads/parses the bundled OpenAPI document. This test's only runtime import.
-- The file's doc comment references **`tests/support/response-contract.ts`** as the complementary walker for free-form (`additionalProperties: true`) response bodies; that file is not imported here.
+- Imports `readSpec` from `@tests/spec-walk` (`tests/support/spec-walk.ts`) to load the bundled contract. Both tests start from the spec it returns.
 
 ## Notes
-
-- Only **local** `$ref`s (JSON pointers into the same document) are resolved; external or fragment-external refs would not be followed.
-- Free-form schemas are explicitly **out of scope** here — their null-safety is enforced by `response-contract.ts`.
-- The `seen` set is shared across the entire `nullableInResponses()` call, so a `$ref` that appears in multiple operations is resolved once and then skipped on subsequent encounters.
-- Request-body schemas are intentionally *not* judged; they may legitimately use `type: 'null'` for the "clear" write verb.
+- The `seen` set is shared across the whole response walk, so each `$ref` is reported at most once, at its first encounter. A nullable shared schema therefore appears once, under its `$ref` path rather than at every use.
+- The `$ref` handling assumes only local `#/...` pointers, as the bundle uses.
+- Schemas that are free-form by design (`additionalProperties: true`) cannot be judged from the contract, so this test does not cover them. The file header says they are checked elsewhere, by walking real response bodies.
+- The second test would fail if the walker stopped detecting `null`. That keeps the first test from passing vacuously.

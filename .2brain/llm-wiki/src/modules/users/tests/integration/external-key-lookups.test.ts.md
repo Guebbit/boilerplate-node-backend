@@ -1,38 +1,36 @@
 ---
 source: src/modules/users/tests/integration/external-key-lookups.test.ts
-sha256: f6363358944446f7b7de6ff50c72393ceef6299ef3e14640e7d741fdfcc77b8a
-generated_at: 2026-11-14T22:34:04.538926+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f6363358944446f7b7de6ff50c72393ceef6299ef3e14640e7d741fdfcc77b8a
+context_sha256: 34b280af39efe2638d8bbe4a0f41f0ec1a3207efc7e1d42406f0120e5d12bfe1
+generated_at: 2026-12-14T12:27:20.751984+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/integration/external-key-lookups.test.ts
 
 ## Purpose
-
-Integration tests proving that user-lookup queries keyed by external identifiers (email, OAuth subject) reject MongoDB query operators supplied as values, failing with a cast error rather than silently matching every document. The file guards the "Zod is the only thing stopping an injection" assumption at the service layer.
+Integration tests confirming that user lookups keyed by an outsider-supplied value (an email, a federated identity subject) reject a MongoDB-style query operator (`{"$ne": null}`) passed where a string belongs. Instead of matching every user, the lookup throws a "Cast to string failed" error. Zod normally keeps such input out of the service in production. These tests check that the lookups hold even if it didn't.
 
 ## Key elements
-
-- **`operatorAsString()`** — Returns `JSON.parse('{"$ne": null}')` cast to `string`. The intentional type lie that simulates an unsanitized operator reaching the query path.
-- **`CAST_FAILURE`** — Regex (`/Cast to string failed/u`) used in every rejection assertion; the expected failure mode when an object hits the string query path.
-- **`describe('external-key lookups')`** — The suite. `beforeEach` seeds a real user plus a linked Google OAuth account, then individual tests exercise:
-  - `userRepository.findOne` (raw repo, demonstrating the wide-match *would* happen without the cast guard)
-  - `accountUserService.findForLogin`
-  - `accountUserService.findByEmail`
-  - `accountUserService.emailTaken`
-  - `accountUserService.emailOrPendingEmailTaken`
-  - `accountUserService.findByOAuthIdentity`
-  - A banned-account case confirming login refusal is driven by `active: false`, not the operator guard.
+- `setupTestDb()`: called at module level to prepare the test database.
+- `operatorAsString()`: parses `'{"$ne": null}'` with `JSON.parse` and casts it `as string`. This is the deliberate type lie that simulates an injected operator.
+- `CAST_FAILURE`: the regex `/Cast to string failed/u`, which every refusal case asserts against.
+- `beforeEach`: creates a user (`real@example.com` / `real`) and links a Google OAuth account (`providerId: 'sub-1'`) to it through `userRepository.linkOAuthAccount`.
+- Test cases in `describe('external-key lookups')`:
+  - **Baseline:** an unsanitized `userRepository.findOne({ email: <operator> })` does match a user (`not.toBeNull`). This shows what the sanitization prevents.
+  - **`findForLogin`:** rejects the operator. It still finds the real email.
+  - **`findByEmail`** (reset/delete lookup): rejects the operator.
+  - **`emailTaken`** (signup): rejects the operator. It returns `true` for the real email.
+  - **`emailOrPendingEmailTaken`** (email change): rejects the operator. It returns `true` for the real email, using a placeholder 24-character id of zeros.
+  - **`findByOAuthIdentity('google', …)`:** rejects an operator as the subject. It still finds `sub-1`.
+  - **Banned account:** `findForLogin` returns `null` for a user created with `active: false`. `userRepository.count` still finds that user (count of 1).
 
 ## Relationships
-
-- **`src/modules/users/friends/account.ts`** — Source of `accountUserService`, the service under test; every service-level assertion calls its methods.
-- **`src/modules/users/repository.ts`** — Source of `userRepository`; used in the raw-repo "would match" test and in the banned-account `count` assertion.
-- **`src/modules/users/tests/factories.ts`** — Provides `createUser` for seeding users (active and banned) in `beforeEach` and individual tests.
-- **`tests/support/setup-test-db.ts`** — Called once at module top-level (`setupTestDb()`) to initialise the in-memory test database before any test runs.
+- `src/modules/users/friends/account.ts`: provides `accountUserService`, the system under test. All the lookup methods above come from it.
+- `src/modules/users/repository.ts`: provides `userRepository`. The tests use it for `findOne`, `linkOAuthAccount` and `count`.
+- `src/modules/users/tests/factories.ts`: provides `createUser`, which seeds the real and banned users.
+- `tests/support/setup-test-db.ts`: provides `setupTestDb`, imported via the `@tests/setup-test-db` alias.
 
 ## Notes
-
-- The `operatorAsString` cast is deliberately unsound (`any → string`); it is the attack vector being tested, not a production code path. Do not "fix" the cast or the test loses its purpose.
-- The first test (`an unsanitized lookup WOULD match everyone…`) asserts the *vulnerability exists at the raw-repo level*; it is not a bug report but a demonstration that the service-layer cast guard is what actually protects the query.
-- All service-level tests expect a **rejection** (`.rejects.toThrow`), not a `null` return — the DB layer throws before returning a wrong result.
+- The first test asserts the *unsafe* behavior of the raw repository on purpose. It documents why the service-level protection matters, and it isn't a bug.
+- The banned-account test reads the repository count directly to show the account exists. It then shows that the login lookup's refusal comes from the trusted operator for active accounts. It doesn't come from the account being missing.

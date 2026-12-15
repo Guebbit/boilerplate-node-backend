@@ -1,44 +1,41 @@
 ---
 source: src/modules/access/services/memberships.ts
-source_sha256: fd0231dd691f270bd1c0f1f08c1cd2074f1f6ed1d17c656f4fd51dbef0159b29
+source_sha256: 9c7329fc2536aaba3450db116ba38e057b4472312328553ef1982f7c0dfdbd8a
 context_sha256: 67d15d8f37ae2705bf438b70435fa8308d9c4024bc43ebd64f46c6156198c4bf
-generated_at: 2026-11-22T03:17:40.277712+00:00
+generated_at: 2026-12-14T11:07:59.421086+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/access/services/memberships.ts
 
 ## Purpose
-The membership half of the access model: tenants, who holds which role in which place, and the writes that change it. A role lives in exactly one place, the membership row; the user document holds none. This file wraps the tenant and membership repositories with grant/revoke rules, auditing, and read helpers.
+The membership half of the access model: tenants, who holds which role in which place (tenant or platform scope), and the writes that change it. A role lives only in the membership row; the user document holds none. This file wraps the repositories with grant/revoke rules and audit recording.
 
 ## Key elements
-- `ensureTenant(slug, name, id?)`: upserts a tenant by lower-cased slug. `id` is only passed by `bootstrapAccess`.
-- `membershipsOf(userId)`: every membership row for a person.
-- `membershipIn(userId, tenantId, scope)`: the person's membership in one place, or `null`.
-- `assignRole(userId, tenantId, scope, roleName, granter, context?, session?)`: validates the grant via `validateGrant` (against the granter's keys), then upserts the role (lower-cased). Failures are rejections, never synchronous throws.
-  - With a `context`, success is audited via `auditRoleAssigned`, and failure (e.g. an escalation attempt) is audited as a failure `ROLE_ASSIGNED` entry.
-  - With a `session`, only failures are audited here. The caller audits the success after commit.
-- `revokeRole(userId, tenantId, scope, context, session?)`: checks `assertCanRevoke(context)`, looks up the membership, and deletes it. A missing membership is a silent no-op with no audit. Failures are audited as `ROLE_REVOKED` failures, carrying the role only if a membership was found. Success is audited unless a `session` is given.
-- `eraseMemberships(userId, session)`: the `personalData.erase` hook for the `roles` section. It deletes all of a person's memberships inside the hard delete's transaction.
-- `rolesOf(userId, tenantId)`: returns `{ tenant, platform }` role names, each `null` when no membership exists. There is no fallback role.
-- `rolesOfMany(userIds, tenantId, scope='tenant')`: one query returning a `Map<userId, role>` for list pages. It short-circuits on an empty input. An absent id means no role.
-- `DEPLOYMENT_TENANT_SLUG`: `'shop'`, the single tenant the boilerplate ships.
-- `bootstrapAccess(name)`: idempotently creates the shop tenant with the fixed `DEPLOYMENT_TENANT_ID`.
-- `membersHolding(tenantId, sets)`: returns the user ids of tenant members whose role lists one of the permission `sets`, plus all unrestricted roles. It filters `PRESET_ROLES` in memory, skips roles with `assignable === false`, and makes one DB query. An empty `sets` means administrators only.
+- `ensureTenant(slug, name, id?)` – upserts a tenant by lowercased slug. Only `bootstrapAccess` passes an `id`.
+- `membershipsOf(userId)` – all memberships a user holds.
+- `membershipIn(userId, tenantId, scope)` – one membership or `null`.
+- `assignRole(userId, tenantId, scope, roleName, granter, context?, session?)` – validates via `validateGrant`, then upserts the lowercased role. `granter` is required (no "skip check" value). With a `context`, a failure is audited as a failed `ROLE_ASSIGNED`. A success is audited only when no `session` is passed.
+- `revokeRole(userId, tenantId, scope, context, session?)` – checks `assertCanRevoke(context)`, looks up the membership, deletes it, and audits. A missing membership is a silent no-op. Failures are audited as a failed `ROLE_REVOKED`. A refusal before the lookup carries no `role` in the audit row.
+- `eraseMemberships(userId, session)` – deletes all of a user's memberships inside the erasure transaction. It is the `personalData.erase` hook of the module's `roles` section.
+- `rolesOf(userId, tenantId)` – returns `{ tenant, platform }` role names, with `null` where there is no membership and no fallback.
+- `rolesOfMany(userIds, tenantId, scope='tenant')` – one query returning a `Map<userId, role>`, for list pages. It short-circuits on an empty input.
+- `DEPLOYMENT_TENANT_SLUG` – `'default'`.
+- `bootstrapAccess(name)` – idempotently ensures the default tenant with the fixed `DEPLOYMENT_TENANT_ID`.
+- `membersHolding(tenantId, sets)` – ids of tenant members whose preset role lists any of the given permission sets, plus every unrestricted role. Unassignable roles are skipped. An empty `sets` means admins only.
 
 ## Relationships
-- `../repository`: `membershipRepository` and `tenantRepository` perform all persistence (upsert, find, delete).
-- `../model`: supplies the `MembershipDocument` and `TenantDocument` types.
-- `./grants`: `validateGrant` and `assertCanRevoke` enforce who may grant or revoke.
-- `./role-audit`: `auditRoleAssigned`, `auditRoleRevoked` and `auditRoleChange` emit audit entries.
-- `../audit`: `accessAuditActions` supplies the action names for failure audits.
-- `@kernel/access/tenant`: `DEPLOYMENT_TENANT_ID` is the fixed id used by `bootstrapAccess`.
-- `@kernel/permissions`: `PRESET_ROLES` and `isUnrestrictedRole` drive `membersHolding`.
-- `@types`: `AuthorizationScope` and `CallerContext`.
+- `../repository` – `membershipRepository` and `tenantRepository` do all persistence.
+- `../model` – supplies the `MembershipDocument` and `TenantDocument` types.
+- `./grants` – `validateGrant` and `assertCanRevoke` enforce the rules.
+- `./role-audit` – `auditRoleAssigned`, `auditRoleRevoked` and `auditRoleChange` record the outcomes.
+- `../audit` – `accessAuditActions` supplies the action names for failure audits.
+- `@kernel/permissions` – `PRESET_ROLES` and `isUnrestrictedRole` drive `membersHolding`.
+- `@kernel/access/tenant` – `DEPLOYMENT_TENANT_ID` is used by `bootstrapAccess`.
+- `@types` – `AuthorizationScope` and `CallerContext`.
 
 ## Notes
-- `assignRole` has no "skip the check" granter value. Seeders and fixtures should write memberships through the module's `factories.ts` instead.
-- Check logic runs inside a `Promise.resolve().then(...)` chain on purpose, so callers using `.catch(...)` always see rejections.
-- Revoking a place's last administrator is allowed deliberately, and so is erasure.
-- `bootstrapAccess` is safe against a live database because it is an upsert.
-- Presets are read from `shared/rules/authorization-roles.yaml` at import, so they need no seeding.
+- `assignRole` and `revokeRole` run their checks inside a `Promise.resolve().then(...)` chain, so errors (`AccessInvariantError`) surface as rejections, never synchronous throws.
+- When a `session` is passed, these functions audit only failures. The caller must record success after commit with `auditRoleAssigned` or `auditRoleRevoked`.
+- Revoking, or erasing a user, is allowed even when it removes a place's last administrator.
+- Seeders and test fixtures that have no granter should use the module's `factories.ts` instead of `assignRole`.

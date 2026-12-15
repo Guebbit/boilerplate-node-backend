@@ -1,30 +1,38 @@
 ---
 source: tests/unit/infrastructure/runtime/server-lifecycle.test.ts
-sha256: 2a127df8bb94d6dc3822e1c018a96ba5167e2ee2fd4556dd1092df9038324807
-generated_at: 2026-11-08T10:24:04.315173+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b22c5798e48d90034bcc8e9aae32fbbf28ec0273abb4821455426bd6ff8ff114
+context_sha256: bced4389823c6e328ed2c734e79d08fee4f140e539e73eaef71a00c35b7c13fe
+generated_at: 2026-12-14T13:57:58.205211+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/runtime/server-lifecycle.test.ts
 
 ## Purpose
-
-Integration-style unit tests for `server-lifecycle.ts`. Verifies that `listenOn`, `closeServer`, and `failBoot` behave correctly against **real** sockets on an ephemeral loopback port (127.0.0.1), because the behaviour under test is Node's and Express's own socket handling, which a stub would only restate.
+Unit tests for `src/infrastructure/runtime/server-lifecycle.ts`. They cover binding a server, a failed boot, and closing a server that still has connections open. The tests use real sockets on an ephemeral loopback port (`127.0.0.1`, port `0`). The file's header comment says the behaviour under test belongs to Node and Express, so a stub would only restate it.
 
 ## Key elements
-
-- **`listenEphemeral`** – helper that binds a bare `express()` app to port `0` on `127.0.0.1` via `listenOn`; returns the `Server`.
-- **`portOf`** – helper that casts `server.address()` to `AddressInfo` and returns the numeric port.
-- **`describe('listenOn')`** – two tests: (1) resolves with `server.listening === true`; (2) rejects with `{ code: 'EADDRINUSE' }` when the target port is already held.
-- **`describe('closeServer')`** – opens a keep-alive HTTP GET against the server, then asserts `closeServer` resolves without hanging on the idle socket.
-- **`describe('failBoot')`** – two tests: (1) calls the supplied teardown then `process.exit(1)`; (2) still calls `process.exit(1)` when the teardown itself rejects.
+- `listenEphemeral()`: helper that calls `listenOn(express(), 0, '127.0.0.1')` to bind a throwaway app.
+- `portOf(server)`: helper that reads the assigned port from `server.address()`.
+- `describe('listenOn')`:
+  - Checks that the promise resolves with a server whose `listening` is `true`.
+  - Checks that binding a port already held by another server rejects with `code: 'EADDRINUSE'`.
+- `describe('closeServer')`: opens a keep-alive HTTP connection, lets the response end, then checks that `closeServer` resolves to `undefined` without waiting on the idle socket.
+- `describe('closeServer with a stream open')`:
+  - Sets `NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS` to `'600000'`, a budget far longer than the test's own timeout.
+  - Mounts a `/stream` route that calls `openSseStream(response, 'user-1', () => Promise.resolve(true))`.
+  - Waits for the response headers, then calls `closeServer`.
+  - Expects the client to receive a body matching `/^retry: \d+\n\n$/`. This shows the server ended the stream with a reconnect delay instead of waiting for the grace period.
+- `describe('failBoot')`:
+  - With `process.exit` mocked, checks that the teardown runs and then `exit(1)` is called.
+  - Checks that `exit(1)` is still called when the teardown rejects.
 
 ## Relationships
-
-- **`src/infrastructure/runtime/server-lifecycle.ts`** – the module under test; this file imports its three public exports (`listenOn`, `closeServer`, `failBoot`) and exercises each.
+- `src/infrastructure/runtime/server-lifecycle.ts`: the module under test. The file imports `listenOn`, `closeServer` and `failBoot` from it.
+- `src/infrastructure/http/sse.ts`: supplies `openSseStream`. It creates the open SSE connection that `closeServer` must end.
+- `tests/support/environment.ts`: supplies `setEnvironment`, used to set the shutdown timeout env var. The test imports it as `@tests/environment`.
 
 ## Notes
-
-- **No socket mocks.** Tests deliberately use real `http` sockets on `127.0.0.1` so that Node/Express keep-alive and `EADDRINUSE` semantics are exercised for real.
-- **`process.exit` is spied on** (`jest.spyOn(process, 'exit').mockImplementation(() => undefined as never)`) in the `failBoot` tests to prevent the test runner from terminating; always paired with `exit.mockRestore()`.
-- **Keep-alive test is order-sensitive.** The `http.Agent` with `keepAlive: true` must be destroyed (`agent.destroy()`) *after* `closeServer` resolves; otherwise the socket may linger. The test comment warns it "would hang until the keep-alive timeout" if `closeServer` left the idle socket open.
+- The shutdown-timeout value is deliberately larger than the test timeout. The test can only pass if `closeServer` actively ends the SSE stream rather than waiting out the budget.
+- `process.exit` is spied on and mocked in the `failBoot` tests. Each test calls `mockRestore()` at its end, which is skipped if an assertion throws first.
+- The tests call `agent.destroy()` and `closeServer` to clean up their own connections and servers.

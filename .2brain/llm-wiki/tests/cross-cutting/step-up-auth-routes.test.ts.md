@@ -1,36 +1,32 @@
 ---
 source: tests/cross-cutting/step-up-auth-routes.test.ts
-sha256: 6377a025314d70499242e103e232fe17ecd7db6c013e62c6f1b40b8b2531e516
-generated_at: 2026-11-14T23:08:08.328471+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dab09df3dfe6b3e40179803fec3f940904b6627402c442209b1cbdb30d3991f6
+context_sha256: f537a7192561795f29093b072c8fdab513ff21e3f53d1f68fd1d24ee553386e9
+generated_at: 2026-12-14T13:02:42.184553+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/step-up-auth-routes.test.ts
 
 ## Purpose
-
-Verifies, in one place, that the app-wide step-up authentication guards (`requireFreshAuth` / `requireFreshAuthWhen`) are mounted on **exactly** the money- and identity-sensitive routes they are declared for, at the correct tier (critical or sensitive). It checks both directions: every entry in the canonical table is still a mounted route (no stale entries), and every mounted route carrying a step-up guard appears in the table (no silent tier change or undocumented gate). Adding a new money/identity route requires adding it to `STEP_UP_ROUTES`, making the property inheritable rather than remembered.
+An app-wide guard test that checks every identity-related route in the account and users routers carries `requireFreshAuth` or `requireFreshAuthWhen` at its assigned tier (critical or sensitive). The expected set is declared once in a table, so a new route has to be added to that table and a removed or re-tiered route fails the test. It covers route-level freshness only. Action-level step-up is declared as `stepUp:` in `shared/authorization-keys.generated.yaml`, enforced by `requirePermission`, and tested in `tests/unit/kernel/step-up.test.ts`.
 
 ## Key elements
-
-- **`ROUTERS`** — `Record<string, Router>` mapping module name → Express router for the seven modules that carry money, identity, or role routes (account, cart, payments, delivery, returns, users, orders).
-- **`STEP_UP_ROUTES`** — `Record<string, string[]>` mapping `"module METHOD /path"` to the exact guard labels expected on that route. Encodes both unconditional guards and conditional ones (`requireFreshAuthWhen`), and supports multiple guards per route (e.g. `account DELETE /` carries both a conditional and an unconditional guard).
-- **`mountedStepUps()`** — Scans every router via `routeSignatures` + `guardsOn`, collecting all step-up guard labels per route into a map with the same key shape as `STEP_UP_ROUTES`.
-- **`describe('step-up auth guards exactly the routes it is declared for')`** — Three tests:
-  1. No stale key: every `STEP_UP_ROUTES` key resolves to a mounted signature.
-  2. Per-route labels: `it.each` asserts `guardsOn` returns the expected labels (via `arrayContaining`).
-  3. Exact-set match: `mountedStepUps()` deep-equals `STEP_UP_ROUTES` (nothing extra, nothing missing).
-- **Jest mocks** — Cache, rate-limit, upload, and authorization middlewares are all stubbed via helpers from `tests/support/routes.ts` so guard inspection is deterministic.
+- `ROUTERS`: maps module names (`account`, `users`) to their Express routers. Table keys use these names.
+- `STEP_UP_ROUTES`: the source of truth. Keys have the form `${module} ${METHOD} ${path}`. Values are the exact guard labels the auth mock records, such as `requireFreshAuth(critical)` or `requireFreshAuthWhen(sensitive)`. Some routes carry two labels, for example `account DELETE /` and `account POST /email-change`: a conditional guard plus an unconditional one. Comments in the table give the reason for each tier.
+- `mountedStepUps()`: walks each router with `routeSignatures` and `guardsOn`. It keeps only labels starting with `requireFreshAuth(` or `requireFreshAuthWhen(`, and keeps all of them on a route, not just the first. It returns the result keyed like the table.
+- Test cases:
+  - No stale entry: every table key must be a mounted route.
+  - Per-route (`it.each`): each route's guards must contain the expected labels, checked with `arrayContaining`.
+  - Exact match: `mountedStepUps()` must `toEqual` the whole table. This catches ungated entries, extra gated routes and tier changes.
 
 ## Relationships
-
-- **`tests/support/routes.ts`** — Source of `guardsOn`, `routeSignatures`, `cacheMock`, `securityMock`, `storageMock`, and `authGuardsMock`. All inspection logic and mocks flow through this shared helper.
-- **`src/modules/account/routes.ts`**, **`src/modules/cart/routes.ts`**, **`src/modules/delivery/routes.ts`**, **`src/modules/orders/routes.ts`**, **`src/modules/payments/routes.ts`**, **`src/modules/returns/routes.ts`**, **`src/modules/users/routes.ts`** — The seven routers under test. The test imports each `router` export and walks their mounted signatures; it does not call handlers.
-- **`tests/contract/authorization-contract.test.ts`** — Complementary coverage on the key-declared half of step-up (enforced by `requirePermission`). This file covers only the route-mounted half; the header comment explicitly names that split.
+- `src/modules/account/routes.ts` and `src/modules/users/routes.ts`: the routers under test, imported as `accountRouter` and `usersRouter`.
+- `tests/support/routes.ts`: provides the helpers `guardsOn` and `routeSignatures`. It also provides the mock factories `cacheMock`, `securityMock`, `storageMock` and `authGuardsMock`. These replace the cache, rate-limit, upload and `@kernel/middlewares/authorizations` modules. `authGuardsMock` records the guard labels that the table matches against.
+- `tests/contract/authorization-contract.test.ts`: a neighbor in the graph, with no direct import or call in this file.
 
 ## Notes
-
-- A route can carry **two** step-up guards (e.g. `account DELETE /`): the conditional one prompts 2FA-armed accounts for an OTP, and the unconditional one is the only gate for accounts without a second factor. The table lists both; the "exactly this table" test enforces that no extra guard slips in.
-- `PUT`/`PATCH /account` deliberately carry **no** step-up guard (documented in the table's comment). If someone adds one, the exact-set test will fail until the table is updated.
-- The `payments POST /:id/sync` route is at **critical** tier (same as confirm) because the provider callback settles money even though the caller did not supply a payment method — the comment in the table explains this non-obvious tier choice.
-- The test never exercises route handlers; it only inspects the middleware chain. A guard removed from a route (or added at the wrong tier) is caught by the exact-set assertion, not by a behavioral failure.
+- The `jest.mock` calls must stay ahead of the router imports so the routers mount with the mocked middlewares.
+- Only the `account` and `users` routers are swept. A route gated in another router is not covered unless that router is added to `ROUTERS`.
+- `account POST /password` and the `users` routes use only the conditional `requireFreshAuthWhen`. By the table's comments, the guard prompts only when the condition applies. For example, `account POST /password` prompts only for accounts with a second factor armed.
+- `PUT`/`PATCH /account` are intentionally absent from the table because they no longer carry the guard.

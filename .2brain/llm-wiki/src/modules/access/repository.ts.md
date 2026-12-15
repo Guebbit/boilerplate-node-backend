@@ -1,34 +1,34 @@
 ---
 source: src/modules/access/repository.ts
-source_sha256: f333f4051010ac24e09e731712dba87723119e39c12bceb8523a6eebb78494d0
+source_sha256: 374e41a3f80633f8b8270662d5a43dff266ba01dfb8f0d3c592b7019a02e4db5
 context_sha256: 772f6bd68a3823d9f60833cd04e0495d5e7690441bb09880e55b9a13f2d12968
-generated_at: 2026-11-22T03:17:00.819591+00:00
+generated_at: 2026-12-14T11:07:09.780541+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/access/repository.ts
 
 ## Purpose
-The single data-access layer for the tenant and membership collections. It only shapes queries; the module header states that every invariant lives in `./services/`. It exposes two plain-object repositories that wrap the Mongoose models.
+The single data-access layer for the tenant and membership collections. It only shapes Mongoose queries; the module header states that all invariants live in `./services/`.
 
 ## Key elements
-- **`tenantRepository.upsertBySlug(slug, name, id?)`**: create-or-return a tenant keyed on `slug`. It uses `$setOnInsert` only, so an existing tenant keeps its `slug`, `name` and `_id`. The optional `id` is applied as `_id` only on insert, so a fixed id survives reseeds. It always resolves a document.
-- **`membershipRepository.findByUserId(userId)`**: all memberships a user holds.
-- **`membershipRepository.findOne(userId, tenantId, scope)`**: one membership, or `null`.
-- **`membershipRepository.upsertRole(userId, tenantId, scope, role, session?)`**: create-or-overwrite the role (`$set`) for a user in one place. It always resolves a document and can join a transaction.
-- **`membershipRepository.deleteById(id, session?)`**: delete one row by `_id`. It can join a transaction.
-- **`membershipRepository.deleteByUserId(userId, session?)`**: delete all of a user's rows (`deleteMany`). The source comment names the hard-delete cascade as its use. It can join a transaction.
-- **`membershipRepository.findByUserIds(userIds, tenantId, scope)`**: the batched version of `findOne`, using `$in`.
-- **`membershipRepository.findUserIdsByRoles(tenantId, roles)`**: `distinct('userId')` for memberships with `scope: 'tenant'` and a role in `roles`. The source comment says it is served by the `{ tenantId, role }` index.
+- `tenantRepository.upsertBySlug(slug, name, id?)`: create-or-return a tenant keyed on `slug`. It uses `$setOnInsert` only, so an existing tenant keeps its `slug`, `name` and `_id`. An optional `id` becomes `_id` on insert only.
+- `membershipRepository.findByUserId(userId)`: every membership a user holds.
+- `membershipRepository.findOne(userId, tenantId, scope)`: one membership row, or `null`.
+- `membershipRepository.upsertRole(userId, tenantId, scope, role, session?)`: create or overwrite the role in one `(userId, tenantId, scope)` place. It accepts an optional transaction session.
+- `membershipRepository.deleteById(id, session?)`: delete one row by `_id`, optionally in a transaction.
+- `membershipRepository.deleteByUserId(userId, session?)`: delete all of a user's rows, optionally in a transaction. The comment says it is for a hard delete's cascade.
+- `membershipRepository.findByUserIds(userIds, tenantId, scope)`: batched version of `findOne` for several users in one place.
+- `membershipRepository.findUserIdsByRoles(tenantId, roles)`: distinct `userId`s holding any of the given roles in a tenant. It is hard-coded to `scope: 'tenant'` and is documented as served by the `{ tenantId, role }` index.
 
 ## Relationships
-- **`src/modules/access/model.ts`**: supplies `tenantModel` and `membershipModel` (the Mongoose models queried here) and the `TenantDocument` / `MembershipDocument` types.
-- **`src/types/index.ts`**: provides the `AuthorizationScope` type (imported via `@types`) used in the membership query signatures.
-- **`src/modules/access/services/memberships.ts`**: the module header says `./services/` carries the invariants. The session parameters are documented as joining the caller's account create/update transactions and the hard-delete cascade.
-- **`src/modules/access/tests/factories.ts`** and **`src/modules/access/tests/integration/access.test.ts`**: listed as graph neighbors; the file content shows no direct interaction with them.
+- `src/modules/access/model.ts`: supplies `tenantModel` and `membershipModel`, plus the `TenantDocument` and `MembershipDocument` types used in return signatures.
+- `src/types/index.ts` (imported as `@types`): supplies the `AuthorizationScope` type for the `scope` parameters.
+- `src/modules/access/services/memberships.ts`: the intended consumer. The session parameters are documented as joining writes to a caller's transaction (account create/update, hard-delete cascade).
+- `src/modules/access/tests/factories.ts` and `src/modules/access/tests/integration/access.test.ts`: related through the dependency graph. The file itself does not show how they use the repositories.
 
 ## Notes
-- `tenantId` is `string | null` in the membership queries, and `null` is a valid value in those filters.
-- Transaction participation is opt-in. Writes only use a transaction if the caller passes a `ClientSession`.
-- `findUserIdsByRoles` hardcodes `scope: 'tenant'` and takes a non-null `tenantId`.
-- `deleteById` and `deleteByUserId` return `{ deletedCount?: number }`.
+- `tenantId` is `string | null` in the membership queries, so rows with a `null` tenant are queryable. `findUserIdsByRoles` takes only a `string` tenant id.
+- Both upserts use `upsert: true` with `returnDocument: 'after'`, so they never resolve `null`.
+- The delete methods return `{ deletedCount?: number }`.
+- Only `upsertRole`, `deleteById` and `deleteByUserId` accept a session. Reads and `tenantRepository.upsertBySlug` do not.

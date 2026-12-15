@@ -1,45 +1,52 @@
 ---
 source: src/modules/account/services/export.ts
-source_sha256: 91a8180841fa13ce8682ac13bbceeb19c32e49ab1a7e0e447c4e8278870cdea3
-context_sha256: 52a7a8aac6461e67f6a3daf1b03d7e71961a9fe966f1481a90d54bb2355c9522
-generated_at: 2026-11-22T03:37:26.883602+00:00
+source_sha256: 17115c96a6a8122d6a7ce29f156ab1dc98ceb526d43e790eeee0c1ab1cf3eaa6
+context_sha256: 49473b0ec19acef07908e590bca90489276bd4f98be4a87c495e93644b3ab1e4
+generated_at: 2026-12-14T11:20:11.193003+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/export.ts
 
 ## Purpose
-Implements the "give me my data" flow (GDPR Art. 15/20) for `POST /account/export` and `GET /account/export`, as an asynchronous job rather than a single request. A request records a row and queues a build. A worker writes the file, and a mailed link downloads it. The file does not verify identity (`requireFreshAuth` does that on both routes) and does not change the account.
+Implements the account "data export" feature (`POST /account/export` and `GET /account/export`, GDPR Art. 15/20) as a background job. A request records an `account_export` row and queues a build. A worker (`./export-job.ts`) writes the file, and a mailed link downloads it. Each account has one live export. A `building` row is returned as is, and a `ready` or `failed` one is deleted and replaced by a new request.
 
 ## Key elements
-- `requestExport(userId, context)`: loads the caller's own account via `withOwnAccount`, then picks a row with `rowOrRefusal`. It records an audit event (`AUTH_DATA_EXPORT_REQUESTED`, with `metadata.reused` when no new row was created). It dispatches a job only for a newly created row. It returns `202` with the presented export, or the `429` budget refusal.
-- `readOwnExport(userId)`: returns the caller's export status, or `undefined` if there is none or it is past `expiresAt`. A `building` row older than the build limit reads as `failed`.
-- `openOwnExport(userId, context)`: returns `{ stream, requestedDay }` for a `ready`, unexpired export whose file exists, and audits `AUTH_DATA_EXPORT_DOWNLOADED`. In every other case it returns `undefined`.
-- `eraseExports(userId, session)`: this module's `personalData.erase`. It deletes the row inside the erasure transaction and returns an `AfterErase` step that removes the file(s) after commit. The file is cut off in the provided content, so the step's exact body isn't shown.
-- `settleInlineExports()`: waits (up to 30s) for builds running in-process. It exists for tests.
+- `requestExport(userId, context)` loads the caller's own account through `withOwnAccount`, with `accountUserService.getById` as the loader. It picks or creates a row, records an audit event, dispatches the job if the row is new, and returns `202` with the presented export. It returns `401` if the account is gone and `429` if the mail budget refuses.
+- `readOwnExport(userId)` returns the caller's `AccountExport`, or `undefined` if there is none or it is past retention. A `building` row older than the build limit is shown as `failed`.
+- `openOwnExport(userId, context)` returns `{ stream, requestedDay }` only for a `ready`, unexpired row whose file exists. Every other case gives `undefined`. It audits the download.
+- `eraseExports(userId, session)` is this module's `personalData.erase`. Row deletion runs in the erasure transaction. File deletion is returned as an `AfterErase` step that runs only after commit.
+- `settleInlineExports()` waits for inline builds, for tests. It uses `settleWithin` with a 30s ceiling.
 - Internal helpers:
-  - `insertRow` creates a `building` row with file name `<id>.json` and an `expiresAt` from `exportRetentionMs()`. On a duplicate-key race it returns the winner's row with `created: false`.
-  - `dispatch` calls `dispatchJob` on `WORKER_CHANNELS.ACCOUNT_EXPORT`. If the outcome is `'inline'`, it runs `runExportJob` un-awaited and tracks the promise in `inlineBuilds`.
-  - `rowOrRefusal` and `isRow` choose between an existing row and a refusal.
-  - `isStale` and `EXPORT_BUILD_LIMIT_MS` (30 minutes) decide when a `building` row counts as failed.
+  - `insertRow` inserts a fresh `building` row.
+  - `dispatch` queues the job on `WORKER_CHANNELS.ACCOUNT_EXPORT`.
+  - `rowOrRefusal` decides which row to answer with, or returns the 429.
+  - `isRow` is a type guard for the result of `rowOrRefusal`.
+  - `isStale` flags a `building` row older than `EXPORT_BUILD_LIMIT_MS` (30 minutes).
 
 ## Relationships
-- `../repository` (`accountExportRepository`) holds the row storage. `../presenter` (`presentExport`) shapes the API output.
-- `@infrastructure/adapters/job-dispatch` queues the job. `@infrastructure/adapters/export-store` provides `openExport`/`removeExport` for file access.
-- `../mail-budget` (`mailRecipientRefusal`) charges or refuses a new build against the mailbox budget. `../emails` (`recipientLocale`) picks the job's locale.
-- `@infrastructure/observability/audit` (`recordAudit`) together with `../audit` (`accountAuditActions`) record the audit events.
-- `../config` supplies `exportRetentionMs`.
-- `@infrastructure/persistence/mongo-errors` (`isDuplicateKey`) detects the insert race.
-- `@infrastructure/runtime/settle` (`settleWithin`) backs `settleInlineExports`.
-- `@infrastructure/http/response` supplies `generateSuccess` and the `ResponseSuccess`/`ResponseReject` types.
-- `@infrastructure/adapters/logger` logs inline build failures.
-- `@domain-primitives/time` supplies `MINUTE_MS`.
-- `@kernel/registry` supplies the `AfterErase` type. The header comment says personal-data sections come from each owning module's `collect` (via `PersonalDataSection`), so this module need not import every contributing sibling.
-- The controllers `get-account-export.ts` and `post-account-export.ts` are the route-facing callers.
+- **Controllers:** `src/modules/account/controllers/post-account-export.ts` and `src/modules/account/controllers/get-account-export.ts` are the route entry points, and presumably call `requestExport`, `readOwnExport` and `openOwnExport`.
+- **`./export-job`, `./export-rows`, `./export-store`:** `runExportJob` runs the build inline, `removeRow` deletes an old row, and `openExport`/`removeExport` read and delete the file.
+- **`../repository`:** `accountExportRepository` is used for `insert`, `findByUserId` and `deleteByUserId`.
+- **`@infrastructure/adapters/job-dispatch`:** `dispatchJob` queues the job. An `'inline'` outcome makes this file run the build in-process.
+- **`@infrastructure/persistence/mongo-errors`:** `isDuplicateKey` handles the unique-index race.
+- **`@infrastructure/observability/audit` and `../audit`:** `recordAudit` is called with the `AUTH_DATA_EXPORT_REQUESTED` and `AUTH_DATA_EXPORT_DOWNLOADED` actions.
+- **`../mail-budget`:** `mailRecipientRefusal` charges the mailbox budget before a new build.
+- **`../config`:** `exportRetentionMs` sets `expiresAt`.
+- **`../emails`:** `recipientLocale` picks the locale for the job payload.
+- **`@infrastructure/http/response`:** `generateSuccess` and the `ResponseSuccess`/`ResponseReject` types.
+- **`@infrastructure/adapters/logger`:** logs inline build failures.
+- **`@infrastructure/runtime/settle`:** `settleWithin`.
+- **`@domain-primitives/time`:** `MINUTE_MS`.
+- **`@kernel/registry`:** supplies the `AfterErase` type. The header says sections come from each owning module's `collect` via `PersonalDataSection`.
 
 ## Notes
-- One live export per account, enforced by a unique index. A `building` row that is not stale is returned as is, with no new job and no mail charge. A `ready` or `failed` row is replaced by a new request.
-- The mail budget is checked before the old export is deleted, so a refused request leaves the existing ready export downloadable.
-- Inline builds are not killed at the 30-minute limit. A late finisher finds its row gone and deletes its own file. After a deploy that cuts off an inline build, the row stays `building` until the limit passes, and the user can then ask again.
-- `readOwnExport` and `openOwnExport` treat an expired-but-unswept row as nonexistent. A nightly reaper job deletes rows past `NODE_ACCOUNT_EXPORT_TTL_DAYS`.
-- `requestExport` skips credentials when fetching the user (`accountUserService.getById`), because the export reads the profile and never a secret.
+- The mail budget is checked before the old export is deleted, so a refused request leaves a `ready` export downloadable.
+- A reused `building` row costs no mail budget. It is audited with `metadata: { reused: true }` and gets no new job.
+- If two requests race, the unique index lets one insert win and the other gets the winner's row, with `created: false`.
+- Inline builds are not awaited. The response is sent first, and failures are only logged.
+- The build is not cancelled at the 30-minute limit. A late finish finds its row gone and deletes its own file.
+- Inline builds have no broker redelivery. A deploy that cuts one off leaves the row `building` until it goes stale, and the person can then ask again.
+- Expired rows count as nonexistent even before the nightly `reap:account-exports` sweep removes them.
+- `requestedDay` is the row's `createdAt` in UTC (`YYYY-MM-DD`).
+- Re-authentication (`requireFreshAuth`) is enforced on the routes, not in this file.

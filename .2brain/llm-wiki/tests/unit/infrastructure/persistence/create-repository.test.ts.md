@@ -1,41 +1,40 @@
 ---
 source: tests/unit/infrastructure/persistence/create-repository.test.ts
-sha256: a9b15784b6a897d58bfdae08170cc6f791b1c3043e783b9bfd97157236cfcb70
-generated_at: 2026-11-08T10:21:49.469796+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b250bd6d101ebb93b7497291ab3c1e1ad36bbfc3017d9a8a59a78a55758608d0
+context_sha256: b7f58ac64f93db7cdd6c8a7909bb8e563739b8acecf5749d5e70fe9234b87c8c
+generated_at: 2026-12-14T13:55:48.251260+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/persistence/create-repository.test.ts
 
 ## Purpose
-
-Unit tests for `buildWhere` (the filter-bag-to-Mongo-query compiler) and `withScope`, both exported from `create-repository.ts`. The tests are pure and DB-free: the Mongoose model is a stub that is never called, so the suite isolates the id-coercion, empty/blank handling, and per-kind compilation rules that every module's `search()` relies on.
+Unit tests for the pure, DB-free parts of `src/infrastructure/persistence/create-repository.ts`. The main target is `createRepository(...).buildWhere`, which compiles a caller's filter bag into a Mongo query according to a `SearchSpec`. The file also covers `withScope`, the `search()` scope requirement, `UNSCOPED`, `isObjectIdString` and `toStoredId`. The Mongoose model is a stub that is never called.
 
 ## Key elements
-
-- **`buildWhereFor(searchable)`** — helper that calls `createRepository` with a `stubModel`, an `identityTransform`, and the given `SearchSpec`, then returns the resulting `buildWhere` function for direct assertion.
-- **`stubModel`** — `{} as Model<FixtureDocument>`; satisfies the type system without any real model or connection.
-- **`identityTransform`** — pass-through transform so the test focuses solely on `buildWhere` output.
-- **Test suites** (one per `SearchSpec` kind):
-  - `objectIds` — coercion to `Types.ObjectId`, trimming, `$in` arrays, blank-element dropping, malformed-id rejection.
-  - `exact` — trimmed verbatim match; omitted when absent/blank.
-  - `booleans` — only literal `true`/`false` produce a filter; strings like `'false'` are dropped.
-  - `regex` — case-insensitive, special-char-escaped `$regex`.
-  - `arrayRegex` — same pattern wrapped in `$elemMatch`.
-  - `text` — `$or` across all declared fields; empty `text` array means no `$or` even if the caller sends a value.
-  - `ranges` — numeric min/max → `$gte`/`$lte`; non-numeric bounds dropped silently.
-  - `dateRanges` — ISO strings → `Date` instants; unparseable bounds dropped.
-  - *Composing multiple kinds* — verifies independence (no clobbering) when several kinds are active simultaneously.
-  - **`withScope`** — confirms `$and` wrapping when both filter and scope carry `$or`, and pass-through when one side is empty.
+- `stubModel`: `asStub<Model<FixtureDocument>>({})`, passed to `createRepository` and never queried.
+- `identityTransform`: a transform that returns its input unchanged.
+- `buildWhereFor(searchable)`: helper that builds a repository from a `SearchSpec` and returns its `buildWhere`.
+- `describe('buildWhere — …')` blocks, one per spec kind:
+  - **objectIds**: coerces to `Types.ObjectId` after trimming. Absent, empty, or blank values omit the path. Malformed ids throw. Arrays become `$in`, with blank elements dropped. An empty array means no filter.
+  - **exact**: matches the trimmed value verbatim, and omits the path when it is blank or absent.
+  - **booleans**: only a literal `true` or `false` counts, so `false` is a real filter. The string `'false'` is ignored.
+  - **regex**: case-insensitive, with the pattern escaped (`$regex` plus `$options: 'i'`).
+  - **arrayRegex**: wraps the pattern in `$elemMatch`.
+  - **text**: builds an `$or` across the declared fields. A blank value, or an empty field list, adds no `$or`.
+  - **ranges**: numeric `$gte`/`$lte`, with one-sided bounds allowed. Non-numeric bounds are dropped.
+  - **dateRanges**: ISO strings become `Date` bounds. Unparseable bounds are dropped.
+  - **composition**: several kinds in one spec set their paths independently.
+- `withScope`: combines filter and scope as `{ $and: [filter, scope] }` when both are non-empty. If one side is empty, it returns the other side alone.
+- `search() scope`: a `@ts-expect-error` test showing that omitting the scope argument does not compile. A second test asserts that `UNSCOPED` is frozen.
+- `isObjectIdString`: accepts 24 hex characters in either case. It rejects 12-character strings, non-strings, and objects that merely print as an id.
+- `toStoredId`: lower-cases a 24-hex id and leaves anything else as typed (e.g. `'pt-BR'`, UUIDs, `''`).
 
 ## Relationships
-
-- **`src/infrastructure/persistence/create-repository.ts`** (only dependency) — the test imports `createRepository` (to obtain `buildWhere`), the `SearchSpec` and `Wire` types (to type the fixtures), and `withScope` (tested directly). No other production module is imported.
-- **`mongoose`** — used only for `Types.ObjectId` (assertions) and the `Model`/`Document` types (stub typing). No Mongoose runtime features are exercised.
+- Imports `createRepository`, `isObjectIdString`, `toStoredId`, `withScope`, `UNSCOPED` and the `SearchSpec` and `Wire` types from `src/infrastructure/persistence/create-repository.ts`. Those are the units under test.
+- Uses `asStub` from `tests/support/stub.ts` (imported as `@tests/stub`) to build the stub model.
 
 ## Notes
-
-- The boolean kind is deliberately stricter than an `isPresent` check: a raw query-string `'false'` must **not** become a filter. Only `typeof === 'boolean'` values pass through.
-- `text: []` (empty array in the spec) is a distinct case from `text: ['field']` — with no declared fields, even a non-blank caller value yields no `$or`.
-- `withScope` does not merge `$or` arrays; it wraps them in `$and` to preserve both halves.
-- All "omission" assertions check that the key is entirely absent from the resulting object (not present with `undefined` or `null`), because downstream Mongo queries treat a missing key as "no filter" while a present key with `undefined` can cause unexpected behaviour.
+- Booleans are deliberately stricter than the general "present" check. A pre-decoded boolean is required, so raw query-string values are not treated as filters.
+- Malformed ObjectIds throw instead of passing a raw string through to Mongo.
+- The `search() scope` test relies on `tsc` type-checking the `@ts-expect-error`. The `withoutScope` arrow is never called.

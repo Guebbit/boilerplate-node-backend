@@ -1,38 +1,44 @@
 ---
 source: tests/unit/infrastructure/adapters/mailer-templates.test.ts
-sha256: 20c17837f379502ce1ba3602ef5c13e0885baa596c74f7232458ca5ce83425c6
-generated_at: 2026-11-08T10:08:58.305741+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bd50a435547a45a7e9f4b59b1c83a7b6b01924b0ddad8ac0a828f0c160f78e0a
+context_sha256: a58e0cc52527b6bf30f73614798d454abeb661907bc02d80853a1e491312ed01
+generated_at: 2026-12-14T13:42:25.846477+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/mailer-templates.test.ts
 
 ## Purpose
-
-Smoke-test that guards the email/PDF template collection. It registers the same `templates/` directories that `app.ts` resolves at boot (via `enabledModuleDirectories`), then asserts that a non-empty set of templates is registered, that known names resolve to real files on disk, that invalid or malicious names are rejected, and that every template renders through EJS with both full and minimal fixtures for each supported locale. Because it deliberately does **not** mock the filesystem, it catches broken template paths that neither the type system nor a mocked test would surface.
+Unit tests that guard the email template collection. They register every enabled module's `templates/` directory the same way `app.ts` does at boot. They then check that template names resolve to real files and that every template renders in every supported locale. A wrong template path or a missing translation key throws no error and fails no type check, so these tests exist to catch both before an email is delivered.
 
 ## Key elements
-
-- **`registerTemplateDirectories(enabledModuleDirectories('templates'))`** — top-level call that populates the template registry identically to the production boot sequence.
-- **`describe('the template collection', …)`** — three test groups:
-  - Asserts at least one template is registered.
-  - `it.each` over a list of known names (`orders.order-confirm`, `account.deleted`, etc.) asserting `templateFile(name)` does not throw.
-  - `it.each` over path-traversal / malformed names (`../etc/passwd`, `a/b`, `a\b`, ``, `.hidden`) asserting `templateFile` throws with a "not a valid template name" message.
-  - Asserts `templateFile('constructor')` throws "not a registered template" (guards against `Object.prototype` pollution).
-- **`contentFor(locale)`** — returns a `Record<string, EmailContent>` mapping every template name to the output of its module builder (imported from account, api-keys, orders, payments, delivery, returns, stock-alerts, notifications, shop-tasks, tasks, example, invoicing, users). All optional inputs are supplied (full fixture).
-- **`minimalContentFor(locale)`** — same shape but only for builders that have optional parameters, with those parameters omitted. Proves templates render when the optional parts are absent.
-- Rendering uses `ejs` directly; locale iteration is driven by `listSupportedLocales()` from the i18n infrastructure.
+- **Top-level `registerTemplateDirectories(enabledModuleDirectories('templates'))`**: builds the real collection that all cases run against.
+- **`describe('the template collection')`**:
+  - checks that at least one `core` template exists;
+  - checks that five named templates resolve with `templateFile`;
+  - checks that unsafe names (`../etc/passwd`, `a/b`, `a\b`, empty, `.hidden`) throw "not a valid template name";
+  - checks that `constructor` throws "not a registered template", so `Object.prototype` keys are not treated as templates.
+- **`contentFor(locale)`**: maps each template name to the `EmailContent` produced by its builder from `@modules/account/emails` and `@modules/api-keys/emails`, using fixed sample arguments.
+- **`throughTheQueue(data)`**: round-trips the data through JSON, so keys set to `undefined` vanish as they do in the real queue.
+- **`render(name, locale, content?)`**: calls `ejs.renderFile` directly on `templateFile(name)`, with `root: process.cwd()`. It does not use nodemailer or SMTP.
+- **`describe('email templates render in every supported locale')`**:
+  - asserts that the `contentFor` keys equal `templatesOf('core')`, so a new template can't ship without coverage;
+  - asserts that each builder's `template` field equals its map key;
+  - runs `it.each` over every (template, locale) pair from `listSupportedLocales()`. It expects `<html lang="…">` and no dotted i18next-style key in text nodes (matched by a regex);
+  - asserts that `reset-confirm` renders differently in `en` and `it`.
+- **`describe('a name with an apostrophe in a mail')`**: asserts that `O'Brien` reaches the template unescaped in `content.data.greeting`. It also asserts the HTML contains `O&#39;Brien` and never `&amp;#39;`, so the name is escaped exactly once.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/mailer.ts`** — provides the `EmailContent` type and the three functions the test exercises: `registerTemplateDirectories`, `registeredTemplateNames`, `templateFile`.
-- **`src/modules.ts`** — provides `enabledModuleDirectories`, the single source of truth for which module owns which `templates/` directory.
-- **`src/infrastructure/i18n/index.ts` / `catalog.ts`** — provides `listSupportedLocales` used to drive per-locale render assertions.
-- **Module email files** (`src/modules/account/emails.ts`, `src/modules/orders/emails.ts`, `src/modules/payments/emails.ts`, `src/modules/delivery/emails.ts`, `src/modules/returns/emails.ts`, `src/modules/api-keys/emails.ts`, `src/modules/notifications/emails.ts`, `src/modules/invoicing/emails.ts`, `src/modules/example/index.ts`, and others) — each exports the builder function whose output feeds the corresponding template render. The test imports these as the "builder that fills the template."
+- `src/infrastructure/adapters/mailer.ts`: supplies `registerTemplateDirectories`, `templateFile` and the `EmailContent` type.
+- `src/infrastructure/adapters/template-registry.ts`: a neighbor in the graph. The test only reaches it indirectly, through the mailer's template registration and lookup.
+- `src/modules.ts`: `enabledModuleDirectories('templates')` returns the template directories for the enabled modules.
+- `src/modules/account/emails.ts` and `src/modules/api-keys/emails.ts`: the email builders under test, which hold the translated copy.
+- `src/infrastructure/i18n/index.ts`: `listSupportedLocales()` drives the locale matrix. `catalog.ts` holds the dictionaries that the rendered copy is drawn from.
+- `tests/support/mailer-templates.ts`: `templatesOf('core')` lists the collected template names.
 
 ## Notes
-
-- The test **never mocks the filesystem**. A broken template path (wrong folder name, missing file) is the primary failure mode it guards against, and only a real path resolution can expose it.
-- Registration mirrors `app.ts` boot exactly; if you add a new module or rename a `templates/` directory, this suite fails before deployment.
-- The `minimalContentFor` map is intentionally sparse: only builders with at least one optional parameter appear. If a new builder gains an optional input, a new entry is expected here.
-- Template name validation is tested in-process (unit level) rather than via an HTTP boundary, since `templateFile` is the single choke-point that turns a name into a filesystem path.
+- The apostrophe test pins a two-step escaping contract: i18next must not escape the name, and the template escapes it once.
+- The unresolved-key regex only matches dotted identifiers with at least three segments and no spaces, inside text nodes.
+- `root: process.cwd()` matches production (`sendTemplatedEmail`), because template layout includes are root-relative.
+- The builder `template` field is checked separately because `enqueueEmail` never rejects, so a mismatch would fail silently in the worker.
+- Each new template needs an entry in `contentFor`, or the coverage test fails.

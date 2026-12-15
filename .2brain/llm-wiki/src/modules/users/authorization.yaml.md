@@ -1,34 +1,35 @@
 ---
 source: src/modules/users/authorization.yaml
-sha256: ce027dfa528cb11d9eb46b129cd5f6d0517e7283d916f71a54af15011045aa8f
-generated_at: 2026-11-14T22:19:01.988586+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8c9410774ee88114ad06c0243cc54090aecb0a0e52d37e6a605748121ebe7274
+context_sha256: eebc1724c00fcf35732c67043260afd29fb8a2cd0096a092149e49cdddfab418
+generated_at: 2026-12-14T12:16:02.177808+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/authorization.yaml
 
 ## Purpose
-
-Declares the authorization keys and named permission sets for the `users` module. Every rule is scoped to `tenant` and governs actions on **other** people's `User` records (self-service actions live under `account`, not here). It exists so that role definitions and API gates can reference stable, human-readable permission names instead of ad-hoc strings.
+Declares the authorization rules and rule sets for the `users` module. It defines which permissions exist for acting on other people's `User` accounts, and bundles each into a named set. Each permission is scoped to the tenant.
 
 ## Key elements
-
-- **`rules`** — Five individual permission entries, each an `action:Subject` pair tied to the `users` module at `tenant` scope:
-  - `read:User` — view another tenant member's profile.
-  - `create:User` — provision a new account for someone else.
-  - `update:User` — mutate profile fields (username, image, locale, phone, website). Explicitly **excludes** credentials, `active`, and role assignment.
-  - `ban:User` — deactivate/reactivate an account or pause/unpause a checkout.
-  - `delete:User` — permanently erase an account. Carries `stepUp: critical`, requiring re-authentication before the action can proceed.
-- **`sets`** — Five named groupings (`UserDisplay`, `UserCreation`, `UserEditing`, `UserBanning`, `UserErasure`), each wrapping the corresponding single rule. Sets give role/permission assignments a stable reference point that can grow without breaking consumers.
+- **`rules`**: five permission entries, all `subject: User`, `module: users`, `scope: tenant`:
+  - `read:User`: read other people's accounts. Reading your own account is `account`, not a key.
+  - `create:User`: create an account for someone else.
+  - `update:User`: change someone else's profile (username, image, locale, phone, website). It excludes credentials, `active`, and the role, which is `assign:Role`.
+  - `ban:User`: deactivate someone else's account, or lift the deactivation.
+  - `delete:User`: erase someone else's account. It is the only rule with `stepUp: critical`.
+- **`sets`**: five named sets, each containing exactly one rule:
+  - `UserDisplay` → `read:User`
+  - `UserCreation` → `create:User`
+  - `UserEditing` → `update:User`
+  - `UserBanning` → `ban:User`
+  - `UserErasure` → `delete:User`
 
 ## Relationships
-
-- **`src/modules/users/module.ts`** — The module entry point that this file belongs to. The `module: users` tag on every rule and set is what binds them to that module at load time.
-- **`src/modules/users/openapi.yaml`** — The OpenAPI spec for the users endpoints. Each rule here corresponds to an API operation; the spec's `security` references (or the middleware that enforces them) resolve back to these keys and sets.
+- `authorization-roles.yaml` is a neighbor in the same module. Set names such as `UserDisplay` and `UserErasure` are the units a role would refer to, though this file doesn't show how roles reference them.
+- `openapi.yaml` is a neighbor in the same module. It is presumably where the user endpoints that these permissions protect are described, but this file doesn't show any link.
 
 ## Notes
-
-- **Self vs. other.** The `read` rule's description explicitly notes that reading *your own* account is `account`, not a key in this file. Do not grant `read:User` to a regular user expecting self-service.
-- **`stepUp: critical` on `delete`.** This is the only rule with a step-up requirement. Any auth middleware must check for and enforce re-authentication before honoring `delete:User`; a stale session token is not sufficient.
-- **`update` is a whitelist by exclusion.** The description enumerates what is allowed; anything not listed (credentials, `active`, role) is out of scope. Role changes go through a separate `assign:Role` key.
-- **`ban` is bidirectional.** A single key covers both deactivating *and* reactivating, as well as pausing *and* unpausing. The actor does not need a second key to undo their own ban.
+- `delete:User` has `stepUp: critical`. A comment in the file says deletion is irreversible and affects somebody else. A stolen session shouldn't reach it on the strength of a login from earlier that day, so recent re-authentication is presumably required.
+- Role changes are not covered here. The `update` rule's description says that is `assign:Role`, which is defined elsewhere.
+- Rules use the `action:Subject` naming form, such as `read:User`, in the `rules` lists of the sets.

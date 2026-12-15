@@ -1,35 +1,42 @@
 ---
 source: scripts/audit/compliance-rules.yaml
-source_sha256: 9c39825e49af5e306563526450186028d81f9236e9f84ffb9ee4b03736a1e4e1
-context_sha256: 893c4a9eb9b868602e1926dbe2667a71ab1757fefc2fec6178b1d36409977e9b
-generated_at: 2026-11-22T01:52:09.599420+00:00
+source_sha256: 0d35548a9a876e0e3e3437bbcb45f6dd11c281e56c4bff3d605f1cc652239f2f
+context_sha256: 0b348b7f1ffb24c643ac7c1620631ae4ae73961b176ba14dce7bf1d1d1074f7e
+generated_at: 2026-12-14T09:56:35.681175+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/compliance-rules.yaml
 
 ## Purpose
-Shared compliance rule registry (version 1) read by the backend and frontend compliance audit prompts. Each prompt filters rules by `responsibility` and evaluates only its own `evidence.<side>` hints. The file lives here once, and the frontend audit reads this same copy.
+Shared compliance rule registry used by the backend and frontend compliance audits. Each audit prompt reads `rules:`, filters by `responsibility`, and evaluates only its own `evidence.<side>` hints. The file lives in one place, and the frontend audit reads this copy. It also holds a `suggested_rules:` staging area for candidate rules awaiting human approval.
 
 ## Key elements
-- `version: 1`: registry schema version.
-- `rules:`: the active rules that either audit prompt evaluates.
-- `suggested_rules:`: staging area for candidate rules pending human approval. Neither prompt may read it. To promote a rule, move the entry under `rules:` and delete its `suggested_reason`.
-- Rule fields: `id`, `title`, `category`, `responsibility` (`both` or `backend`), `severity`, `rule` (the requirement), `applies_when` (prose), `evidence` (`backend`/`frontend` lists of hints), `references` (legal citations), `notes` (including VIOLATION criteria in some rules).
-- Rules visible in the shown portion:
-  - `legal-pages-published` (consumer-protection, high, both): privacy, cookie and terms pages and the legal notice must be reachable.
-  - `signup-mandatory-consent-checkbox` (consumer-protection, high, both): each account records its holder's own Terms acceptance (time and version) via an unticked checkbox or a provider-button notice. The privacy notice is shown, not agreed to. Cookie and analytics consent is kept separate.
-  - `dmca-agent-published` (ip, medium, both): copyright agent contact and takedown process. N/A today.
-  - `sensitive-data-plaintext-storage` (data-security, critical, backend): no plaintext passwords, tokens, PANs or biometrics.
-  - `ai-usage-policy-disclosure` (ai-governance, medium, both): AI feature disclosure. NOT-APPLICABLE today.
-  - `biometric-consent-required` (data-security, critical, both): explicit, revocable consent for biometric login. NOT-APPLICABLE today.
+- `version: 1`: schema version.
+- `rules:`: the active rules that either audit prompt evaluates. Each entry has these fields:
+  - `id`, `title`, `category` (e.g. `consumer-protection`, `ip`, `data-security`, `ai-governance`), `severity` (`critical`, `high` or `medium`)
+  - `responsibility` (`backend` or `both`)
+  - `rule`: the obligation, in prose.
+  - `applies_when`: prose the auditing model judges against the app's actual shape at run time.
+  - `evidence.backend` / `evidence.frontend`: file, route or grep hints. The frontend list may be empty.
+  - `references`: legal citations (GDPR, ePrivacy, DMCA, EU AI Act, PCI-DSS and others).
+  - `notes`: verdict guidance, or `null`.
+- Rules visible in this excerpt:
+  - `legal-pages-published`: privacy, cookie and terms pages plus the operator's legal notice. It is always applicable.
+  - `signup-mandatory-consent-checkbox`: each account records the holder's own acceptance of the Terms, through an unticked checkbox or a notice beside a provider button. The privacy notice is shown, not agreed to.
+  - `dmca-agent-published`: a copyright takedown agent contact. It is marked N/A today because no customer-authored content is shown to others.
+  - `sensitive-data-plaintext-storage`: no plaintext passwords, tokens, PANs or biometrics. It is backend-only and critical.
+  - `ai-usage-policy-disclosure`: marked NOT-APPLICABLE because no runtime AI feature exists.
+  - `biometric-consent-required`: marked NOT-APPLICABLE because no biometric login exists.
 
 ## Relationships
-- `shared/cases/crypto.cases.yaml` is the only graph neighbor. The visible content doesn't state how the two interact, so no concrete interaction is documented here.
+- `scripts/audit/compliance-backend/SKILL.md` and `scripts/audit/compliance-frontend/SKILL.md` are the two consumers named in the header comment. Each filters by `responsibility` and reads only its own side's `evidence` hints.
+- `scripts/audit/RULES.md` and `scripts/audit/tier-parity/tier-parity.ts` are listed as graph neighbors. The visible content does not show how they interact with this file.
 
 ## Notes
-- A rule is never mandatory on its face. `applies_when` is prose that the auditing model evaluates against the app's actual shape at run time, not a boolean flag.
-- Evidence hints must cite the authored contract, meaning a module's `openapi.yaml` fragment or the shared root contract, and cite the fragment's line. They must never cite the generated, gitignored root `openapi.yaml`, which a worktree may lack.
-- Rules marked N/A or NOT-APPLICABLE are kept deliberately so they fire automatically once the relevant feature (user content, AI, biometrics) is added.
-- `legal-pages-published` treats a shipped `<LegalPlaceholder>` as the designed default and not as a verdict factor. Violations are missing pages, routes or footer links, fake legal wording, or a missing go-live step in the docs.
-- `frontend: []` (as in `sensitive-data-plaintext-storage`) means the rule has no frontend evidence.
+- `suggested_rules:` MUST NOT be read by either prompt. To promote a rule, move the entry under `rules:` and delete its `suggested_reason`.
+- Evidence hints must cite the authored contract: a module's `src/modules/<m>/openapi.yaml` fragment or `shared/contracts/openapi.root.yaml`. They must never cite the generated, gitignored root `openapi.yaml`, which a worktree may lack. Cite the fragment's line.
+- `applies_when` is evaluated by the model against the app. It is not a boolean flag, so a rule is never mandatory on its face. Rules marked N/A or NOT-APPLICABLE are kept so they fire once the relevant feature (UGC, AI, biometrics) is added.
+- `legal-pages-published` treats the `<LegalPlaceholder>` (a visible warning plus Lorem Ipsum) as the designed default. The placeholder never decides the verdict. The audit judges pages, routes, footer links and operator identity.
+- In `signup-mandatory-consent-checkbox`, copy that asks users to "accept" or "agree to" the privacy notice is flagged. Bundling cookie or analytics consent into the Terms checkbox is flagged separately.
+- Demo and test data (scenarios, factories) are out of scope for the signup rule.

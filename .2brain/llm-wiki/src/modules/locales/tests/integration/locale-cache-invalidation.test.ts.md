@@ -1,41 +1,45 @@
 ---
 source: src/modules/locales/tests/integration/locale-cache-invalidation.test.ts
-generated_at: 2026-11-22T05:49:57.761845+00:00
+source_sha256: ef7a1a08896898e227d4322eec564e72da2fe50fa7274c1dd02b3d1f69bb2b93
+context_sha256: 6371cfce6a5cdee6a558d6a92acfcbfa80a2ebf59d4a0e2f2c080e887e735baa
+generated_at: 2026-12-14T11:56:07.144081+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/integration/locale-cache-invalidation.test.ts
 
 ## Purpose
-End-to-end integration test that an admin write in the locales module invalidates the cached public reads (`GET /locales`, `/locales/:locale`, `/locales/:locale/messages`). The read stores a response under a cache tag and the write clears a tag, and nothing type-checks that the two match. A mismatch would go unnoticed in development, where the TTL is clamped to 30 seconds, and would serve hour-old translations in production. The test asserts that the cached response disappears, not that `invalidateCacheTags` was called with a string.
+End-to-end integration test that an admin write in the locales module reaches the next anonymous reader. The public dictionary and manifest are cached for an hour. The cache tag a read stores under and the tag a write clears are declared separately, and nothing type-checks them against each other. This test fails if they drift apart. It asserts that the cached response disappears, not merely that an invalidate function was called.
 
 ## Key elements
-- **`jest.mock('@infrastructure/adapters/cache', ...)`**: replaces the Redis cache adapter with an in-memory double and spreads the real module via `jest.requireActual`.
-  - A `responses` Map holds one entry per key, and a `tagged` Map holds a Set of keys per tag.
-  - `getCacheValue` reads from `responses`.
-  - `setCacheValue` ignores a TTL <= 0 and otherwise stores the value and registers its key under each tag.
-  - `invalidateCacheTags` deletes the keys under each tag and resolves `{ deleted, reachable: true }`.
-  - `invalidateCacheTagsLogged` is redeclared against the same double and resolves `undefined`.
-- **`givenPublishedLanguage(bearer)`**: creates language `pt` (`POST /locales`) and entry `cart.title` under the `demo-fe` app through the real admin routes.
-- **`cacheStatusOf(path)`**: returns the `cache-status` header of an anonymous GET.
+- **`jest.mock('@infrastructure/adapters/cache', …)`**: Replaces the cache adapter with an in-memory double. It keeps the Redis adapter's two families: a `Map` of responses by key and a `Map` of tag to key set.
+  - `getCacheValue` returns the stored string, or `undefined`.
+  - `setCacheValue` ignores a non-positive TTL, stores the value, and registers the key under each tag.
+  - `invalidateCacheTags` deletes every key under the given tags and resolves `{ deleted, reachable: true }`.
+  - `invalidateCacheTagsLogged` is redeclared against the same double (see Notes).
+- **`givenPublishedLanguage(bearer)`**: Helper that creates language `pt` via `POST /locales`. It then adds the entry `cart.title = Carrinho` under app `demo-fe`.
+- **`cacheStatusOf(path)`**: Helper that does an anonymous GET and returns the `cache-status` header.
 - **Test groups**:
-  - *an admin write invalidates the cached public dictionary*:
-    - Asserts miss, then hit, then miss with the new value after a PUT edit.
-    - Asserts that creating a language clears the cached manifest.
-  - *an edit clears only its own language*:
-    - Editing `pt` leaves the cached `es` dictionary and `es` row as hits, while `pt` and the manifest miss.
-    - A path in another case (`/locales/PT/messages`) is cleared by an edit to `pt`.
-  - *the cached dictionary is per app*: after a warm read of `?app=demo-fe`, `?app=kiosk` returns the kiosk dictionary as a miss.
-  - *a body on a GET never reaches the cache key*: a GET that sends `{ app: 'kiosk' }` in its body while the query says `demo-fe` must not store the demo-fe dictionary under the kiosk key.
+  - *An admin write invalidates the cached public dictionary*:
+    - Reads `pt` messages: miss, then hit.
+    - Edits the entry. The next read is a miss with the new value.
+    - Separately, creating a language clears the cached `/locales` manifest.
+  - *An edit clears only its own language*:
+    - Editing `pt` leaves the cached `es` dictionary and `es` row as hits.
+    - It clears `/locales/pt` and `/locales`.
+    - A path spelled `/locales/PT/messages` is filed under the same language and is invalidated by a `pt` write.
+  - *The cached dictionary is per app*: With a second app `kiosk`, a warm `?app=demo-fe` read does not satisfy `?app=kiosk`.
+  - *A body on a GET never reaches the cache key*: An anonymous GET with `?app=demo-fe` and a body naming `kiosk` still returns the `demo-fe` dictionary. It must not poison the `kiosk` key.
 
 ## Relationships
-- `tests/support/setup-test-db.ts`: `setupTestDb()` is called at module level to set up the database for the suite.
-- `tests/support/http.ts`: `api()` is the HTTP client used against the real app, and `authenticateAs('admin')` supplies the bearer token for write requests.
-- `tests/support/environment.ts`: `setEnvironment({ NODE_LOCALE_APPS_EXTRA: 'kiosk=Kiosk' })` registers a second frontend app in the per-app tests.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): `setupTestDb()` is called at module level to provision the database for the real app.
+- `@tests/http` (`tests/support/http.ts`): provides `api()`, the HTTP client against the real app, and `authenticateAs('admin')`, which returns the bearer token.
+- `@tests/environment` (`tests/support/environment.ts`): `setEnvironment({ NODE_LOCALE_APPS_EXTRA: 'kiosk=Kiosk' })` registers the second frontend app for the per-app tests.
+- `tests/support/api.ts` is a graph neighbor, but this file imports nothing from it directly. Only the three modules above are imported.
 
 ## Notes
-- The cache is doubled because the real adapter's `getCacheValue` resolves `undefined` on any failure, so without Redis every request misses and a test against the real adapter would pass without proving anything.
-- `invalidateCacheTagsLogged` must be overridden explicitly. The real one calls `invalidateCacheTags` through a module-local binding that `requireActual` captured before the factory ran, so overriding the export alone does not reach it.
-- Each invalidation test asserts a proven HIT before the write. Without that, a later MISS would prove nothing.
-- The assertions read the `cache-status` header. Hits match `/; hit; ttl=\d+/` and misses contain `fwd=miss`.
-- The TTL clamp and the stored envelope in `http/middlewares/cache.ts` are deliberately not stubbed. The clamp decides whether anything is cached outside production.
+- The cache is mocked because the real adapter's `getCacheValue` resolves `undefined` on any failure. With no Redis, every request would miss, and the tests would pass while proving nothing.
+- The real `invalidateCacheTagsLogged` calls `invalidateCacheTags` through a module-local binding that `jest.requireActual` captured before the factory ran. Overriding the export alone would not reach it, so the mock redeclares it.
+- Hits are asserted explicitly (`; hit; ttl=\d+`) before the invalidating write. Without a proven hit, a later miss would prove nothing.
+- Misses are detected with `fwd=miss` in the `Cache-Status` header.
+- Everything except the cache adapter runs for real, including the cache middleware's TTL clamp and stored envelope. In development the TTL is clamped to thirty seconds, and the clamp decides whether anything is cached outside production.

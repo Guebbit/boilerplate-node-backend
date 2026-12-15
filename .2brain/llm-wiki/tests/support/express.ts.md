@@ -1,28 +1,34 @@
 ---
 source: tests/support/express.ts
-sha256: f9147adb8609f603f92e73346c6e923aac49fb663034f5b858469372c2cae14d
-generated_at: 2026-11-08T09:54:38.567362+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2b03456b4aa602eacaa829d65573de97673fd492e690d27326ef59f161e172b3
+context_sha256: 99785e3b7d5fe8df09ca8d16ed2099246fe6424d80c5d29b99bf09bd679d10ce
+generated_at: 2026-12-14T13:26:29.655823+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/express.ts
 
 ## Purpose
-
-Provides a chainable Express `Response` stub for unit tests that assert on what a middleware, error responder, or controller wrote to the response. It exists so tests can inspect `status()`, `json()`, and header calls without spinning up a server, while deliberately NOT covering routing, the full middleware chain, or global error handling (that belongs to `tests/support/http.ts`).
+Provides a chainable, jest-mocked Express `Response` stub for unit tests where the code under test *writes* a response (middlewares, error responders, a controller's rejection path) and the assertion is on what reached `status()`/`json()`. It is not for testing whole endpoints. The header comment points to `tests/support/http.ts`, which drives the real app over supertest, for that.
 
 ## Key elements
-
-- **`ResponseStub`** (type) — `express.Response` extended with `status`, `json`, `end`, `setHeader`, `hasHeader`, `getHeader`, and `removeHeader` typed as `jest.Mock`. Keeps the mock type visible so tests can assert on call order and count, not just the final payload.
-- **`makeResponseStub()`** (exported function) — Builds and returns a `ResponseStub`. Wires `status`, `json`, and `end` to `mockReturnValue` the response itself so fluent chains like `res.status(404).json(body)` don't throw. Header methods are backed by a `Map<string, unknown>` keyed on lower-cased names, so `hasHeader`/`getHeader`/`removeHeader` answer truthfully across calls.
+- `ResponseStub` (type): `Response` intersected with `jest.Mock` members `status`, `json`, `end`, `setHeader`, `hasHeader`, `getHeader`, `removeHeader` and `vary`. Keeping the mock type lets tests assert call order and count.
+- `makeResponseStub()`: builds a fresh stub with `asStub<ResponseStub>(...)`.
+  - `status`, `json` and `end` return the response itself, so `response.status(404).json(body)` works as in production code.
+  - Headers are kept in an internal `Map` with lower-cased names. `setHeader`, `getHeader`, `hasHeader` and `removeHeader` read and write that map.
+  - `vary` is a plain `jest.fn()`.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — Provides `asStub`, the generic helper that casts a partial object to a fully-mocked type. `makeResponseStub` delegates to it.
-- **Consumer test files** (e.g. `error-handling.test.ts`, `human-challenge.test.ts`, `idempotency.test.ts`, `upload.test.ts`, `response.test.ts`, `create-update-controller.test.ts`, `authorizations.test.ts`, `step-up.test.ts`, `metrics-scraper.test.ts`) — Import `makeResponseStub` (and the `ResponseStub` type) to pass as the `res` argument when unit-testing a single middleware or controller function in isolation.
+- Imports `asStub` from `tests/support/stub.ts` to cast the partial object to `ResponseStub`.
+- Used by the unit tests listed as neighbors, which cover:
+  - HTTP errors, response helpers and middlewares (human-challenge, idempotency, upload)
+  - app error handling
+  - the metrics scraper
+  - the get-refresh-token flow
+  - the create/update controller
+  - kernel authorizations and step-up
 
 ## Notes
-
-- **Fluent chaining is load-bearing.** A bare `jest.fn()` would return `undefined`, causing `.json(...)` in the code under test to throw a misleading error. The `mockReturnValue(response)` calls on `status`/`json`/`end` exist specifically to prevent this.
-- **Header state is case-insensitive.** Express normalizes header names to lowercase before comparison; the stub mirrors that with `name.toLowerCase()` on every key operation. Tests that call `setHeader('X-Request-Id', …)` then `hasHeader('x-request-id')` will pass.
-- **Scope boundary.** This stub answers "what did this function try to send." For "what does the API actually return" (routing, middleware order, serialization, global error handler), use the supertest-based helpers in `tests/support/http.ts` instead.
+- A bare `jest.fn()` for `status`/`json` returns `undefined`. A chained `.json(...)` would then throw before recording, and the failure would look like a bug in the code under test. The stub avoids this by returning the response.
+- Header methods behave truthfully because `rejectResponse` calls `hasHeader` before adding a default challenge and reads `x-request-id`.
+- A stub only shows what a function *tried* to send. It skips routing, the middleware chain, auth, serialization and the global error handler.

@@ -1,41 +1,43 @@
 ---
 source: src/modules/account/session/account-view.ts
-source_sha256: 74127f192e4244542f985afea3b7df350c8aa665a3a987f99a8dfad01a1bcc38
-context_sha256: 8acf29c93cc6478899af44ef1b2b449bd3ae1e7a8370ae5ce28018f8b0fd9603
-generated_at: 2026-11-22T03:44:47.471499+00:00
+source_sha256: 6b0a21714adbc22b952a427407b388b10d160853b8eb0aba9f0ea486b8129539
+context_sha256: d9997e280a7560f14d34eb376c21777b011db07431b1399d7a1d1f65704cdeff
+generated_at: 2026-12-14T11:25:35.738740+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/session/account-view.ts
 
 ## Purpose
-Builds the extra data a session answer carries beyond its credential: the caller's CASL abilities (both scopes), the idle/lifetime clock, and, on sign-in, the full account view, so clients need no follow-up read. The client's copy of the abilities has no authority. It only decides what to render, and every request is re-evaluated server-side.
+Builds what a session answer carries beyond its credential: the caller's abilities (CASL rules packed for the wire), the idle/lifetime clock, and, on sign-in, the full account view, so clients need no follow-up read. The client's copy of the abilities only decides what to render. The server re-evaluates every request.
 
 ## Key elements
-- `modelVersion` (private): a fingerprint of `PERMISSION_RULES` ids via `permissionModelVersion`. It changes when rules are added, renamed or swapped, not when a role is edited or when the same rules are merely reordered. Clients use it to tell that their cache is about a different model.
-- `rulesFor(caller)` (private): builds an ability for one scope and returns its rules in CASL's `packRules` wire format as `PackedRules`. The cast only narrows the type.
-- `abilitiesOf(context)` (private): returns `Abilities`, with:
-  - `tenant` and `platform` packed rule lists, kept separate;
-  - `tenantId`, omitted when the caller has no shop;
-  - `grantableRoles`;
-  - `secondFactorRequired`;
-  - `version`.
-- `secondsUntil(until, now)` (private): whole seconds, rounded down and clamped to ≥ 0.
-- `activityOf(context)` (exported): returns `SessionActivity`. `lastActiveAt` is always the current time. The idle timeout and remaining seconds appear only when the roles have an idle limit above 0. The lifetime remainder appears only when a staff cap applies. With no `sessionClock` (a fresh sign-in), both countdowns start whole.
-- `accountViewOf(user, context)` (exported): returns the `AccountView` for `GET /account`: `accountUserService.toAccount(...)` (given the tenant roles) plus `abilities` and `activity`.
-- `abilitiesOfUser(userId)` (exported): used on refresh. It resolves a context through `resolveProof` with a synthetic "just now" proof and returns the abilities, or `undefined` if the account may no longer authenticate.
-- `withAccountView(issued, userId, proof)` (exported): resolves the context and reads the user with its pending email in parallel. It returns `{ ...issued, account }` as `AuthTokens`, or just the credential if the account vanished.
+- `activityOf(context)` (exported): returns a `SessionActivity` with `lastActiveAt` (now). It adds `idleTimeoutSeconds` and `idleRemainingSeconds` when an idle limit applies to the caller's roles. It adds `lifetimeRemainingSeconds` when a staff lifetime cap applies. With no `sessionClock` on the context (a fresh sign-in), both countdowns start whole.
+- `accountViewOf(user, context)` (exported): builds the `AccountView` for `GET /account`. It combines `accountUserService.toAccount`, `abilities` and `activity`, then merges in every registered module's `accountView(userId)` part with `Object.assign`.
+- `abilitiesOfUser(userId)` (exported): returns `Abilities` for refresh answers, or `undefined` if the account may no longer authenticate. It calls `resolveProof` with a synthetic "now" `authTime` and empty `amr`.
+- `withAccountView(issued, userId, proof)` (exported): wraps an `IssuedSession` into `AuthTokens` by adding `account`. If the context or user is gone, it returns the credential alone.
+- `setAccountViews(registered)` (exported): replaces the module-level list of other modules' `accountView` hooks. The doc comment says it is called once at boot from the account module's `onRegistered`, and tests call it to install fixtures.
+- `abilitiesOf` (internal): builds `Abilities` with separate packed `tenant` and `platform` rule lists, plus optional `tenantId`, `grantableRoles`, `secondFactorRequired` and `version`.
+- `rulesFor` (internal): `packRules(buildAbility(caller).rules)`.
+- `modelVersion` (internal): a fingerprint of the `PERMISSION_RULES` ids. It changes when rules change, not when a role is edited.
+- `AppModule.accountView` (module augmentation of `@kernel/registry`): an optional hook, `(userId) => Promise<AccountViewPart>`.
+- `AccountViewPart` (type): only keys of `AccountView` that the base answer doesn't fill. Base keys are typed `never`.
 
 ## Relationships
-- `@kernel/ability` (`buildAbility`) and `@kernel/permissions` (`callerInScope`, `permissionModelVersion`, `staffRoleWithheld`, `PERMISSION_RULES`) supply the ability construction and permission model.
-- `@modules/access` (`grantableRoles`) supplies the grantable-role list. A comment says this is the same rule as the 409 the user writes answer.
-- `./idle` provides `idleLimitMilliseconds` and `staffCapEndsAt` for the clock.
-- `./auth-context` provides `resolveProof`, which resolves a user and proof into an `AuthContext`.
-- `./strategy` provides the `IssuedSession` type.
-- `@modules/users/friends/account` (`accountUserService`) provides `toAccount` and `findByIdWithPendingEmail`.
-- The module header names these callers: `GET /account`, login, its second step (2FA), restore, and refresh. These correspond to the account controllers in the neighbor list, such as `get-account`, `post-login`, `post-login-2fa`, `post-login-restore` and `get-refresh-token`. The file itself does not import them.
+- **`@kernel/ability`**: `buildAbility` produces the rules that get packed.
+- **`@kernel/permissions`**: provides `callerInScope`, `permissionModelVersion`, `staffRoleWithheld` and `PERMISSION_RULES`.
+- **`@kernel/registry`**: its `AppModule` interface is augmented here with `accountView`.
+- **`@modules/access`**: `grantableRoles('tenant', permissions)` fills `grantableRoles`. The comment says this is the same rule the 409 on user writes uses.
+- **`./auth-context`**: `resolveProof` resolves the `AuthContext` for a user.
+- **`./idle`**: `idleLimitMilliseconds` and `staffCapEndsAt` drive the activity clock.
+- **`module.ts`** (account module): its `onRegistered` calls `setAccountViews`, per the doc comment.
+- **Controllers**: per the module header, used by `GET /account`, login, login 2FA, login restore and refresh. These correspond to the `get-account`, `post-login`, `post-login-2fa`, `post-login-restore` and `get-refresh-token` controllers.
+- **Other neighbors** (`post-email-change`, `post-session-touch`, `access/services/grants`): the file doesn't reference them directly.
 
 ## Notes
-- The tenant and platform rule lists are deliberately kept apart, because the model refuses to let either satisfy the other. A client renders from both while a request acts in only one.
-- `abilitiesOfUser` passes `amr: []` and the current time as `authTime`, since the abilities read nothing from the proof.
-- Countdowns round down so a client's countdown never outlasts the server's.
+- The abilities are not authoritative on the client. They only drive rendering.
+- Tenant and platform rules are kept as two separate lists on purpose. A client renders from both, but neither scope satisfies the other.
+- `tenantId` is omitted, not `null`, when the caller has no tenant, because the contract has no nullable field.
+- Modules' `accountView` parts must not set base keys, and the types enforce this. A part that rejects fails the whole answer. The base fields and module parts are disjoint, so merge order doesn't matter.
+- The `packRules` result is cast to `PackedRules` because the OpenAPI contract can't express CASL's tuple type.
+- Countdown seconds are rounded down, so a client's countdown never outlasts the server's.

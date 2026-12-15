@@ -1,35 +1,34 @@
 ---
 source: tests/cross-cutting/metric-names.test.ts
-sha256: b5b32ea4107e6adbd688d6d730ccd5a01fcd4ab4d703cf22d359d8eea83c22ef
-generated_at: 2026-11-14T23:04:33.650854+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 80beeb549ae85b3d315c8358136a9fd8eaa8b6ac33ffebece131de743d651a9e
+context_sha256: 24888ac307691d95925406895b224874729749803f41988902ceb3dd1f7d6fa5
+generated_at: 2026-12-14T12:57:42.255606+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/metric-names.test.ts
 
 ## Purpose
-
-Cross-cutting test that verifies metric-name consistency across three sites that agree by convention rather than by type: module metric declarations, the `get-observability-metrics-overview` controller (which reads names as string literals), and generated infrastructure metrics. It exists because a counter rename compiles, lints, and passes every unit test, yet silently breaks the overview endpoint and external dashboards. All assertions are made by reading **source text** (never by importing the modules) so the test cannot boot Mongoose or trigger side effects.
+A cross-cutting test that guards metric names, which are agreed on in three places but type-checked in only one. Metrics are declared in each module's `metrics.ts`, read by string in the observability overview controller, and referenced by Prometheus, Grafana and alerts outside the repo. A rename would compile and pass unit tests, but the overview would report the counter as absent and the dashboard would go flat instead of red. This test catches that.
 
 ## Key elements
-
-- **`withoutComments(source)`** — strips block and line comments so a comment between `new Counter({` and `name:` (present in `account/metrics.ts`) cannot hide a declaration from the regex sweep.
-- **`metricFiles()`** — discovers every per-module metric declaration file on disk under `MODULES_ROOT`; no hard-coded list.
-- **`declarations()`** — returns `{ module, name }` for every metric found via `new (Counter|Gauge|Histogram|Summary)({ name: '…'` in those files, plus all names from `infrastructureMetricData` (generated from `shared/rules/metrics.yaml`).
-- **`namesReadByLiteral()`** — extracts every string passed to `readCounter('…')` in the overview controller source.
-- **`shopMetricNames()`** — extracts the `SHOP_METRIC_NAMES` array literal from the same controller.
-- **Test: "finds the metrics and the readers…"** — canary assertions that each discovery function returned a non-trivial count; prevents silent empty-list passes if a file moves or a call shape changes.
-- **Test: "resolves every name the overview endpoint reads by string"** — every name from `readCounter` must appear in `declarations()`, with a carve-out: if *no* shop metric is declared the whole group is considered undeployed and skipped.
-- **Test: "registers every metric on the shared registry"** — per module, the count of `new …(` declarations must equal the count of `registers: [metricsRegistry]` entries, catching a counter registered on a private registry (invisible to `/metrics`).
+- `OVERVIEW_CONTROLLER`: path to `src/modules/observability/controllers/get-observability-metrics-overview.ts`, built from `MODULES_ROOT`.
+- `withoutComments(source)`: strips block and line comments so a note between `new Counter({` and `name:` doesn't hide a declaration. `src/modules/account/metrics.ts` has such a note.
+- `metricFiles()`: discovers every `<module>/metrics.ts` under `MODULES_ROOT` instead of using a fixed list.
+- `Declaration`: `{ module, name }` for one declared metric.
+- `declarations()`: regex-extracts names from `new Counter|Gauge|Histogram|Summary({ name: '...'`. It also adds names from `infrastructureMetricData` (imported from `metrics.generated`) under the module `infrastructure`.
+- `namesReadByLiteral()`: extracts the names in `readCounter('...')` calls from the controller source.
+- Test cases:
+  - **Canary:** asserts at least 3 metric files, 12 declarations and 3 literal reads, so the sweeps can't pass on empty lists.
+  - **Resolves names:** every name the controller reads must be declared by some module.
+  - **Shared registry:** in each `metrics.ts`, the count of `new Counter|Gauge|Histogram|Summary(` must equal the count of `registers: [metricsRegistry]`.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — imported as `@tests/paths`; supplies `MODULES_ROOT`, the base directory from which the test discovers per-module metric declaration files.
-- **`tests/unit/scripts/mutation/ci/waves.test.ts`** — graph-adjacent (both are cross-cutting convention tests) but has no direct import or runtime interaction with this file.
+- `tests/support/paths.ts`: supplies `MODULES_ROOT` (imported as `@tests/paths`), used to locate the module directories and the controller.
+- `tests/unit/scripts/mutation/ci/waves.test.ts`: no interaction is visible in this file.
 
 ## Notes
-
-- The test deliberately **does not** assert one-owner-per-name: `prom-client` already throws on duplicate registration, so that invariant is guaranteed by the library.
-- Shop metrics are treated as an **all-or-nothing group** at the endpoint level; the test mirrors that semantics rather than requiring each individually.
-- Infrastructure metrics are attached to a synthetic `module: 'infrastructure'` owner because they are data-driven (YAML → generated TS) and shared across all modules; no single declaration file owns them.
-- The canary test is load-bearing: without it, a typo in a regex or a renamed controller file would make every subsequent test pass over an empty list and prove nothing.
+- It reads source text on purpose. Importing the modules would boot Mongoose and collect `products_low_stock_total`, which aggregates a collection.
+- The registry check is what makes text reading sound. A metric on a private registry would still count as declared but would never be exposed by `/metrics` or found by the overview.
+- It deliberately does not check one owner per name, because `prom-client` throws on duplicates. It also does not check style (snake_case, `_total`, `help`).
+- `getSingleMetric` returning `undefined` looks the same as a deleted module, so the endpoint can't tell a rename from a deletion.

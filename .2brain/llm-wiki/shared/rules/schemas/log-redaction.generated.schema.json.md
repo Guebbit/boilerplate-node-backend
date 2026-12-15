@@ -1,29 +1,28 @@
 ---
 source: shared/rules/schemas/log-redaction.generated.schema.json
 source_sha256: 3f132716ce0d7748f5c0fdf85031a260e6198ec8815c3a18c10c97e0cd5fc388
-context_sha256: d7762dbd6bbf8f62f813f3ec9baa0597b3773da5b811b36632daa4be31f4face
-generated_at: 2026-11-22T02:27:51.733156+00:00
+context_sha256: fa312fa33215790c76bb8a845847562bafd3585ef2badb217ab1a0ba5dc77e63
+generated_at: 2026-12-14T10:24:20.022223+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/schemas/log-redaction.generated.schema.json
 
 ## Purpose
-A generated JSON Schema (draft 2020-12) that defines the shape of the log-redaction rules configuration. It validates that a rules document supplies the four lists used to decide which log data to redact, and it rejects anything else.
+A generated JSON Schema (draft 2020-12) that defines the shape of the log-redaction rules configuration. It describes four lists of strings used to decide which log data is sensitive, and it rejects any configuration that deviates from that shape.
 
 ## Key elements
-All four properties are required. Each one is an array with at least one item, and each item is a non-empty string.
-
-- `sensitiveFields`: field names treated as sensitive.
-- `sensitiveKeyFragments`: key-name fragments that mark a key as sensitive.
-- `personalFields`: field names holding personal data.
-- `traceUrlSecrets`: secret names relating to trace URLs.
-
-The schema sets `additionalProperties: false`, so unknown keys are rejected.
+- `sensitiveFields`: array of non-empty strings (at least one item).
+- `sensitiveKeyFragments`: array of non-empty strings (at least one item).
+- `personalFields`: array of non-empty strings (at least one item).
+- `traceUrlSecrets`: array of non-empty strings (at least one item).
+- `required`: all four properties must be present.
+- `additionalProperties: false`: unknown keys are not allowed.
 
 ## Relationships
-- `src/infrastructure/adapters/logger.ts` is the related neighbor in the dependency graph. It is the logger adapter that this redaction rules shape applies to. The schema file contains only the structure, so the exact way the logger loads or uses these lists is not visible here.
+- `src/infrastructure/adapters/log-scrub.ts` is the related neighbor in the dependency graph. It is the log-scrubbing adapter, so it is presumably the consumer of the rule lists this schema describes. The schema itself contains no reference to it.
 
 ## Notes
-- The `.generated.` name indicates the file is produced by tooling. Edit the source it is generated from, not this file, or the changes will be overwritten. The generator is not identifiable from this content.
-- The schema enforces only non-emptiness. It does not check for duplicates or for what the strings mean (for example, exact names versus fragments).
+- The `.generated` name indicates the file is produced by tooling, so edits should go to the source of truth and the file should be regenerated rather than edited by hand. The source is not visible in this file.
+- Each list needs at least one entry, so an empty list fails validation.
+- The schema only fixes the structure. It does not say how each list is matched or applied. Semantics such as exact-name matching versus substring matching are not specified here. The names suggest `sensitiveKeyFragments` is matched by fragment, but that is an inference.

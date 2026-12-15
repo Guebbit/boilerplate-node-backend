@@ -1,31 +1,32 @@
 ---
 source: tests/support/rate-limit-harness.ts
-sha256: dc3c13a8c7cc0206a876bdf8aefb6d7c0f8880af821ffc1588991be3fb8fa36d
-generated_at: 2026-11-08T09:58:10.362383+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a300dedab8941b32901e094a8635a78e180111bc256db9d9e170b0845f2f7ff3
+context_sha256: 1e743f48f400c0584c9f23b54733ca5b8767aa254db51604fd377692e93dfcb1
+generated_at: 2026-12-14T13:29:34.362254+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/rate-limit-harness.ts
 
 ## Purpose
-
-A minimal Express app and module-reload utilities for driving `express-rate-limit` middleware in isolation over real HTTP. It fills the gap between the stub in `tests/support/express.ts` (no real middleware runs) and the fully mounted app in `tests/support/http.ts` (routing, auth, and serialization are irrelevant to the limiter's own behaviour).
+Test helpers for exercising a rate limiter in isolation over real HTTP. A limiter's behaviour comes from `express-rate-limit`'s own middleware, so the stub in `tests/support/express.ts` (no real middleware runs) is too little and the fully mounted app in `tests/support/http.ts` is too much (routing, auth and serialization are irrelevant here). This file provides a minimal Express app and a loader that rebuilds rate-limit modules with a small budget.
 
 ## Key elements
-
-- **`withReloadedRateLimits<TModule, TPicked>`** — Re-imports a rate-limit module after `jest.resetModules()` with specific environment-variable overrides (delegated to `withEnvironmentOverrides`). Necessary because `express-rate-limit` bakes its budget in at import time; the default test setup raises all budgets, so a case wanting a small one must discard the cached module and import fresh. Returns whatever the `pick` callback extracts from the new module.
-- **`appAnswering(status, trustProxyHop, ...limiters)`** — Builds a single-route Express app (`POST /route`) that always responds with the given status. Applies the provided limiter chain in order, sets `trust proxy` to 1 hop when requested, and mounts `cookieParser` so cookie-based key generators work. Returns the `express.Express` instance for use with supertest.
-- **`statusOf(pending)`** — Awaits a pending supertest `Test` and returns only the numeric status code, keeping call sites terse.
+- **`withReloadedRateLimits(modulePath, overrides, pick)`** re-imports a rate-limit module with the given environment variables set and returns whatever `pick` selects from the fresh module instance.
+  - It uses `jest.isolateModulesAsync` to give the import an empty module registry. It then restores the file's registry afterwards.
+  - It wraps the import in `withEnvironmentOverrides`, so the environment is restored even if the import throws.
+- **`appAnswering(status, trustProxyHop, ...limiters)`** builds an Express app with JSON body parsing and `cookieParser()`. It exposes `POST /route`, which runs the given limiter chain and then replies with `status` and a `{}` body. If `trustProxyHop` is true, it sets `trust proxy` to `1`, so `X-Forwarded-For` becomes `request.ip`.
+- **`statusOf(pending)`** awaits a supertest request and returns its numeric status.
 
 ## Relationships
-
-- **`tests/support/environment.ts`** — Provides `withEnvironmentOverrides`, which `withReloadedRateLimits` uses to set/restore env vars around the re-import (guaranteeing restoration even if the import throws).
-- **Integration tests** (e.g. `identity-rate-limit.test.ts`, `checkout-rate-limit.test.ts`, `auth-hardening.test.ts`, `payment-velocity.test.ts`, `submission-rate-limit.test.ts`, `contact-identity-rate-limit.test.ts`, `device-cookie-budget.test.ts`, `merge-rate-limit.test.ts`, `note-rate-limit.test.ts`, `global-limit-refund.test.ts`, `auth-races.test.ts`, `refusal-request-id.test.ts`) — Consume `appAnswering` and/or `withReloadedRateLimits` to exercise a specific module's rate-limit middleware without mounting the rest of that module's routing or auth stack.
-- **`tests/unit/infrastructure/http/middlewares/rate-limit-store.test.ts`** — Also pulls in this harness to test the rate-limit store middleware in isolation.
+- Imports `withEnvironmentOverrides` from `tests/support/environment.ts`.
+- The listed integration tests are consumers: `auth-hardening`, `auth-races`, `device-cookie-budget`, `identity-rate-limit`, `global-limit-refund`, `api-key-refusals` and `refusal-request-id`. Their rate-limit behaviour is driven through these helpers.
+- `rate-limit-store.test.ts` (unit) is also a neighbour.
+- The header comment names the account module's identity rate-limit test as the reference for how it's used.
 
 ## Notes
-
-- `express-rate-limit` reads its options **once at module construction**; without `jest.resetModules()` + re-import, you get whatever budget `setup-environment.ts` configured (intentionally high to avoid cross-suite interference).
-- The `trustProxyHop` flag only matters for the **address-BLOCK** dimension of the limiter (i.e. when the key is derived from `request.ip`). It is irrelevant when the key comes from a header or cookie.
-- `cookieParser` is mounted unconditionally because some key generators read a cookie; omitting it would silently change the key and break the test.
-- The app has exactly one route (`POST /route`). Tests that need to verify a `429` body or header must attach their own assertions to the supertest response rather than to a second route.
+- `express-rate-limit` reads its options once, at construction. `tests/support/setup-environment.ts` has already raised every budget by the time a module is first imported. A case that needs a small budget must therefore reload the module through `withReloadedRateLimits`.
+- It deliberately avoids `jest.resetModules()`. Swapping the registry under the test file would load mongoose twice and can fail a later case with "Cannot validate subdocument that does not have a parent".
+- `trustProxyHop` is only needed for the address-block dimension. See `docs/understand/security-decisions.md#trust-proxy-and-the-two-ways-to-get-it-wrong`.
+- `cookieParser()` is mounted so key generators that read cookies work as in the real app.
+- `statusOf` exists so tests don't access `.status` directly on the awaited request.

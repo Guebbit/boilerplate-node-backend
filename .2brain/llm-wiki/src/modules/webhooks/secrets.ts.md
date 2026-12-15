@@ -1,40 +1,36 @@
 ---
 source: src/modules/webhooks/secrets.ts
-sha256: 278e987ce1d4f886241783d453d2f2e2530bc82a9e4e2b6c7360b06b8dcd8fe7
-generated_at: 2026-11-14T22:44:55.438009+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:39:16.521281+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/secrets.ts
 
 ## Purpose
-
-Implements the secret-ring lifecycle for webhook subscriptions: minting, encrypting/decrypting at rest, determining which entries are still live or retiring, and dropping entries. Plaintext secrets exist only transiently (mint response, signing a delivery) and are never persisted in the subscription document.
+Handles encryption at rest for webhook signing secrets and the operations on a subscription's secret "ring": minting, rotating, and dropping secrets. Plaintext exists only when a secret is minted and returned, and while a single delivery attempt signs with it. It is never stored in `WebhookSubscriptionDocument.secrets`.
 
 ## Key elements
-
-- **`ringSecretBinding(entryId)`** – Builds the `SecretBinding` (HKDF purpose + AAD) used for encrypting/decrypting a single ring entry. The AAD is `webhooks:secrets.ciphertext:<entryId>`.
-- **`encryptRingSecret(plaintext, entryId)`** / **`decryptRingSecret(stored, entryId)`** – Thin wrappers around `encryptVersionedSecret` / `decryptVersionedSecret` that inject the key ring from config and the binding.
-- **`mintRingSecret()`** – Generates a `whsec_`-prefixed 256-bit base64 secret, encrypts it, and returns the new `WebhookSecretRingEntry` alongside the plaintext (caller must surface it exactly once).
-- **`liveRingEntries(ring, now)`** – Filters a ring (oldest-first) to entries still in force: the newest never expires; an older entry is live only while its successor's age is within the overlap window.
-- **`retiringRingSecrets(ring, now)`** – Returns the superseded live entries with their computed `retiresAt` timestamp (successor `createdAt` + overlap).
-- **`activeRingSecrets(ring, now)`** – Decrypts all live entries, preserving oldest-first order (matching the `webhook-signature` header convention where the newest signature is listed last).
-- **`removeRingSecret(ring, id)`** – Drops a single entry by id (the "drop" half of rotation).
+- `ringSecretBinding(entryId)` returns the `SecretBinding` used for encryption. It sets purpose `webhook-secret` and AAD `webhooks:secrets.ciphertext:<entryId>`. A re-encryption job also rewraps under this binding.
+- `encryptRingSecret(plaintext, entryId)` encrypts with `encryptVersionedSecret` under the webhook key ring. The AAD uses the entry id because a new subscription has no `_id` when its first secret is minted.
+- `decryptRingSecret(stored, entryId)` decrypts a stored secret. It throws if the format is malformed, the key is wrong, the auth tag fails, or the key version is no longer held.
+- `mintRingSecret()` generates a `whsec_` + 32 random bytes (base64) secret, which is Standard-Webhooks-shaped. It assigns a `randomUUID` id and returns `{ entry, plaintext }`. The entry holds `id`, `ciphertext` and `createdAt`. The caller returns the plaintext once.
+- `liveRingEntries(ring, now?)` returns the entries still in force. The newest entry never expires. An older entry stops counting once its successor has been live for the overlap window (`getWebhookSecretOverlapMs()`).
+- `retiringRingSecrets(ring, now?)` returns `{ id, retiresAt }` for each live, superseded entry. `retiresAt` is the successor's `createdAt` plus the overlap window. The newest entry is excluded.
+- `activeRingSecrets(ring, now?)` returns the decrypted plaintext of every live entry, in ring order (oldest first). Delivery attempts sign with these.
+- `removeRingSecret(ring, id)` filters one entry out of the ring. This is the second half of a rotation.
 
 ## Relationships
-
-- **`src/infrastructure/security/versioned-secret.ts`** – Provides `encryptVersionedSecret`, `decryptVersionedSecret`, and the `SecretBinding` type that this file wraps.
-- **`src/modules/webhooks/config.ts`** – Supplies `getWebhookEncryptionKeyRing()` (the versioned AES-256-GCM key ring) and `getWebhookSecretOverlapMs()` (the rotation overlap window from `NODE_WEBHOOK_SECRET_OVERLAP_HOURS`).
-- **`src/modules/webhooks/model.ts`** – Defines `WebhookSecretRingEntry`, the shape stored in a subscription document's `secrets` array.
-- **`src/modules/webhooks/services/attempt.ts`** – Calls `activeRingSecrets` to obtain plaintext secrets for signing a delivery.
-- **`src/modules/webhooks/services/reencrypt.ts`** – Re-encrypts stored ciphertexts under a new key ring using the same `ringSecretBinding`.
-- **`src/modules/webhooks/services/actions.ts` / `subscriptions.ts`** – Orchestrate mint, rotate (add + schedule drop), and drop via the exported ring operations.
-- **Test files** (`secrets.test.ts`, `delivery.test.ts`, `reencrypt.test.ts`, `fan-out.test.ts`, `sweep.test.ts`, etc.) – Unit- and integration-test each exported function.
+- **`src/infrastructure/security/versioned-secret.ts`**: provides `encryptVersionedSecret`, `decryptVersionedSecret` and the `SecretBinding` type. This file supplies the binding.
+- **`src/modules/webhooks/config.ts`**: supplies `getWebhookEncryptionKeyRing` (from `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`) and `getWebhookSecretOverlapMs` (from `NODE_WEBHOOK_SECRET_OVERLAP_HOURS`).
+- **`src/modules/webhooks/model.ts`**: defines `WebhookSecretRingEntry`, the ring entry type used throughout.
+- **`services/*`** (`actions`, `attempt`, `reencrypt`, `subscriptions`) are the neighbors that build on these helpers: ring operations, signing during delivery, and re-encryption via `ringSecretBinding`. The file doesn't show which helper each service calls.
+- **Tests** (`src/modules/webhooks/tests/unit/secrets.test.ts` and the integration suites) and `scenarios/webhooks.ts` also depend on this file.
 
 ## Notes
-
-- The plaintext format is `whsec_` + base64(32 random bytes), matching the Standard Webhooks spec so any compatible consumer library can verify signatures.
-- The AAD binds the ciphertext to a specific ring-entry `id` (not the subscription `_id`, which may not exist yet at first mint). This means you must pass the same `entryId` to `decryptRingSecret` that was used at encryption time.
-- Ring order is invariant: always oldest-first. `activeRingSecrets` preserves this order because the `webhook-signature` header lists signatures oldest→newest, and consumers are expected to switch to the last one.
-- `liveRingEntries` uses the *successor's* `createdAt` to decide expiry, not the entry's own age. A ring with only one entry is always fully live.
-- The overlap window is configured via `NODE_WEBHOOK_SECRET_OVERLAP_HOURS`; it bounds how long a leaked, superseded secret remains valid for signing.
+- The minted secret format matches what `webhook-signing.ts`'s `decodeSecret` strips and decodes, so it verifies against Standard Webhooks-compatible consumer libraries.
+- The same versioned-secret encryption is shared with TOTP secret encryption in `account/two-factor/totp.ts`.
+- Ring order is oldest first, and `webhook-signature` lists signatures in the same order. A consumer therefore sees the secret about to be retired first and the newest last.
+- The overlap window limits how long a leaked, superseded secret can keep signing.
+- Expired entries are not signed with but stay in the stored ring until `removeRingSecret` drops them. The filter functions don't mutate the ring.
+- `liveRingEntries` and `retiringRingSecrets` take `now` as a parameter, which lets tests control time.
+- The AAD is bound to the entry id, so a ciphertext can't be moved to a different entry.

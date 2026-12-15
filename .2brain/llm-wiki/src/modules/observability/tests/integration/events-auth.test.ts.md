@@ -1,38 +1,37 @@
 ---
 source: src/modules/observability/tests/integration/events-auth.test.ts
-source_sha256: fc9b74d8ac8c05bc09fed302c35389cf05025a6b5ee91cb2136358f60ec04612
-context_sha256: 2358ec0dd0739305a82005c409c4081508cd8069cebb28e84e00e227e667f773
-generated_at: 2026-11-22T06:04:24.332535+00:00
+source_sha256: d9241afcf9dc489c11d68c0ec10bf1623078954779921108d674c1f979922f6a
+context_sha256: 63701913fafb9b5458eb6ed444291ba51642b8b54968c3d5464cbd9ebc83f61b
+generated_at: 2026-12-14T12:11:51.201371+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/integration/events-auth.test.ts
 
 ## Purpose
-Integration tests for the session-cookie authentication of the `GET /observability/events` event stream (SSE). Because `EventSource` cannot set request headers, the stream authenticates via the `__Host-session` cookie. The file covers refusal of forged and revoked cookies, and verifies that an already-open stream keeps following its session family across a refresh rotation.
+Integration tests for the session-cookie authentication of the `GET /observability/events` SSE stream. `EventSource` cannot set request headers, so the stream authenticates with the `__Host-session` cookie. The file covers cases beyond the contract tests: forged cookies, revoked sessions, and an open stream's periodic recheck surviving a refresh rotation.
 
 ## Key elements
-- `setupTestDb()` – sets up the test database for the suite.
-- `signIn(role)` – creates an admin or plain user, logs in through the real route via `loginCompleting`, and returns `{ user, cookie }`, where `cookie` is the `__Host-session=` entry from `Set-Cookie`.
-- `describe('GET /observability/events')`:
-  - A forged cookie yields 401.
-  - A validly signed but revoked token (sessions dropped via `dropAllSessions`) yields 401. This shows that signature alone is not enough: the token must still be a live session row.
-- `describe('the recheck of an open stream')`:
-  - Sets `NODE_CORS_ORIGIN` to `https://shop.example` before each test.
-  - `connect(cookie)` mounts a small express app with `cookieParser` and `requirePermissionViaCookie('read', 'ObservabilitySnapshot')`. It returns the admitted request so it can be reused for rechecks.
-  - "stays open across a refresh rotation": `POST /account/refresh` with the cookie, then `stillHoldsRuleViaCookie` on the original request resolves `true`.
-  - "closes once its session family is revoked": after `dropAllSessions`, `stillHoldsRuleViaCookie` resolves `false`.
+- `setupTestDb()` — called at module level to provision the test database.
+- `signIn(role)` — creates an admin or plain user, logs in through the real route with `loginCompleting`, and returns `{ user, cookie }`. The cookie is the `__Host-session=` entry from `Set-Cookie`.
+- `describe('GET /observability/events')`
+  - Refuses a forged cookie with 401.
+  - Refuses a validly-signed token whose session was revoked with `dropAllSessions`, also with 401. Signature alone is not enough, because the token must still be a live session row.
+- `describe('the recheck of an open stream')`
+  - Sets `NODE_CORS_ORIGIN` to `https://app.example` in `beforeEach`.
+  - `connect(cookie)` mounts a small Express app with `cookieParser` and `requirePermissionViaCookie('read', 'ObservabilitySnapshot')`. It returns the admitted request, which stands in for the open stream's request.
+  - "stays open across a refresh rotation" — calls `POST /account/refresh` with the cookie and `Origin`, then expects `stillHoldsRuleViaCookie` to resolve `true` for the original request.
+  - "closes once its session family is revoked" — calls `dropAllSessions`, then expects `stillHoldsRuleViaCookie` to resolve `false`.
 
 ## Relationships
-- `@kernel/middlewares/authorizations` – supplies `requirePermissionViaCookie` and `stillHoldsRuleViaCookie`, the guard and the periodic recheck under test.
-- `@modules/users/tests/factories` – `createUser`, `createAdminUser`, and `PLAIN_PASSWORD` for seeding and logging in.
-- `@modules/account/tests/factories` – `dropAllSessions` revokes sessions directly at the source.
-- `@tests/http` – `api()` (the app client) and `loginCompleting` (real login flow).
-- `@tests/environment` – `setEnvironment` sets the CORS origin.
-- `@tests/setup-test-db` – `setupTestDb` provides database lifecycle.
+- `@kernel/middlewares/authorizations` (`src/kernel/middlewares/authorizations.ts`) — provides the guard and the recheck function under test: `requirePermissionViaCookie` and `stillHoldsRuleViaCookie`.
+- `@modules/users/tests/factories` — provides `createUser`, `createAdminUser` and `PLAIN_PASSWORD` for seeding and logging in.
+- `@modules/account/tests/factories` — provides `dropAllSessions`, which revokes sessions directly at the source.
+- `@tests/http` (`tests/support/http.ts`) — provides `api()` for the real app and `loginCompleting`. The `@tests/http` alias resolving to this file and `api` coming from `tests/support/api.ts` are not confirmed by the file itself.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`) — provides `setupTestDb`.
+- `@tests/environment` (`tests/support/environment.ts`) — provides `setEnvironment`, which sets the CORS origin.
 
 ## Notes
-- Revocation is done via `dropAllSessions` rather than `DELETE /account/sessions`, since that endpoint needs a bearer token these tests don't have.
-- The recheck is exercised by calling `stillHoldsRuleViaCookie` directly on the captured request, not by waiting for the 30-second timer. The comment states the recheck must follow the session's family, not the superseded cookie value.
-- The refresh call sets `Origin` to the configured CORS origin.
-- A leftover comment on `signIn` calls the cookie the `jwt` refresh cookie, but the code looks for `__Host-session=`.
+- Sessions are revoked with `dropAllSessions` rather than `DELETE /account/sessions`, because that endpoint needs a bearer token these tests don't have.
+- The recheck tests call `stillHoldsRuleViaCookie` directly on the captured request. They do not wait for the 30-second timer, and no real SSE connection is opened.
+- The refresh test uses the original cookie. The point is that the recheck follows the session family, not the superseded token value.

@@ -1,33 +1,35 @@
 ---
 source: src/infrastructure/observability/audit-changes.ts
 source_sha256: 8a102d010bb2e9f3492eeb50858a85f6ece82d807fe64eee7db9797fa35d1117
-context_sha256: 95b2b9bcfb9f7996e7f5a4d288ecbf4c7e0baa2825034c574f46112ec1be18c0
-generated_at: 2026-11-22T02:57:52.950556+00:00
+context_sha256: d9d0a244ad1efb66403457a46c50160619a91685148a7010b357ba686fbd84be
+generated_at: 2026-12-14T10:48:29.702507+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/audit-changes.ts
 
 ## Purpose
-Builds the field-level diff stored in the `metadata` of an `*.updated` audit row. It is pure: it compares a stored record with the change-set about to be applied and knows nothing about who made the change or when. Because the audit collection is append-only and never scrubbed on erasure, fields are split into two lists so personal data never lands in it as a value.
+Builds the field-level diff stored in the `metadata` of an `*.updated` audit row. It is pure: it compares a stored record with the change-set about to be applied and knows nothing about who made the change or when. Because the audit collection is append-only and never scrubbed on erasure, each audited field is placed in one of two lists, which decides whether its values or only its name may be recorded.
 
 ## Key elements
-- `FieldChange`: `{ from?, to? }`. An unset side is an absent key.
+- `FieldChange`: `{ from?, to? }` for one moved field. An unset side is an absent key.
 - `fieldChange(from, to)`: builds a `FieldChange` and omits any side that is `null` or `undefined`, because responses never carry `null`.
-- `AuditChanges`: the result shape. It has an optional `changes` (a map of field to `FieldChange`) and an optional `changedFields` (a list of names).
-- `AuditedFields<TKey>`: the allowlist.
-  - `valued`: non-personal fields, recorded with old and new values.
-  - `named`: free text, personal data and secrets, recorded by name only.
-- `differs(before, after)`: compares `JSON.stringify(x ?? null)` of each side, so unset and `null` count as equal.
-- `auditChanges(before, data, fields)`: the main function. A field counts as moved when `data[field] !== undefined` and it differs from the stored value. Moved `valued` fields go into `changes`. Moved `named` fields go into `changedFields`. It returns `{}` when nothing audited moved.
+- `AuditChanges`: the result shape, with two optional halves: `changes` (`Record<string, FieldChange>`) and `changedFields` (`string[]`).
+- `AuditedFields<TKey>`: the per-entity configuration.
+  - `valued` fields are recorded as `{ from, to }`. They must never hold personal data.
+  - `named` fields are recorded by name only. They cover free text, personal fields and secrets.
+- `differs(before, after)`: compares with `JSON.stringify`, treating `undefined` and `null` as equal.
+- `auditChanges(before, data, fields)`: returns `metadata` for the audit row, or `{}` if nothing audited moved. A field counts as moved when `data[field]` is not `undefined` and `differs` from the stored value.
+  - `changes` is included only if at least one `valued` field moved.
+  - `changedFields` is included only if at least one `named` field moved.
 
 ## Relationships
-- Called by the service modules for delivery tracking, example CRUD, inventory admin, locale entries and languages, orders CRUD, products CRUD and webhook subscriptions. Each passes its own stored record, change-set and `AuditedFields` lists.
-- `src/modules/users/services/audit-changes.ts` is a users-module neighbor of the same name, and it is related through the dependency graph.
-- Covered by `tests/unit/infrastructure/observability/audit-changes.test.ts`.
+- The services in `src/modules/locales/services/entries.ts`, `src/modules/locales/services/languages.ts`, `src/modules/notes/services/crud.ts` and `src/modules/webhooks/services/subscriptions.ts` are neighbors in the dependency graph. They are the likely callers that supply `before`, `data` and an `AuditedFields` list for their entity.
+- `src/modules/users/services/audit-changes.ts` is a sibling file with the same name in the users module, and a neighbor in the graph.
+- `tests/unit/infrastructure/observability/audit-changes.test.ts` is the unit test for this file.
 
 ## Notes
-- A field in neither list is not audited at all, so a new field stays invisible until someone chooses a list for it. This allowlist is the privacy decision.
-- Call `auditChanges` BEFORE assigning the change-set onto `before`. A hydrated document is updated in place, and the old value is lost afterwards.
-- An absent key in `data` leaves the field alone, and `null` clears it. Sending an unchanged value writes nothing.
-- The comparison is JSON-based, so it is sensitive to key order in objects and does not distinguish values that serialize identically.
+- Fields in neither list are not audited at all. A new field is invisible until someone assigns it to `valued` or `named`.
+- Call `auditChanges` before the change-set is assigned onto `before`. A hydrated document is updated in place, so the old value is lost once it is.
+- In `data`, an absent key leaves the field alone and `null` clears it. Sending a value equal to the stored one records nothing.
+- `differs` uses `JSON.stringify`, so the comparison depends on serialization. Objects with different key order, for example, compare as different.

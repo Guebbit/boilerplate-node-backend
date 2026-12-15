@@ -1,42 +1,41 @@
 ---
 source: src/infrastructure/persistence/job-store.ts
-source_sha256: 4f3104e528d805f42436a2b484286f59eece3105fa5abbad5e144611e88be5c5
-context_sha256: e328bb03bd813b91019eb88183b04a1cef13ca767fd9b5f009a27da1cb71c564
-generated_at: 2026-11-22T03:02:46.026224+00:00
+source_sha256: 3058c1254f708ce676e04aed52dbd0b4515071fa4ebe3e0b069dd0f684df8972
+context_sha256: 52c892a3bac4d5bff95f9b99048ba8ef2a0e53a654bdaa4e6658a49d44974b88
+generated_at: 2026-12-14T10:52:23.432058+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/persistence/job-store.ts
 
 ## Purpose
-The durable fallback queue for jobs that were meant for the broker but couldn't be sent because it is configured and down. Each held job is one MongoDB row (channel, payload, attempts, lease). Workers drain the queue, so a job is never dropped and never run inside a request. A held job has no TTL; only `dead` rows expire (after 7 days). A drained row is deleted immediately.
+The durable fallback queue for jobs that cannot go to the broker because it is configured but down. Each held job is one MongoDB row (channel, payload, attempts, lease). Workers drain the rows later, so a job is never dropped and never runs inside a request. It also provides the erasure helper that removes held jobs mentioning a given email address.
 
 ## Key elements
-- `jobModel`: Mongoose model on the `jobs` collection. Fields are `channel`, `payload` (Mixed), `status` (`pending` | `dead`), `attempts`, `nextAttemptAt`, `lockedUntil`, `leaseToken`, `lastError`, `expiresAt` and `createdAt`.
-- `JobDocument`, `JobModel`, `JobStatus`: exported types.
-- `CLAIM_LEASE_MS` (60s): how long a claim holds a row before another worker may take it. It bounds takeover of a dead worker's job, not job duration.
+- `jobModel`: Mongoose model for the `jobs` collection, with a `createdAt` timestamp only.
+- `JobDocument`, `JobModel`, `JobStatus`: the types. Status is `pending` or `dead`, and `dead` is terminal and needs an operator.
+- `CLAIM_LEASE_MS`: the default claim lease (60 s). It bounds how quickly a dead worker's job is taken over, not how long a job may run.
 - `holdJob(channel, payload)`: inserts a pending job that is due immediately.
-- `claimNextJob(channels, leaseMs)`: one atomic `findOneAndUpdate` takes the oldest due pending row whose lease is absent or lapsed. It stamps a fresh `leaseToken` and `lockedUntil`, and returns the updated row or `null`.
-- `renewJobLease(job, leaseMs)`: extends the lease while a long handler runs.
-- `completeJob(job)`: deletes the finished row.
-- `retryJobLater(job, error, delayMs)`: increments `attempts`, pushes `nextAttemptAt` out, records `lastError` and clears the lease. Backoff needs no timer.
-- `parkJob(job, error)`: marks the row `dead`, increments `attempts`, and sets `expiresAt` for 7 days. It is never claimed again.
-- `deleteJobsMentioning(emails, session?)`: erasure support. It scans every job of any status, and deletes those whose payload strings mention any of the given addresses. It returns `{ id, payload }[]` for the deleted jobs and takes an optional transaction session. Internal helpers are `stringsOf` (flattens all payload strings, lowercased) and `mentionsAddress` (matches whole addresses only).
+- `claimNextJob(channels, leaseMs)`: one atomic `findOneAndUpdate`. It takes the oldest due pending row whose lease is absent or expired, then stamps a fresh `leaseToken` and `lockedUntil`. It returns the updated row, or `null`.
+- `renewJobLease(job, leaseMs)`: extends the lease, but only if the token still matches.
+- `completeJob(job)`: deletes the row, matching on the token.
+- `retryJobLater(job, error, delayMs)`: increments `attempts`, pushes `nextAttemptAt` out by `delayMs`, records `lastError`, and clears the lease.
+- `parkJob(job, error)`: marks the row `dead`, increments `attempts`, and sets `expiresAt` to 7 days out. It clears the lease.
+- `deleteJobsMentioning(emails, session?)`: scans every job, of any status, for payload strings that contain one of the normalised addresses. It deletes the matches, optionally inside the caller's transaction, and returns the deleted ids (never the addresses).
+- Internal helpers `stringsOf` and `mentionsAddress`. The first collects every lowercased string in a payload at any depth. The second does address-boundary matching, so `bob@x.com` does not match `abob@x.com` or `bob@x.com.au`.
 
 ## Relationships
-- `src/domain-primitives/time.ts`: supplies `DAY_MS` for the dead-row TTL.
-- `src/infrastructure/persistence/serialize.ts`: `applySerialization` omits `leaseToken` from serialized output.
-- `src/infrastructure/persistence/normalize-email.ts`: `normalizeEmail` normalizes the addresses given to `deleteJobsMentioning`.
-- `src/infrastructure/observability/metrics-queue.ts`: imports `setHeldJobsReader`, which per the module doc feeds the held-jobs gauges behind the `HeldJobsStuck` alert. The call is not visible in the shown portion.
-- `src/infrastructure/adapters/job-drain.ts`: the worker-side drain that consumes this store. It claims, renews, completes, retries and parks jobs.
-- `src/infrastructure/adapters/job-dispatch.ts`: a neighbor in the graph. The shown content does not show how it uses this file; presumably it holds jobs when the broker is down.
-- `src/modules/users/services/held-jobs.ts`: neighbor in the graph. The tests named below cover erasure of held jobs, which matches `deleteJobsMentioning`.
-- `src/modules/account/tests/integration/erasure-ledger.test.ts`, `src/modules/users/tests/integration/erasure-held-jobs.test.ts`, `tests/integration/job-drain.test.ts` and `tests/integration/job-store.test.ts`: integration tests covering this store.
-- `src/infrastructure/config/fields.ts`: a graph neighbor. Nothing in the shown content uses it.
+- Imports `DAY_MS` from `src/domain-primitives/time.ts` for the dead-job TTL.
+- Imports `applySerialization` from `src/infrastructure/persistence/serialize.ts`, which omits `leaseToken` from serialized output.
+- Imports `normalizeEmail` from `src/infrastructure/persistence/normalize-email.ts`, which `deleteJobsMentioning` uses to normalise the addresses it searches for.
+- Imports `setHeldJobsReader` from `src/infrastructure/observability/metrics-queue.ts`. The header says gauges fed from this file back the `HeldJobsStuck` alert. The registration call itself is beyond the visible portion of the file.
+- `src/infrastructure/adapters/job-drain.ts` is the worker side that drains the queue. `src/infrastructure/adapters/job-dispatch.ts` is a neighbor in the graph, but the visible code does not show how it uses this file.
+- The erasure paths (`src/modules/users/services/remove.ts`, `src/modules/users/friends/account.ts`) and the tests (`erasure-held-jobs`, `erasure-ledger`, `job-drain`, `job-store`) are graph neighbors. The header says the erasure cascade of a module's remove service uses `deleteJobsMentioning`.
 
 ## Notes
-- Every result write (`renewJobLease`, `completeJob`, `retryJobLater`, `parkJob`) matches on `_id` and `leaseToken`. A worker whose lease lapsed or was taken over therefore writes nothing.
-- The TTL index on `expiresAt` (`expireAfterSeconds: 0`) never touches held jobs, since they have no `expiresAt`. Changing it requires `npm run db:sync`.
-- Webhook deliveries are not held here. They keep their own `webhooks` row and are sent by the worker's `fallbackSweep`. Images and exports are held here.
-- `deleteJobsMentioning` scans the whole collection because `payload` is free-form. That is acceptable because the collection is small by design. Address matching treats a neighboring address character as a different address, so `bob@x.com` does not match `abob@x.com` or `bob@x.com.au`.
-- The claim query is served by the index on `{ status, channel, nextAttemptAt }`. The oldest due row is picked by `nextAttemptAt`, then `_id`.
+- Held jobs have no TTL, so they stay until drained. Only `dead` rows expire, via the `expiresAt` TTL index (`expireAfterSeconds: 0`). Changing that index needs `npm run db:sync`.
+- Every result write (`renewJobLease`, `completeJob`, `retryJobLater`, `parkJob`) matches `_id` and `leaseToken`. A worker that has lost its lease therefore changes nothing.
+- A drained row is deleted at once, so sensitive payloads such as reset tokens or 2FA codes sit in Mongo only while undelivered.
+- Webhook deliveries keep their own row in the sending module and are never copied here. Images and exports are held here.
+- `deleteJobsMentioning` scans the whole collection because `payload` is free-form, and the collection is small by design. A mail job carries an address rather than a user id, so erasure cannot find it by id.
+- The claim query is served by the index `{status, channel, nextAttemptAt}`.

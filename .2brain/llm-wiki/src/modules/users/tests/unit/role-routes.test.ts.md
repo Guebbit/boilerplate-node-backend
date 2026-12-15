@@ -1,33 +1,30 @@
 ---
 source: src/modules/users/tests/unit/role-routes.test.ts
-sha256: 58f0259fe93bb4f65b3f07d54860701c6b996a3af20f3f7e6c9511252ddff4d6
-generated_at: 2026-11-14T22:40:25.680869+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 58f0259fe93bb4f65b3f07d54860701c6b996a3af20f3f7e6c9511252ddff4d6
+context_sha256: ac192cce63575ad6c6590fd248f84d89f2ea76bbc57c1c7f5a0cd235fcf7038e
+generated_at: 2026-12-14T12:31:52.755641+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/unit/role-routes.test.ts
 
 ## Purpose
-
-Unit test for the role-door router (`role-routes.ts`). It verifies two invariants: the router exposes exactly the two expected endpoints in mount order, and every endpoint is protected by a **session-only** authentication chain (`getAuth` → `isAuth` → `requirePermissionGuard`) rather than the broader `isAuthOrCredential` path.
+Unit test for the role door's route table. The `assign:Role` permission is `credential: false`, so these routes must be reachable by a session only. The test checks which endpoints are mounted and which guards run on each, and in what order.
 
 ## Key elements
-
-- **`ALL`** – Array of the two expected route signatures (`POST /:id/assign-role`, `POST /:id/revoke-role`), used as the source of truth for both test cases.
-- **"mounts exactly the two doors"** – Asserts `routeSignatures(router)` matches `ALL` exactly (order-sensitive), catching accidental extra or missing routes.
-- **"asks a session, never a credential, then the permission"** (`.each`) – For every signature in `ALL`, pulls the guard chain via `guardsOn` and asserts:
+- **`ALL`**: the expected endpoint signatures in mount order: `POST /:id/assign-role` and `POST /:id/revoke-role`.
+- **`mounts exactly the two doors`**: asserts `routeSignatures(router)` equals `ALL`, so any added, removed or reordered route fails the test.
+- **Per-route guard test** (`it.each(ALL)`): for each signature, it gets the guard names from `guardsOn(router, signature)` and asserts:
   - `isAuthOrCredential` is absent.
-  - `getAuth` appears before `isAuth`.
-  - `isAuth` appears before `requirePermissionGuard`.
-- **`jest.mock` blocks** – Stub out the `cache`, `route-flag`, and `upload` infrastructure middlewares using shared mock factories so they don't interfere with guard-order assertions.
+  - `getAuth` is present and comes before `isAuth`.
+  - `isAuth` comes before `requirePermissionGuard`.
+- **Module mocks**: `jest.mock` replaces the `cache`, `route-flag` and `upload` middleware modules under `@infrastructure/http/middlewares/`. The replacements are `cacheMock()`, `routeFlagMock()` and `storageMock()` from `@tests/routes`, loaded with `jest.requireActual`.
 
 ## Relationships
-
-- **`src/modules/users/role-routes.ts`** – The module under test; supplies the `router` instance that all assertions inspect.
-- **`tests/support/routes.ts`** – Provides the test helpers imported directly (`routeSignatures`, `guardsOn`) and the middleware mock factories (`cacheMock`, `routeFlagMock`, `storageMock`) referenced inside the `jest.mock` factory functions.
+- **`src/modules/users/role-routes.ts`**: provides the `router` under test. It is imported after the mocks are registered.
+- **`tests/support/routes.ts`** (imported as `@tests/routes`): provides the helpers `routeSignatures` and `guardsOn` and the three middleware mock factories.
 
 ## Notes
-
-- The mock setup uses `jest.requireActual<typeof import('@tests/routes')>` inside each `jest.mock` factory. This is the standard pattern for accessing a helper that itself imports from the mocked module without triggering circular-mock issues.
-- Guard-order assertions use index comparisons rather than exact array equality, so new guards inserted *before* `getAuth` or *after* `requirePermissionGuard` won't break the test — only a reordering or substitution of the three core guards will.
-- The file is marked `@module` (no named exports); it is a pure test entry point.
+- The mocks are declared before the `router` import so the router loads with the stubbed middlewares.
+- The guard-order assertions use `indexOf`. The test only checks relative order and that `isAuthOrCredential` is absent, not the full guard list.
+- `getAuth` is only checked with `>= 0` and `< indexOf('isAuth')`. If `isAuth` were missing, `indexOf` would return -1 and the `getAuth` ordering check would fail.

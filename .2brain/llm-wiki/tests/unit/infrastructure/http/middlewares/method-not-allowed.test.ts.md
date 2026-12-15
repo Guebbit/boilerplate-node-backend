@@ -1,31 +1,46 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/method-not-allowed.test.ts
-sha256: acaee6aebc0d33d53d39a3ad9d63439cf99840351bda779900a75a948f0c54b1
-generated_at: 2026-11-08T10:14:39.390129+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f9b5016d1e43f7f9417ac1ae15eb458d27ad68a00f27422e67fe775be6312027
+context_sha256: 1efba343c8057d976ade959013bf9c7b130e9a1ab26f39e4e306396a12a4dd9f
+generated_at: 2026-12-14T13:48:13.221771+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/method-not-allowed.test.ts
 
 ## Purpose
-
-Unit-tests the `methodNotAllowed` HTTP middleware guard. It drives the guard with hand-crafted Express `Request`/`Response` objects against a small, in-file route table to verify 405 responses, `Allow` header construction, pass-through behaviour, and the separate "literal-paths-only" phase that runs before the routers.
+Unit tests for the `methodNotAllowed` Express middleware, the 405 guard. The tests run it against real Express request objects and a small hand-written route table. They check when it answers 405 with an `Allow` header and when it passes the request on.
 
 ## Key elements
-
-- **`TABLE`** — `readonly OperationRoute[]` with five entries: a static path (`/things`), a nested literal (`/things/search`), a parameterized path (`/things/{id}`), a module excluded from this build (`/ghosts`), and a system route with `module: null` (`/ping`).
-- **`Outcome`** — interface capturing what the guard did: optional `status`, optional `allow` header value, and a `passed` boolean.
-- **`run(method, path, literalOnly?)`** — builds a fake `Request` via `Object.create(express.request)` + `Object.defineProperties`, a stub `Response` (via `asStub`) that records `status`, `Allow` header, and `next()` call, then invokes `methodNotAllowed(TABLE, new Set(['things']), literalOnly)`. Returns the captured `Outcome`.
-- **`describe('methodNotAllowed')`** — 10 `it` blocks covering: correct 405 + sorted `Allow` list, HEAD implied by GET, OPTIONS pass-through, unknown-path pass-through, excluded-module pass-through, system-route 405, trailing-slash normalization, union-of-matching-templates `Allow`, and the `literalOnly` phase (literal paths judged alone; templated paths deferred to routers).
+- `TABLE`: a fixed `OperationRoute[]` fixture. It holds:
+  - `/things` (GET, POST).
+  - The literal `/things/search` (POST).
+  - The templated `/things/{id}` (DELETE, PATCH, PUT).
+  - `/things/{id}/items/sync` (POST).
+  - `/things/{id}/items/{id}` (GET).
+  - `/ghosts`, owned by a module the build does not serve.
+  - `/ping`, a system route with `module: null`.
+- `Outcome`: a record of what the guard did, with `status`, `allow` and `passed`.
+- `run(method, path, shadowedOnly = false)`: builds a request from `express.request` with `method` and `path` defined on the instance. It builds a stub `Response` that captures `Allow` and the status code. It then calls `methodNotAllowed(TABLE, new Set(['things']), shadowedOnly)` and returns the `Outcome`.
+- The `describe('methodNotAllowed')` suite covers:
+  - 405 with a sorted `Allow` list, where HEAD is added beside GET.
+  - Declared methods and HEAD passing through.
+  - OPTIONS always passing through, because the CORS layer answers it.
+  - Unknown paths and paths of unserved modules passing through to the 404.
+  - System routes (no module) being judged.
+  - A trailing slash being treated as the same path.
+  - `Allow` being the union of every template a path matches. For example, `/things/search` also matches `/things/{id}`, so PATCH passes, and GET gets a 405 listing `DELETE, OPTIONS, PATCH, POST, PUT`.
+- The nested `before the routers (literal paths only)` suite uses `shadowedOnly = true`. In that mode:
+  - Literal paths are judged only by their own methods.
+  - Templated paths are left to the routers.
+  - The templated sibling of a literal path is also left to the routers.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/method-not-allowed.ts`** — the system under test. The test imports `methodNotAllowed` and calls it directly with the route table, a served-modules `Set`, the `literalOnly` flag, and a synthetic `(request, response, next)` triple.
-- **`tests/support/stub.ts`** — provides `asStub<T>`, used to create the fake `Response` object whose `status`, `setHeader`, and `json` methods are spied to record the guard's actions.
+- `src/infrastructure/http/middlewares/method-not-allowed.ts`: the unit under test. Its `methodNotAllowed(table, servedModules, shadowedOnly)` factory returns the middleware.
+- `tests/support/stub.ts`: supplies `asStub` (imported as `@tests/stub`), used to build the partial `Response` stub.
+- `@api/operation-routes`: only the `OperationRoute` type is imported, to type the fixture.
 
 ## Notes
-
-- `path` is a getter on Express's request prototype, so the test redefines it via `Object.defineProperties` on a fresh instance rather than plain assignment.
-- The `literalOnly` flag exercises the pre-router mount: only paths whose pattern has `parameterCount === 0` are judged; parameterized paths are left to the downstream routers.
-- `Allow` lists are always alphabetically sorted and always include `HEAD` whenever `GET` is present.
-- A path that matches multiple templates (e.g. `/things/search` matches both the literal and the `{id}` pattern) yields the **union** of all declared methods in the `Allow` header.
+- `path` is a getter on Express's prototype, so the test redefines it with `Object.defineProperties` rather than assigning to it.
+- The second argument, `new Set(['things'])`, is the set of served modules. This is why `/ghosts` passes through.
+- The guard is synchronous, so `run` needs no awaiting.

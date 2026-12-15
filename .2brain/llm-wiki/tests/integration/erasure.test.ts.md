@@ -1,46 +1,44 @@
 ---
 source: tests/integration/erasure.test.ts
-sha256: 9577ca64c7c4ce96f1ff953494d9f7f9e5c21bb2aa4b1b03ed16cffccfffc7bb
-generated_at: 2026-11-08T09:38:45.050305+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 260d6e78f28231d3840acaabf4d497da5de2114b15d410710dcdde91633da09a
+context_sha256: eacee55466497fc3cdf7c8f5dda99b55c4d3ae21e158d2cf057062ec63c8a0d1
+generated_at: 2026-12-14T13:08:36.796694+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/erasure.test.ts
 
 ## Purpose
-
-Integration test for the GDPR Art. 17 hard-delete cascade. It verifies two things: (1) a hard delete removes personal data (address book, contact tasks) while preserving tax-mandated records (invoices, credit notes, returns), and (2) after a scheduled self-deletion, no MongoDB collection still names the account except those the law permits the shop to retain. Unlike `personal-data-erasure.test.ts` (which only asserts a hook is declared), this test exercises the real cascade end-to-end.
+End-to-end integration test for account erasure. It seeds an account with data across many modules, schedules and runs a self-deletion purge, then asserts that no database collection still references the account except those the law lets the app keep (`KEPT_BY_LAW`).
 
 ## Key elements
-
-- **`textOf`** — Flattens a document via `JSON.stringify(...).toLowerCase()` so a deep string scan catches both string and ObjectId references.
-- **`collectionsNaming(needles)`** — Iterates *every* collection in the test database and returns the names of collections whose documents contain any of the given needles (user-id hex or email). Acts as a safety net against forgotten personal-data stores.
-- **`KEPT_BY_LAW`** — A `const` mapping of collection names to the legal reason they may retain account identifiers (e.g. `invoices: 'tax law'`, `erasureledgers: 'erasure proof, outlives backups'`). Adding an entry is a conscious retention decision, not a test workaround.
-- **`FAKE_SUCCESS_METHOD`** — `'pm_card_visa'`, the reference the fake PSP factory always treats as a successful card payment.
-- **First `describe` block** — Seeds a user with an address, a paid order, a refund, a return, and a task. Calls `userService.removeById(id, true, adminCaller)` (the `true` flag triggers hard delete) and asserts the user, address book, and task are gone while invoice, credit note, and return remain.
-- **Second `describe` block** — Seeds a "full life" (cart item, wishlist entry, stock alert, notification, session, password-reset token, example record, API key, webhook subscription, translation, purchase-hold on another user, two orders, a paid invoice, a return, a task). Verifies that before the purge the needles are found in a broad set of collections, then runs the scheduled self-deletion and asserts only `KEPT_BY_LAW` collections still name the account.
+- **Setup**: `setupTestDb()` provides the test database. `beforeEach` calls `registerModules` with the account, users, webhooks, locales, notes, access and api-keys modules. `afterEach` calls `resetDomainEvents()`.
+- **Single test**: "leaves no collection naming the account, except the ones the law keeps".
+- **Seeding**:
+  - A verified user with the `support` role, created via `createUser`.
+  - A session and a password-reset token, via `plantSession` and `plantToken`.
+  - A note, via `createNote`.
+  - An API key, via `mint`. It is minted with a caller context built from `DEPLOYMENT_TENANT_ID` and `permissionsOfRole('admin')`.
+  - A webhook subscription owned by the user, created with `mintRingSecret().entry`.
+  - Two `note` translations: an `en` one that points to the user as staff, and an `it` one with no staff pointer, which only the note id names.
+- **Pre-purge check**: `collectionsNaming([userId lowercased, email])` must include `apikeys`, `notes`, `memberships`, `sessions`, `translations`, `verificationtokens` and `webhooksubscriptions`. This shows the seeds landed, so an empty result after the purge is meaningful.
+- **Deletion flow**:
+  1. `accountService.scheduleAccountDeletion` is called.
+  2. `purgeAt` is set to the past with `userRepository.updateMany`.
+  3. `accountService.purgeScheduledDeletions()` runs.
+- **Assertions**: `purged.purged` is 1 and the user is gone (`findById` returns null). Any collection still naming the user id, email or note id must be in `KEPT_BY_LAW`.
 
 ## Relationships
-
-- **`src/kernel/access/tenant.ts`** — Imports `DEPLOYMENT_TENANT_ID` to scope the API-key minting call.
-- **`src/kernel/events.ts`** — Imports `resetDomainEvents`, called in `afterEach` to clear the in-memory event bus between tests.
-- **`src/kernel/permissions.ts`** — Imports `permissionsOfRole('admin')` to build the caller context for API-key creation.
-- **`src/modules/access/module.ts`** — Registered in `beforeEach` via `registerCheckoutModules`.
-- **`src/modules/account/services/index.ts`** — Imports `accountService` (used for the scheduled self-deletion path in the second block).
-- **`src/modules/account/tests/factories.ts`** — Imports `plantSession` and `plantToken` to seed auth artifacts.
-- **`src/modules/addresses/model.ts`** — Imports `addressBookModel` to assert pre/post-delete counts.
-- **`src/modules/addresses/module.ts`** — Registered in `beforeEach`.
-- **`src/modules/addresses/tests/factories.ts`** — Imports `giveAddress` to seed an address book entry.
-- **`src/modules/api-keys/module.ts`** — Registered in `beforeEach`.
-- **`src/modules/api-keys/services/api-keys.ts`** — Imports `mint` to create an API key owned by the test user.
-- **`src/modules/cart/services/index.ts`** — Imports `cartService` to add a cart item during seeding.
-- **`src/modules/example/module.ts`** — Registered in `beforeEach`.
-- **`src/modules/example/tests/factories.ts`** — Imports `createExample` to seed a record in the `examples` collection.
-- **`src/modules/invoicing/model.ts`** — Imports `invoiceModel` and `creditNoteModel` to assert legal records survive the delete.
+- `@kernel/registry` (`registerModules`) wires up the modules under test. `@kernel/events` (`resetDomainEvents`) cleans up between tests.
+- `@kernel/access/tenant` supplies `DEPLOYMENT_TENANT_ID`. `@kernel/permissions` supplies `permissionsOfRole`.
+- `@modules/account/services` supplies `accountService`, the code under test. `@modules/account/tests/factories` supplies `plantSession` and `plantToken`.
+- `@modules/api-keys/services/api-keys` supplies `mint`.
+- `@modules/locales/repository` supplies `translationRepository`, used to seed the two translations.
+- `@modules/notes/tests/factories` supplies `createNote`.
+- The access, account, api-keys, locales, notes and users module files are registered as modules.
+- The test also imports `@modules/webhooks/*`, `@modules/users/tests/factories`, `@tests/erasure-sweep`, `@tests/callers`, `@tests/setup-test-db` and `@types`. These are not in the neighbor list.
 
 ## Notes
-
-- `collectionsNaming` performs a full scan of **all** collections (`find({}).toArray()` on each). This is intentional: it catches personal data in collections the test author did not explicitly account for. It is expensive but only runs once per test.
-- The `KEPT_BY_LAW` list is the single source of truth for "which collections may legally retain an account reference." If a new module stores user identifiers, it must either appear here (with a legal justification comment) or be purged by the cascade.
-- The second test block seeds data *before* asserting the pre-purge state contains the needles, so a vacuous "nothing was found" cannot pass the post-purge check.
-- `eventually` is used for assertions that depend on asynchronous domain-event processing (e.g. invoice creation after payment confirmation).
+- The grace period is bypassed by backdating `purgeAt`, not by faking the clock.
+- Searches are done on the lowercased user id, the email and the note id. The note id is needed to find the staff-less translation.
+- The test checks against the `KEPT_BY_LAW` map, so a new collection that references accounts will fail the test unless it is erased or added to that map.

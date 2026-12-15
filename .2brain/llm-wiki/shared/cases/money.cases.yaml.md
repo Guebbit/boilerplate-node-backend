@@ -1,36 +1,37 @@
 ---
 source: shared/cases/money.cases.yaml
 source_sha256: 7b7eeb2464979a97506f002ac7ef13387e6c4831efc56634cd66b6578b714fc1
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-11-22T02:21:42.662692+00:00
+context_sha256: c2500ac8983dfa2347d3a2e0b52fa328afa4eedfed5f3cafed52305e33f1cd15
+generated_at: 2026-12-14T10:18:52.124791+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/cases/money.cases.yaml
 
 ## Purpose
-A shared, language-neutral table of test cases for money handling, with amounts as whole minor units. The header says the ISO 4217 exponent table itself lives in `money.ts`, and that these cases define how both sides must read it. Each case has a `name` and a `kind`, plus the inputs and expected output for that kind.
+
+A shared, language-neutral table of test cases for money handling, where money is whole minor units (e.g. cents). It pins down how both sides must read the ISO 4217 exponent table, which itself stays in `money.ts`. Exponent 2 is the default; the file records the deviations (JPY/KRW/ISK 0, KWD/BHD/IQD 3, CLF 4) and the currencies where this project deliberately differs from CLDR/`Intl` (HUF, IDR, COP, PKR, LBP are 2 here; IQD is 3).
 
 ## Key elements
-The header documents seven case kinds, all under the top-level `cases:` list:
 
-- **`exponent`** (`currency` → `exponent`): decimal places per currency. The default is 2. JPY, KRW and ISK are 0, KWD and BHD are 3, IQD is 3, CLF is 4. Unlisted codes (`XXX`) and lowercase codes (`jpy`) get 2.
-- **`minor-text`** (`value`, `currency` → `minor`): converts decimal text to minor units by moving digits, never through floats.
-  - It rounds half away from zero on the first dropped digit only. Examples: `1.005` → 101, `-19.995` → -2000.
-  - `-0` and `-0.00` give 0.
-  - Only plain `-?digits[.digits]` takes this path. `.5` and `1e3` are read as numbers. `abc` and an empty string give 0.
-- **`minor-number`** (numeric `value`, `currency` → `minor`): `round(value * 10^exponent)`, with half rounding toward +infinity. For example, -0.5 JPY → 0. NaN, ±Infinity and negative zero give 0.
-- **`decimal`** (`minor`, `currency` → `decimal` text): converts back to API text padded to the currency's places. Examples: `19.99`, `1999` for JPY, `-19.99`, `0.00`.
-- **`fits`** (`amount` text, `currency` → boolean `fits`): true if the text has no more places than the currency allows. `NaN` and `Infinity` never fit.
-- **`apportion`** (`total`, `weights` → `shares`): floors every share, then gives the leftover to the largest weight, or to the first one on a tie.
-  - All-zero weights, a zero total and empty weights give zeros or an empty list.
-- **`scale-by-rate`** (`amount`, `rate` → `result`): `round(amount * rate)`, with half rounding toward +infinity. For example, -505 × 0.5 → -252. A non-finite rate gives 0.
+The file has a single top-level `cases:` list. Each entry has a `name`, a `kind`, and kind-specific fields:
+
+- `exponent` (`currency`, `exponent`): maps a currency code to its decimal places. An unlisted code, including a lowercase one like `jpy`, gets 2.
+- `minor-text` (`value`, `currency`, `minor`): converts decimal text to minor units by moving digits, never via float. It rounds half away from zero on the first dropped digit. Only plain `-?digits[.digits]` takes this path. Exponent form (`1e3`), a leading dot (`.5`), and padding are read as numbers, and non-numeric or empty text gives 0.
+- `minor-number` (`value`, `currency`, `minor`): converts a number with `round(value * 10^exponent)`, rounding half toward +infinity. NaN, ±Infinity and negative zero all give 0.
+- `decimal` (`minor`, `currency`, `decimal`): converts minor units to the decimal text the API publishes, padded to the currency's places.
+- `fits` (`amount`, `currency`, `fits`): reports whether decimal text has no more places than the currency's minor unit. `NaN` and `Infinity` never fit.
+- `apportion` (`total`, `weights`, `shares`): splits a total over weights. Every share is floored, then the leftover goes to the largest weight (the first on a tie). All-zero weights, a zero total, or no weights give zeros or an empty list.
+- `scale-by-rate` (`amount`, `rate`, `result`): computes `round(amount * rate)`, half toward +infinity, so -252.5 gives -252. A non-finite rate gives 0.
 
 ## Relationships
-The graph lists no neighbors for this file. The header only mentions the exponent table and "both sides" in prose; it names no loader or test runner.
+
+- `shared/cases/log-redaction.cases.yaml` is a sibling case file in the same directory. The content here shows no direct interaction with it.
 
 ## Notes
-- HUF, IDR, COP, PKR and LBP are 2 here although CLDR (`Intl`) says 0. IQD is 3 where CLDR says 0. MGA is also 2 where CLDR says none. Do not "correct" these to CLDR values.
-- Currency lookup is case-sensitive.
-- The `minor-text` and `minor-number` rounding rules differ. Text rounds half away from zero. Numbers round half toward +infinity. The same input can therefore give different results for negative halves.
-- The file is Prettier-style YAML with flow-mapping entries and 4-space indentation.
+
+- The header says the exponent table itself lives in `money.ts`, and these cases define how that implementation, and any other consumer, must read it.
+- Rounding differs by path. Text rounds half away from zero (`-19.995` gives -2000). Numbers and rates round half toward +infinity (`-0.5` JPY gives 0, and -505 × 0.5 gives -252).
+- `'1.005'` as text gives 101, which a float multiply would get wrong. This is the reason the text path exists.
+- Several cases have non-obvious expected values: `'-0'` and `'-0.00'` give 0, and a leftover unit in `apportion` goes to the largest weight rather than the first (`[1, 3, 3]` over 10 gives `[1, 5, 4]`).
+- The file is formatted with 4-space indentation and flow-style mappings that are wrapped by a formatter, so keep that style when adding cases.

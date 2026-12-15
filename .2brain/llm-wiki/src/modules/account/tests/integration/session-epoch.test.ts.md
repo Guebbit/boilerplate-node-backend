@@ -1,46 +1,46 @@
 ---
 source: src/modules/account/tests/integration/session-epoch.test.ts
-source_sha256: 823c57c09e18fbf49fd15666c1d75f5dbd75df0369e7c7861686fa0558273294
-context_sha256: c282fc48908e4754d68043cffa8e10f26043d8529d000be9ce2d2114faef51e2
-generated_at: 2026-11-22T04:01:09.498259+00:00
+generated_at: 2026-12-14T11:35:40.027246+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/session-epoch.test.ts
 
 ## Purpose
-Integration tests for the session epoch (`tokensValidAfter`). A token (access or refresh) minted before the epoch is refused, and each "I may be compromised" event moves the epoch. The tests run against the real clock because the token claim and the epoch are compared in whole seconds, so cases needing "before the bump" wait just over one second.
+Integration tests for the session epoch (`tokensValidAfter`). A token minted before the epoch is refused, whether it is an access token or a refresh token. These tests check which "I may be compromised" events move the epoch, and what each event does to the caller's session and to other devices. The tests use the real clock. The token claim and the epoch both compare in whole seconds, so cases that need "before the bump" wait about 1.1s.
 
 ## Key elements
-- `PAST_THE_SECOND_MS` (1100) and `nextSecond()`: sleep helper so the next token lands in a later whole second than the previous one.
-- `loginAs(email)`: posts `/account/login` and returns `{ bearer, cookie }`, the access token as a `Bearer` header plus the `__Host-session` refresh cookie as a `Cookie` header.
-- `statusWith(bearer)`: `GET /account` status, 200 while the token is live and 401 once it is not.
-- `changedAccount()`: builds a user whose email changed to `new@example.com`, with `previousEmail` set to `old@example.com` and a live `email-change-undo` token (`undo-me`).
-- `describe('a token minted before the epoch')`:
-  - Covers refusal as an access token.
-  - Covers refusal at `/refresh` even though the refresh token is still stored.
-  - Checks that an older `bumpSessionEpoch` arriving late does not undo a later one.
-- `describe('the events that move the epoch')` covers:
-  - Password change: the caller's session is re-minted, other devices are killed, and the caller's old access token also dies.
-  - Logout-all (`DELETE /account/sessions`): signs the caller out with no re-mint and clears the cookie. When revocation fails (mocked `findAuthenticatableById` rejection) it returns a 5xx, clears no cookie and ends nothing.
-  - Plain logout: leaves other devices alone and does not set `tokensValidAfter`.
-  - Confirming a TOTP 2FA factor: kills other sessions and deletes their refresh tokens, and the actor gets a re-minted refresh cookie.
-  - Password reset confirm: purges pending one-time tokens and MFA challenges plus all sessions.
-  - `/account/reauth`: retires the refresh token it was given.
-- `describe('"this wasn\'t me" ...')`:
-  - `/account/email-change/undo` ends sessions even when the old address was taken (409).
-  - Emits an `account.sessions_revoked` outbox event with reason `email-change-undo`.
-- `describe('a credential change moves the epoch in its own write')`: mocks `bumpSessionEpoch` to reject, so only a change that no longer depends on the bump can still end sessions. It starts with `email-change confirm`; the rest of the file is not shown.
+- `setupTestDb()` and a `beforeEach` that sets `NODE_MAIL_TRANSPORT=outbox`.
+- `PAST_THE_SECOND_MS` (1100) and `nextSecond()`: sleep so the next token is stamped in a later whole second.
+- `loginAs(email)`: POSTs `/account/login` and returns `{ bearer, cookie }`. The cookie is the `__Host-session` refresh cookie as a `Cookie` header.
+- `statusWith(bearer)`: returns the status of `GET /account` (200 if the token is live, 401 if not).
+- `changedAccount()`: builds a user whose email was changed from `old@example.com`, with a live `email-change-undo` token (`undo-me`).
+- Test groups:
+  - **A token minted before the epoch**:
+    - Refused as an access token.
+    - Refused at `/refresh`, even though the refresh token is still stored.
+    - An older `bumpSessionEpoch` arriving late does not lower the epoch.
+  - **The events that move the epoch**:
+    - A password change keeps the caller working through a re-minted session and kills the caller's old access token and every other device.
+    - Logout-all (`DELETE /account/sessions`) signs the caller out with no re-mint and clears the cookie.
+    - Logout-all returns 5xx, clears no cookie and ends no other session when revocation fails.
+    - A plain logout leaves other devices alone and leaves `tokensValidAfter` unset.
+    - Confirming TOTP setup kills other sessions and their refresh tokens, and re-mints the actor's refresh cookie.
+    - A completed password reset purges pending one-time tokens and challenges (`password`, `verify`, `email-change`, `mfa-challenge`) and all sessions.
+    - Re-authenticating retires the refresh token it was given.
+  - **"This wasn't me" (email-change undo)**:
+    - Sessions are ended before the address is touched, even when the old address was taken meanwhile (409).
+    - An `account.sessions_revoked` outbox event with reason `email-change-undo` is emitted even when the restore fails.
+  - **A credential change moves the epoch in its own write**: `bumpSessionEpoch` is mocked to reject, so only a change that no longer depends on it can still end sessions. The visible part starts an `email-change confirm` case.
 
 ## Relationships
-- `@tests/http` (`api`), `@tests/setup-test-db` (`setupTestDb`), `@tests/environment` (`setEnvironment`), `@tests/totp` (`codeFor`) and `@tests/cookies` (`cookieHeader`): the shared test support used to drive the HTTP API, the database and the 2FA codes.
-- `@modules/users/friends/account` (`accountUserService`): calls `bumpSessionEpoch` directly and spies on `bumpSessionEpoch` and `findAuthenticatableById`.
-- `@modules/users/repository` (`userRepository`, imported via the users test factories): reads `tokensValidAfter` and sets `previousEmail`.
-- `@modules/users/tests/factories`: `createUser`, `userRepository`, `PLAIN_PASSWORD`, `REPLACEMENT_PASSWORD`.
-- `../factories` (account test factories): `plantToken`, `sessionRowsOf`, `tokenRowsOf`, for seeding and inspecting token and session rows.
-- `@kernel/outbox`: `outboxEventModel` and `settleOutboxNudges` for asserting the revoke event.
+- `tests/support/http.ts` (`api`), `tests/support/setup-test-db.ts`, `tests/support/environment.ts`, `tests/support/totp.ts` (`codeFor`) and `tests/support/cookies.ts` (`cookieHeader`) provide HTTP, DB, env, TOTP and cookie helpers.
+- `src/modules/users/friends/account.ts` supplies `accountUserService`. The tests call `bumpSessionEpoch` directly, and spy on `bumpSessionEpoch` and `findAuthenticatableById`.
+- `src/modules/users/tests/factories.ts` supplies `createUser`, `userRepository`, `PLAIN_PASSWORD` and `REPLACEMENT_PASSWORD`. `userRepository` is used to read credentials and update `previousEmail`; `src/modules/users/repository.ts` is the users repository module behind it.
+- `src/modules/account/tests/factories.ts` supplies `plantToken`, `sessionRowsOf` and `tokenRowsOf`.
+- `src/kernel/outbox.ts` supplies `outboxEventModel` and `settleOutboxNudges`, used to assert the `account.sessions_revoked` event.
 
 ## Notes
-- `setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' })` runs before each test, so mail goes to the outbox.
-- The suite uses the real clock, so it has several 1.1s sleeps and is slower than a unit test.
-- `jest.restoreAllMocks()` runs in `afterEach` only inside the "own write" describe. The logout-all failure test uses `jest.spyOn` without a local restore in the visible portion.
+- Timing: tests that assert a pre-epoch token dies call `nextSecond()` first, or pass a future date such as `Date.now() + PAST_THE_SECOND_MS` to `bumpSessionEpoch`.
+- The logout-all failure test mocks `findAuthenticatableById` twice. The first call (the guard) passes through to the real implementation and the second (the service's read) rejects.
+- The final describe block restores mocks in `afterEach` via `jest.restoreAllMocks()`.

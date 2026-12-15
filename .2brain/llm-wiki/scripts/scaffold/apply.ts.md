@@ -1,40 +1,37 @@
 ---
 source: scripts/scaffold/apply.ts
-source_sha256: a06cf32cda9dc1c8603859359ddc0e7abbae80f5be91ad579d56d0d978df4bc7
-context_sha256: afdc47cdb1851c3543d0120ade8f6fcb1d927f32f0e124522606cc3bca1af8ed
-generated_at: 2026-11-22T02:13:43.617657+00:00
+source_sha256: 97bf03434291bceb337cb49421e27b1b8dcb6866fd815bed1835ee34692a979e
+context_sha256: 8dc8ebc8ce0fbce09722af527f3fa3b785dbd874706e6f5344f2c537ad0db835
+generated_at: 2026-12-14T10:13:05.277385+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/scaffold/apply.ts
 
 ## Purpose
-The I/O half of the module scaffolder. It refuses to scaffold when the module already exists or its schema names collide, then writes the planned files and applies the central registry edits. All decisions live in the pure neighbouring files. This file only touches the disk, under a caller-supplied `root`, so tests can point it at a scratch directory.
+The I/O half of the module scaffolder. It refuses to proceed if the target module already exists or its schema names collide, then writes the planned files to disk. All decisions live in the pure sibling files; this one only touches the filesystem, under a caller-supplied `root` so tests can use a scratch directory.
 
 ## Key elements
-- `refusalsFor(root, plan)` (exported): returns a list of human-readable reasons the scaffold can't proceed. It checks these in order:
+- `applyScaffold(root, options, formatText)`: Builds a plan with `planModule`, checks `refusalsFor`, and throws one `Error` (reasons joined by newlines) if there are any problems. Otherwise it writes every planned file and returns the `ScaffoldPlan`. It writes nothing when it refuses.
+- `refusalsFor(root, plan)`: Exported. Returns human-readable refusal strings for these cases:
   - `src/modules/<kebab>/` already exists.
   - `docs/modules/<kebab>.md` already exists.
-  - The module is already registered in the registry file (`src/modules.ts`).
-  - Schema names collide with another module's contract. The message suggests `--entity <Name>`.
-- `applyScaffold(root, options, formatText)` (exported, async): plans the module, throws an `Error` listing every refusal joined by newlines, computes all central edits, then writes the planned files and the edits. It returns the `ScaffoldPlan`.
-- `takenSchemaNames(root)` (internal): collects the schema names under `components.schemas` from every module's contract fragment.
-- `writePlanned(...)` (internal): creates the parent folder, formats the content, and writes the file.
-- `REGISTRY`: the constant `'src/modules.ts'`.
+  - Schema names that `collidingSchemas` reports as already declared in another module's contract. The message suggests `--entity <Name>`.
+- `takenSchemaNames(root)` (private): Collects every `components.schemas` key from each module's contract fragment under `src/modules`.
+- `labelledFields(root)` (private): Collects `validation.attributes` keys from the shared English locale dictionary and each module's own English locale dictionary. It is passed to `planModule` so the scaffold labels only fields nothing else labels.
+- `writePlanned(...)` (private): Creates the parent directory, formats the content with `formatText`, and writes the file.
 
 ## Relationships
 - `./options`: supplies the `ScaffoldOptions` type.
-- `./plan`: provides `planModule` (options → plan), `collidingSchemas`, and the `ScaffoldPlan` type.
-- `./central-edits`: `centralEdits` returns the edits to existing central files. Each has a `path` and an `apply(text)` function.
-- `./registry`: `isRegistered` checks whether the module is already registered.
-- `./format-text`: provides the `FormatText` type. The formatter is injected, not imported.
-- `../modules-on-disk` (`modulesWith`): enumerates module folders that contain a contract fragment file.
-- `../contracts/fragments` (`readModuleFragment`): reads each module's contract fragment.
-- `scripts/scaffold/scaffold-module.ts` is a graph neighbour. It is presumably the entry point that calls `applyScaffold`, but the call is not visible in this file.
-- `tests/unit/scripts/scaffold/apply.test.ts` exercises this file. `tests/unit/scripts/mutation/ci/waves.test.ts` is also a graph neighbour, and this file does not show how it relates.
+- `./plan`: supplies `planModule`, `collidingSchemas` and the `ScaffoldPlan` type.
+- `./format-text`: supplies the `FormatText` type. It is injected, not imported as an implementation.
+- `../modules-on-disk`: `modulesWith` finds the module folders that have a given file.
+- `../contracts/fragments`: `readModuleFragment` reads each module's contract fragment.
+- `./scaffold-module`: related through the dependency graph. Nothing in this file shows how it uses `applyScaffold`.
+- `tests/unit/scripts/scaffold/apply.test.ts`: exercises this file against a scratch root.
+- `tests/unit/scripts/mutation/ci/waves.test.ts`: related through the dependency graph. The file shows no direct interaction.
 
 ## Notes
-- **Nothing is written on a refusal.** Refusals are checked first, and all central edits are computed, formatted and read from disk before any write. A central file that has changed shape therefore leaves the tree untouched rather than half-scaffolded.
-- **Atomicity is limited to the compute phase.** The write loops themselves are not transactional.
-- **`formatText` is required, not defaulted**, so this file never loads Prettier. Tests pass an identity function.
-- **Write order:** the planned new files are written first, then the central edits.
+- `formatText` is deliberately a required parameter with no default. This keeps the file from loading Prettier itself, and tests can pass an identity function.
+- Refusals are all collected and reported together, and the checks run before any write. Writing itself is sequential and unguarded, so a failure partway through (e.g. an I/O error) could leave some files written.
+- `labelledFields` reads and parses each English locale dictionary directly and assumes the files are valid JSON. `validation` and `validation.attributes` may be absent.

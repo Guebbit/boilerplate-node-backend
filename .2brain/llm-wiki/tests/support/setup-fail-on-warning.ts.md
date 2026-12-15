@@ -1,30 +1,25 @@
 ---
 source: tests/support/setup-fail-on-warning.ts
-sha256: 240102009cb3452a358b5d49283bb49065e1b5ae343027a6b11ecefda996e974
-generated_at: 2026-11-08T09:59:59.339715+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 240102009cb3452a358b5d49283bb49065e1b5ae343027a6b11ecefda996e974
+context_sha256: 136fa0abf5af8563d379d67bc507812d06c78d971066db61ebf4c19e98898a6e
+generated_at: 2026-12-14T13:31:31.215668+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/setup-fail-on-warning.ts
 
 ## Purpose
-
-A Jest `setupFilesAfterEach` entry that turns any undeclared `console.warn`, `console.error`, or `process` `'warning'` event into a test failure. Its goal is to surface deprecations, leaked listeners, and driver warnings on the very run that introduces them rather than letting them scroll past in a green log.
+A per-test-file Jest bootstrap that makes any undeclared warning fail the test case that caused it. Deprecations, leaked listeners and driver warnings are treated as findings instead of noise in a green run. It covers `console.warn`, `console.error` and `process` `'warning'` events (forwarded in by `test-environment.ts`).
 
 ## Key elements
-
-- **`flushPendingWarnings`** — Returns a promise that resolves after one real `process.nextTick`. Used to give Node time to deliver warnings that were already queued so they are attributed to the correct test case.
-- **`beforeEach` hook** — Flushes any in-flight warnings from the previous case, then calls `warnings.start()` (from `expect-warning.ts`) to begin tracking with an empty slate.
-- **`afterEach` hook** — Flushes in-flight warnings again, then calls `warnings.finish()`, which asserts that every captured warning was previously declared as expected; otherwise the case fails.
-- **`nextTick` capture** — Grabs `process.nextTick` at module load time so the flush is immune to fake-timer replacements applied inside test files.
+- `nextTick`: Node's real `process.nextTick`, captured at module load. Fake timers replace the sandbox's copy, and a faked tick would never run.
+- `flushPendingWarnings()`: returns a promise that settles after one real tick. Node queues each emitted warning on the next tick, so this lets already-emitted warnings arrive before the next step. Without it, a warning lands on the case after the one that caused it.
+- `beforeEach` hook: flushes pending warnings, which drops what the previous case left in flight. It then calls `warnings.start()` to watch from an empty slate.
+- `afterEach` hook: flushes pending warnings, then calls `warnings.finish()`, which fails on any warning that was not declared.
 
 ## Relationships
-
-- **`tests/support/expect-warning.ts`** — Provides the `warnings` object (`start`, `finish`) that tracks which warnings a test has declared as expected. This file drives the lifecycle (start/finish) around each test case.
-- **`tests/cross-cutting/contract-search-parity.test.ts`** — A test file that runs under this setup; any warning it emits (transitively through the code under test) will cause a failure unless declared via `expect-warning.ts`.
+- Imports `warnings` from `./expect-warning`. That module holds the `start()` and `finish()` logic and the way a case declares a warning it expects. This file only schedules those calls around each test.
 
 ## Notes
-
-- Must be registered via Jest's `setupFilesAfterEach` (or equivalent) so that `beforeEach`/`afterEach` globals are available at evaluation time.
-- The `nextTick` capture is intentional: if a test installs fake timers *after* this module loads, the flush still uses the real scheduler. Do not replace the captured reference.
-- This file handles only the *enforcement* side. Declaring that a specific warning is expected is the job of `expect-warning.ts`.
+- It must be registered as a `setupFilesAfterEnv` entry, because it relies on Jest's `beforeEach` and `afterEach` globals.
+- The flush before `start()` and before `finish()` is what ties each warning to the right case. Don't remove it or swap in a faked tick.

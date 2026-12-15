@@ -1,39 +1,37 @@
 ---
 source: src/infrastructure/security/reencrypt.ts
-generated_at: 2026-11-22T03:09:37.792277+00:00
+source_sha256: e1693cd00a80d0c0d49586b6d7c7f8caf57f07fbe8b5873b70a01a47db8ccada
+context_sha256: 4ae624a2e573193e238cef27aa7cec7b62745c173464ed38131188411e4d6f30
+generated_at: 2026-12-14T10:57:00.277831+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/security/reencrypt.ts
 
 ## Purpose
-Generic engine that re-encrypts the stored secrets of one collection onto the newest key of a key ring, so an old key can be retired after rotation. Each owning module describes where its encrypted fields are; this file handles batching, rewrapping and writing. It is the only thing that re-encrypts old rows.
+Generic engine that re-encrypts the stored secrets of one collection onto the newest key of their key ring, so that a key rotation can retire the old key. Each owning module describes where its encrypted fields live; this file handles paging, rewrapping and writing. It is the only thing that re-encrypts old rows.
 
 ## Key elements
-- `EncryptedField` — one encrypted value in a document: `path` (dotted write target), `stored` ciphertext, `binding` (`SecretBinding`), and `label` (used in reports and errors).
-- `ReencryptJob<TDocument>` — what a module supplies: `model`, optional `filter` and `select` (for hidden fields), `fieldsOf(document)` returning its `EncryptedField[]`, and the `ring` (first entry is the target key).
-- `ReencryptSpec` — a `ReencryptJob` without `model`.
-- `ReencryptReport` — `found` (label → key version → count, tallied before any move) and `rewritten` (count of values moved).
-- `reencryptOf(model)` — binds the engine to a model and returns `(spec, dryRun = false) => Promise<ReencryptReport>`. This is what a repository exposes as its `reencrypt` method.
-- `emptyReport()` / `mergeReports(a, b)` — create a blank report; combine two by merging `found` maps and summing `rewritten`.
-- Internal helpers:
-  - `tally` — counts a field by its key version.
-  - `writeOf` — builds one `updateOne`.
-  - `planPage` — tallies a page and builds its writes.
-  - `reencryptCollection` — the recursive paging loop.
+- `EncryptedField` — one encrypted value in a document: dotted `path` (write target), `stored` ciphertext, `binding` it was written under, and a `label` used in reports and errors.
+- `ReencryptJob<TDocument>` — what a module hands the engine: `model`, optional `filter` and `select` (for hidden fields), `fieldsOf(document)` returning the document's `EncryptedField[]`, and the `ring` (first entry is the target key).
+- `ReencryptSpec<TDocument>` — a `ReencryptJob` minus `model`; what a service supplies while the repository adds the model.
+- `ReencryptReport` — `found` (label → key label → count, tallied before any move; `unknown` if no ring key matches), `rewritten` count, and `unreadable` (field and document id, filled in dry runs only).
+- `reencryptOf(model)` — returns a `(spec, dryRun = false) => Promise<ReencryptReport>` function. Repositories expose it as their `reencrypt` method so the model stays inside the repository.
+- `emptyReport()` / `mergeReports(a, b)` — create a blank report, and combine two (`found` maps are merged by spread, `rewritten` summed, `unreadable` concatenated).
+- Internal helpers: `tally`, `isReadable`, `writeOf`, `planField`, `planPage`, and `reencryptCollection`, which does the paging.
 
 ## Relationships
-- `./versioned-secret` supplies `rewrapVersionedSecret`, `keyVersionOf`, `SecretBinding` and `VersionedKey`. All cryptography and key-version parsing happen there.
-- The `repository.ts` files of addresses, delivery, invoicing, orders, users and webhooks are the likely consumers of `reencryptOf(model)`, exposing it as `reencrypt` so the model stays inside the repository. Only this file's exports are visible here, so that wiring is inferred from the doc comment and the file layout.
-- The `services/reencrypt.ts` files (delivery, invoicing, orders, users, webhooks) and `src/modules/addresses/reencrypt.ts` are the "owning modules" that describe their fields and ring, through a `ReencryptSpec`.
-- `scripts/ops/reencrypt.ts` is the ops script that runs the re-encryption, through the owning modules' services.
-- `src/kernel/registry.ts` is a graph neighbor, but no interaction with it is visible in this file.
+- `./versioned-secret` — supplies `decryptVersionedSecret`, `rewrapVersionedSecret`, `keyVersionOf`, and the `SecretBinding` and `VersionedKey` types. All cryptography is delegated there.
+- `src/modules/users/repository.ts` and `src/modules/webhooks/repository.ts` — presumably expose `reencryptOf(model)` as their `reencrypt` method, as the `reencryptOf` doc describes.
+- `src/modules/users/services/reencrypt.ts` and `src/modules/webhooks/services/reencrypt.ts` — presumably build the `ReencryptSpec`s describing each module's encrypted fields.
+- `scripts/ops/reencrypt.ts` — the `reencrypt` ops script that runs this, through the owning modules' services.
+- `src/kernel/registry.ts` — a graph neighbor, but this file shows no direct interaction with it.
+- `tests/unit/scripts/ops/reencrypt.test.ts` — tests of the ops script. `response-headers.test.ts` and `document-facts.test.ts` are also graph neighbors, with no interaction visible in this file.
 
 ## Notes
-- **Paging:** reads 200 rows per batch (`BATCH_SIZE`), sorted by `_id` and continuing from the last `_id` seen. Paging is done by recursive promise chaining, and it stops when a page is shorter than the batch size.
-- **Idempotent:** `planPage` only emits a write when `rewrapVersionedSecret` returns a value different from the stored one, so a value already on the newest key produces no write.
-- **Concurrency-safe:** each `updateOne` filters on `_id` and on the ciphertext that was read (`[field.path]: field.stored`). If a concurrent edit changed the field, the write matches nothing and the value is picked up on the next run.
-- **Quiet writes:** uses the driver's `model.collection.bulkWrite`, bypassing mongoose hooks, `updatedAt` and ETag changes.
-- **Dry run:** the field is still tallied, but no rewrap or write happens and `rewritten` stays 0. `found` shows what a real run would act on.
-- **`mergeReports` assumes unique labels:** it uses a shallow spread, so a repeated label across reports would be overwritten, not summed.
-- Reads use `.lean()`, so `fieldsOf` receives plain objects, not mongoose documents.
+- **Paging:** reads 200 rows (`BATCH_SIZE`) at a time, sorted by `_id` and resuming after the last `_id` seen. It recurses over pages, so memory stays flat.
+- **Idempotent:** `rewrapVersionedSecret` returning the same string means the value is already on the newest key, and no write is emitted.
+- **Concurrency-safe:** each `updateOne` filters on `_id` and the exact ciphertext that was read. A concurrent edit makes the write match nothing, and the row is picked up on the next run. `rewritten` counts the writes issued, not the writes that matched.
+- **Quiet writes:** uses the driver's `model.collection.bulkWrite`, bypassing mongoose hooks. There is no `updatedAt` change and no new ETag.
+- **Dry run:** nothing is written, and `rewritten` stays 0. Every value is decrypted, and failures are recorded in `unreadable` instead of being thrown. A real run does not catch rewrap errors here, so any failure propagates.
+- The `found` tally is taken before any move, so it reflects the state before the run.

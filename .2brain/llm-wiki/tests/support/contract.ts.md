@@ -1,34 +1,29 @@
 ---
 source: tests/support/contract.ts
-sha256: 3837c83cce0ec461b1a08b84c69d1524a493425e042266550c75ec90e255d51b
-generated_at: 2026-11-08T09:53:23.430155+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:24:55.075504+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/contract.ts
 
 ## Purpose
-
-Automatic contract-assertion wiring for contract test suites. By monkey-patching `supertest.Test.prototype.then`, it captures every HTTP response a test file receives (including setup calls like logins or seed writes) and validates each one against the `openapi.yaml` schemas in a shared `afterEach`. A single `import '@tests/contract';` is all a contract test file needs—no per-call-site assertions required.
+A Jest setup module that automatically checks every HTTP response a contract test receives against `openapi.yaml`. Test files opt in with `import '@tests/contract';`. It captures responses by patching supertest, so setup calls such as logins and seed writes are checked too, not only the ones a test asserts on. The actual judging is done by `./response-contract`. This file only wires it in.
 
 ## Key elements
-
-- **`patchSupertestThen()`** (module-level, runs once at import): Reassigns `supertest.Test.prototype.then` so that every resolved `Response` is pushed onto `responsesThisTest` before the caller's `.then` chain sees it. Uses `asStub` to bypass the class-member type on the prototype.
-- **`responsesThisTest: Response[]`** (module-local): Accumulates captured responses for the current test; reset in `beforeEach`, judged in `afterEach`.
-- **`beforeEach` / `afterEach` hooks**: Clear the capture list before each test; call `assertResponseMatchesContract` on every captured response after each test. A failure attributes to the `it()` block that produced the response.
-- **`excludeFromSpecCheck(response)`** (exported): Removes a single already-captured response from the automatic check. Intended for genuine, deliberate spec deviations only—every call site must carry its own explanatory comment.
-- **`SupertestThen`** (local type): Restates the `.then` signature inherited from superagent's `RequestBase.prototype.then`, needed because `@types/supertest` exposes it as a class member rather than a reassignable value.
+- `responsesThisTest`: module-level array of the `Response` objects captured during the current test.
+- `SupertestThen`: a local type restating the signature of supertest's inherited `.then`, because `@types/supertest` declares it as a class member.
+- `patchSupertestThen()`: replaces `supertest.Test.prototype.then`. The replacement pushes each response onto `responsesThisTest`, then calls the caller's `onFulfilled`. It uses `asStub` to get a reassignable view of the prototype. An eslint `unicorn/no-thenable` disable is in place, since it patches an existing thenable.
+- Top-level `patchSupertestThen()` call: installs the patch when the module loads.
+- `beforeEach`: clears `responsesThisTest`.
+- `afterEach`: runs `assertResponseMatchesContract` on each captured response. A mismatch fails the `it()` that produced the response.
 
 ## Relationships
-
-- **Depends on `./response-contract`** — calls `assertResponseMatchesContract` in the `afterEach` loop; that file holds the actual Zod schema validation.
-- **Depends on `./stub`** — uses `asStub` to narrow the prototype's `then` property to a reassignable value.
-- **Imported by every `*.contract.test.ts` under `src/modules/*/tests/contract/`** (account, addresses, analytics, antibot, api-keys, audit-logs, and others listed as neighbors). They import this file solely for the side-effect hooks; they do not call any of its exports directly.
-- **Not used by `tests/fuzz/endpoints.fuzz.test.ts`** — the fuzz suite calls `assertResponseMatchesContract` directly so that `fast-check` can shrink to the minimal failing input; the `afterEach` indirection would defeat that.
+- Imports `assertResponseMatchesContract` from `./response-contract`, which holds the per-status Zod schemas that act as the judge.
+- Imports `asStub` from `./stub` for the one cast.
+- The listed contract tests are the consumers: the `src/modules/*/tests/contract/*.contract.test.ts` files for account, antibot, api-keys, audit-logs, locales and notes. Each pulls this file in via `@tests/contract`.
 
 ## Notes
-
-- The patch is scoped per Jest module registry: each test file gets its own instance of this module, so the prototype patch is installed exactly once per file that imports it and has no cross-file leak.
-- `excludeFromSpecCheck` is intentionally rare and requires a paper trail at the call site. `assertResponseMatchesContract` already skips undeclared paths and matches redirects/binary bodies against `zod.unknown()`, so most "edge cases" do not need exclusion.
-- The eslint-disable for `unicorn/no-thenable` is deliberate: the file patches an *existing* thenable rather than creating a new one.
-- Adding a new contract test file requires only `import '@tests/contract';`—no per-response assertions needed.
+- The patch changes a shared prototype, but Jest gives each test file its own module registry. It therefore applies only to files that import this module.
+- Checking happens in `afterEach`, not at the call site. Failures are reported against the test as a whole, not the line that made the request.
+- The patch hooks `.then`, so a request is only captured if it is awaited or otherwise resolved through `.then`.
+- The fuzz suite does not import this file. It calls `assertResponseMatchesContract` directly so a mismatch throws inside `fast-check`'s property function and shrinks to the smallest failing input.

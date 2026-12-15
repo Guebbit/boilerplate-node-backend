@@ -1,36 +1,40 @@
 ---
 source: src/modules/account/services/purge-deletions.ts
-source_sha256: b19962c41c6224685a53cd5f94a7c18bd09630d3e5d103e4c47929b95edc1759
+source_sha256: a5afc6cd8ef9f15b7886e200d9cccbfd8b805bfff9ce05a63ea4a92de91f5010
 context_sha256: f5aeb7303ff342f0abce7067e1e6c8a3b1c52c9508fb4ab01f804fca720d557f
-generated_at: 2026-11-22T03:40:25.950019+00:00
+generated_at: 2026-12-14T11:22:33.643145+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/purge-deletions.ts
 
 ## Purpose
-Erases every account whose self-deletion grace period has expired. The `reap:scheduled-deletions` job runs it hourly. Only this purge discharges GDPR Art. 17. The lock applied at request time is only a restriction.
+Erases every account whose self-deletion grace period has expired. The `reap:scheduled-deletions` job runs it hourly. Only this purge discharges GDPR Art. 17. The lock applied when deletion is requested is only a restriction. See `docs/understand/data-retention-accounts.md#self-deletion-a-grace-under-one-month`.
 
 ## Key elements
-- `PurgeCounts` (interface): the result of one run, with `purged` (accounts erased), `skipped` (restored between the read and the erase) and `failed` (erasure threw; the account stays due and the next run retries it).
-- `purgeOne(user)` (internal): erases one account through `accountUserService.eraseScheduledDeletion` using a system caller context. It resolves to `'purged'`, `'skipped'` or `'failed'`.
-  - If the erase returns falsy, the result is `'skipped'` and nothing else happens.
-  - On success it records an audit entry for account-deletion completion, increments `authAccountDeleteTotal` with status `purged`, and sends the "account deleted" email.
-  - On a throw it increments the metric with status `failure`, logs the error, and returns `'failed'`.
-- `purgeScheduledDeletions()` (exported): reads the due accounts with `findDueScheduledDeletions(new Date())`, then runs `purgeOne` on them sequentially. It logs a summary and returns the `PurgeCounts`.
+- `PurgeCounts` is an interface with three counters. `purged` counts accounts erased. `skipped` counts accounts restored between the read and the erase. `failed` counts accounts whose erasure threw.
+- `purgeOne(user)` is an internal function that erases one account and returns which `PurgeCounts` key applies (`'purged'`, `'skipped'` or `'failed'`).
+  - It copies `id`, `email`, `locale` and a greetable name before the erase, because the document no longer exists afterwards.
+  - It calls `accountUserService.eraseScheduledDeletion(user, context)`. A falsy result means the account was restored, so it returns `'skipped'`.
+  - On success it records a `AUTH_ACCOUNT_DELETE_COMPLETED` audit entry, increments `authAccountDeleteTotal{status:'purged'}` and sends an account-deleted email without awaiting it.
+  - On a thrown error it increments `authAccountDeleteTotal{status:'failure'}`, logs the error and returns `'failed'`.
+- `purgeScheduledDeletions()` is the exported entry point.
+  - It loads due accounts with `findDueScheduledDeletions(new Date())`.
+  - It purges them sequentially.
+  - It logs a summary and returns the `PurgeCounts`.
 
 ## Relationships
-- `src/modules/users/index.ts` and `src/modules/users/model.ts`: provide the `UserDocument` type. `src/modules/users/friends/account.ts` supplies `accountUserService`, with the due-account query and the erase operation.
-- `src/kernel/permissions.ts`: `systemCallerContext('User')` builds the caller context for the erase and the audit entry.
-- `src/infrastructure/observability/audit.ts` and `src/modules/account/audit.ts`: `recordAudit` records the audit entry, using the action constant exported by the account audit module.
-- `src/modules/account/metrics.ts`: the `authAccountDeleteTotal` counter.
-- `src/modules/account/emails.ts` and `src/modules/account/services/mail.ts`: `accountDeletedEmail`, `greetableName` and `recipientLocale` build the goodbye email, and `sendAccountMail` sends it.
-- `src/infrastructure/adapters/logger.ts`: logs per-account failures and the run summary.
-- `src/modules/account/jobs.ts`: the job runner is the intended caller. This file does not import it, so the relationship comes from the module docs.
+- **`src/modules/users/friends/account.ts`**: `accountUserService` supplies `findDueScheduledDeletions` and `eraseScheduledDeletion`, which do the actual lookup and erasure.
+- **`src/modules/users/index.ts`**: provides the `UserDocument` type.
+- **`src/kernel/permissions.ts`**: `systemCallerContext('User')` builds the caller context for the erase and the audit entry.
+- **`src/infrastructure/observability/audit.ts`** and **`src/modules/account/audit.ts`**: `recordAudit` and `accountAuditActions` write the completion audit entry.
+- **`src/modules/account/emails.ts`** and **`src/modules/account/services/mail.ts`**: build the goodbye email with `accountDeletedEmail`, `greetableName` and `recipientLocale`, and send it with `sendAccountMail`.
+- **`src/modules/account/metrics.ts`**: the `authAccountDeleteTotal` counter.
+- **`src/infrastructure/adapters/logger.ts`**: logs failures and the run summary.
+- **`src/modules/account/jobs.ts`**: the job runner. The header names `reap:scheduled-deletions` as the job that calls this module.
 
 ## Notes
-- The email address, locale and name are copied before the erase. After a hard delete there is no document left to read them from.
-- The email is sent fire-and-forget (`void`). `sendAccountMail` is documented as never rejecting, because `enqueueEmail` logs its own failures.
-- The due query uses app time (`new Date()`), not database time, because the demo clock moves only the app's clock.
-- The caller must register every module's erase hooks, boot translations, and hold the job's lease. This file does none of these.
-- A failed account does not stop the rest of the run.
+- A failure on one account is logged and counted without stopping the run. The account stays due, so the next run retries it.
+- The caller owns three things: registering every module's erase hooks, booting translations, and holding the job's lease.
+- The due cutoff uses app time (`new Date()`), not database time, because the demo clock moves only the app's clock.
+- The goodbye email is sent fire-and-forget with `void`. The comment says `sendAccountMail` never rejects, because `enqueueEmail` logs its own failures.

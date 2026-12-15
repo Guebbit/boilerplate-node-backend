@@ -1,37 +1,36 @@
 ---
 source: scripts/contracts/fill-enum.ts
-source_sha256: f2eaca78c07cc60b9f8dd8f0f6da18748564a98e969732babbf0147b4802a664
+source_sha256: 8b7bdb1d24a08884c2b1d721894aafa1aad8b8cce44fc6c73e3ececdb934f37b
 context_sha256: 0dd67ed20346922778015b22b3ca05e58f4fef03be310a2ae903b3203206ec8a
-generated_at: 2026-11-22T01:55:39.246872+00:00
+generated_at: 2026-12-14T09:59:58.532836+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/fill-enum.ts
 
 ## Purpose
-A post-bundle step that fills `enum` values into OpenAPI schemas that declare them by name rather than by value. A fragment marks a schema with `x-enum-from: <source>`, and the bundler replaces the marker with the values from a list supplied elsewhere (e.g. webhook event names taken from each module's `asyncapi.webhooks.yaml`). This avoids copying lists into contract files, where they would drift.
+Implements the `x-enum-from` marker for the OpenAPI bundler. A schema declares an enum by source name, and this post-bundle step fills it from a list that lives elsewhere. An example is webhook event names taken from each module's `asyncapi.webhooks.yaml`, so they cannot drift from a hand-copied list. The marker can also append to a hand-written enum, which is how one module extends another module's open enum (`x-extends`).
 
 ## Key elements
-- `EnumSources`: type, a readonly record of source name to readonly string list. It is the set of lists the bundler can fill from.
-- `withFilledEnums(document_, sources)`: the only runtime export. It mutates the bundled `OpenApiDocument` in place, filling every `x-enum-from` schema.
-- `enumFor` (internal): computes the final enum for one placeholder, validating it and throwing `[openapi] <where>: …` errors.
-- `fillIn` (internal): walks the document depth first, in place. It replaces each placeholder's `enum`, deletes `x-enum-from` and `x-enum-also`, and returns the number filled.
-- `isOwnName` (internal): true only when the node is a whole component schema (`#/components/schemas/<Name>`) and the marker value equals that schema's name.
-- `isStringList` (internal): type guard for string arrays.
+- `EnumSources`: type, a read-only map from source name to a list of strings. The bundler supplies it.
+- `withFilledEnums(document_, sources)`: the only export. It mutates the bundled document in place. It fills every placeholder, then drops any open set that ended up empty.
+- `enumFor` (internal): computes the enum for one placeholder. The result is the written `enum` values, then the source's values, then `x-enum-also`. It throws on:
+  - an unknown source
+  - an empty named source with no written enum
+  - a malformed list
+  - duplicate values
+- `fillIn` (internal): recursive depth-first walk. It sets `enum`, deletes `x-enum-from` and `x-enum-also` so they do not reach the published contract, and records component schemas that ended with no values.
+- `dropEmptied` (internal): removes an emptied schema and any parameter whose `schema` is only a `$ref` to it. It throws if anything else still references the schema.
+- `isOwnName`, `refersTo`, `isStringList` (internal): small helpers.
 
 ## Relationships
-- `./openapi-document`: supplies the `OpenApiDocument` type that `withFilledEnums` takes.
-- `./openapi-bundle`: calls `withFilledEnums`, passing the sources object. Adding a new source means adding one entry there.
-- `tests/unit/scripts/contracts/fill-enum.test.ts`: the unit test for this module.
-- `./openapi-extensions` and `x-extends` are mentioned in the docs only. They are the mechanism by which a module extends another module's open enum.
+- `openapi-bundle.ts` calls `withFilledEnums` after bundling and passes in the sources object. A new source is one more entry there.
+- `openapi-document.ts` provides the `OpenApiDocument` type and the `HTTP_METHODS` list. `dropEmptied` uses them to find parameters on path items and operations.
+- `tests/unit/scripts/contracts/fill-enum.test.ts` is the unit test for this module.
 
 ## Notes
-- Resulting enum order is: hand-written values, then the source's values, then `x-enum-also`.
-- With a hand-written `enum` alongside the marker, the marker means append. An unknown source is then allowed only if the marker equals the schema's own component name, which models an extender that is gone, and it appends nothing. Any other unknown name, including an inline property that merely shares the name, throws.
-- Errors are thrown for:
-  - an unknown source with no written enum;
-  - an empty source with no written enum;
-  - a written `enum` or `x-enum-also` that is not a list of strings;
-  - duplicate values in the final enum.
-- Source lookup uses `Object.hasOwn`, so inherited keys do not count as sources.
-- Nothing in the file knows any source by name.
+- **Unsupplied source:** if a hand-written `enum` sits beside the marker and the source name is not in `sources`, the marker appends nothing. This is allowed only when the name equals the whole component schema's own name (for example `AuditFlag`). That is the case where the extending module is gone. Any other unknown name, such as a typo or an inline property that merely shares the name, throws.
+- **Dropped open sets:** a schema with no written values and no extender is dropped. The check that its own name is the `x-enum-from` value applies only to top-level `#/components/schemas/<Name>` locations. Inline enums never qualify.
+- **Error format:** error messages are prefixed `[openapi]` and include the JSON-pointer-like location.
+- **Duplicates:** the duplicate check covers written, source and `x-enum-also` values together.
+- **Adding a use:** a new use of an existing source needs only two lines in a fragment. The module itself knows no source by name.

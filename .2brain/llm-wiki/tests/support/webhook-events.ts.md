@@ -1,33 +1,30 @@
 ---
 source: tests/support/webhook-events.ts
-sha256: fdd026341f2f919f1e3fe48afa1990f5e40bcc5333d403996aa904e3f9909769
-generated_at: 2026-11-08T10:02:03.400875+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d71ff06aab9dc93011275cf6a860c5c8a3ab96fe53f24267f7e286755adc4789
+context_sha256: f2fe5eca317023e05cd05027aca39e33a92a7cdcd0317fc1bfbd300a879edccc
+generated_at: 2026-12-14T13:34:20.021950+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/webhook-events.ts
 
 ## Purpose
-
-Test-support utility that reads each module's `asyncapi.webhooks.yaml` fragment directly from disk (never through application code) and returns the set of declared channel names. It exists so webhook-related tests can derive their expectations from the contract files themselves — delete a module, and its events disappear from the test automatically.
+Test helper that derives the list of webhook events the system declares by reading each module's `asyncapi.webhooks.yaml` fragment directly from disk. Tests therefore never hard-code event names: if a module is removed, its events drop out of the expectation just as they drop out of the contract. It uses relative imports only (like `paths.ts`) and never loads the app.
 
 ## Key elements
-
-- **`fragmentOf(moduleName)`** *(internal)* — Builds the filesystem path to a module's `asyncapi.webhooks.yaml` under `MODULES_ROOT`. The file is optional.
-- **`deployedModules()`** *(internal)* — Returns the names of all directories under `MODULES_ROOT` (i.e. every module folder in the checkout).
-- **`declaredWebhookEvents(moduleNames?)`** *(exported)* — For each named module (defaults to all deployed modules), reads the YAML fragment if it exists, extracts the keys of its `channels` map, and returns the combined list sorted alphabetically.
+- `declaredWebhookEvents(moduleNames?)` is the only export. It takes an optional list of module names and defaults to every module folder in the checkout. For each module it reads the fragment, collects the keys of the YAML `channels` object, and returns all channel names as a sorted array. Modules without a fragment are skipped. A fragment with no `channels` contributes nothing.
+- `fragmentOf(moduleName)` (private) builds `<MODULES_ROOT>/<module>/asyncapi.webhooks.yaml`. The file may not exist.
+- `deployedModules()` (private) lists the directory entries under `MODULES_ROOT` and keeps only directories.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — Provides `MODULES_ROOT`, the base directory from which all fragment paths are resolved.
-- **`src/modules/webhooks/tests/contract/webhooks.contract.test.ts`** — Consumes `declaredWebhookEvents` to build the expected event list for contract assertions.
-- **`src/modules/webhooks/tests/unit/catalog.test.ts`** — Consumes `declaredWebhookEvents` to verify the catalog covers every declared event.
-- **`tests/cross-cutting/webhook-event-producers.test.ts`** — Consumes `declaredWebhookEvents` to check that producers exist for each declared event.
-- **`tests/unit/scripts/mutation/ci/waves.test.ts`** — Uses the same contract-fragment data to validate CI wave groupings.
+- `./paths` supplies `MODULES_ROOT`, which is the base for all fragment lookups.
+- The neighbors below sit in the dependency graph and are the likely consumers of the event list. This file doesn't show how they use it:
+  - `src/modules/webhooks/tests/contract/webhooks.contract.test.ts`
+  - `src/modules/webhooks/tests/unit/catalog.test.ts`
+  - `tests/cross-cutting/webhook-event-producers-core.test.ts`
+  - `tests/unit/scripts/mutation/ci/waves.test.ts`
 
 ## Notes
-
-- The file intentionally imports **only** Node built-ins, `yaml`, and `./paths`. It never imports application code, keeping test expectations independent of runtime wiring.
-- A module directory may lack an `asyncapi.webhooks.yaml` file; `existsSync` guards against that rather than throwing.
-- Uses `.toSorted()` (ES 2023 non-mutating sort) rather than `.sort()`.
-- YAML is parsed with the `yaml` package's `parse`, not `js-yaml`.
+- Reads are synchronous (`readFileSync`, `readdirSync`, `existsSync`) and parse with the `yaml` package.
+- Passing explicit `moduleNames` limits the result to those modules. Names with no fragment are silently ignored rather than raising an error.
+- The result uses `toSorted()`, so it depends on a runtime that supports it (Node 20+).

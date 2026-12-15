@@ -1,43 +1,53 @@
 ---
 source: src/infrastructure/adapters/queue.ts
-source_sha256: 1861d4d34ccf93116ab101b78254806d9eb17080bc11134bd010097392f0f989
-context_sha256: 333b0aa6e6252391ec01b754752d2474564924103fd994ad3dd4ab8de04305ea
-generated_at: 2026-11-22T02:41:38.666920+00:00
+source_sha256: 12aa42a689398a48c2b35d691f0b2ae2fd1fc381bf23092179f7d8d916e3913f
+context_sha256: 0b565c1fb0cd635754d6a545dd59db59a984c4f1c30de7915facce7ad5ece7b4
+generated_at: 2026-12-14T10:35:36.430866+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/queue.ts
 
 ## Purpose
-RabbitMQ (AMQP 0-9-1) adapter. It owns the process's single broker connection and channel, and it degrades to no-ops when the broker isn't configured (`publishToQueue` returns `false`). Producers don't call it directly for jobs. They go through `job-dispatch.ts`, which holds the job in a durable fallback queue when the broker is down, or tells the caller to run it inline when no broker is configured. Reconnection is delegated to amqplib's own `recovery` option rather than `managed-connection`'s lifecycle.
+RabbitMQ (AMQP 0-9-1) adapter built on `amqplib`. It owns the process's single confirm channel, queue declaration and consumer binding. When the broker isn't configured or is unreachable, its functions no-op (`publishToQueue` returns `false`). Producers go through `job-dispatch.ts`, which either holds the job in a durable fallback queue (broker down) or tells the caller to run it inline (no broker configured).
 
 ## Key elements
-- `getAmqpUrl` (private): builds the connection URL from `queueConfig()`. `NODE_RABBITMQ_URL` wins. Otherwise it assembles one from user, password, host and port, with user and password URL-encoded. Without a port it returns `undefined`, which means the queue is off.
-- `isQueueEnabled()`: exported. True when a URL is resolvable and `NODE_RABBITMQ_ENABLED` is set. Callers check it before building a payload (for example `enqueueEmail` sends inline instead).
-- `currentChannel`: module-level `ConfirmChannel`, set on every (re)connect and cleared when its own channel closes. `undefined` means callers take the slow lane. Nothing waits for it.
-- `recoveringConnection`, `connectionStarted`, `connectionGeneration`: connection handle, a guard so a burst of calls shares one dial, and a counter bumped by `stopQueue`. A connection that lands after a stop belongs to an old generation and is closed.
-- `unavailabilityLog`: warn-once latch from `managed-connection`. It is shared by mid-flight publish failures and the `disconnect` event, and it logs at `error` level.
-- `setupChannel(model)`: amqplib's recovery `setup`. It runs after every successful (re)connect and creates a confirm channel. It attaches `error` and `close` handlers, then calls `replayConsumers` to re-bind all known consumers.
-  - On a channel-only close, it reopens after `CHANNEL_REOPEN_DELAY_MS` (1000 ms, `.unref()`'d timer).
-  - On `PRECONDITION_FAILED` (406) it logs every time and does not retry.
-- `RECOVERY_OPTIONS` / `recoveryOptions()`: recovery config with `setup: setupChannel`. `maxRetries: 0` under test. Capped at `JOB_MAX_RETRIES` (3) once bounded.
-- `boundQueueRetries()`: exported. The job runner calls it so a one-shot process gives up on an unreachable broker instead of retrying forever.
-- `consumerTags`, `inFlightHandlers`: track registered consumers (for cancelling) and running handlers (so `stopQueue` can let them finish).
-- The code references `ensureConnecting`, `stopQueue`, `publishToQueue`, `replayConsumers` and `assertJobQueue`. Their implementations are beyond the visible portion of the file.
+- `isQueueEnabled()` – true when an AMQP URL can be built and `NODE_RABBITMQ_ENABLED` is set. It is exported so callers can branch before building a payload (e.g. `enqueueEmail` sends inline).
+- `getAmqpUrl()` (private) – uses `NODE_RABBITMQ_URL` if set. Otherwise it assembles `amqp://user:pass@host:port` from fragments, URL-encoding the credentials. `NODE_RABBITMQ_PORT` is the required fragment; without it the queue is off.
+- `setupChannel(model)` – amqplib's recovery `setup` callback, run after every (re)connect including the first. It:
+  - creates a confirm channel;
+  - wires `error` and `close` handlers;
+  - sets `currentChannel`;
+  - calls `replayConsumers` to re-bind known consumers.
+- `RECOVERY_OPTIONS` / `recoveryOptions()` – recovery config. Under test, `maxRetries: 0`. When bounded, `maxRetries` is capped at `JOB_MAX_RETRIES` (3).
+- `boundQueueRetries()` – exported. The job runner calls it so an unreachable broker doesn't keep the process alive forever. Servers never call it.
+- Module state:
+  - `currentChannel`
+  - `recoveringConnection`
+  - `connectionStarted`
+  - `connectionGeneration` (bumped by `stopQueue` so late-landing dials are closed)
+  - `consumerTags`
+  - `inFlightHandlers`
+- `unavailabilityLog` – a warn-once latch (from `managed-connection`), logged at `error` level. It is shared by publish failures and the connection's `disconnect` event.
+- Constants: `CHANNEL_REOPEN_DELAY_MS` (1000) and `PRECONDITION_FAILED` (406).
+
+The file continues past what is shown here. The docs and comments also refer to `publishToQueue`, `stopQueue`, `ensureConnecting`, `replayConsumers`, `getChannel` and `assertJobQueue`.
 
 ## Relationships
-- **`config.ts`**: `queueConfig()` supplies the RabbitMQ URL, host, port, credentials and enabled flag.
-- **`logger.ts`**: used for error logging on unavailability and `PRECONDITION_FAILED`.
-- **`managed-connection.ts`**: supplies `unavailabilityLatch` and the `DependencyStatus` type. Its own lifecycle is deliberately not used here.
-- **`metrics-queue.ts`**: imports `queueJobsDeadLetteredTotal`.
-- **`time.ts`**: imports `DAY_MS`.
-- **`job-dispatch.ts`**: the producer-side entry point that handles the broker-down and no-broker cases.
-- **`job-drain.ts`, `email.worker.ts`, `image.worker.ts`, `workers.ts`, `process-boot.ts`, `run-job.ts`, `reapply-erasures.ts`, `upload.ts`, `mailer.ts`**: dependency-graph neighbors that use the queue. The visible portion doesn't show the specifics. `run-job.ts` is presumably the caller of `boundQueueRetries`, given the "job runner" wording. The file's comments name `enqueueEmail`, `quarantineUploadedImages` and `enqueueImageDigest` as callers that degrade to inline work.
-- Also imports `isTestEnvironment` from `@infrastructure/runtime/config`, `settleWithin` from `@infrastructure/runtime/settle`, `WORKER_CHANNELS` from `@types`, and `getJson` from `@guebbit/js-toolkit`.
+- `config.ts` – `queueConfig()` supplies the `NODE_RABBITMQ_*` settings.
+- `logger.ts` – used to log outages and queue declaration refusals.
+- `managed-connection.ts` – only its `unavailabilityLatch` / `DependencyStatus` are reused. Redis keeps its own demand-driven lifecycle there, while this adapter relies on amqplib's `recovery` option.
+- `job-dispatch.ts` – the producer-side entry point. It falls back to a durable queue or inline execution when `publishToQueue` fails or the queue is disabled.
+- `@domain-primitives/time` – imports `DAY_MS`.
+- `@types` – imports `WORKER_CHANNELS`.
+- `@infrastructure/runtime/config` and `@infrastructure/runtime/settle` – imports `isTestEnvironment` and `settleWithin`.
+- `@infrastructure/observability/metrics-queue` – imports the `queueJobsDeadLetteredTotal` metric.
+- Other neighbors are listed in the dependency graph. They include `run-job.ts`, `reapply-erasures.ts`, `process-boot.ts`, `workers.ts`, `email.worker.ts`, `image.worker.ts`, `job-drain.ts`, `mailer.ts`, `upload.ts` and `live-broker.ts`. The visible portion of the file doesn't show how they use it.
 
 ## Notes
-- A dead queue is logged at `error`, not `warn`. Unlike the cache, callers fall back to running work inline, which changes request latency.
-- Channel closes and connection drops are handled separately. Recovery only sees connection drops, so `setupChannel` reopens the channel itself.
-- A confirm channel is used so a publish failure can be told apart from ordinary write-buffer backpressure.
-- `.unref()` on timers and `maxRetries: 0` in tests keep processes from hanging on an unreachable broker.
-- A `PRECONDITION_FAILED` close leaves queue work running inline until the queue is redeclared and the app restarted.
+- It uses a confirm channel, not a plain one, so a genuinely failed publish can be told apart from local write-buffer backpressure.
+- A channel can close while its connection stays up, and amqplib recovery doesn't see that. The `close` handler therefore re-opens the channel after 1 s via an `.unref()`'d timer.
+- `PRECONDITION_FAILED` (406) is the exception. It is not retried and is logged every time, because only a deploy and restart can fix a mismatched queue declaration. Work then runs inline.
+- Retry timers are `.unref()`'d and `maxRetries` is 0 under test, so unreachable-broker retries don't hang test processes or shutdowns.
+- `.env` points at the compose hostname, which doesn't resolve outside compose. Unreachable-broker retries are therefore routine locally.
+- Further detail: `docs/understand/rabbitmq.md#architecture`.

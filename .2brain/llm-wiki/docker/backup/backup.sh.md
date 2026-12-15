@@ -1,38 +1,35 @@
 ---
 source: docker/backup/backup.sh
-generated_at: 2026-11-22T01:27:26.521400+00:00
+generated_at: 2026-12-14T09:35:17.305321+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/backup/backup.sh
 
 ## Purpose
-One backup run for the stack, executed by supercronic on `BACKUP_SCHEDULE`. It streams a MongoDB dump into restic, stores the dump's per-collection counts as a small snapshot, backs up the uploads and mail spool as plain files, then applies retention with `restic forget`. The heartbeat goes green on success, or red with the reason. Design and failure behaviour are described in a separate backups document referenced from the file header.
+Entry script for one backup run, executed by supercronic on `BACKUP_SCHEDULE`. It dumps the MongoDB database into a restic repository, snapshots the per-collection counts from that dump, mirrors the media bucket and backs it up as plain files, and optionally applies retention with `restic forget`. The heartbeat goes green on success, or red with the reason (via `run_job`). Design and failure behaviour are documented in `docs/operate/backups.md#one-run`.
 
 ## Key elements
-- **`RUN_ID` / `WORK`**: `RUN_ID` is a UTC timestamp, used as a `run:<id>` tag on every snapshot of the run so a dump can be paired with its counts. `WORK` is a temp dir removed on exit via `trap`.
-- **`backup_database`** (steps 1 and 2):
-  - Writes the Mongo config into `$WORK` with `write_mongo_config`.
-  - Runs `mongodump` over TLS (`--ssl`, `--sslCAFile`) with `--oplog --archive --numParallelCollections=1`. The archive goes to stdout, uncompressed so restic can deduplicate it.
-  - Passes the dump to `restic backup --stdin-from-command` as `mongodump.archive`, tagged `db`. restic refuses the snapshot if the command exits non-zero, so a partial dump is never kept.
-  - The dump's stderr goes to `$WORK/dump.log`. It is replayed to stderr, and `count_lines` turns it into `counts.tsv`.
-  - Fails if `counts.tsv` is empty ("the dump reported no collections"). Otherwise stores it as a second snapshot, tagged `counts`, via `--stdin`.
-- **`backup_files`** (step 3): backs up `$UPLOADS_DIR` and `$MAIL_SPOOL_DIR` when they exist, tagged `files`. It logs "no files to back up" and returns 0 if neither exists.
-- **`forget_old`** (step 4): runs `restic forget --group-by host,paths` with the `BACKUP_KEEP_HOURLY/DAILY/WEEKLY/MONTHLY` knobs (defaults 24/7/4/6). It is skipped when `BACKUP_PRUNE=false`.
-- **`backup_run`**: the orchestrator.
-  - Returns 0 as "dormant" (logging that `BACKUP_REPOSITORY` is empty) if `$RESTIC_REPOSITORY` is empty.
-  - Calls `ensure_repository`.
-  - Runs `backup_database` unless `BACKUP_DATABASE` is not `true`.
-  - Then runs `backup_files` and `forget_old`.
-- The last line, `run_job backup backup_run`, hands the run to the shared job wrapper.
+- **`RUN_ID`**: UTC timestamp. Every snapshot of a run carries the tag `run:$RUN_ID`, so a drill can pair a dump with its counts.
+- **`WORK`**: temp dir, removed on exit by a trap. It holds the Mongo config, `dump.log` and `counts.tsv`.
+- **`backup_database`** (steps 1+2):
+  - Writes the Mongo config with `write_mongo_config`.
+  - Runs `mongodump` over TLS (`--ssl`) with `--oplog --archive --numParallelCollections=1`, streaming to stdout.
+  - restic reads the stream with `--stdin-from-command` (tags `db`, `run:`; filename `mongodump.archive`). It rejects the snapshot if the dump exits non-zero, so a half-written dump is never kept. The dump is not gzipped, so restic can deduplicate the raw bytes.
+  - The stderr log is saved to `dump.log` and replayed to stderr. `count_lines` turns it into `counts.tsv`.
+  - Fails if no collections were reported.
+  - Backs up `counts.tsv` as a second snapshot (tags `counts`, `run:`).
+- **`backup_files`** (step 3): if `$MEDIA_ENDPOINT` is set, runs `rclone sync` of `:s3:$MEDIA_BUCKET` into `MEDIA_MIRROR_DIR` via `s3_rclone`, then backs the folder up with tag `files`. Otherwise logs "no files to back up".
+- **`forget_old`** (step 4): skipped when `BACKUP_PRUNE=false`. Otherwise runs `restic forget --group-by host,paths` with the keep knobs `BACKUP_KEEP_HOURLY` (24), `BACKUP_KEEP_DAILY` (7), `BACKUP_KEEP_WEEKLY` (4) and `BACKUP_KEEP_MONTHLY` (6).
+- **`backup_run`**: orchestrates the steps. It returns early ("dormant") if `$RESTIC_REPOSITORY` is empty. Otherwise it calls `ensure_repository`, runs `backup_database` unless `BACKUP_DATABASE=false`, then `backup_files` and `forget_old`.
+- The last line, `run_job backup backup_run`, runs the whole thing under the job wrapper.
 
 ## Relationships
-No graph neighbors. The script sources a shared helper library, `common.sh`, installed under `/usr/local/lib/backup/`. That library supplies `restic_run`, `write_mongo_config`, `count_lines`, `ensure_repository`, `log` and `run_job`. `run_job` is presumably where the heartbeat is handled, but that code is not visible here. The header comment mentions that a weekly `prune` runs in a separate maintenance script.
+This page has no graph neighbors. The script sources a shared helper library at `/usr/local/lib/backup/common.sh` (per the shellcheck hint), which supplies `restic_run`, `ensure_repository`, `write_mongo_config`, `count_lines`, `s3_rclone`, `log` and `run_job`.
 
 ## Notes
-- `forget` only removes snapshots from the history. Disk space is reclaimed by the weekly `prune` in the maintenance script.
-- `--group-by host,paths` keeps the dump, the counts and the files as three separate histories. Grouping by the `run:` tag would split them further, so it is deliberately left out.
-- Only the mail spool inside `storage` is backed up. The rendered PDFs there are regenerable.
+- `forget` only drops snapshots. Per the comments, space is reclaimed by a weekly `prune` in `maintenance.sh`.
+- `--group-by host,paths` keeps the dump, counts and files as separate groups, each with its own history. The `run:` tag deliberately doesn't split them further.
+- `mongodump --oplog` is for full dumps only. It keeps collections consistent while writes continue.
 - The Database Tools use `--ssl`, whereas mongosh uses `--tls`.
-- The `bash -c` wrapper in the dump command only redirects the log to a file. On failure it prints the log to stderr and re-exits with the dump's exit code.
-- Only full dumps are supported with `--oplog`.
+- `rclone sync` also deletes mirror files that are no longer in the bucket.

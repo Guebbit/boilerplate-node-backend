@@ -1,31 +1,32 @@
 ---
 source: docker/observability/loki.config.yaml
 source_sha256: e6295d26e9f8381a67f7fbd8f876a1dccb6fe24f2849c8a398e28e5315bd7841
-context_sha256: 4eea18f81cf0e8f78f83ab0ed117ca56e0d4a092ae8c822583a9acfb03f5164c
-generated_at: 2026-11-22T01:32:22.938693+00:00
+context_sha256: 6aee354d870725278d14111752c306742712cb826ded1767cb7d5508aee08401
+generated_at: 2026-12-14T09:40:37.546533+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/observability/loki.config.yaml
 
 ## Purpose
-Configures a single-process, local-development Loki instance. Loki needs explicit schema and storage setup even in local mode, so this file defines filesystem storage, a TSDB schema, a small query cache, and one-week log retention for quick debugging.
+Single-process, local-mode Loki configuration for the observability Docker stack. Loki needs explicit schema and storage settings even locally, so this file sets up filesystem-backed storage with one week of log retention for quick debugging.
 
 ## Key elements
 - `auth_enabled: false`: no multi-tenant auth.
 - `server`: HTTP API on port `3100` (used by Grafana and Alloy) and gRPC on `9096`.
-- `common`: single-node setup. Instance address is `127.0.0.1`, path prefix is `/var/loki`, and chunks and rules are stored on the filesystem under `/var/loki`. Replication factor is 1, and the ring uses an `inmemory` kvstore, so no distributed backend is needed.
-- `query_range.results_cache`: embedded in-process cache, enabled, max 100 MB.
-- `schema_config`: one entry from `2020-10-24` using `tsdb` store, `filesystem` object store, schema `v13`, and index prefix `index_` with a 24h period.
-- `ruler.alertmanager_url`: `http://alertmanager:9093`, where Loki alerting rules forward when used.
+- `common`: single-node setup. Instance address is `127.0.0.1`, `replication_factor: 1`, and the ring uses an `inmemory` kvstore. Data lives under `/var/loki`, with chunks in `/var/loki/chunks` and rules in `/var/loki/rules`.
+- `query_range.results_cache`: embedded in-process cache, 100 MB, to speed up repeated queries.
+- `schema_config`: one entry from `2020-10-24` using the `tsdb` store, `filesystem` object store, schema `v13`, and index prefix `index_` with a 24h period.
+- `ruler.alertmanager_url`: `http://alertmanager:9093`, the target for alerts fired by Loki rules.
 - `limits_config.retention_period`: `168h` (7 days).
-- `compactor`: working directory `/var/loki/compactor`, `retention_enabled: true`, and `delete_request_store: filesystem`. This enforces the retention period.
+- `compactor`: working directory `/var/loki/compactor`, `retention_enabled: true`, and `delete_request_store: filesystem`. The compactor is what enforces the retention period.
 
 ## Relationships
-- `grafana.datasources.yaml`: Grafana queries Loki over the HTTP API on port 3100 (the config comments name Grafana as a consumer of that port). The datasource definition presumably points at it.
-- `alertmanager.config.template.yaml`: the ruler's `alertmanager_url` targets the `alertmanager` host on port `9093`, so Loki alert rules are sent to the Alertmanager that the template configures.
+- `loki.app.rules.yaml` and `loki.faro.rules.yaml`: the alerting rule files that the ruler evaluates. The ruler reads rules from `/var/loki/rules` (the configured rules directory).
+- `alertmanager.config.template.yaml`: configures the Alertmanager that the ruler's alertmanager URL points at (port `9093`).
+- `grafana.datasources.yaml`: Grafana reaches Loki over the HTTP port `3100` configured here.
 
 ## Notes
-- The paths under `/var/loki` and the `alertmanager` hostname assume a container or compose-network layout. A volume is needed for `/var/loki` if data should survive restarts.
-- Retention only takes effect because the compactor has `retention_enabled: true`. `limits_config.retention_period` alone is not enough.
-- The ruler only forwards alerts "when used". No rule storage beyond the `rules_directory` is configured here.
+- The ruler setting is described as forwarding alerts "when used". Rules only fire if rule files are present in the rules directory.
+- Retention only takes effect because `compactor.retention_enabled` is true. The `retention_period` alone would not delete anything.
+- The in-memory ring and `127.0.0.1` instance address mean this config is not suitable for a multi-node or production deployment.

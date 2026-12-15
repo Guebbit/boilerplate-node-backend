@@ -1,28 +1,28 @@
 ---
 source: k8s/overlays/kind/kind-cluster.yaml
 source_sha256: 159ebf85168207db0f8bb0029d43f2cbff8172dc4cdc24a284bf118ed2b70722
-context_sha256: 19426af956871d8205903e258f9517716634a2c334247c0d1cdd9cc5f4908292
-generated_at: 2026-11-22T01:39:27.899038+00:00
+context_sha256: e40ba58cfc3618204c452c789e10c81b6e7b10d3086322bc43ed2c07dcc5954d
+generated_at: 2026-12-14T09:47:54.632989+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/overlays/kind/kind-cluster.yaml
 
 ## Purpose
-Configuration for the single-node kind cluster that `k8s/rig.sh` creates. It is not a Kustomize resource; it is read by `kind create cluster --config`. It defines the cluster name, a pinned node image, and a host port mapping so the host can reach the cluster's ingress.
+Configuration for the single-node kind cluster used for local development. It is not a Kustomize resource: it is read directly by `kind create cluster --config`, even though it sits in the `kind` overlay directory. Its header comment says `k8s/rig.sh` creates the cluster from it.
 
 ## Key elements
-- `kind: Cluster` / `kind.x-k8s.io/v1alpha4`: kind cluster config schema.
+- `kind: Cluster` / `apiVersion: kind.x-k8s.io/v1alpha4`: kind's cluster config schema.
 - `name: boilerplate-rig`: the cluster name.
-- `nodes`: a single `control-plane` node.
-- `image: kindest/node:v1.35.8@sha256:...`: node image pinned by version and digest. kind's default image changes with each kind release, and kubectl tolerates only one minor version of skew.
-- `extraPortMappings`: maps container port `30080` (TCP) to host port `3072`, bound to the host's loopback address only.
+- One `control-plane` node, with no workers.
+- `image: kindest/node:v1.35.8@sha256:...`: node image pinned by tag and digest.
+- `extraPortMappings`: maps container port `30080` to host port `3072` over TCP, bound to `127.0.0.1` only.
 
 ## Relationships
-- `k8s/rig.sh`: runs `kind create cluster --config` on this file. It swaps the host port when `K8S_RIG_PORT` is set.
-- `k8s/overlays/kind/envoyproxy.yaml`: `containerPort: 30080` is Envoy's NodePort as defined there. Traffic arriving on the mapped host port reaches Envoy through this mapping.
+- `k8s/overlays/kind/envoyproxy.yaml`: the `30080` container port is Envoy's NodePort, defined there. This mapping is how Envoy is reached from the host's loopback.
 
 ## Notes
-- The two files must agree on port `30080`. Changing the NodePort in `envoyproxy.yaml` without updating it here breaks host access.
-- The listen address is loopback only, so the cluster is not exposed to other machines.
-- To upgrade Kubernetes, pick a new image and digest from the kind release notes, and keep the tag and digest together.
+- The image is pinned because kind's default node image changes with each kind release, and `kubectl` tolerates only one minor version of skew. The file links to the kind release notes, which list the images.
+- The `hostPort` `3072` is only the default. The header comment says `rig.sh` swaps the host port when `K8S_RIG_PORT` is set.
+- `listenAddress: 127.0.0.1` keeps the port off external interfaces.
+- If the NodePort in `envoyproxy.yaml` changes, `containerPort` here must change with it.

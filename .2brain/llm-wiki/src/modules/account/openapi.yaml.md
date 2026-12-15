@@ -1,39 +1,40 @@
 ---
 source: src/modules/account/openapi.yaml
-generated_at: 2026-11-22T03:33:29.533488+00:00
+source_sha256: a95ea7a0b00a25ad201cfe0efb3b3896c25a3381702b6dc5c0baf896f4e3423a
+context_sha256: 0ff9e0ebe0c2fa25d893466c75c5b3fc8fb3c0af58e19fcb524aa6e6d7a18a06
+generated_at: 2026-12-14T11:16:44.563651+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/openapi.yaml
 
 ## Purpose
-OpenAPI 3.1 contract fragment for the `account` module. It declares the module's tags, error codes, personal-data export section and the `/account` endpoints (profile read/replace/update/delete, email change, and others past the visible portion). A bundler merges it with the shared root contract and other modules' fragments.
+OpenAPI 3.1 contract for the `account` module (version `0.1.0`). It declares the module's HTTP operations, error codes and personal-data export section. A bundler merges it into the shared root contract, so removing the module removes its contribution.
 
 ## Key elements
-- **`tags`**: `Auth` (sign up, log in, refresh, end session, email recovery/verification) and `Account` (the signed-in user's profile, credentials, two-factor, data export and deletion). Both are in `x-family: Core`.
-- **`x-error-codes`** (top level): module-specific codes with HTTP status and description. These are `EMAIL_ALREADY_CURRENT`, `EMAIL_ALREADY_USED`, `EMAIL_ALREADY_VERIFIED`, `EMAIL_CHANGE_ALREADY_PENDING`, `EMAIL_CHANGE_TOO_SOON`, `EMAIL_VERIFY_RESEND_TOO_SOON`, `SESSION_IDLE` and `TWO_FACTOR_RESEND_TOO_SOON`. The 429 codes carry `details.retryAfter`.
-- **`x-personal-data.sessions`**: this module's section of the `POST /account/export` response. The bundler adds it to `AccountExportResponse`, with items of type `ExportSession`.
-- **`/account`**:
-  - `GET getAccount` returns `AccountView`, which includes `abilities` and `activity`.
-  - `PUT replaceAccount` replaces the whole profile; `analyticsConsent` is required.
-  - `PATCH updateAccount` merges fields (RFC 7396) and accepts `application/merge-patch+json`.
-  - `DELETE requestAccountDelete` returns 202 `AccountDeletion`.
-- **`/account/email-change`**: `POST requestEmailChange` sets `pendingEmail`. It returns the `AccountView` body and documents the 401, 409 and 429 error codes.
-- **Per-operation `x-error-codes`**: maps a status to the codes it can return, for example `'409': [EMAIL_ALREADY_CURRENT, ...]`.
-- **Local schemas** (under `#/components/schemas`): `ReplaceAccountRequest`, `UpdateAccountRequest`, `RequestEmailChangeRequest`, `AccountDeletion`, `ExportSession` and the multipart variants of the profile requests.
+- **`tags`**: `Auth` (sign up, log in, refresh, end a session, and email recovery/verification) and `Account` (the signed-in user's own profile, credentials, two-factor, data export and deletion). Both are in `x-family: Core`.
+- **`x-error-codes` (top level)**: the module's error catalogue, with status and description for each code:
+  - 409: `EMAIL_ALREADY_CURRENT`, `EMAIL_ALREADY_USED`, `EMAIL_ALREADY_VERIFIED`, `EMAIL_CHANGE_ALREADY_PENDING`
+  - 429: `EMAIL_CHANGE_TOO_SOON`, `EMAIL_VERIFY_RESEND_TOO_SOON`, `TWO_FACTOR_RESEND_TOO_SOON` (the 429 codes carry `details.retryAfter`)
+  - 422: `TWO_FACTOR_FACTORS_OFF`
+- **`x-personal-data`**: adds a `sessions` array of `ExportSession` to `AccountExportResponse` for `POST /account/export`.
+- **`/account`**, marked `x-versioned: [get, put, patch]`:
+  - `GET` (`getAccount`) returns `AccountView`: the profile plus `abilities` and `activity`.
+  - `PUT` (`replaceAccount`) replaces the profile. It takes JSON or multipart, and `analyticsConsent` is required.
+  - The merge operation (`updateAccount`) merges fields (RFC 7396). It takes JSON, merge-patch+json or multipart.
+  - `DELETE` (`requestAccountDelete`) locks the account at once and schedules erasure. It answers 202 with `AccountDeletion`.
+- **`/account/email-change`** `POST` (`requestEmailChange`): sets `pendingEmail` and mails both the old and new addresses. The old address gets a 7-day undo link. The path is `x-versioned: [post]`. The related endpoints (`confirm`, `undo`, `resend`, `DELETE`) are mentioned in descriptions.
+- **Local schemas** referenced via `#/components/schemas/...`: `ReplaceAccountRequest(+Multipart)`, `UpdateAccountRequest(+Multipart)`, `RequestEmailChangeRequest`, `AccountDeletion`, `ExportSession`.
 
 ## Relationships
-- **`src/modules/access/openapi.yaml`** and **`src/modules/addresses/openapi.yaml`**: sibling module contracts that follow the same fragment pattern. The visible portion shows no direct references to them.
-- **`src/modules/account/asyncapi.internal.yaml`**: the module's internal async contract. The visible portion does not reference it.
+- Operations use the `bearerAuth` security scheme.
+- `src/modules/api-keys/authorization.yaml` and `rules.yaml` are listed as graph neighbors. The visible part of this file shows no direct reference to either. `abilities` is described as the server-enforced rules packed for the client.
+- `src/modules/account/module.ts` and `rules.breached-passwords.txt` are listed as neighbors. No direct reference to either appears in the visible content.
 
 ## Notes
-- **Bundler-driven extensions**:
-  - `x-versioned: [...]` on a path asks the bundler to add `If-Match` and 412 to the listed writes, and `ETag` to the 200s.
-  - On `/account/email-change`, the bundler also adds `Content-Location`.
-  - `x-personal-data` is merged into the export response.
-- **Shared root contract**: the file `$ref`s a shared root contract (`../../../shared/contracts/openapi.root.yaml`) for `AccountView`, `Account` and the `Unauthorized`, `ValidationError`, `TooManyRequests` and `Conflict` responses.
-- **ETag semantics**: the edit part of the `/account` ETag is the stored account's revision, which a role change moves. An older `If-Match` then gets 412. The body part changes on every read because of `lastActiveAt`.
-- **Client-side abilities**: `abilities` in `AccountView` has no authority. The server re-checks every request.
-- **Out-of-scope fields**: role, account state, email and password cannot be changed through PUT or PATCH. An `email` in the body gets 422, and the email goes through `/account/email-change`.
-- **Account deletion**: the account is locked at once and erased after `NODE_ACCOUNT_DELETION_GRACE_DAYS` (30 by default, at most one calendar month). It can be restored until then. The call needs a critically fresh session, and an armed second factor needs an `otp` proof, otherwise `401 REAUTH_REQUIRED`.
-- **Email change**: it needs a fresh session. The old address gets a 7-day undo link.
+- The `x-versioned` extension is handled by the bundler. It adds `If-Match` and 412 to the listed writes, and `ETag` to the 200 responses. On `/account/email-change` it adds `ETag` and `Content-Location` to the 2xx responses. Don't hand-write these.
+- The `GET /account` `ETag` combines the account revision, which a role change moves, with a body part that changes on every read (`lastActiveAt`). An `If-Match` taken earlier can therefore get 412.
+- Profile writes refuse `email`, role, account state and password with 422. Email changes go through `POST /account/email-change`.
+- `DELETE /account` and email change need a fresh session. If a second factor is armed, they also need an `otp` proof, and failing that gives `401 REAUTH_REQUIRED` with `details.methods`.
+- The erasure grace period is `NODE_ACCOUNT_DELETION_GRACE_DAYS` (default 30, at most one calendar month). Restore is possible through `POST /account/restore`, a login offer, or staff `POST /users/{id}/restore`.
+- Operations map their errors with a per-operation `x-error-codes` keyed by status code.

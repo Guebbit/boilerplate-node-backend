@@ -1,34 +1,33 @@
 ---
 source: src/modules/webhooks/controllers/update-subscription.ts
-sha256: 381f9138269149ac3dcd871d232f51be8b3c085b0e84db0162dc741b7aba42cd
-generated_at: 2026-11-14T22:42:45.372703+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 381f9138269149ac3dcd871d232f51be8b3c085b0e84db0162dc741b7aba42cd
+context_sha256: bdf59b3c75df64af85cd566487d5103c9b59251799e6a7cf4e816b4edb8a938e
+generated_at: 2026-12-14T12:35:56.185974+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/controllers/update-subscription.ts
 
 ## Purpose
-
-Builds the `PUT /webhooks/subscriptions/:id` (full replace) and `PATCH /webhooks/subscriptions/:id` (partial merge) handlers for webhook subscriptions. Both verbs share a single `createUpdateController` factory call; neither touches the secret ring or the enabled/disabled flag (those live on dedicated action routes).
+Defines the HTTP controllers for updating a webhook subscription: `PUT /webhooks/subscriptions/:id` (replace) and `PATCH /webhooks/subscriptions/:id` (merge). Both are produced by the shared `createUpdateController` factory. The file exists so that both verbs share one tenant-scoped call into the webhooks service.
 
 ## Key elements
-
-- **`replaceWebhookSubscription`** – Exported PUT handler; accepts a `ReplaceWebhookSubscriptionBody` and fully replaces the subscription fields.
-- **`updateWebhookSubscription`** – Exported PATCH handler; accepts an `UpdateWebhookSubscriptionBody` and merges the supplied changes.
-- **`createUpdateController({...})`** – Factory call that produces both handlers. Configured with `versioned: true`, entity `'webhookSubscription'`, Zod schemas for each verb, and a 404 key `'generic.error-item-gone'`.
-- **`update` callback** – Delegates to `webhooksService.updateSubscription(id, changes, tenantCallerContextOf(request))`.
-- **`present` callback** – Shapes the response via `viewSubscription(subscription, tenantCallerContextOf(request).caller)`.
+- `replaceWebhookSubscription`: the `PUT` handler. It validates the body against `ReplaceWebhookSubscriptionBody`.
+- `updateWebhookSubscription`: the `PATCH` handler. It validates the body against `UpdateWebhookSubscriptionBody`.
+- Both are destructured from a single `createUpdateController({...})` call, configured with:
+  - `versioned: true`
+  - `entity: 'webhookSubscription'`
+  - `notFoundKey: 'generic.error-item-gone'`
+  - `update`: calls `webhooksService.updateSubscription(id, changes, tenantCallerContextOf(request))`.
+  - `present`: formats the result with `viewSubscription(subscription, tenantCallerContextOf(request).caller)`.
 
 ## Relationships
-
-- **`src/infrastructure/surfaces/create-update-controller.ts`** – Supplies the `createUpdateController` factory that assembles the PUT/PATCH pair, handles versioning, 404 responses, and schema validation around the `update`/`present` callbacks.
-- **`src/infrastructure/http/request.ts`** – Provides `tenantCallerContextOf`, used to extract the tenant-scoped caller context passed into both the service call and the view function.
-- **`src/modules/webhooks/services/index.ts`** – Exposes `webhooksService`, whose `updateSubscription` method performs the actual persistence.
-- **`src/modules/webhooks/services/actions.ts`** – Exposes `viewSubscription`, the projection/serialization helper for the response body.
-- **`src/modules/webhooks/routes.ts`** – Wires `replaceWebhookSubscription` and `updateWebhookSubscription` onto the corresponding `PUT`/`PATCH` route entries.
+- `src/infrastructure/surfaces/create-update-controller.ts`: supplies the factory that produces both handlers.
+- `src/infrastructure/http/request.ts`: provides `tenantCallerContextOf`. It derives the tenant and caller context from the request, and both `update` and `present` use it.
+- `src/modules/webhooks/services/index.ts`: exports `webhooksService`, whose `updateSubscription` does the actual update.
+- `src/modules/webhooks/services/actions.ts`: provides `viewSubscription`, which builds the response representation.
+- `src/modules/webhooks/routes.ts`: presumably where these handlers are wired to the `PUT` and `PATCH` routes. This file doesn't show that wiring.
 
 ## Notes
-
-- Secret rotation, secret removal, enable, and disable are intentionally **not** reachable through these two verbs; they have their own controllers and routes.
-- `tenantCallerContextOf` is invoked separately in both the `update` and `present` callbacks—there is no shared context variable hoisted out of the factory config.
-- The destructuring `const { replace, update } = createUpdateController(...)` is the project's convention for naming the two generated handlers from the factory.
+- Neither verb changes the secret ring or the subscription's enabled state. Those have their own action routes (rotate, remove a secret, enable, disable), each with its own controller.
+- Request schemas (`ReplaceWebhookSubscriptionBody`, `UpdateWebhookSubscriptionBody`) come from `@api/schemas.zod`.

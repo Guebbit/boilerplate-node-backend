@@ -1,34 +1,30 @@
 ---
 source: src/types/server-image.ts
-sha256: 962aa56472bdc7383cdabf8cb3167cfce7b8660b4940899c7051c4c13430e65c
-generated_at: 2026-11-08T09:16:50.462788+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 962aa56472bdc7383cdabf8cb3167cfce7b8660b4940899c7051c4c13430e65c
+context_sha256: f3f81ba2ef2321663af97147caf472361167c4d1f1bb88bb9547f6227ad29674
+generated_at: 2026-12-14T12:47:27.251074+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/types/server-image.ts
 
 ## Purpose
-
-Defines the server-decided image representation for write operations. It separates the "image half of a write" from client-supplied request bodies, ensuring image fields are only set by the upload pipeline and never interpreted directly from a client payload.
+Defines the types for the image part of a write request as the server decides it, not as the client's body states it. Only the upload pipeline may set the image fields. This file gives request types a way to swap their client-supplied image fields for server-decided ones.
 
 ## Key elements
-
-- **`ServerImageFields`** (interface) — The three image fields that change together as a unit:
-  - `imageUrl?: string | null` — Path produced by the upload pipeline. `null` signals removal; absent signals "leave unchanged".
-  - `thumbnailUrl?: string` — Thumbnail path; server-set only (read-only from the client's perspective).
-  - `pendingImageKey?: string` — Placeholder key set alongside a pending image (see `readUploadedImage`).
-
-- **`WithServerImage<TRequest>`** (utility type) — Takes any request type and replaces its image-related fields (those matching `keyof ServerImageFields`) with `ServerImageFields`. Used to express a validated, server-decided write shape.
+- **`ServerImageFields`** (interface): the three image fields an editable image occupies. They change together, never independently.
+  - `imageUrl?: string | null`: the path the upload pipeline produced. `null` removes the image, and absent leaves it unchanged.
+  - `thumbnailUrl?: string`: the thumbnail's path. It is `readOnly` on the contract and set only by the server.
+  - `pendingImageKey?: string`: set alongside a new pending-image placeholder (see `readUploadedImage`).
+- **`WithServerImage<TRequest>`** (type): `Omit<TRequest, keyof ServerImageFields> & ServerImageFields`. It strips any image fields from a request type and replaces them with the server-decided versions.
 
 ## Relationships
-
-- **`src/types/index.ts`** — Re-exports `ServerImageFields` and `WithServerImage` for consumption across the codebase.
-- **`src/infrastructure/adapters/image-store.ts`** — The upload pipeline that actually produces the `imageUrl`, `thumbnailUrl`, and `pendingImageKey` values consumed by this type.
-- **`src/modules/products/services/translated-write.ts`** — Applies `WithServerImage` to product write request types.
-- **`src/modules/users/services/create.ts`** / **`src/modules/users/services/update.ts`** — Apply `WithServerImage` to user write request types, so user creation and update flows share the same server-decided image contract.
+The graph lists `src/infrastructure/adapters/image-store.ts`, `src/modules/users/services/create.ts`, `src/modules/users/services/update.ts` and `src/types/index.ts` as neighbors. The file's content shows no imports, so I can only infer how they connect:
+- `src/types/index.ts` presumably re-exports these types.
+- The user create and update services (`src/modules/users/services/create.ts`, `src/modules/users/services/update.ts`) and the image store (`src/infrastructure/adapters/image-store.ts`) are likely consumers of the types.
+- The doc comments say the path reaches this type from `readUploadedImage`, after validation. That function is not defined in this file.
 
 ## Notes
-
-- The triad `imageUrl` / `thumbnailUrl` / `pendingImageKey` is intended to change **together, never independently**. Treat them as a single unit when constructing or validating writes.
-- `imageUrl` uses three states (string, `null`, absent) with distinct semantics — do not conflate `null` (remove) with a missing property (preserve).
-- The `readOnly` semantics of `thumbnailUrl` are a contract convention, not a TypeScript enforcement; callers must still avoid setting it outside the upload pipeline.
+- On the wire, `imageUrl` is only `null` (remove) or absent. A string path can appear only after the upload pipeline has validated it, so a client body can't set it.
+- Because `WithServerImage` omits the three keys before re-adding them, the client's types for these fields never leak into the server-side type.
+- The file contains only types and has no runtime code.

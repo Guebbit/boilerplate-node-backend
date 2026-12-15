@@ -1,38 +1,37 @@
 ---
 source: src/modules/audit-logs/module.ts
-source_sha256: 103a6a3a822f4de2c5f71a8e408f4431d5382a64a8f757916c9cc1e60ab36a49
-context_sha256: 6c36dabf56be282674f1cd1aad662a4e3e4a46ee0cfd0cb58d3c9786be9b4f54
-generated_at: 2026-11-22T04:26:59.342173+00:00
+source_sha256: 458d6e00e42c7b3f88b8a366ae59fd1d84662b96b09b80a26f505c2abd93a0f7
+context_sha256: f18280878e38010b81fac617d900818755b4370d01584f9d9a9a9244fb614621
+generated_at: 2026-12-14T11:50:08.164764+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/audit-logs/module.ts
 
 ## Purpose
-Manifest entry for the `audit-logs` module, the queryable audit trail ("who did what"). Retention is enforced by a TTL index on the collection (defined in `./model`), not by code in this file. The module is the persistence side of auditing: it installs itself as the sink that `emitAuditEvent` call sites write to.
+Manifest entry for the `audit-logs` module, the queryable audit trail of who did what. It mounts the module's HTTP routes, contributes config, personal-data export sections, and installs the persistence sink for audit events once the module is known to be enabled.
 
 ## Key elements
-- **default export** – an `AppModule` object (checked with `satisfies AppModule`):
+- **default export** (`satisfies AppModule`): the module manifest.
   - `name: 'audit-logs'`
-  - `mounts`: mounts `router` at `/audit`.
-  - `config`: contributes `auditLogsConfig.slice`.
-  - `onRegistered`: the hook described below.
-  - `locales`: points to the `locales` directory beside this file.
-  - `personalData`: two collectors, with section `auditLog` using `auditLogService.findOwnAuditEntries(subject.userId)` and section `consultations` using `auditLogService.findConsultationsOf(subject.userId)`.
-- **`onRegistered`** (internal) – calls `registerAuditSink(auditLogService.record)`, so audit events are persisted only once the module is registered as enabled.
+  - `mounts`: `router` at `/audit` and `accountRouter` at `/account`.
+  - `config`: `[auditLogsConfig.slice]`.
+  - `locales`: the `locales` directory next to the file.
+  - `personalData`: two export sections. `auditLog` uses `findOwnAuditEntries(userId)`. `consultations` uses `findConsultationsOf(userId)`.
+- **`onRegistered(modules)`**: runs after registration. It calls `registerAuditSink(auditLogService.record)` to make this module the audit sink. It also calls `setStaffReadPurposes(resolveStaffReadPurposes(modules))` to collect the staff-read purposes of every enabled module.
 
 ## Relationships
-- `@infrastructure/observability/audit` (`src/infrastructure/observability/audit.ts`): provides `registerAuditSink`. Emitters talk only to that file, not to this module.
-- `@kernel/registry` (`src/kernel/registry.ts`): provides the `AppModule` type that the manifest must satisfy. It presumably calls `onRegistered`.
-- `./service` (`service.ts`): `auditLogService` supplies `record` (the sink) and the two personal-data finders.
-- `./routes` (`routes.ts`): supplies the `router` mounted at `/audit`.
-- `./config` (`config.ts`): supplies the `auditLogsConfig` export, whose `slice` is listed under `config`.
-- `src/modules.ts`: part of the module graph. This file doesn't show how it is used.
-- `src/modules/observability/module.ts`: its `GET /observability/audit` is the platform-operator reader of the same collection, per the header comment.
-- `src/modules/access/module.ts`: listed as a neighbor, but this file shows no interaction with it. The header only mentions that `GET /audit` is gated on `read:AuditLog`.
+- `src/infrastructure/observability/audit.ts`: provides `registerAuditSink`. `emitAuditEvent` call sites talk to it, not to this module.
+- `src/kernel/registry.ts`: provides the `AppModule` type and `resolveStaffReadPurposes`.
+- `src/modules/audit-logs/routes.ts`: `router`, mounted at `/audit`. The header says it is gated on `read:AuditLog`.
+- `src/modules/audit-logs/account-routes.ts`: `accountRouter`, mounted at `/account`. The header says it serves `GET /account/consultations`.
+- `src/modules/audit-logs/service.ts`: `auditLogService` (`record`, `findOwnAuditEntries`, `findConsultationsOf`) and `setStaffReadPurposes`.
+- `src/modules/audit-logs/config.ts`: `auditLogsConfig`, whose `slice` is registered in the manifest.
+- `src/modules/audit-logs/authorization.yaml`: related through the dependency graph. This file does not reference it directly.
+- `src/modules/observability/module.ts`: serves the platform-wide `GET /observability/audit` reader over the same collection.
 
 ## Notes
-- The sink is installed in `onRegistered`, not in `app.ts` and not at import time. Otherwise, importing this file (for a type, or in a test) would silently start persisting audit rows.
-- Writes are fire-and-forget. Removing the module just stops persistence, and nothing imports it for writing.
-- `GET /audit` serves a shop's own staff and is gated on `read:AuditLog`. One collection serves both this and the operator's cross-shop endpoint.
-- Changing the retention window means changing the TTL index in `src/modules/audit-logs/model.ts`. No TypeScript in this file changes.
+- The sink is installed in `onRegistered`, not in `app.ts` or at import time. Importing the file, for example in a type or a test, therefore doesn't start persisting audit rows.
+- Persistence is fire-and-forget. Removing the module only stops persistence.
+- Retention is a TTL index on the collection (see `./model`), not TypeScript code. Changing the window doesn't touch this file.
+- One collection serves three readers: tenant staff, the platform operator, and the person (consultations only, never who). See `docs/modules/audit-logs.md`.

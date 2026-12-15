@@ -1,30 +1,27 @@
 ---
 source: tests/cross-cutting/permission-conditions-stay-null-free.test.ts
-sha256: 3c63fc53eaf52e99c71a8f05e71ec25dfc8f2e94daf860a7c9936f7470dda9aa
-generated_at: 2026-11-14T23:05:43.769041+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3c63fc53eaf52e99c71a8f05e71ec25dfc8f2e94daf860a7c9936f7470dda9aa
+context_sha256: 2289283f1a79b8ec52986deae1396bb8617ac6445ecf3f24171cfcb88db07981
+generated_at: 2026-12-14T12:58:49.178528+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/permission-conditions-stay-null-free.test.ts
 
 ## Purpose
-
-Cross-cutting guard that inspects every condition value inside `PERMISSION_RULES` and asserts two invariants before they can leak onto the wire: the only permitted `null` is a top-level `deletedAt`, and no `$exists`-style operator key may appear at any nesting depth. It exists so that a rule accidentally introducing a new null or a Mongo-existence operator is caught at the permission-definition level rather than surfacing in a session answer.
+A Jest/Jasmine-style test that guards the `conditions` of every declared permission rule. Session answers carry all rules' conditions, and the never-null response check allows exactly one null there: `deletedAt: null`. This test makes any other null, or any `$exists`-style operator, fail here before it can reach the wire.
 
 ## Key elements
-
-- **`entriesDeep(value, path?)`** — Recursive helper that walks a (potentially nested) object and returns a flat `[dotPath, leafValue][]` list. Non-object and `null` values yield no entries.
-- **`conditions`** (computed once per suite) — `PERMISSION_RULES` flattened via `entriesDeep` into `{ id, path, value }` tuples for every rule.
-- **Canary test** — Asserts `conditions.length > 0` so the two substantive checks cannot pass vacuously.
-- **"holds a null only as the top-level deletedAt"** — Filters for entries whose value is `null` and whose path is not exactly `deletedAt`; expects none.
-- **"$exists-style operator" test** — Filters for any path whose last segment matches `$exists` (regex `(?:^|\.)\$exists$`); expects none.
+- `entriesDeep(value, path)`: recursively flattens a condition object into `[dottedPath, value]` pairs. It includes both intermediate nested objects and leaf values. It returns `[]` for non-objects and for `null`.
+- `conditions` (inside the `describe`): built by flattening each rule in `PERMISSION_RULES` into `{ id, path, value }` records.
+- Test "has conditions to judge": a canary that asserts at least one condition entry exists, so the other tests can't pass vacuously.
+- Test "holds a null only as the top-level deletedAt": asserts that no entry has `value === null` unless its path is exactly `deletedAt`.
+- Test "uses no $exists-style operator": asserts that no path is `$exists` or ends in `.$exists`.
 
 ## Relationships
-
-- **`src/kernel/permissions.ts`** — Imports `PERMISSION_RULES`, the single source of truth for every permission rule's `id` and `conditions` object. This test is the downstream consumer that validates the shape of that data without exercising any runtime path.
+- Imports `PERMISSION_RULES` from `@kernel/permissions` (`src/kernel/permissions.ts`). It reads each rule's `id` and `conditions`. It doesn't modify them.
 
 ## Notes
-
-- The canary test is intentional: if `PERMISSION_RULES` were ever empty or every rule had `conditions: undefined`, the null and `$exists` assertions would trivially pass. The canary fails in that scenario.
-- `entriesDeep` skips `null` leaves (returns `[]`), so a *top-level* `null` in a condition object is only visible through the parent's `Object.entries` entry—consistent with the check that only `deletedAt` may hold it.
-- The `$exists` regex is anchored to the final path segment (`(?:^|\.)\$exists$`), so a key like `foo$exists` would **not** be flagged; only a key that is exactly `$exists` is.
+- Because `deletedAt` is matched by the exact path, a nested `deletedAt: null` (for example `foo.deletedAt`) is flagged.
+- Failures list the offending `{ id, path, value }` entries, so the rule at fault is identifiable.
+- The `$exists` check matches only that operator by name. Other operators are not checked.

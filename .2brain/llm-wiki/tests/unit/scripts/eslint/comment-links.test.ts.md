@@ -1,28 +1,22 @@
 ---
 source: tests/unit/scripts/eslint/comment-links.test.ts
-sha256: 04ca49da3191516222f0bb20541c0a839b44149cb07e53442c40361c63fbcb72
-generated_at: 2026-11-08T10:36:35.011083+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:11:51.259108+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/comment-links.test.ts
 
 ## Purpose
-
-A liveness (smoke) test for the `comment-links` ESLint rule. It verifies that the rule still *matches* at least one known-bad input, so a silently-broken rule is distinguishable from a genuinely clean lint run. Exhaustive case coverage was intentionally removed: the repo lints its own ~1,000 files on every `npm run lint`, which surfaces false positives immediately.
+A liveness test for the local ESLint rule `comment-links`. It confirms the rule still reports at least one known-bad input. The file deliberately has no exhaustive case table. Each local rule already runs against the repo's roughly 1,000 files on every `npm run lint`, so false positives show up there. What lint cannot reveal is a rule that has silently stopped matching anything, because that looks the same as a clean run. One invalid snippet per rule distinguishes the two.
 
 ## Key elements
-
-- **`tester`** — `eslint.RuleTester` configured with `ecmaVersion: 'latest'` and `sourceType: 'module'`.
-- **`valid: []`** — Intentionally empty. No "should-not-fire" cases are asserted here.
-- **`invalid` (1 entry)** — A single snippet (`// Built by src/infrastructure/adapters/no-such-file.ts.`) that references a non-existent path, expecting the rule to report one error with `messageId: 'stale'`.
-- **`as never` cast** — Applied to `commentLinks` when passed to `tester.run` to satisfy `RuleTester`'s type signature.
+- `tester`: an ESLint `RuleTester` configured with `ecmaVersion: 'latest'` and `sourceType: 'module'`.
+- `tester.run('comment-links', commentLinks as never, ...)`: runs the rule with an empty `valid` list and one `invalid` case. The `as never` cast bypasses the rule's type mismatch with `RuleTester`.
+- The invalid case is a comment referencing a nonexistent path (`// Built by src/infrastructure/adapters/no-such-file.ts.`), and it must produce an error with `messageId: 'stale'`.
 
 ## Relationships
-
-- **`scripts/eslint/comment-links.ts`** — The rule under test. This file imports its `commentLinks` export and feeds it one invalid fixture through `RuleTester`.
+- Imports the `commentLinks` rule from `scripts/eslint/comment-links.ts` and is the only test of it shown here. It relies on that rule reporting a `stale` message for a comment that points at a file that doesn't exist.
 
 ## Notes
-
-- The file's header comment documents the design decision: exhaustive tests were deleted *on purpose* because self-linting covers the false-positive direction; this file only guards the false-negative (rule went silent) direction.
-- Only the `stale` messageId is exercised. If the rule adds new message IDs, this test will not catch their absence.
+- Keep this test minimal. Per the header comment, the "exhaustive cases are gone on purpose".
+- `valid` is intentionally empty, since false-positive coverage comes from linting the real repo.

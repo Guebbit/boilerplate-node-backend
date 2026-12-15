@@ -1,27 +1,25 @@
 ---
 source: tests/unit/scripts/eslint/no-hardcoded-user-text.test.ts
-sha256: 8127364ae3a87114dbf6045c9fda641755d65cf265938f30318d1d98a4558c57
-generated_at: 2026-11-08T10:37:05.720582+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6fbac88050a076403aa80fd071f3a40a1bbfd6ba11c92ad38514332f4dc57f8f
+context_sha256: 69739d7e2ba55d0c7d8a0655122296b7814ec7e6d26f3422ae2aa1654953c367
+generated_at: 2026-12-14T14:12:28.035185+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/no-hardcoded-user-text.test.ts
 
 ## Purpose
-
-Unit test for the `no-hardcoded-user-text` ESLint rule. It verifies that the rule still fires (via its `literal` diagnostic) when a hard-coded user-facing string is passed to `rejectResponse`. The file intentionally contains a single invalid case and no case table, as explained by the header comment and the pattern described in `comment-links.test.ts`.
+Unit test for the custom ESLint rule `no-hardcoded-user-text`. It uses ESLint's `RuleTester` to confirm the rule still reports a hardcoded user-facing string. The header comment says that each of the four rule tests carries one known-bad input and no case table, and points to `comment-links.test.ts` for the reasoning.
 
 ## Key elements
-
-- **`tester`** – An `eslint.RuleTester` instance configured with `ecmaVersion: 'latest'` and `sourceType: 'module'`.
-- **`noHardcodedUserText`** (imported) – The rule under test, imported from `scripts/eslint/no-hardcoded-user-text.ts` and cast `as never` to satisfy `RuleTester`'s type signature.
-- **Invalid case** – Asserts that `rejectResponse(response, 404, ['Product not found'])` produces exactly one error with `messageId: 'literal'`.
+- `tester`: a `RuleTester` configured with `ecmaVersion: 'latest'` and `sourceType: 'module'`.
+- `tester.run('no-hardcoded-user-text', ...)`: runs the rule with:
+  - `valid: []`: no valid cases.
+  - `invalid`: one case, `rejectResponse(response, 404, ['Product not found']);`, which is expected to produce one error with `messageId: 'literal'`.
 
 ## Relationships
-
-- **`scripts/eslint/no-hardcoded-user-text.ts`** – Direct import; this file is the sole subject of the test. The rule exported from that file is passed to `RuleTester.run`.
+- Imports `noHardcodedUserText` from `scripts/eslint/no-hardcoded-user-text.ts` and passes it to `RuleTester`, cast `as never` to sidestep type incompatibility with ESLint's rule type.
 
 ## Notes
-
-- The `valid` array is intentionally empty. The header comment links to `comment-links.test.ts` for the rationale: across four related rule-test files, each carries exactly one known-bad input rather than a full case table, because the rule "still fires" and the minimal repro is sufficient.
-- The `as never` cast on the rule is a type-level workaround for `RuleTester`'s generic constraint, not a behavioral change.
+- Coverage is deliberately minimal: there are no valid cases and only one invalid case. It acts as a smoke test that the rule fires, not as a full behavioral spec.
+- The test asserts only the `messageId` (`'literal'`), not the message text or location.

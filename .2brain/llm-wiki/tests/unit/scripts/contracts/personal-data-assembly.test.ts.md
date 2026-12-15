@@ -1,37 +1,38 @@
 ---
 source: tests/unit/scripts/contracts/personal-data-assembly.test.ts
-sha256: e582d67f5dd6ec319250bd0d7719484b55b515f74c9b6820f6aabd56e10bf1f9
-generated_at: 2026-11-08T10:34:24.033073+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e582d67f5dd6ec319250bd0d7719484b55b515f74c9b6820f6aabd56e10bf1f9
+context_sha256: 0f4524cc3e11c66286354700fded0174ebf50f2f57ff8f8734946d7a23ebf016
+generated_at: 2026-12-14T14:08:44.773721+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/personal-data-assembly.test.ts
 
 ## Purpose
-
-Unit tests for the personal-data assembly contract. Verifies that `assemblePersonalData` correctly merges declared module sections into the owner's `AccountExportResponse` stub, that `readPersonalDataSections` discovers and normalises section declarations from a module tree, and that `stageExportSchema` rewrites the owner file in-place — including edge cases like duplicate keys, missing owners, and absent modules.
+Unit tests for `scripts/contracts/personal-data-assembly`, which builds the account export schema. Each module can declare personal-data sections in its own `openapi.yaml` under `x-personal-data`. The assembler merges those sections into the owner's `AccountExportResponse` stub in the account module's `openapi.yaml`. The tests cover both the pure merge and the file-based reading and staging.
 
 ## Key elements
-
-- **`OWNER`** – A minimal OpenAPI 3.1 YAML stub containing a single `AccountExportResponse` schema with one required `exportedAt` property. Serves as the base document in every assembly test.
-- **`section(over?)`** – Factory returning a `PersonalDataSection` with sensible defaults (`module: 'widgets'`, `required: true`, an array schema). Spread a partial override to vary a single field.
-- **`stubOf(text)`** – Parses a YAML string and extracts `.components.schemas.AccountExportResponse` with a typed shape, used to assert on the assembled result.
-- **`describe('assemblePersonalData')`** – Five cases: property + `required` addition, optional section excluded from `required`, empty-section no-op, duplicate-key rejection (error names the second module), and rejection when the owner declares no `AccountExportResponse`.
-- **`describe('readPersonalDataSections and stageExportSchema')`** – Filesystem-backed tests that create a temp tree (`account/`, `widgets/`) per case:
-  - Reads sections in module order; `required` defaults to `true` when omitted.
-  - Rewrites in-file `$ref`s to absolute module-relative paths (`../widgets/openapi.yaml#/…`) while leaving cross-file refs (`../../../shared/…`) untouched.
-  - `stageExportSchema` writes the merged stub back into the owner file within the target tree.
-  - No-throw when the owner directory is absent.
+- `OWNER` — fixture YAML for the owner stub: an `AccountExportResponse` object with `exportedAt` required.
+- `section(over)` — factory for a `PersonalDataSection` (default module and key `widgets`, required, array of `$ref` to the widgets module's `Widget`).
+- `stubOf(text)` — parses assembled YAML and returns the `AccountExportResponse` schema, so tests can check `properties` and `required`.
+- `describe('assemblePersonalData')` — pure-function tests:
+  - A declared section is added as a property. It is also added to `required` when `required` is true.
+  - An optional section is left out of `required`.
+  - With no sections, the stub is unchanged in meaning.
+  - A key declared by two modules throws `"widgets" is declared twice — the second is gadgets`.
+  - An owner with no stub throws an error matching `/declares no/`.
+- `describe('readPersonalDataSections and stageExportSchema')` — filesystem tests against a temp directory:
+  - `beforeEach` creates a temp root with an `account` directory and a `widgets` directory, each holding an `openapi.yaml`. The widgets file declares two sections: `widgets` (required by default) and `gizmos` (`required: false`).
+  - `afterEach` removes the temp root.
+  - Sections are read in module order, `required` defaults to true, and a missing module (`missing`) is skipped.
+  - A `#/...` in-file `$ref` is rewritten to point at the declaring module's `openapi.yaml` (a relative `../widgets/...` path). A cross-file `$ref` is left alone.
+  - `stageExportSchema(root, root, ['account', 'widgets'])` rewrites the owner file so its properties become `exportedAt`, `widgets`, `gizmos`.
+  - `stageExportSchema` does not throw when the tree has no `account` owner.
 
 ## Relationships
-
-- **`scripts/contracts/personal-data-assembly.ts`** (sole production dependency) – Provides `assemblePersonalData`, `readPersonalDataSections`, `stageExportSchema`, and the `PersonalDataSection` type. Every assertion in this file exercises one of those exports.
-- **`yaml`** – Used via `parse` in `stubOf` to turn the assembled YAML text back into a JS object for structural assertions.
-- **`node:fs` / `node:os` / `node:path`** – The second `describe` block creates a real temp directory (`mkdtempSync`) with `openapi.yaml` files per module, then tears it down in `afterEach`.
+- Imports `assemblePersonalData`, `readPersonalDataSections`, `stageExportSchema` and the `PersonalDataSection` type from `scripts/contracts/personal-data-assembly.ts`, the only module under test.
+- Uses the `yaml` package to parse results, and `node:fs`, `node:os` and `node:path` for the temp-directory fixtures.
 
 ## Notes
-
-- The second `describe` block performs real filesystem I/O in `os.tmpdir()`. If tests are run in a restricted environment (no write access to the temp dir) they will fail.
-- `stageExportSchema(root, root, modules)` is called with the *same* path for source and target; the test confirms it mutates the owner file in that tree. A different target path is not covered here.
-- The duplicate-key error message is matched with a regex that includes the second module name (`gadgets`), so the production error string must name both the key and the conflicting module.
-- `readPersonalDataSections` is called with `['widgets', 'missing']` in one test to confirm a non-existent module directory is silently skipped rather than throwing.
+- The test calls `stageExportSchema` with the same `root` for both directory arguments. The call's argument names are not visible here, so what each argument means is not documented in this file.
+- Test names use Jest-style globals (`describe`, `it`, `beforeEach`), which are not imported.

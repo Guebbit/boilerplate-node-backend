@@ -1,23 +1,24 @@
 ---
 source: src/modules/antibot/index.ts
 source_sha256: 0facc8744803abb9d7dcca634642fd1b44fbe27a93a4d5acb389015bed7180cd
-context_sha256: c82af5afe51a0ca631509a523a597ca2b2571571dcf73db93f01143433eba04b
-generated_at: 2026-11-22T04:19:14.083646+00:00
+context_sha256: 2a8ed16d8c93df1758937be7fd4d845aa7c24a29293cd65c309111f43ed6708f
+generated_at: 2026-12-14T11:43:13.927494+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/antibot/index.ts
 
 ## Purpose
-Public barrel for the antibot module. It is the only surface sibling modules may import, and it publishes the service that `GET /config` composes. Everything else the module owns (`module.ts`, `routes.ts`, `controllers/`) is internal wiring and is deliberately not exported.
+Public barrel for the `antibot` module. It is the only surface a sibling module may import. It publishes the service that `GET /config` composes and nothing else.
 
 ## Key elements
-- `export * from './service'`: the file's only statement. It re-exports the whole public API of `./service`.
+- `export * from './service'` re-exports everything the service module exports. It is the file's only statement.
 
 ## Relationships
-- `src/modules/antibot/service.ts`: the sole source of the barrel's exports. Whatever `service.ts` exports becomes the module's public surface.
-- `src/app/config-routes.ts`: consumes the module through this barrel, since `GET /config` composes the published service.
+- `src/modules/antibot/service.ts`: the only file re-exported. Whatever `service.ts` exports becomes the module's public API.
 
 ## Notes
-- The human-challenge gate is not exported from here. It is a cross-cutting middleware (`humanChallengeGate`). `account` and `tasks` import `infrastructure/http/middlewares/human-challenge` and `infrastructure/adapters/antibot` directly, not this module.
-- Do not add exports for `module.ts`, `routes.ts`, or `controllers/` to this barrel.
+- The module's wiring (`module.ts`, `routes.ts`, `controllers/`) is deliberately not published by this barrel.
+- The humanity gate is a cross-cutting middleware (`humanChallengeGate`), not part of this barrel. `account` and `tasks` import `infrastructure/http/middlewares/human-challenge` and `infrastructure/adapters/antibot` directly, not this module.
+- Adding a new export for other modules means exporting it from `service.ts` or adding another re-export here. Wiring files should stay out of the barrel.
+- The file's doc comment points to `docs/modules/antibot.md#its-neighbourhood` and `docs/understand/strategic-ddd.md#_5-published-language-—-the-barrel`.

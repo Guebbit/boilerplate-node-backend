@@ -1,45 +1,60 @@
 ---
 source: tests/unit/kernel/authorizations.test.ts
-sha256: f44fa09af7a05ada17c3d07d305a191a6d5c7372fc07bb802871baef16405455
-generated_at: 2026-11-08T10:26:39.048950+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e7e1cfe218ba30fe639517aa144f565e2bafbee958b5dd8e87a4d2f79f195838
+context_sha256: 10071d5f758ce65c5ecce1a7e137408868b02995a99e0aebd020f245acc8c1a8
+generated_at: 2026-12-14T14:00:13.228901+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/authorizations.test.ts
 
 ## Purpose
-
-Unit tests for the authorization middlewares in `src/kernel/middlewares/authorizations.ts`. Verifies the three tiers of identification/elevation (`getAuth`, `isAuth`, `requirePermission`) and their cookie/fresh-auth variants, focusing on the distinct failure statuses (401 vs 403), the `{ miss }` vs `{ ok: undefined }` resolver contract, and the audit-trail side effects. The response layer is kept real so asserted status codes reflect what a client actually receives.
+Unit tests for the authorization middlewares in `src/kernel/middlewares/authorizations.ts`. The file checks that `getAuth`, `isAuth` and `requirePermission` fail in different ways on purpose. `getAuth` is optional identification, `isAuth` is required identification, and `requirePermission` is required elevation. The response layer is real, so the asserted status codes are the ones a client would get. Only the audit sink and the token and credential resolvers are stubbed.
 
 ## Key elements
-
-- **`getTokenBearer` tests** — validates Bearer-prefix stripping, case-insensitive scheme, and rejection of unknown/missing schemes.
-- **`getAuth` tests** — optional identification: no token → `next()` with no `authContext`; valid token → attaches `authContext` + `caller`; bad bearer → 401 with `WWW-Authenticate`; `sk_…` credential branch; resolver rejection → `next(error)`.
-- **`isAuth` tests** — required identification; fails closed with 401 when no valid credential.
-- **`requirePermission` / `requirePermissionViaCookie` tests** — required elevation; 401 (no credentials) vs 403 (credentials present but insufficient); audit trail records the specific refusal reason while the response body stays generic.
-- **`requireFreshAuth` / `requireFreshAuthWhen` tests** — session-freshness window enforcement using `authTime` (epoch seconds).
-- **`stillHoldsRuleViaCookie`, `stillSignedInViaCookie`, `requireSessionViaCookie` tests** — cookie-session recheck via the `recheckFamily` fake.
-- **`makeRequest`, `makeCookieRequest`, `makeCredentialRequest`** — typed request stubs for the three credential channels (bearer, cookie, API-key).
-- **`runUntilNext`, `runUntilRefused`** — helpers that drive an async middleware to completion (either `next()` call or `response.json` refusal).
-- **Audit mock block** — overrides only `emitAuditEvent` and `recordAudit`; `buildAuditEvent` and `coreAuditActions` vocabulary remain real so shape mismatches surface here.
+- **Imported middlewares under test:** `getTokenBearer`, `getAuth`, `isAuth`, `isAuthOrCredential`, `requirePermission`, `requirePermissionViaCookie`, `requireSessionViaCookie`, `stillHoldsRuleViaCookie`, `stillSignedInViaCookie`, `requireFreshAuth` and `requireFreshAuthWhen`.
+- **Failure modes documented in the header:**
+  - `getAuth` treats a missing credential as anonymous.
+  - `getAuth` refuses a bad bearer with 401, unless the operation takes no sign-in.
+  - `getAuth` sends a rejecting resolver to `next(error)`.
+  - `getAuth` must call `next()` exactly once on every path.
+  - `isAuth` fails closed with 401.
+  - `requirePermission` returns 401 when there are no credentials and 403 for a caller without the key. Both bodies are generic, and the reason goes only to the audit trail.
+- **Audit mock:** `jest.mock` of `@infrastructure/observability/audit` replaces only `emitAuditEvent`. `buildAuditEvent` and `coreAuditActions` stay real. `recordAudit` is rerouted to the mocked `emitAuditEvent`. `recordAuditLine` is rerouted to the separate `mockLoggedAuditLine` spy for log-only lines that have no stored row.
+- **Resolver fakes:**
+  - `registerAuthResolver` is given `fromBearer`, `fromCookie`, `watchCookie`, `cookieAuthenticates` and `clearDeadCookie`. They are backed by the `fromAccessToken`, `fromRefreshToken`, `recheckFamily` and `clearDeadCookie` jest mocks.
+  - `cookieAuthenticates` reads a mutable `cookieAuthenticates` flag.
+  - `registerCredentialResolver` fakes the `sk_...` API-key resolver through `fromBearerToken`.
+  - The resolvers' contract is that `{ miss }` means a bad token, `{ ok: undefined }` means a valid token that names nobody, and a rejection is a fault.
+  - `mockedVerifyAccessToken`, `mockedVerifyRefreshToken` and `mockedResolveCredential` are aliases for these mocks.
+- **`ADMIN_ONLY_ACTION` / `ADMIN_ONLY_SUBJECT`:** `['delete', 'ApiKey']`, a key only `admin` holds, used as the stand-in elevated permission.
+- **Request and response builders:**
+  - `makeRequest` builds a request with an optional `Authorization` header and `authContext`. It sets `sessionVia` and `caller` the way `getAuth` does, with `caller` derived via `callerInScope(..., 'tenant')`.
+  - `makeCookieRequest` carries a `__Host-session` cookie.
+  - `makeCredentialRequest` carries `caller` and `credentialId` with no `authContext`.
+  - `makeStepUpResponseStub` is an alias of `makeResponseStub`.
+  - `staleRequest` builds a session whose `authTime` is 999 seconds old.
+  - `nowSeconds` returns epoch seconds, matching the JWT `auth_time` claim.
+- **Run helpers:**
+  - `runUntilNext` awaits the async middleware's `next()`.
+  - `runUntilRefused` awaits the 401 `json` response for an unresolved `sk_` token.
+  - `runLocalesStaffGuard` runs `requirePermission('display', 'Locale')` for a given `AuthContext`.
+- **Test suites visible:** `getTokenBearer` and `getAuth`. `getTokenBearer` covers prefix stripping, a missing header, a scheme with no token, a case-insensitive scheme, and rejection of other schemes and malformed values. `getAuth` begins with the no-token case, where `next` is called once, `authContext` stays unset and the JWT boundary is never reached.
 
 ## Relationships
-
-- **`src/kernel/middlewares/authorizations.ts`** — the module under test; all exports are exercised directly.
-- **`src/kernel/authentication.ts`** — `registerAuthResolver` / `registerCredentialResolver` are called at module scope to install the fake resolvers that the middlewares invoke.
-- **`src/kernel/permissions.ts`** — `callerInScope` is used in assertions to confirm the resolved `caller` matches the expected scope.
-- **`src/infrastructure/observability/audit.ts`** — partially mocked: `emitAuditEvent` replaced with a jest.fn; `recordAudit` overridden to route through the mock; `buildAuditEvent` and `coreAuditActions` kept real.
-- **`src/infrastructure/observability/security-events.ts`** — `securityEventsTotal` and `staleCredentialsTotal` counters asserted on refusal/staleness paths.
-- **`src/types/auth-context.ts`** / **`src/types/index.ts`** — `AuthContext` and `Caller` types shape the resolver fakes and assertions.
-- **`tests/support/callers.ts`** — `asCustomer` / `asAdmin` produce realistic `AuthContext` fixtures.
-- **`tests/support/express.ts`** — `makeResponseStub` provides a chainable `status().json()` response with captured headers.
-- **`tests/support/stub.ts`** — `asStub` builds the typed request/response objects used throughout.
+- **`src/kernel/middlewares/authorizations.ts`:** the module under test.
+- **`src/kernel/authentication.ts`:** supplies `registerAuthResolver` and `registerCredentialResolver`. The tests register fakes there instead of hitting real JWT or database code.
+- **`src/infrastructure/observability/audit.ts`:** partially mocked, as described above. It provides `emitAuditEvent`, `coreAuditActions` and the real `buildAuditEvent`.
+- **`src/infrastructure/observability/security-events.ts`:** imported for the `securityEventsTotal` and `staleCredentialsTotal` metrics.
+- **`src/kernel/permissions.ts`:** `callerInScope` builds the `caller` on request stubs.
+- **`src/types/auth-context.ts` and `src/types/index.ts`:** supply the `AuthContext` and `Caller` types.
+- **`tests/support/callers.ts`:** `asCustomer` and `asAdmin` provide caller fixtures.
+- **`tests/support/clock.ts`:** `freezeDate`.
+- **`tests/support/express.ts`:** `makeResponseStub`.
+- **`tests/support/stub.ts`:** `asStub`.
 
 ## Notes
-
-- **`recordAudit` mock override is load-bearing.** `recordAudit` (in the audit module) closes over its own module-scope `emitAuditEvent`, so a plain `emitAuditEvent` mock is invisible to it. The test explicitly redefines `recordAudit` to call the mocked `emitAuditEvent` via `buildAuditEvent`. Omitting this override silently loses audit assertions.
-- **`{ miss }` vs `{ ok: undefined }` must stay distinguishable in every fake.** The former maps to 401, the latter to 403. Collapsing them in a resolver stub will mask permission-logic bugs.
-- **`getAuth` must call `next()` exactly once on every path.** Tests assert this via `runUntilNext`; a missing `next()` call causes the promise to hang (test timeout) rather than fail cleanly.
-- **`authTime` is epoch seconds**, matching the JWT `auth_time` claim. The `staleRequest` helper subtracts 999 s to land outside any freshness tier.
-- **`caller` is asserted alongside `authContext`.** `getAuth` sets both; a guard that passes `authContext` but skips `caller` would pass the session assertion while attributing every audit denial to `undefined`.
-- The file is truncated in the provided content; the full test suite likely covers `isAuth`, `requirePermission`, cookie variants, and fresh-auth paths beyond what is visible here.
+- The file declares `// requires-module: users, observability, locales, api-keys`.
+- `recordAudit` and `recordAuditLine` are rerouted because the real ones close over their own module's `emitAuditEvent`, which the override would not reach. Without the rerouting, refusals audited by the middleware would go unseen by the mock.
+- Request stubs set both `authContext` and `caller` on purpose. A stub with only the session would let a guard pass while every denial in the audit trail was attributed to nobody.
+- Several aliases are kept for the cases (`mockedVerifyAccessToken`, `mockedResolveCredential`, `makeStepUpResponseStub`), so test bodies may use either name.

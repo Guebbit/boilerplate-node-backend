@@ -1,32 +1,52 @@
 ---
 source: tests/integration/kernel/session-failure-fails-closed.test.ts
-sha256: 5a1485200487afb67ed9d0118c9120c6fc0072f41b74572d768e52a506e38957
-generated_at: 2026-11-14T23:17:15.437909+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b03c41fbc72b476834553eadff66340329a37859f4dd9717f9c32f7c00559778
+context_sha256: 2ff327eff88fce6c18ce1da7ba93a6015ec7780429038d6aaf4d026c941f3f15
+generated_at: 2026-12-14T13:11:46.743486+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/kernel/session-failure-fails-closed.test.ts
 
 ## Purpose
-
-Verifies the fail-closed contract of the authentication layer over real HTTP: when a session resolver throws (unexpected error → 500, DB outage → 503), the request must **not** silently degrade to a guest. Only an explicit resolver "miss" yields a 401 `invalid_token`. Exercises `getAuth`, `isAuth`, the two stream-cookie guards, and the global error handler together, with only the resolver faked.
+Integration test, run over real HTTP with supertest, checking that a failure to resolve a session is treated as a server fault and not as an anonymous guest. Only a resolver "miss" (a refused token or cookie) produces 401. Any rejection from the resolver reaches the global error handler and returns 500, or 503 for an outage. Only the auth resolver is faked. The file is tagged `// requires-module: observability`.
 
 ## Key elements
-
-- **`fromBearer` / `watchCookie`** – `jest.fn` mocks injected via `registerAuthResolver`; simulate the three resolver outcomes (throw, 503-named error, `{ miss }`).
-- **Express `app`** – real Express instance with five routes (`/public`, `/protected`, `/account/login`, `/stream/session`, `/stream/permission`) wired to the real middleware stack (`getAuth`, `isAuth`, `requireSessionViaCookie`, `requirePermissionViaCookie`) and terminated by `handleUncaughtError`.
-- **`describe('a session that cannot be resolved')`** – six assertions covering bearer-token paths: unexpected throw → 500 (both public & protected), outage → 503, miss → 401 (with `WWW-Authenticate` header check), and security-open route still 200.
-- **`describe('a stream cookie that cannot be resolved')`** – parameterized (`it.each`) over both stream routes, asserting the same 500 / 503 / 401 triad via the `__Host-session` cookie.
+- `fromBearer` and `watchCookie`: `jest.fn` mocks that stand in for the resolver's bearer-token and stream-cookie lookups.
+- `registerAuthResolver({...})`: installs the fake resolver. `fromCookie` always returns `{ miss: 'malformed' }`, `cookieAuthenticates` returns `false`, and `clearDeadCookie` is a mock.
+- Express `app` with these routes, followed by the real `handleUncaughtError`:
+  - `/public`: `getAuth` only.
+  - `/protected`: `getAuth` and `isAuth`.
+  - `/account/login`: a POST route that the contract marks `security: []`.
+  - `/stream/session`: `requireSessionViaCookie()`.
+  - `/stream/permission`: `requirePermissionViaCookie('read', 'ObservabilitySnapshot')`.
+- `admitted`: stores the request the session stream guard let through, so the recheck can be run on it later.
+- `openStream()`: opens `/stream/session` with a resolved customer context (`asCustomer('user-1')`) and returns the admitted request.
+- Test groups:
+  - **A session that cannot be resolved** (bearer):
+    - An unexpected error gives 500 on both protected and public routes.
+    - A `MongooseServerSelectionError` gives 503.
+    - A `miss` gives 401. On a public route the response also carries `WWW-Authenticate: Bearer error="invalid_token"`.
+    - A `miss` on the security-open login route still returns 200.
+  - **A stream cookie that cannot be resolved**, run for both stream routes:
+    - An outage gives 503.
+    - An unexpected error gives 500.
+    - A `miss` gives 401.
+    - On `/stream/permission`, a resolved context without roles makes the rule check throw, and the response is 500, not 401.
+  - **An open stream whose recheck cannot be answered**:
+    - A `miss` makes `stillSignedInViaCookie` resolve `false` without logging a warning.
+    - Any other rejection makes `stillSignedInViaCookie` and `stillHoldsRuleViaCookie(request, 'read', 'Note')` resolve `false`. Each logs a `'Session recheck failed'` warning with the error.
 
 ## Relationships
-
-- **`src/kernel/middlewares/authorizations.ts`** – source of `getAuth`, `isAuth`, `requireSessionViaCookie`, `requirePermissionViaCookie`; these are the middleware units under test.
-- **`src/kernel/authentication.ts`** – source of `registerAuthResolver`; the test calls it once at module load to swap in the faked resolver before any request runs.
-- **`src/app/error-handling.ts`** – source of `handleUncaughtError`; mounted last on the Express app, it is the component that converts resolver rejections into 500/503 responses. The test asserts its status-code and header behavior.
+- `@kernel/authentication`: `registerAuthResolver` is how the fake resolver is injected.
+- `@kernel/middlewares/authorizations`: the code under test: `getAuth`, `isAuth`, `requireSessionViaCookie`, `requirePermissionViaCookie`, `stillSignedInViaCookie` and `stillHoldsRuleViaCookie`.
+- `@app/error-handling`: `handleUncaughtError` is mounted last, so the 500 and 503 mappings come from the real handler.
+- `@infrastructure/adapters/logger`: the `logger` is spied on to check the recheck-failure warning, and that none is logged for a plain `miss`.
+- `tests/support/callers`: `asCustomer` builds the authenticated context used to open the stream.
 
 ## Notes
-
-- The 503 path is triggered specifically by the error's `name` being `'MongooseServerSelectionError'` (set via `Object.assign`). Any other rejection name yields 500.
-- `/account/login` is the only route that accepts a refused token (200) because `getAuth` looks up the route's OpenAPI operation and exempts it when `security: []` is declared.
-- `cookieAuthenticates` is hard-coded to `false` and `clearDeadCookie` is a no-op mock; the tests never exercise the cookie-clearing branch.
-- All requests go through `supertest` against a live Express instance — no handler-level unit mocking beyond the resolver itself.
+- `cookieParser()` is registered after the bearer routes and before the stream routes. Only the stream routes read cookies.
+- Stream requests send the session cookie as `__Host-session=stream.token`.
+- The recheck tests overwrite `request.sessionRecheck` on the admitted request to simulate a miss or a failure.
+- `warn` is spied on with `jest.spyOn` and is never restored in this file. The file also has no `afterEach` to reset it.
+- The `fromBearer` and `watchCookie` mocks are reset in each group's `beforeEach`, and the recheck group has no such reset.

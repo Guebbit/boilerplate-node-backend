@@ -1,39 +1,36 @@
 ---
 source: tests/unit/scripts/testing/machine-budget.test.ts
-sha256: 535786365fd62a777187bab54b5306065944cdb86cd2f6d764c0a5f386ef732c
-generated_at: 2026-11-08T10:43:41.218781+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4cb42331b1125be7457a6a8630a3c3caf4c4170453ff8b6757be51b427022e91
+context_sha256: 19d0245c7b99dd72fbec1b0db0def58d6c4ff992678cfb8e2d57c553eccd11a1
+generated_at: 2026-12-14T14:18:16.896917+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/testing/machine-budget.test.ts
 
 ## Purpose
-
-Unit tests for the memory-budget and shard-sizing arithmetic that `npm run test:*` relies on. Every function under test decides how much RAM a test suite may consume, so the suite asserts both failure modes: a budget too high lets the OOM killer kill a worker mid-file, and a budget too low makes a strong machine pay unnecessary sharding overhead. A final "two machines" describe block exercises the full pipeline end-to-end against the integration layer's known file count.
+Unit tests for the sizing arithmetic in `scripts/testing/machine-budget.ts`, which decides how much of the machine a `npm run test:*` suite may use (workers, shards, heap caps). The tests assert both failure directions: budgets too high (OOM kills a worker mid-file) and too low (a strong machine pays unnecessary sharding overhead).
 
 ## Key elements
-
-- **`INTEGRATION_FILES` (local const, 75)** — the file count of the integration test layer; used in the end-to-end scenarios and as the baseline for shard-count assertions.
-- **`describe('positiveInteger')`** — table-driven test that valid integers parse through and everything else (zero, negatives, floats, blanks, non-numeric strings, `undefined`) yields `undefined`.
-- **`describe('environmentKnob')`** — verifies that `environmentKnob` reads a real env var, rejects non-positive-integer values, and returns `undefined` for unset names. Uses `setProcessEnvironment` to set/clear vars.
-- **`describe('availableMemoryMb')`** — sanity-checks the reported value is positive and ≤ `os.totalmem()`.
-- **`describe('processBudgetMb')`** — asserts an explicit override wins and the computed floor is ≥ `MIN_PROCESS_BUDGET_MB`.
-- **`describe('shardTargetMb')`** — confirms the upper cap (`MAX_SHARD_PEAK_MB`), pass-through of modest values, and lower floor (`MIN_PROCESS_BUDGET_MB`).
-- **`describe('filesPerShard')`** — verifies the per-file retention subtraction and the "never zero" invariant.
-- **`describe('shardCount')`** — table of (files, perShard) → expected shard count; asserts shard count never exceeds file count and that 0 files yields 1 shard (broken-invocation guard).
-- **`describe('clampShards')`** — pass-through, cap at file count, floor at 1, and 0-files→1-shard behavior.
-- **`describe('heapCapMb')`** — single-process pass-through, even division across workers, and floor-division so workers never jointly exceed the budget.
-- **`describe('workerCount')`** — override wins, never returns zero, and is bounded by available cores minus a CPU reserve.
-- **`describe('the two machines this all exists for')`** — composes `processBudgetMb → shardTargetMb → filesPerShard → shardCount` to prove a 30 GB machine gets 1 shard (no overhead) while a 2600 MB machine gets >1 shard (avoids OOM).
+- **`positiveInteger`**: parses trimmed positive integers; zero, negatives, decimals, blanks, words and `undefined` all yield `undefined`.
+- **`environmentKnob`**: reads a positive integer from the real environment. Invalid values count as unset, because a zero worker count or zero-file shard would run nothing and report green.
+- **`availableMemoryMb`**: must be positive and no greater than `os.totalmem()` in MB.
+- **`processBudgetMb`**: an explicit override wins outright; otherwise the result is at least `MIN_PROCESS_BUDGET_MB`.
+- **`shardTargetMb`**: caps at `MAX_SHARD_PEAK_MB`, passes modest budgets through, and raises tiny ones to `MIN_PROCESS_BUDGET_MB`.
+- **`filesPerShard`**: files that fit after `PROCESS_BASELINE_MB`, at `PER_FILE_RETENTION_MB` each. Never returns less than 1.
+- **`shardCount`**: ceiling division of files by files per shard. It never exceeds the file count, and a file count of 0 (jest listed nothing) gives 1 shard.
+- **`clampShards`**: bounds a `JEST_SHARDS`-style override to between 1 and the file count, so no shard runs empty. An unknown file count (0) gives 1.
+- **`parseShardSelector`**: parses a 1-based `i/n` selector into `{ index, count }`. Malformed input returns `undefined`, so a typo runs the whole layer.
+- **`sliceShards`**: spreads memory-driven shards across CI jobs, e.g. 5 shards over 4 jobs gives 8 total with 2 per job. Every shard runs exactly once, the total is capped at the file count, and a job past that cap gets an empty `mine`.
+- **`heapCapMb`**: the whole budget for a lone process, divided across concurrent processes and floored.
+- **`workerCount`**: an explicit override wins; otherwise bounded by memory and by cores minus `cpuReserve`, and never below 1.
+- **"the two machines" scenarios**: a 30,000 MB machine runs the 75-file integration layer (`INTEGRATION_FILES`) in one shard. A 2,600 MB machine, the figure measured green, is split into several shards.
 
 ## Relationships
-
-- **`scripts/testing/machine-budget.ts`** — the module under test. All exported functions (`positiveInteger`, `environmentKnob`, `availableMemoryMb`, `processBudgetMb`, `shardTargetMb`, `filesPerShard`, `shardCount`, `clampShards`, `heapCapMb`, `workerCount`) and constants (`MAX_SHARD_PEAK_MB`, `MIN_PROCESS_BUDGET_MB`, `PER_FILE_RETENTION_MB`, `PROCESS_BASELINE_MB`) are imported and asserted here.
-- **`tests/support/environment.ts`** — supplies `setProcessEnvironment`, which the `environmentKnob` tests call to set and clear the `JEST_WORKERS_TEST_ONLY` variable without mutating the real `process.env` globally.
+- Imports the functions and constants listed above from `scripts/testing/machine-budget.ts`, the module under test.
+- Uses `setProcessEnvironment` from `@tests/environment` (`tests/support/environment.ts`) to set environment variables for the `environmentKnob` tests.
+- Also reads `node:os` (`totalmem`, `cpus`) to compute expected bounds.
 
 ## Notes
-
-- The two-machine end-to-end block hard-codes `INTEGRATION_FILES = 75`. If the integration layer gains or loses test files, the "roomy machine → 1 shard" and "constrained machine → >1 shard" assertions will need updating.
-- `heapCapMb` tests assert floor-division (e.g. 2601 / 4 → 650), not rounding; the comment explicitly notes this prevents workers from jointly exceeding the budget.
-- `shardCount(0, n)` and `clampShards(n, 0)` both return 1, not 0 — the design intent is that a "zero files" answer from Jest means a broken `--listTests` invocation, not an empty suite.
-- The test for `processBudgetMb`'s floor references the invariant that a budget below `MIN_PROCESS_BUDGET_MB` would compute zero files per shard, producing a green run that tested nothing.
+- `availableMemoryMb`, `processBudgetMb()` without an argument, and the `workerCount` core bound depend on the host machine, so those tests assert bounds rather than exact values.
+- The `JEST_WORKERS_TEST_ONLY` variable is set directly in the process environment. The file has no cleanup of its own, so any reset must come from the shared test environment setup.

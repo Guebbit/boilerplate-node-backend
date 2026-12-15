@@ -1,42 +1,43 @@
 ---
 source: src/kernel/permissions.ts
-source_sha256: 73943760b07ab07719718ae629b77bbd51ac04d87a5e85e8027145cc2ce96e92
+source_sha256: 9b7da6373344ef3241a88d9ea74acd1849c9571baac416e1efb6623288dbc120
 context_sha256: c47ca270d9c5ffcad9b36bfb8cf45cf4c13df3357569b96703abb524aaf9ce1a
-generated_at: 2026-11-22T03:14:10.416563+00:00
+generated_at: 2026-12-14T11:04:44.661555+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/permissions.ts
 
 ## Purpose
-Loads and validates the two shared authorization artefacts, `shared/authorization-keys.generated.yaml` and `shared/rules/authorization-roles.yaml`. These are the same files the PHP twin reads. It exposes the declared permission rules, named sets of rules, preset roles and audience roles. The model is CanCan/Solidus-style: a rule is one action on one subject, a set bundles rules, and a role lists sets. Roles are data and permissions are code. A deployment cannot invent a rule, and the module header names `assertDeclared` as where that is enforced.
-
-The files are read once at import, not per request. A malformed file therefore throws at boot rather than on the first request that needs it.
+Loads the declared permission rules, permission sets and preset roles from two shared YAML artefacts (`shared/authorization-keys.generated.yaml` and `shared/rules/authorization-roles.generated.yaml`) that the PHP twin reads identically. It uses a CanCan/Solidus-style model of three layers: a rule is one action on one subject, a set is a named bundle of rules, and a role is a list of sets. Roles are data and permissions are code: a deployment can't invent a rule. The files are parsed once at import, so a malformed file fails at boot instead of on a request.
 
 ## Key elements
-- `ruleId(action, subject)`: builds the `<action>:<subject>` id (e.g. `display:Order`) used everywhere rules are listed.
-- `PermissionRule`: a declared rule with `module`, `subject`, `action`, `scope` and `description`. Optional fields:
-  - `stepUp`: a recent-session tier.
-  - `conditions`: ABAC filter fragment, with `$caller.<field>` substitution.
-  - `deniedCode`: a custom `errors[].code` for refusals.
-  - `credential`: `false` means it cannot be minted onto a credential.
-- `PermissionSet`: a named bundle of rule ids, owned by a module.
-- `PresetRole`: a seeded role with `name`, `scope`, `title`, `description`, `sets`, expanded `permissions`, and an optional `assignable` flag. `assignable: false` marks roles like `system`.
-- `AUDIENCE_NAMES` / `AudienceName`: `guest`, `unverified` and `customer`. These are never stored or granted. `audienceOf` picks one per request from the session and the account's `verifiedAt`.
-- `AudienceRole`: an audience declared as a list of sets plus its expanded permissions.
-- `keysDocumentSchema` / `rolesDocumentSchema`: exported Zod schemas for the two YAML files. Unit tests can use them on malformed fixtures. The roles schema's `audience` block is strict, so an unknown audience is refused.
-- Re-exported types from `@api/permission-vocabulary`: `PermissionAction`, `PermissionRuleId`, `PermissionSetName`, `PermissionSubject`, `StepUpTier` and `ActionOn`.
-- Private `readShared(file, schema)`: parses a YAML file under the repo-root `shared/` directory, which it resolves relative to `__dirname`. On a shape error it throws an error naming the file and every Zod issue. The two parsed documents are `keysDocument` and `rolesDocument`.
+- `ruleId(action, subject)`: returns the rule id string `<action>:<subject>`, e.g. `display:Note`. All lists of rules use this spelling.
+- `PermissionRule`: a declared rule with these fields:
+  - `module`, `subject`, `action`, `scope` and `description`.
+  - Optional `stepUp` tier (a recently proved session is required).
+  - Optional `conditions`, an ABAC filter fragment where `$caller.<field>` is substituted from the resolved caller.
+  - Optional `deniedCode`, a custom error code for refusals.
+  - Optional `credential`, where `false` means the rule can't be minted into an API key.
+- `PermissionSet`: a named bundle (`name`, `module`, `description`, `rules` as rule ids).
+- `PresetRole`: a role the seeders create (`name`, `scope`, `title`, `description`, `sets`, expanded `permissions`, optional `assignable`). `assignable: false` marks roles such as `system`.
+- `AUDIENCE_NAMES` / `AudienceName`: the three audience roles `guest`, `unverified` and `customer`. They are never stored or granted. `audienceOf` picks one per request.
+- `AudienceRole`: an audience role's `title`, `description`, `sets` and expanded `permissions`.
+- `keysDocumentSchema`: the Zod schema for the keys YAML. It has a `superRefine` check that every action named in `implies` is declared in `actions:`.
+- `rolesDocumentSchema`: the Zod schema for the roles YAML. Its `audience` block is a strict object built from `AUDIENCE_NAMES`.
+- Re-exported types from `@api/permission-vocabulary`: `ActionOn`, `PermissionAction`, `PermissionRuleId`, `PermissionSetName`, `PermissionSubject` and `StepUpTier`.
+- `SHARED`: a private constant for the repo-root `shared/` directory. A helper in the unseen part of the file parses a shared file against a schema and reports errors via `z.prettifyError`.
+- `assertDeclared` is named in the header as the place where "a deployment may never invent a rule" is enforced. Its body isn't visible here.
 
 ## Relationships
 - Imports `DEPLOYMENT_TENANT_ID` from `@kernel/access/tenant`.
-- Imports the generated vocabulary lists (actions, subjects, set names, scopes, step-up tiers) from `@api/permission-vocabulary`. The Zod schemas are built from these.
-- Imports caller and authorization types (`AuthContext`, `Caller`, `AuthorizationScope` and others) from `@types`.
-- The other listed neighbors are not shown in the visible part of the file, so this page does not describe how they use it. They include `ability.ts`, `src/kernel/middlewares/authorizations.ts`, the access services, `roles.ts` and the scripts under `scripts/contracts` and `scripts/docs`.
+- Imports the generated vocabulary lists and types from `@api/permission-vocabulary`: actions, subjects, set names, scopes and step-up tiers.
+- Imports the types `AuthContext`, `AuthorizationScope`, `Caller`, `CallerContext`, `PlatformCaller` and `TenantCaller` from `@types`.
+- Beyond these imports, how the other neighbors consume this module isn't visible in the shown portion. They are the ability, authorization middleware, access services, role and contract/doc generator files.
 
 ## Notes
-- `manage` is deliberately not an action, because there is no wildcard.
-- The `deniedCode` value is typed as a plain `string`. It is checked against the error-code catalogue in `tests/cross-cutting/authorization-keys.test.ts`, not here. Importing `@api/error-codes` here would create an ordering cycle with `npm run regenerate`, whose `contracts:bundle` step loads this module before that catalogue exists.
-- Several Zod enums are circular at runtime, because the generated lists are the YAML's own keys. They only narrow the types and cannot reject a value the YAML declares.
-- A rule's `stepUp` tier is a property of the rule, not of a route. A credential can never satisfy `stepUp` rules or platform rules.
-- No two declared rules share an id, and this is checked when the file is read.
+- `manage` is deliberately not a declared action. There is no wildcard.
+- A rule with a `stepUp` tier, and any platform rule, can never be minted onto a credential.
+- Several Zod enums are "circular at runtime". They are built from the generated vocabulary, which comes from the YAML itself, and only narrow the TypeScript types.
+- `deniedCode` is a plain `string` here. It is checked against the generated error-code catalogue in `tests/cross-cutting/authorization-keys.test.ts`, not at load time. `@api/error-codes` doesn't exist yet when this module loads during `npm run regenerate`'s `contracts:bundle` step.
+- The schemas are exported so unit tests can check malformed fixtures without going through the filesystem path resolved at import.

@@ -1,38 +1,44 @@
 ---
 source: tests/unit/infrastructure/adapters/mailer-dispatch.test.ts
-sha256: 1dd2873505e8d4f47c34ce901fbfbd9eb5c9b49717c0b9a498dee02c86027d45
-generated_at: 2026-11-08T10:08:42.814389+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:42:01.680944+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/mailer-dispatch.test.ts
 
 ## Purpose
-
-Unit tests for the `enqueueEmail` dispatch function in `mailer.ts`, pinning the queue-or-send-inline contract: which branch runs, the payload shape handed to the broker, priority passthrough, logging level, the `Promise<void>` return on every path, and the spooled-attachment lifecycle that differs between the queued and inline paths.
+Unit tests for `enqueueEmail` in `src/infrastructure/adapters/mailer.ts`, covering its queue-or-send-inline dispatch. The branch taken decides whether a password-reset email is delivered or silently dropped, and `enqueueEmail` resolves `void` either way. The file proves what the mailer does with `dispatchJob`'s answer and which queue it names. It does not test the dispatcher itself.
 
 ## Key elements
-
-- **Path 1 (publish resolves `true`):** verifies the job is published once, no inline send occurs, priority defaults to `'normal'` or passes through an explicit `'high'`, the payload carries `templateName` + raw `data` (no rendered HTML), and the log level is `debug`.
-- **Path 2 (publish resolves `false`):** verifies the publish is still attempted (no pre-check), the inline fallback fires, no `debug` enqueue log is emitted, and the function resolves `undefined`.
-- **Publish rejection path:** confirms `enqueueEmail` catches, logs `error` with template + recipient, resolves `undefined` (not a rejection), and does *not* attempt an inline send.
-- **Mutual-exclusivity table test:** `it.each` over both publish outcomes asserts exactly one delivery attempt total.
-- **Attachment spooling tests:** real temp-dir spooled files (via `spoolAttachment`) are used to verify that inline paths delete the spooled file after settling, the queued path leaves it intact for the consumer, and an inline SMTP failure still discards the file and logs.
-- **Mocks:** `nodemailer` (sendMail), `@infrastructure/adapters/queue` (publishToQueue), and `@infrastructure/adapters/logger` (getter-based, see Notes).
-- **Fixtures:** `REQUEST`, `TEMPLATE`, `DATA` constants; `spoolRoot` temp directory created/destroyed per test via `mkdtemp`/`rm`.
+- **`sendMailMock`**: replaces the nodemailer transport's `sendMail`. It resolves `{ messageId: 'smtp-1' }` and is reset in `beforeEach`.
+- **`dispatchJobMock`**: replaces `dispatchJob` from `@infrastructure/adapters/job-dispatch`. Each case sets the outcome it returns: `'published'`, `'held'` or `'inline'`.
+- **Queue mock**: `@infrastructure/adapters/queue` is mocked with `EMAIL_QUEUE = 'worker.email.send'` and `EMAIL_URGENT_QUEUE = 'worker.email.urgent'`.
+- **`loggerMock`**: exposed as both `logger` and `auditLogger`, through getters.
+- **Fixtures**: `REQUEST` (an `EmailJobPayload['request']`), `TEMPLATE` (`'account.reset-request'`) and `DATA` (EJS `Data` holding the finished copy the template interpolates).
+- **Test groups**:
+  - **Published or held**:
+    - The job is published, and no inline send happens.
+    - The default queue is `worker.email.send`. `{ urgent: true }` selects `worker.email.urgent`.
+    - A `'held'` answer does not send inline.
+    - The payload carries `templateName` and `data` equal to `DATA`, with no `html` property.
+    - The enqueue is logged once at debug and never at info.
+  - **Inline**:
+    - `dispatchJob` is still called.
+    - The email is sent inline.
+    - Nothing is logged at debug.
+    - The call resolves `undefined`.
+    - If the SMTP send rejects, the error is logged with `template` and `email` and the call still resolves.
+  - **Rejecting dispatch**: if `dispatchJob` rejects, `enqueueEmail` logs the error, resolves, and makes no inline attempt.
+  - **Mutual exclusion**: an `it.each` table over the three outcomes checks that exactly one delivery path is taken.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/mailer.ts`** — module under test; imports `enqueueEmail`.
-- **`src/infrastructure/adapters/mail-spool.ts`** — imports `spoolAttachment` to create real spooled files for the attachment-lifecycle tests (not mocked).
-- **`src/types/index.ts`** — imports the `EmailJobPayload` type used to shape the `REQUEST` fixture.
-- **`tests/support/environment.ts`** — calls `setEnvironment` to point `NODE_MAIL_SPOOL_PATH` at the per-test temp dir.
-- **`tests/support/file-sandbox.ts`** — uses `fileExists` to assert on-disk state of spooled attachments.
-- **`tests/unit/infrastructure/adapters/queue.test.ts`** — sibling test that pins `publishToQueue`'s own contract (resolves `false` when unconfigured, never rejects); this file's header explicitly delegates that proof to `queue.test.ts` rather than re-proving it.
+- **`src/infrastructure/adapters/mailer.ts`**: the module under test, imported as `enqueueEmail`. It is imported after the `jest.mock` calls.
+- **`src/types/index.ts`**: supplies the `EmailJobPayload` type, imported through `@types` for the `REQUEST` shape. It is a type-only import.
 
 ## Notes
-
-- **Logger mock uses getters, not a plain property.** `jest.mock` factories are hoisted; under swc (ESM-style hoisting) the factory executes before the `loggerMock` `const` is initialised, so a direct `logger: loggerMock` reference would throw a TDZ error. A getter defers the read to property-access time, by which point the `const` exists under either tsc or swc. The `nodemailer` and `queue` mocks are safe because their bodies reference the mock variable from inside a function, not at object-literal top level.
-- **Templates render for real on the inline path.** Only the SMTP transport is mocked; EJS interpolation actually runs, so a missing `DATA` variable surfaces as a `ReferenceError` rather than a silently blank line in the output.
-- **`enqueueEmail` always resolves `undefined`.** Tests explicitly assert `resolves.toBeUndefined()` to prevent callers from accidentally depending on a `SentMessageInfo` that only exists on one branch.
-- **The inline path has no retry chain.** The file's trailing comment notes that `sendTemplatedEmail` itself "never discards any more" on the queued path (see `mailer-attachments.test.ts`, `email.worker.test.ts`), but the inline fallback is best-effort: on failure it discards the attachment, logs, and resolves.
+- The file is tagged `// requires-module: account`.
+- The logger mock uses getters on purpose. `jest.mock` is hoisted, and under swc the factory can run before `const loggerMock` is initialised, which would throw `Cannot access 'loggerMock' before initialization`. A getter defers the read until property access. The `sendMail` and `dispatchJob` mocks are safe for the same reason, because each reaches its variable from inside a function.
+- The mocked modules are `nodemailer`, `@infrastructure/adapters/job-dispatch`, `@infrastructure/adapters/queue` and `@infrastructure/adapters/logger`.
+- Only the SMTP transport is mocked, so inline paths render the EJS template for real. A variable missing from `DATA` therefore raises an EJS `ReferenceError` instead of a blank line.
+- There is deliberately no `isQueueEnabled()` pre-check in the mailer. `dispatchJob` makes the three-way decision. Comments in the file say that `job-dispatch.test.ts` proves each `dispatchJob` outcome and that `queue.test.ts` covers the no-broker half of the contract.
+- Producers call `void enqueueEmail(...)`. The catch on a rejecting dispatch exists to avoid an `unhandledRejection` with no request id.

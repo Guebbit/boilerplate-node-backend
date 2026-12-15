@@ -1,31 +1,36 @@
 ---
 source: src/modules/webhooks/controllers/delete-subscription-secret.ts
-sha256: 203693184f3b8dd00098f989d3812a2fbdc7407db33ffcf44a5d8a76f5fbfe0f
-generated_at: 2026-11-14T22:41:07.389151+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 203693184f3b8dd00098f989d3812a2fbdc7407db33ffcf44a5d8a76f5fbfe0f
+context_sha256: d2d7bea6724300f756731eb9a999340f34895217d7e779e1a40b635fc96fe1ec
+generated_at: 2026-12-14T12:34:23.911092+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/controllers/delete-subscription-secret.ts
 
 ## Purpose
-
-Controller handler for `DELETE /webhooks/subscriptions/:id/secrets/:secretId`. It removes a single secret from a subscription's signing ring (the "other half" of a secret rotation) and returns `204` on success. It exists to give the HTTP layer a thin, tenant-scoped entry point into the webhooks service's ring-management logic.
+Express controller for `DELETE /webhooks/subscriptions/:id/secrets/:secretId`. It removes one entry from a webhook subscription's secret ring. This is the second half of a secret rotation, done once every consumer has switched to the new secret.
 
 ## Key elements
-
-- **`deleteWebhookSubscriptionSecret`** (exported) — Express handler accepting `Request<{ id: string; secretId: string }>` and `Response`. Validates the `id` param, extracts tenant/caller context, delegates to the webhooks service, then maps the result to `204`, a `refused` response, or a caught error.
+- `deleteWebhookSubscriptionSecret(request, response)` is the only export. It is the request handler.
+  1. It validates `:id` with `requireId`, using the `generic.error-item-gone` not-found message. If the id is invalid, it returns early.
+  2. It builds the caller context with `tenantCallerContextOf(request)`.
+  3. It calls `webhooksService.removeSubscriptionSecret(id, request.params.secretId, context)`.
+  4. If `refused(response, result)` handles the result, it stops. Otherwise it sends `noContentResponse` (204).
+  5. Any rejection goes to `catchAs(response, 'deleteWebhookSubscriptionSecret')`.
 
 ## Relationships
-
-- **`src/modules/webhooks/routes.ts`** — registers this handler on the `DELETE /webhooks/subscriptions/:id/secrets/:secretId` route.
-- **`src/modules/webhooks/services/index.ts`** — provides the `webhooksService` instance that this controller calls to perform the ring mutation.
-- **`src/infrastructure/http/controller.ts`** — provides `catchAs` (unified error formatting) and `refused` (standard 4xx mapping for rejected service results).
-- **`src/infrastructure/http/ids.ts`** — `requireId` validates and extracts the `:id` param, short-circuiting with a 404 on failure.
-- **`src/infrastructure/http/request.ts`** — `tenantCallerContextOf` builds the authz/audit context passed into the service call.
-- **`src/infrastructure/http/response.ts`** — `noContentResponse` emits the `204` reply.
+- `src/infrastructure/http/ids.ts`: `requireId` validates the subscription id.
+- `src/infrastructure/http/request.ts`: `tenantCallerContextOf` extracts the tenant and caller context.
+- `src/infrastructure/http/response.ts`: `noContentResponse` sends the 204.
+- `src/infrastructure/http/controller.ts`: `refused` writes error responses for refused service results. `catchAs` is the shared error handler.
+- `src/modules/webhooks/services/index.ts`: exports `webhooksService`, which this controller calls to remove the secret.
+- `src/modules/webhooks/routes.ts` is the neighbor that wires this handler to the route. The routes file is not shown here, so that wiring is inferred.
 
 ## Notes
-
-- The `secretId` path param is **not** validated by `requireId`; only the subscription `id` is. An invalid `secretId` surfaces as a service-level 404 rather than a param-validation failure.
-- A `refused` result (e.g., the ring would become empty) is mapped to a 422 by the `refused` helper — the controller itself contains no status-code literals.
-- The function is async via promise chaining (`.then` / `.catch`) rather than `async/await`, consistent with the surrounding controller style.
+- Documented outcomes:
+  - 404 when the ring doesn't carry the secret id.
+  - 422 when the removal would leave the ring empty, since a subscription with no secret can't sign a delivery.
+  - 204 on success, with no body. The updated ring is available by reading the subscription.
+- Only `:id` is validated with `requireId`. `secretId` is passed to the service as a raw string.
+- Refusals are returned as service results, not thrown. `refused` handles them, and `catchAs` covers unexpected errors.

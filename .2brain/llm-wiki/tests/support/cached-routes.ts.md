@@ -1,31 +1,35 @@
 ---
 source: tests/support/cached-routes.ts
-sha256: 6dd30f81cf5caf36634eab62cee69476b365f44fee3d794908833ac47aeac908
-generated_at: 2026-11-08T09:51:41.770616+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2e308feff42fd0f06e468e6e66027458aaaabeaa1fc8dd7de9f87b6e57ae65ec
+context_sha256: a8e39c0fb0622875b35cab278f0619a3a421ef01d528a3ac9cf0dee428367540
+generated_at: 2026-12-14T13:23:23.073455+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/cached-routes.ts
 
 ## Purpose
-
-Test helper that walks a module's Express router internals and returns the sorted list of GET paths protected by `privateNoCache` or `setCache`, expressed as OpenAPI-style paths. It lives in `tests/` rather than `src/` because it requires the app's modules to already be loaded—placing it in the contract bundler would create a circular boot-order dependency.
+Test helper that reads a module's real Express routers back and reports which GET routes are mounted behind the cache middlewares (`privateNoCache`, `publicNoCache`, `setCache`), expressed as OpenAPI paths. It inspects live routers, so it needs the app's modules loaded. For that reason it belongs to tests and not to the contract bundler, which would have to boot the app before the files the app imports exist.
 
 ## Key elements
-
-- **`cachedReadPaths(mounts)`** *(exported)* — Flat-maps a module's `RouteMount[]` over each layer's route stack, keeping only GET routes whose handler chain includes `privateNoCache` or the `setCache` closure. Returns a sorted array of OpenAPI paths.
-- **`Layer`** *(local interface)* — Minimal structural shape of an Express router layer (`route.path`, `route.methods`, `route.stack`). These are undocumented internals; the shape is pinned by `router-internals.test.ts`.
-- **`isSetCache(handle)`** *(local)* — Identifies the `setCacheMiddleware` closure (the one `setCache` returns in `cache.ts`) via `Function.name` check.
-- **`toOpenApiPath(basePath, routePath)`** *(local)* — Joins base + route, converts `/:param` → `/{param}`, strips a trailing slash.
+- `cachedReadPolicies(mounts)`: takes a module's `RouteMount[]` and returns sorted `[OpenAPI path, x-cache value]` pairs for every GET route that declares a cache policy.
+- `languageNeutralReads(mounts)`: takes a module's `RouteMount[]` and returns the sorted OpenAPI paths of GET routes whose `setCache` handler has `languageNeutral === true`. This is the list the module's own `languageNeutralReads` (collected for `attachLocale`) must match.
+- `policyOf(handle)` (internal): maps a handler to its `x-cache` value.
+  - `privateNoCache` maps to `private-no-cache`.
+  - `publicNoCache` maps to `revalidate`.
+  - A `setCache` closure maps to its own `cachePolicy`.
+  - Anything else maps to `undefined`.
+- `isSetCache(handle)` (internal): detects the `setCache` closure by `handle.name === 'setCacheMiddleware'`.
+- `toOpenApiPath(basePath, routePath)` (internal): joins the two paths, converts `:id` to `{id}`, and strips a trailing slash. A path of length 1 is left alone.
+- `Layer` (internal interface): the minimal shape of an Express router layer that the walk reads. Layers without `route` are skipped.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/cache.ts`** — Imports `privateNoCache` directly and detects the `setCache` closure by its declared function name (`setCacheMiddleware`). A rename in `cache.ts` silently breaks the `isSetCache` check.
-- **`src/kernel/registry.ts`** — Imports the `RouteMount` type used as the parameter type for `cachedReadPaths`.
-- **`tests/cross-cutting/cache-policy-declared.test.ts`** — Consumes `cachedReadPaths` to assert that declared cache-policy annotations match the routes that actually carry the middlewares.
+- `src/infrastructure/http/middlewares/cache.ts`: supplies `privateNoCache` and `publicNoCache`, which are matched by identity. It also supplies `setCache`, which is matched by the closure name `setCacheMiddleware` and by the `cachePolicy` and `languageNeutral` properties on that closure.
+- `src/kernel/registry.ts`: provides the `RouteMount` type (`basePath`, `routes`) that both exported functions take.
+- `tests/cross-cutting/cache-policy-declared.test.ts` and `tests/integration/language-neutral-routes.test.ts`: the tests that use these helpers. By their names and the helpers' purposes they check declared cache policies and language-neutral routes. The imports are not visible in this file.
 
 ## Notes
-
-- `isSetCache` relies on `Function.name` being `setCacheMiddleware`. This is a string-level coupling to the closure in `cache.ts`; renaming the inner function without updating this file will silently drop `setCache` routes from the result.
-- The `Layer` interface mirrors Express's undocumented internal shape. If Express changes its router internals, both this file and `router-internals.test.ts` must be updated together.
-- Uses `.toSorted()` (immutable sort), requiring Node ≥ 20.
+- The walk reads undocumented Express router internals (`routes.stack`, `layer.route`). The `Layer` comment says these are pinned by `router-internals.test.ts`.
+- Detecting `setCache` by function name means that renaming the `setCacheMiddleware` closure in `cache.ts` silently breaks detection.
+- Only routes with `methods.get === true` are considered.
+- For a route with several handlers, the first truthy policy found in its stack is used.

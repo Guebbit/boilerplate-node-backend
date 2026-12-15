@@ -1,50 +1,50 @@
 ---
 source: tests/contract/ownership-contract.test.ts
-sha256: c602f9282311bf93d54a46176081a27cdd904e50e99e29c3699f42dbad5e11aa
-generated_at: 2026-11-08T09:19:41.265638+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6a28cd54ee862a25c7a78f3bd60115dcab9ead020aa8977fb333dbf2b4e9a340
+context_sha256: a0f721671e3fbe77c89cc2eadacc65fc8146dcc54cfd6393eaf3fb3fea14f1ef
+generated_at: 2026-12-14T12:50:04.855639+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/ownership-contract.test.ts
 
 ## Purpose
-
-Contract test that enforces two invariants about IDOR defense: **completeness** — every customer-reachable ID in a URL path, request body, or query parameter is classified in exactly one ownership list (derived live from mounted routes + `openapi.yaml`, never hand-written) — and **the sweep** — for the foundation families (saved addresses, login sessions, notifications), a foreign ID in the URL or body returns 404, identical to a missing ID. This is the ownership half; `authorization-contract.test.ts` covers the permission half (role → route reachability).
+Core half of the ownership sweep (the "IDOR row"). It asserts that another customer's id, sent in a URL or request body, gets the same answer as an id that does not exist. It also checks that every customer-reachable id and list is classified. That classification is derived from the mounted routes and `openapi.yaml`, not written by hand. It differs from `authorization-contract.test.ts`, which sweeps permissions (can this role reach the route). This file sweeps ownership: a role that can reach the route, aimed at someone else's row.
 
 ## Key elements
-
-- **`ID_REF`** — string constant `#/components/schemas/Id`; the single marker that a schema node represents an owned-row identifier.
-- **`propertiesOf(node, prefix, trail)`** — recursively walks a raw OpenAPI schema (following `allOf`/`oneOf`/`anyOf`, `items`, nested `properties`) and returns every leaf property with its dot-path name and whether it resolves to `Id`. The `trail` array guards against self-referencing schemas.
-- **`requestProperties(path, method)`** — reads the operation's `requestBody` and query `parameters` from the spec and returns the flattened `Found[]` list.
-- **`customerRoutes`** — `everyMountedRoute()` filtered to routes with an identity guard whose permissions a customer caller holds (via `holds` from `@kernel/ability`).
-- **`derive()`** — walks `customerRoutes`, normalises trailing slashes, converts `:param` to `{param}` for spec lookup, and returns `{ keys, untyped }`: all derived keys plus any `*Id`-named property that is *not* typed `Id`.
-- **`seedFoundation()`** — creates a victim's address, captures their session ID, and creates a notification (via `createNotification`); returns the IDs and bearer tokens for both victim and attacker.
-- **`foundationCases(world)`** — maps the victim's IDs into an `OwnedCase[]` (one per `OWNED_PATH` entry for `addresses`, `account`, `notifications`), each expecting `404` when aimed at a foreign ID.
-- **Completeness `describe` block** — four assertions: no derived key missing from a list, no stale list entry, no duplicate key, no untyped `*Id` property outside the `NOT_AN_ID_BY_NAME` allow-list.
-- **Sweep `describe` block** — seeds, runs `judge` over every case while a `watch` closure re-reads the victim's rows, and asserts no problems and that the case set matches the deployed `OWNED_PATH` entries.
+- **`propertiesOf` / `requestProperties`**: These walk the raw OpenAPI bundle. They collect body and query properties for an operation and mark whether each is typed by reference to `#/components/schemas/Id`. The raw walk is used because the resolved walk in `spec-walk.ts` loses the `$ref` name. A `trail` guards against self-referencing schemas.
+- **`follow`**: Resolves a `$ref` into `components.schemas`.
+- **`withoutTrailingSlash`**: Normalises `/users/` to `/users`, because the contract and the keys use that form.
+- **`customerRoutes`**: Mounted routes that have an identity guard and whose permissions a `customer` caller holds (checked with `holds`).
+- **`derive()`**: Builds the route keys and the untyped `*Id` property names.
+  - Keys have the form `METHOD /path` for routes with path params, and `METHOD /path#field` for `Id`-typed body or query fields.
+  - Untyped names are properties ending in `Id` that are not typed `Id`.
+- **`deployed(entries)`**: Keeps only entries whose module `isDeployed` in this checkout.
+- **`customerLists` / `keyOf`**: Customer reads with no path id, plus `POST …/search`. Routes guarded by `requireSessionViaCookie*` (the stream) are included.
+- **Completeness `describe` blocks**:
+  - Every derived key is in exactly one `FAMILIES` list, and every list entry is still derived.
+  - No id is listed twice.
+  - No untyped `*Id`-named property is outside `NOT_AN_ID_BY_NAME`.
+  - Every customer list is in `LIST_FAMILIES`, with a non-vacuity check that `GET /account/sessions` is found.
+  - Every `OWNED_WRITE` entry is still mounted.
+- **`seedCore` / `coreCases`**: Seed a victim (`authenticateAs('user')`) and read their session id. Seed an attacker (`authenticateAsRole('customer')`). Build `OwnedCase`s for `GET` and `DELETE /account/sessions/:sessionId`. Each case expects a 404, aimed either at the victim's id or at `MISSING_ID`.
+- **Session sweep test**: Checks that the session path id is refused and that the victim's session ids are unchanged. It compares only ids, because `lastUsedAt` moves. It also checks that the case keys match the deployed `OWNED_PATH` entries for `account`. The rest of the file is not shown.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `src/kernel/ability.ts` | `holds(callerAs('customer'), …)` decides which routes are customer-reachable. |
-| `src/modules/notifications/tests/factories.ts` | `createNotification` seeds the victim's notification row. |
-| `tests/support/callers.ts` | `callerAs('customer')` builds the ability-check subject. |
-| `tests/support/contract-routes.ts` | `everyMountedRoute()` supplies the full route table. |
-| `tests/support/contract.ts` | Side-effect import (shared contract-test setup). |
-| `tests/support/http.ts` | `api`, `authenticateAs`, `authenticateAsRole` drive all HTTP calls. |
-| `tests/support/ids.ts` | `MISSING_ID` used as the "no id" aim in the sweep. |
-| `tests/support/owned-ids.ts` | `FAMILIES`, `NOT_AN_ID_BY_NAME`, `OWNED_PATH`, `OwnedId` define the ownership lists this test validates. |
-| `tests/support/ownership-sweep.ts` | `judge`, `OwnedCase`, `Verb` provide the sweep harness and case shape. |
-| `tests/support/paths.ts` | `isDeployed` filters list entries to modules still present in this checkout. |
-| `tests/support/routes.ts` | `identityGuardIndex` identifies routes behind an auth guard. |
-| `tests/support/setup-test-db.ts` | `setupTestDb()` initialises the test database. |
-| `tests/support/spec-walk.ts` | `readSpec()` and `SchemaNode` type supply the raw OpenAPI bundle and node shape. |
+- `src/kernel/ability.ts`: Supplies `holds`, which decides what a customer may call.
+- `tests/support/owned-ids.ts`: Holds the classification lists the tests compare against (`FAMILIES`, `LIST_FAMILIES`, `OWNED_PATH`, `OWNED_LIST`, `OWNED_WRITE`, `NOT_AN_ID_BY_NAME`).
+- `tests/support/contract-routes.ts` and `tests/support/routes.ts`: Provide `everyMountedRoute` and `identityGuardIndex`.
+- `tests/support/ownership-sweep.ts`: Provides `judge` and the `OwnedCase` and `Verb` types for path cases.
+- `tests/support/list-sweep.ts`: Provides `judgeList`, `judgeWrite`, `reader`, `world`, and the `ListCase` and `WriteCase` types for list and write cases.
+- `tests/support/http.ts` and `tests/support/api.ts`: Provide `api`, `authenticateAs` and `authenticateAsRole`, used to issue requests as victim and attacker.
+- `tests/support/callers.ts`: Provides `callerAs('customer')`.
+- `tests/support/paths.ts`: Provides `isDeployed`.
+- `tests/support/ids.ts`: Provides `MISSING_ID`.
+- `tests/support/contract.ts`: Imported through `@tests/contract` for its side effects.
+- `@tests/spec-walk`: Provides `readSpec` and `SchemaNode`.
+- `src/modules/users/tests/factories.ts` (`userRepository`), `src/modules/audit-logs/repository.ts` (`auditLogRepository`), and `randomUUID` are imported. Their use falls in the part of the file not shown.
 
 ## Notes
-
-- The schema walk here deliberately uses the **raw** bundle (with `$ref` strings intact) rather than the resolved walk in `spec-walk.ts`, because the match on `ID_REF` needs the `$ref` name.
-- Shop-family cases live in `ownership-shop.contract.test.ts`; this file only covers `addresses`, `account`, and `notifications`, so `demo:remove` can strip the shop half independently.
-- The session `watch` compares only session **IDs**, not the full object, because `lastUsedAt` mutates on the victim's own reads during the test.
-- `withoutTrailingSlash` normalises the one-character gap between how modules mount their root (`/orders/`) and how the contract spec writes it (`/orders`).
-- The verb in each `OwnedCase` is extracted as the first word of the key string; this relies on the convention that every key starts with an HTTP verb.
+- The tests derive their expectations from the code and the spec. A new customer-reachable id or list fails the build until it is added to `owned-ids.ts` with a case. Lists get either an `OWNED_LIST` case or a `NOT_A_LIST` reason.
+- List entries for modules that are not deployed in a checkout are filtered out via `isDeployed`.
+- Only the `account` (login session) family is swept here. Other families belong to other files.

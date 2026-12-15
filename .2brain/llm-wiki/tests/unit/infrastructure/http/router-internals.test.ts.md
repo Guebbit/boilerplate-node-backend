@@ -1,32 +1,27 @@
 ---
 source: tests/unit/infrastructure/http/router-internals.test.ts
-sha256: e17c7b2de78ea0d27463e78178b5a517fe087165282bae1b830b8e709b971fd8
-generated_at: 2026-11-08T10:18:23.661548+00:00
-model: ollama:qwen3.8:27b
+source_sha256: af0fb281542bd259b18005cd53f7494f59e00f432b880db61c7fc453216263be
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
+generated_at: 2026-12-14T13:51:49.642536+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/router-internals.test.ts
 
 ## Purpose
-
-A canary test that locks in the shape of three undocumented Express internals — `Router.stack`, `layer.route.methods`, and `route.stack[].handle` — on which `tests/support/routes.ts` depends. If an Express upgrade reshapes any of those, this file fails with a single, clearly-labelled assertion instead of causing all twelve `routes.test.ts` suites to collapse with an opaque `undefined` error.
+Pins the undocumented Express internals (`Router.stack`, `layer.route.methods`, `route.stack[].handle`) that a shared test helper, `tests/support/routes.ts`, is built on. These aren't part of Express's public API, so this test fails loudly in one place if an Express upgrade changes their shape. Without it, the same change would surface as many failures across the `routes.test.ts` suites, with no pointer to the helper that broke. A failure here means that helper needs updating, not that the application is broken.
 
 ## Key elements
-
-- **`RouteLayer` / `UseLayer` interfaces** — structural types that document the expected shape of entries in `Router.stack`. `RouteLayer` has a `route` object (`path`, `methods` map, `stack[].handle`); `UseLayer` has no `route` and carries a top-level `handle`.
-- **`describe('Router.stack shape')`** — builds a minimal probe `Router` with one `.use()` middleware and one `.get()` route, then asserts three things:
-  1. `stack` is a 2-element array.
-  2. The route layer exposes `route.methods.get === true` and a callable `route.stack[0].handle`.
-  3. The use layer has `route === undefined`, keeping the two layer types distinguishable.
-- **`asStub` (from `@tests/stub`)** — used twice to silence TypeScript and read the non-public `stack` property off the router.
+- **`RouteLayer`** (interface): the slice of a route layer the tests read. It has a `route` with `path`, a `methods` map, and a `stack` of `{ handle }`.
+- **`UseLayer`** (interface): the slice of a middleware layer the tests read. `route` is always undefined. It also has an optional `name` and a `handle`.
+- **`describe('Router.stack shape')`**: builds a probe `Router()` with one `use` middleware and one `get('/:id')` route whose handler is a named function `isAuth`. It then reads the router's `stack` as `[useLayer, routeLayer]`.
+  - Test 1: `stack` is an array of length 2.
+  - Test 2: the route layer has a defined `route`, `route.methods` is an object with `get === true`, and `route.stack[0].handle` is a function.
+  - Test 3: the use-layer has no `route`, so it can be told apart from route layers.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — supplies `asStub`, the cast helper that lets this test read `Router.stack` without a type assertion. This is the sole import dependency.
-- (Referenced in the header comment, not a dependency edge): `tests/support/routes.ts` is the consumer whose helper this test protects; `routes.test.ts` is the suite that would otherwise fail opaquely.
+- Imports `asStub` from `@tests/stub` (`tests/support/stub.ts`). It uses it to cast the router and its private `stack` to the loose test-only types.
 
 ## Notes
-
-- A red result here is a **build-helper** problem, not an application bug. The fix is to update `tests/support/routes.ts` to match the new Express internal shape.
-- The Express team has already moved the router into a separate `router` package once, so this surface is a realistic breakage risk on any major/minor bump.
-- The probe uses a *named* function expression (`function isAuth`) for the route handler so that `route.stack[0].handle` is guaranteed to be a function with a name, rather than an anonymous arrow.
+- The tests cover only structural shape, not application behavior.
+- The `name` field on `UseLayer` and the `isAuth` function name are declared or set in the file but not asserted.

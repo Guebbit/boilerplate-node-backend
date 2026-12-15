@@ -1,40 +1,38 @@
 ---
 source: src/modules/users/events.ts
-sha256: 31bf4919edb04fda0d72f0bc8600f94916ce48f64bd94537d6e8f4b416566b92
-generated_at: 2026-11-08T08:45:48.579748+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a95f9e0d6604584b6e53f93bf2ab677e8bcd6ef891a49c019ede9e148a26bc41
+context_sha256: eb7a2307658a43eb646425a126c56121cf957c70181fc8fa6cbb966d83858893
+generated_at: 2026-12-14T12:18:07.826777+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/events.ts
 
 ## Purpose
-
-Declares the domain event payloads owned by the users module by augmenting the kernel's `DomainEventMap` (via `declare module '@kernel/events'`), so the global event catalogue grows per-module without a shared enumeration file. Also exports the string constants used to reference each event name at emit sites.
+Declares the domain event names the users module emits. Each name is a string constant, checked against the kernel's `DomainEventName` type. The events themselves are defined in `./asyncapi.domain-events.yaml`. This file only exports names and one type.
 
 ## Key elements
-
-- **`UserChangedField`** — Union type (`'username' | 'email' | 'phone' | 'website' | 'imageUrl'`) listing the personal-data fields whose change is announced. Excludes preferences (locale, consent) by design.
-- **`DomainEventMap` augmentation** — Registers seven events with their payload shapes:
-  - `user.setup_requested` — `{ userId }` — admin created a user without a password; `account` subscribes.
-  - `user.deactivated` — `{ userId }` — admin banned an account; `account` purges one-time links.
-  - `user.deletion_canceled` — `{ userId, canceledAt }` — staff restored a scheduled-erasure account; `account` drops the link and mails the owner.
-  - `user.erased` — `{ userId }` — hard-delete committed; `users` itself calls the analytics provider to forget the id (GDPR Art. 17).
-  - `user.profile_changed` — `{ userId, changed: UserChangedField[] }` — field-level rectification; no in-process subscriber, exists for the `user.updated` webhook (GDPR Art. 19).
-  - `user.review_flagged` — `{ userId }` — shop rule flagged an account for staff review; `tasks` opens a review task. Internal only.
-  - `user.review_cleared` — `{ userId }` — staff acted on the flag (hold or lift); `tasks` closes the task. Internal only.
-- **String constants** — `USER_SETUP_REQUESTED`, `USER_DEACTIVATED`, `USER_DELETION_CANCELED`, `USER_ERASED`, `USER_PROFILE_CHANGED`, `USER_REVIEW_FLAGGED`, `USER_REVIEW_CLEARED`: each is the literal event-name string, re-exported for import at emit sites.
+- `USER_SETUP_REQUESTED` is `'user.setup_requested'`.
+- `USER_DEACTIVATED` is `'user.deactivated'`.
+- `USER_DELETION_CANCELED` is `'user.deletion_canceled'`.
+- `USER_ERASED` is `'user.erased'`.
+- `USER_PROFILE_CHANGED` is `'user.profile_changed'`.
+- `UserChangedField` is a type re-exported from `@types`. It lists the personal-data fields whose change is announced. Its names match those used by the audit trail (`src/modules/users/services/audit-changes.ts`). It is the generated enum for `user.profile_changed`. Preferences such as locale and consent are not included.
 
 ## Relationships
-
-- **Services (emitters):** `services/create.ts` emits `user.setup_requested`; `services/activation.ts` emits `user.deactivated`; `services/remove.ts` emits `user.deletion_canceled` and `user.erased`; `services/update.ts` emits `user.profile_changed`; `services/purchase-hold.ts` emits `user.review_flagged` / `user.review_cleared`.
-- **`src/modules/users/index.ts`** — re-exports the constants and type so external importers need only the module barrel.
-- **`src/modules/users/module.ts`** — registers the module; the events declared here are the contract it publishes.
-- **Tests:** `tests/unit/public-events.test.ts` verifies the public event surface; `tests/integration/service.test.ts` and `tests/contract/api.contract.test.ts` exercise the events in context.
+- `src/kernel/events.ts` provides `DomainEventName`. Every constant uses `satisfies DomainEventName`, so a name the kernel doesn't recognize fails type-checking.
+- `src/types/index.ts` is the source of the re-exported `UserChangedField`.
+- The neighbor files below are linked through the dependency graph. The file content doesn't show how they use it:
+  - `src/modules/users/index.ts`
+  - `src/modules/users/module.ts`
+  - `src/modules/users/services/activation.ts`
+  - `src/modules/users/services/create.ts`
+  - `src/modules/users/services/credentials.ts`
+  - `src/modules/users/services/remove.ts`
+  - `src/modules/users/services/update.ts`
+  - the contract, integration and `public-events` unit tests under `src/modules/users/tests/`
 
 ## Notes
-
-- Events are committed **with** the domain save (same transaction), not emitted after — the outbox row and the data change are atomic.
-- `user.profile_changed` carries **field names only, never values**, so the outbox row is replayable and the delivery log stays safe.
-- `user.review_flagged` and `user.review_cleared` are internal: no AsyncAPI channel carries them.
-- `canceledAt` on `user.deletion_canceled` is the real-world timestamp of the cancellation, not handler-execution time — the erasure ledger dates its row by it.
-- The augmentation pattern means adding a new users event requires editing only this file; no shared registry needs updating.
+- `./asyncapi.domain-events.yaml` is the source of truth. Each constant's doc comment points to its channel there.
+- `satisfies` keeps each constant's literal string type. It does not widen to the general `DomainEventName` type.
+- Adding an event means adding it to the AsyncAPI spec and the kernel's event names, then adding a constant here.

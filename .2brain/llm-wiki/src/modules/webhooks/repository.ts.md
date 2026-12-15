@@ -1,50 +1,50 @@
 ---
 source: src/modules/webhooks/repository.ts
-sha256: b7f2102c829d2b1f60e2685428eb1cacebf1b4c0011c5b293fcd21b18382dcde
-generated_at: 2026-11-14T22:44:41.584757+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 30b26eb6a0f6520bd6e8428b81aa8210088e686f0343d26bbdd9f987bb71d13b
+context_sha256: 85e2d2dc2078da65c1ef0d6f94e323d4030ee9ba129c10183df5a10223747b36
+generated_at: 2026-12-14T12:38:33.176947+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/repository.ts
 
 ## Purpose
-
-Provides the Mongo data-access layer for both webhook collections (subscriptions and deliveries). Beyond the generic CRUD from the shared `createRepository` factory, it defines the domain-specific queries that have no generic shape: atomic lease-based claims (`claimPending`, `claimForReplay`), failure-streak bookkeeping, tenant-scoped lookups, batch enabled-id checks, and the auto-disable guard.
+Defines the Mongoose-backed repositories for the two webhook collections, `webhooksubscriptions` and `webhookdeliveries`. It builds on the generic `createRepository` factory and adds the queries the factory has no shape for: tenant-narrowed lookups, failure-streak bookkeeping, and atomic lease-based claims on delivery rows.
 
 ## Key elements
-
-- **`StoredWebhookSubscription`** — `Omit<WebhookSubscription, 'actions'>`; the wire shape for subscription rows (actions are added later by `services/actions.ts`).
-- **`subscriptionBase`** — CRUD from `createRepository` scoped to `webhooksubscriptions`, with searchable filters (`disabled`, `autoDisabled`) and sortables (`createdAt`, `url`).
-- **`findEnabled()`** — full-collection scan returning all rows where `disabledAt` is null; matched in-memory by `domain/event-filter.ts`.
-- **`findEnabledIdsAmong(ids)`** — single `$in` query returning the subset of given ids that are still enabled; used to batch-resolve a page of deliveries.
-- **`findSubscriptionByIdInTenant(id, tenant)`** — tenant-scoped single lookup; wrong-tenant and unknown ids both yield `null`.
-- **`recordFailure(subscriptionId)`** — two-step atomic write: sets `failingSince` (guarded by `$exists: false`) then `$inc`s `consecutiveFailures`; both with `timestamps: false`.
-- **`recordOutcome(subscriptionId, succeeded)`** — success path resets streak in one `$set`/`$unset`; delegates to `recordFailure` on failure.
-- **`forgetOwner(userId, session)`** — `$unset`s `ownerUserId` on all rows owned by the given account, joined to the erasure transaction via `ClientSession`.
-- **`disable(subscriptionId)`** — conditionally stamps `disabledAt` + `autoDisabledAt` (guarded by `disabledAt: null`) for the over-threshold auto-disable guard.
-- **`webhookSubscriptionRepository`** — the primary export; merges `reencryptOf`, `subscriptionBase`, and all custom queries into a single object with an explicit `Repository<…> & { … }` annotation (required to silence TS7056).
-- **`deliveryBase`** — CRUD for `webhookdeliveries` with searchable fields (`subscription`, `status`, `eventType`).
-- **`WEBHOOK_DELIVERY_SORT`** — `{ createdAt: -1, _id: -1 }` for stable newest-first ordering.
-- **`findDeliveryByIdInTenant(id, tenant)`** — tenant-scoped single delivery lookup.
-- **`claimPending(id)`** — atomic `findOneAndUpdate` that transitions a row from `pending` (or expired `in_flight`) to a fresh `in_flight` lease; the queued/sweep claim path.
-- **`claimForReplay(id)`** — same lease mechanism but allows claiming from *any* status except a live `in_flight`; the admin-replay claim path.
-- **`applyOutcome`** (truncated) — writes an `OutcomePatch` (status, attempt, responseCode, durationMs, error, nextAttemptAt) back to a delivery row.
+- **`StoredWebhookSubscription`**: the wire `WebhookSubscription` without `actions`. `src/modules/webhooks/services/actions.ts` adds those after the read, because they depend on the caller.
+- **`webhookSubscriptionRepository`**: the factory CRUD plus these extras. Its type is annotated explicitly to avoid TS7056.
+  - `reencrypt`
+  - `findEnabled`: reads every subscription with `disabledAt: null`, so events can be matched in memory.
+  - `findEnabledIdsAmong`: one `$in` read that returns the set of enabled ids among the given ids.
+  - `findByIdInTenant`: filters by tenant in the query, so a wrong-tenant id and an unknown id both return `null`.
+  - `recordOutcome`: on success it resets `consecutiveFailures` and unsets `failingSince`. On failure it calls `recordFailure`.
+  - `disable`: sets `disabledAt` and `autoDisabledAt`, only if `disabledAt` is still `null`.
+  - `forgetOwner`: unsets `ownerUserId` on all of an account's subscriptions, inside a given `ClientSession`.
+- **`recordFailure`** (internal): runs two writes. The first stamps `failingSince` only when it doesn't exist yet. The second does an atomic `$inc` of `consecutiveFailures` and returns the updated document.
+- **Delivery repository**: built from `createRepository` over `webhookDeliveryModel`, with search on `subscription` (`subscriptionId`), `status` and `eventType`. The part of the file shown doesn't include its export name or its full member list.
+- **`WEBHOOK_DELIVERY_SORT`**: `{ createdAt: -1, _id: -1 }`, newest first with `_id` breaking ties.
+- **`findDeliveryByIdInTenant`**: the tenant-narrowed delivery lookup, same approach as for subscriptions.
+- **`subjectIdsOf`**: one read that returns a `Map` of delivery id to `subjectId`. The model's serializer omits that field, so this is the only way to read it.
+- **`claimPending`**: atomically moves a row from `pending` to `in_flight`, or reclaims an `in_flight` row whose lease has expired. It returns the row under a fresh lease, or `null`.
+- **`claimForReplay`**: the admin replay's claim. It takes the same lease over any status except a row under a live lease. This lets it re-send rows already at a terminal status.
+- **`lease()` / `LEASE_DURATION_MS`**: generates a `randomUUID` `leaseToken` and a `leaseExpiresAt` one minute out (`MINUTE_MS`).
 
 ## Relationships
-
-- **`src/infrastructure/persistence/create-repository.ts`** — provides the `createRepository` factory, `toObjectId` helper, and the `Repository` type that shapes both `subscriptionBase` and `deliveryBase`.
-- **`src/infrastructure/persistence/changes.ts`** — supplies `setAndUnset`, imported for use in the generic CRUD layer.
-- **`src/infrastructure/security/reencrypt.ts`** — this file imports `reencryptOf`, `ReencryptSpec`, and `ReencryptReport` from that module; `reencryptOf(webhookSubscriptionModel)` is spread into the `webhookSubscriptionRepository` export.
-- **`src/domain-primitives/time.ts`** — `MINUTE_MS` sets `LEASE_DURATION_MS` (the lease window for claims).
-- **`src/modules/webhooks/model.ts`** — provides both Mongoose models, their transform functions, and the document types used throughout.
-- **`src/modules/webhooks/services/actions.ts`** — referenced in the `StoredWebhookSubscription` docblock: it adds `actions` to a row after the repository read.
-- **`src/modules/webhooks/services/subscriptions.ts`** — referenced in the `findSubscriptionByIdInTenant` docblock: it cannot distinguish wrong-tenant from unknown ids.
+- **`@infrastructure/persistence/create-repository`**: supplies `createRepository`, `toObjectId` and the `Repository` type that both repositories are built from.
+- **`@infrastructure/persistence/changes`**: `setAndUnset` is imported here. The visible part of the file doesn't show where it is used.
+- **`@infrastructure/security/reencrypt`**: supplies `reencryptOf`, `ReencryptSpec` and `ReencryptReport`, which back the subscription repository's `reencrypt`. `src/modules/webhooks/services/reencrypt.ts` is a neighbor and probably drives it, but the visible code doesn't confirm that.
+- **`./model`**: supplies the Mongoose models, the transform functions and the document types.
+- **`@domain-primitives/time`**: supplies `MINUTE_MS` for the lease length.
+- **`src/modules/webhooks/services/*`** (subscriptions, publish, deliveries, attempt, sweep, actions, reencrypt), plus `presenters.ts`, `metrics.ts` and `scenarios/webhooks.ts`: neighbors in the graph. Some of the doc comments name them directly:
+  - `src/modules/webhooks/services/subscriptions.ts` uses the tenant-scoped lookup.
+  - `src/modules/webhooks/services/actions.ts` adds `actions` to stored rows.
+  - The sweep uses the stranded-lease claim.
+  - The `claimPending` doc says its returned `leaseToken` is read for `applyOutcome`.
 
 ## Notes
-
-- **`timestamps: false` everywhere on bookkeeping writes.** Delivery/streak updates must not bump `updatedAt` because an open admin form's `If-Match` header compares against it.
-- **`recordFailure` is intentionally two writes, not one.** The `failingSince: { $exists: false }` filter makes the "first failure" stamp atomic without an aggregation pipeline. Order matters: the `$set` runs before the `$inc` so the returned document already carries `failingSince`.
-- **`findEnabled` is a deliberate collection scan.** The subscription table is expected to stay small (tenant-level cap acts as fan-out guard), and the matching logic (set-membership / wildcard) cannot be served by a Mongo index anyway.
-- **`claimPending` vs `claimForReplay` differ in one `$or` clause.** Pending refuses terminal statuses; replay allows them. Both refuse a row under a *live* lease.
-- **`LEASE_DURATION_MS = 60 s`** is deliberately ~6× the 10 s transport timeout (`transport/webhook-delivery.ts#DEFAULT_TIMEOUT_MS`), giving slack for a GC pause without stranding a crashed worker's row for a long sweep interval.
-- **Explicit type annotation on `webhookSubscriptionRepository`.** Spreading the factory result into the object literal makes TS infer a shape it can't serialize at the export boundary (TS7056); the named `Repository<TDocument, TWire> & { … }` annotation is the fix.
+- **Subscription bookkeeping writes:** they use `timestamps: false`. Delivery bookkeeping therefore doesn't change `updatedAt` or the edit counter that `If-Match` compares.
+- **Failure recording:** `recordFailure` runs the `failingSince` stamp before the `$inc`, so the returned document reflects both. It deliberately avoids an aggregation-pipeline update.
+- **`disable`:** it is conditional on `disabledAt: null`. A second exhausted delivery can't overwrite the real timestamp, and an operator-paused subscription isn't relabelled as auto-disabled.
+- **Lease duration:** it is set well above the 10s transport timeout. A crashed worker's row therefore gets picked up again by the sweep reasonably soon.
+- **Claims:** they use a single `findOneAndUpdate` so the read and the write happen in one atomic step.

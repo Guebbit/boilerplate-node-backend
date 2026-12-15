@@ -1,43 +1,45 @@
 ---
 source: src/modules/users/module.ts
-sha256: 2562c3180e80f7ff5d2b13f5c954e262cbae45caa66fdc0d622ca762663e106f
-generated_at: 2026-11-14T22:23:28.634060+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a4fc39b6d9e1ec3bf07c2d65df2fb246fe0b3f93dfdba2b997817fbc44510e57
+context_sha256: e73b5b37abffd0105293cc29cc120ceccacd5bc01553db1f8aa13020987def1d
+generated_at: 2026-12-14T12:19:12.391531+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/module.ts
 
 ## Purpose
-
-Module manifest for the `users` domain object. It declares the routes, event subscriptions, personal-data export sections, reencryption hook, and job registrations that the kernel uses to wire the module into the running application. It also resolves cross-module `personalData.erase` / `minimise` hooks at registration time so that hard-deleting a user cascades through every other module in a single transaction.
+Manifest entry for the `users` module. It registers the user record's admin-facing routes, locales, public webhook events, domain-event subscriptions, personal-data export sections, config and re-encryption hook with the kernel. It also wires hard-delete erasure: at registration it collects every module's `personalData` erase and minimise hooks so the hard-delete path can run them.
 
 ## Key elements
-
-- **`onRegistered(modules)`** – Called by the kernel after all modules are known. Resolves every module's `personalData.erase` and `minimise` hooks via `@kernel/registry` and stores them in `./erasure-registry` for the hard-delete path to consume.
-- **`publicEvents`** – Maps the internal domain events `USER_ERASED` and `USER_PROFILE_CHANGED` to webhook-visible shapes (`user.erased`, `user.updated`). Payloads are deliberately minimal (userId + changed-field names) to avoid leaking PII into logs.
-- **Default export (`AppModule`)** – The manifest object:
-  - `mounts` – Two route trees (`./routes` and `./role-routes`) under `/users`.
-  - `subscribe` – Listens for `USER_ERASED` and calls the analytics provider's `forget(userId)`; a rejection causes the outbox to retry and eventually dead-letter.
-  - `imageTargets` – Exposes `userRepository.writebackImage` so the shared image pipeline can write back to this collection.
-  - `personalData` – Two export sections (`profile`, `signInMethods`) that `account`'s GDPR assembly calls when exporting a user's data.
-  - `reencrypt` – `reencryptUserPhones` for key-rotation of the phone PII field.
-  - `config` – Re-exports `usersConfig` (PII encryption key material) from `./config`.
+- **default export** (`satisfies AppModule`): the manifest, named `users`.
+  - `mounts`: two routers on `/users`, `router` from `./routes` and `roleRouter` from `./role-routes`.
+  - `locales`: the `locales` directory next to this file.
+  - `publicEvents`: see below.
+  - `subscribe`: registers a `USER_ERASED` handler that calls `resolveAnalyticsProvider().forget(userId)`.
+  - `imageTargets`: `users` writes back through `userRepository.writebackImage`.
+  - `staffReadPurposes`: maps `usersAuditActions.ADMIN_USER_VIEWED` to the purpose string "handling your account".
+  - `figures.total`: counts users with `deletedAt: null`, so soft-deleted accounts are excluded. Deactivated and unverified accounts still count.
+  - `personalData`: two export sections. `profile` uses `exportProfile`, and `signInMethods` uses `exportSignInMethods`. The latter lists linked providers and armed factors, with no secrets.
+  - `reencrypt`: `reencryptUserPhones`.
+  - `config`: `[usersConfig.slice]`.
+- **`onRegistered(modules)`**: calls `resolvePersonalDataErasers` and `resolvePersonalDataMinimisers` over all enabled modules. It stores the results with `setPersonalDataErasers` and `setPersonalDataMinimisers` from `./erasure-registry`.
+- **`publicEvents`**: maps `USER_ERASED` to the public event `user.erased` (payload `{ userId }`). It maps `USER_PROFILE_CHANGED` to `user.updated` (payload `{ userId, changed }`, field names only).
 
 ## Relationships
-
-- **`src/kernel/registry.ts`** – Supplies the `AppModule` and `PublicEventTarget` types plus `resolvePersonalDataErasers` / `resolvePersonalDataMinimisers` used in `onRegistered`. The kernel iterates over this module's manifest at boot.
-- **`src/kernel/events.ts`** – Provides `onDomainEvent` (used in `subscribe`) and the `DomainEventMap` type that types the `publicEvents` payloads.
-- **`src/infrastructure/observability/analytics/index.ts`** – `resolveAnalyticsProvider()` is called in the `USER_ERASED` handler to notify the analytics backend of a deletion.
-- **`src/modules/users/events.ts`** – Source of the `USER_ERASED` and `USER_PROFILE_CHANGED` event-name constants.
-- **`src/modules/users/erasure-registry.ts`** – Receives the resolved eraser/minimiser lists via `setPersonalDataErasers` / `setPersonalDataMinimisers`; the hard-delete service reads them back.
-- **`src/modules/users/config.ts`** – Provides `usersConfig` (PII encryption key configuration) referenced in the manifest's `config` field.
-- **`src/modules.ts`** – The top-level module array that includes this module, making it discoverable by the kernel's registration loop.
-- **Invoicing / Stats integration tests** – Exercise user-related flows (credit notes, retention, stats aggregation) that read from or act on the user record this module owns.
+- **`@kernel/registry`**: supplies the `AppModule` and `PublicEventTarget` types and the two `resolvePersonalData*` helpers. The `webhooks` module reads `publicEvents` through `resolvePublicEvents`.
+- **`@kernel/events`**: `onDomainEvent` and `DomainEventMap` are used for the erasure subscription and the public-event payload types.
+- **`infrastructure/observability/analytics`**: `resolveAnalyticsProvider().forget` is called when a user is erased.
+- **`./erasure-registry`**: receives the resolved erase and minimise hooks, which the module's hard-delete path then uses.
+- **`./events`, `./config`, `./audit`, `./repository`, `./role-routes`**: provide the event constants, config slice, audit action, repository and role router used above.
+- **`account` module**: signup and profile-update flows write through this module's `userRepository` image target. `account` also assembles the personal-data export from these sections, and its `onRegistered` follows the same pattern. The `account` integration tests (erasure ledger, purge deletions, staff restore) are graph neighbors.
+- **`@modules/access`**: roles are read through its barrel only.
+- **`api-keys` and `site` modules**: they are graph neighbors, but this file shows no direct interaction with them.
 
 ## Notes
-
-- The user document is a **shared kernel** between this module and `account`: both read/write the same repository (`userRepository`). There is no separate `account` collection. This is why `account` is deliberately *not* in this file's import graph.
-- `personalData.profile` returns `undefined` when the subject's own row no longer exists; `account`'s export assembly handles that specific 404.
-- `USER_PROFILE_CHANGED` exposes only the list of changed field names, not their new values, to keep fresh PII out of webhook payloads and logs.
-- The analytics `forget` call is fire-and-forget from the user's perspective but is outbox-backed: a failure parks the event as `dead` and triggers alerting rather than silently dropping it.
-- `imageTargets` exists because `account`'s signup/profile flows write through `userRepository` directly; the image pipeline needs a registered writeback target per collection name.
+- Erasure is decoupled. Other modules expose `personalData.erase` hooks, and `users` runs them all inside one transaction. This keeps their dependency arrows to `users` one-way.
+- Public webhook payloads carry ids and field names only, never personal values.
+- If the analytics `forget` call rejects, the dispatch fails. The outbox then retries it and eventually parks it as `dead`, which raises an alert.
+- The `profile` export section returns `null` when the subject's row is gone. `account`'s assembly answers 404 for that section.
+- The file header notes that `account` writes the same user document (the shared kernel). That link is not an import.
+- Further reading: `docs/modules/users.md#its-neighbourhood`.

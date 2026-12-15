@@ -1,36 +1,33 @@
 ---
 source: tests/contract/cookie-auth.test.ts
-sha256: cd1ab5186e5bf375ffbc10f34fe9659aaded25c6f70513553a5e38a6e2dc9616
-generated_at: 2026-11-08T09:19:08.089258+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c6a2c1e89062d6abab9566e1a6890919999a04ab5527e271c8add78c585d8349
+context_sha256: 806482ef177418cb7f07f362a8fae9e165511388c97e3d1465b45d518afa9f1e
+generated_at: 2026-12-14T12:49:36.980138+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/cookie-auth.test.ts
 
 ## Purpose
-
-Contract test for the `cookie` session mode. While every other suite authenticates via `transport: 'bearer'`, this file exercises the `cookieAuth` alternative: it verifies that a browser-style request (no bearer token, just a `__Host-session` cookie) can read, can write from the declared CORS origin, and is refused with `403` on a write from a foreign origin. It sets the session mode itself, so it runs in both contract lanes.
+Contract test for the session cookie used as a credential. A `cookie`-mode browser carries no bearer token, so the declared `cookieAuth` alternative and the origin-checked `403` on unsafe methods are its only contract. Every other suite logs in with `transport: 'bearer'` and never exercises these paths. The file sets the session mode itself, so it runs in both contract lanes.
 
 ## Key elements
-
-- **`FRONTEND`** – the single allowed frontend origin (`https://shop.example`) used in the CORS-origin assertions.
-- **`browserCookie()`** – helper that creates a verified user, POSTs to `/account/login` without a `transport` field, and extracts the `__Host-session` value from the `Set-Cookie` header.
-- **`beforeEach`** – calls `setEnvironment` to pin `NODE_SESSION_MODE: 'cookie'` and `NODE_CORS_ORIGIN: FRONTEND` for every test.
-- **`describe('a cookie-authenticated request')`** – three tests:
-  - GET `/account` with the cookie → `200`.
-  - PATCH `/account` with cookie + allowed `Origin` → `200`.
-  - PATCH `/account` with cookie + foreign `Origin` → `403`.
+- `FRONTEND` — the single allowed frontend origin (`https://app.example`) for this file.
+- `browserCookie()` — creates a verified user (`browser@example.com`), logs in via `POST /account/login` with no `transport` (as a browser would), and returns the `__Host-session=...` pair taken from `Set-Cookie`, ready to use as a `Cookie` header.
+- `beforeEach` — calls `setEnvironment` with `NODE_SESSION_MODE: 'cookie'` and `NODE_CORS_ORIGIN: FRONTEND`.
+- Test cases, under `a cookie-authenticated request`:
+  - A read (`GET /account`) with the cookie returns 200.
+  - A write (`PATCH /account`) with the cookie and `Origin: FRONTEND` returns 200.
+  - The same write with `Origin: https://evil.example` returns the declared 403.
 
 ## Relationships
-
-- **`tests/support/contract.ts`** – imported as a side-effect (`import '@tests/contract'`); sets up the contract-test lane the file belongs to.
-- **`tests/support/http.ts`** – provides the `api()` request helper used in every test.
-- **`tests/support/setup-test-db.ts`** – `setupTestDb()` is called once at module load to prepare a clean database.
-- **`tests/support/environment.ts`** – `setEnvironment()` is used in `beforeEach` to switch session mode and CORS origin per test.
-- **`src/modules/users/tests/factories.ts`** – supplies `createUser` and `PLAIN_PASSWORD` for the login step in `browserCookie()`.
+- `@tests/contract` (`tests/support/contract.ts`) is imported for its side effects. It presumably enables validation of responses against the spec, and the test relies on that to check the contract.
+- `@tests/http` (`tests/support/http.ts`) provides `api()`, the request client used for every call. `tests/support/api.ts` is a graph neighbor, and this file does not import it directly.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`) provides `setupTestDb()`, which prepares the test database.
+- `@tests/environment` (`tests/support/environment.ts`) provides `setEnvironment()`, used to switch the session mode and the CORS origin.
+- `@modules/users/tests/factories` (`src/modules/users/tests/factories.ts`) provides `createUser` and `PLAIN_PASSWORD`, used to seed the user and log in.
 
 ## Notes
-
-- The test relies on the server responding with a `Set-Cookie` header whose value starts with `__Host-session=`; the `!` non-null assertion means a missing cookie is treated as a test bug, not a handled case.
-- `beforeEach` resets environment vars on every test, so the file is self-contained and order-independent regardless of which lane (cookie vs. bearer) runs first.
-- The foreign-origin 403 test is the only place in the test suite that exercises the `cookieAuth` + CORS-rejection path; all other suites use bearer auth and never hit it.
+- `browserCookie()` finds the cookie by the `__Host-session=` prefix and uses a non-null assertion. If login does not set that cookie, it fails with a TypeError rather than a clear assertion message.
+- The login deliberately omits `transport`, so the server issues the session cookie instead of a bearer token.
+- Each test calls `browserCookie()`, which creates the same email every time. This relies on the per-test database setup from `setupTestDb()` to avoid collisions.

@@ -1,33 +1,37 @@
 ---
 source: src/modules/webhooks/tests/unit/module.test.ts
-sha256: e2fd67dd86ce776f686d8c9867aad0ebfd5f32a622b6daef5fb8d992e08142f6
-generated_at: 2026-11-08T09:10:15.895006+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d20493954c52460613404d232f2fbc90cd078d58ddae5a565f24ef313317977d
+context_sha256: 955cf1d6f5ebcd2e8a9e8ae4ea296e0006b77d99c785684cbb1ff624499faa3d
+generated_at: 2026-12-14T12:44:54.880241+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/unit/module.test.ts
 
 ## Purpose
-
-Unit tests for the webhooks module's boot-time configuration gate and its registration warning. It verifies that `assertModuleConfig` enforces a valid `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY` (present, non-placeholder, 32-byte hex/base64) and that `onRegistered` warns when no message broker is configured.
+Unit tests for the webhooks module's boot-time configuration gate and its registration warning. The gate requires `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`. The tests run it through `assertModuleConfig` rather than asserting on the manifest data, so they also cover the manifest wiring that makes the check run.
 
 ## Key elements
-
-- **`TOUCHED`** — readonly list of every env var the suite touches; passed to `withoutEnvironmentInThisFile` so each is cleared before every case and restored after the file finishes.
-- **`configure()`** — sets `NODE_ENV=development`, `NODE_URL`, and a valid 64-char hex key, giving tests a known-good baseline to mutate one field at a time.
-- **`describe('the secret-ring encryption key')`** — four cases: key unset, key equals the shipped placeholder string, key is 32+ chars but not valid hex/base64 for 32 bytes, and a correct key (expects no throw).
-- **`describe('the boot warning')`** — spies on `logger.warn`; asserts a "no message broker" warning fires when RabbitMQ vars are absent and stays silent when `NODE_RABBITMQ_URL` is set.
+- `TOUCHED`: the environment variables this file clears before each case and restores after the file (`NODE_ENV`, `NODE_URL`, `NODE_CORS_ORIGIN`, `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`, `NODE_RABBITMQ_URL`, `NODE_RABBITMQ_PORT`). It is passed to `withoutEnvironmentInThisFile`.
+- `configure()`: sets up a valid deployment (`NODE_ENV=development`, `NODE_URL=https://api.example.com/`, and a key of `'ab'.repeat(32)`). Each case then breaks one thing.
+- `describe('the secret-ring encryption key')`: four cases.
+  - Boot is refused when the key is unset.
+  - Boot is refused when the key is still the shipped placeholder, `your-webhook-secret-encryption-key-here`.
+  - Boot is refused for a key that is long enough in characters but is not 32 bytes of hex or base64.
+  - A valid key is accepted.
+  
+  The refusals expect an error matching `/NODE_WEBHOOK_SECRET_ENCRYPTION_KEY/`.
+- `describe('the boot warning')`: calls `webhooksModule.onRegistered([])` with `logger.warn` spied on.
+  - With `NODE_RABBITMQ_URL` and `NODE_RABBITMQ_PORT` unset, it expects a warn call whose `message` contains `no message broker`. The case title says this means deliveries wait for the sweep.
+  - With `NODE_RABBITMQ_URL` set, it expects no warning.
 
 ## Relationships
-
-- **`src/kernel/module-config.ts`** — imports `assertModuleConfig`, the function under test.
-- **`src/modules/webhooks/module.ts`** — imports the `webhooksModule` default export; passes it as the subject to `assertModuleConfig` and calls its `onRegistered` hook.
-- **`tests/support/environment.ts`** — imports `withoutEnvironmentInThisFile` (file-level env isolation) and `setEnvironment` (per-case overrides).
-- **`src/infrastructure/adapters/logger.ts`** — imports the `logger` singleton solely to spy on its `warn` method during the boot-warning cases.
+- `src/modules/webhooks/module.ts`: the default export `webhooksModule` is the subject. The tests use it in `assertModuleConfig([webhooksModule], [])` and call its `onRegistered`.
+- `src/kernel/module-config.ts`: supplies `assertModuleConfig`, which runs the config checks.
+- `tests/support/environment.ts` (imported as `@tests/environment`): supplies `withoutEnvironmentInThisFile` and `setEnvironment` for isolating and setting env vars.
+- `src/infrastructure/adapters/logger.ts`: supplies the `logger` whose `warn` is mocked and asserted on.
 
 ## Notes
-
-- Every case must set `NODE_ENV` away from `"test"` (done inside `configure`); the gate short-circuits under the test environment, so a suite that skipped this would assert nothing.
-- The placeholder check is against the literal string `'your-webhook-secret-encryption-key-here'` — if the shipped default changes, this test must follow.
-- The "32 characters but not 32 bytes" case (`'a-real-32-byte-webhook-secret-key!!'`) documents that length alone is insufficient; the key must decode to exactly 32 bytes of hex or base64.
-- Logger spy uses `mockImplementation(() => logger)` to preserve any chaining behavior of the real `warn`.
+- The gate short-circuits when `NODE_ENV` is `test`, so `configure()` moves `NODE_ENV` to `development`. The header comment says a suite that left it alone would assert nothing.
+- The boot-warning cases do not call `configure()`. They clear or set only the RabbitMQ variables.
+- Each warning case calls `warn.mockRestore()` at the end of the test body, so a failed assertion would skip the restore.

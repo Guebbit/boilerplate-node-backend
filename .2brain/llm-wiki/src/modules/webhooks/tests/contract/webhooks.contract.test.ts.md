@@ -1,41 +1,53 @@
 ---
 source: src/modules/webhooks/tests/contract/webhooks.contract.test.ts
-sha256: adab212e3f8d08d5c9ae3ad6a67899d147d2a3efa78ab42c33f389844d0c9dcd
-generated_at: 2026-11-14T22:48:55.302619+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0547706a7798f4ab26f5127d1b658cb36247ebfc5c475efa5d89294ccad8f5e5
+context_sha256: 2cd6c2002c1c39af73eb77f475e3fc79c3ba99b6352174b4ea43a584f4f2a3df
+generated_at: 2026-12-14T12:42:09.439623+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/contract/webhooks.contract.test.ts
 
 ## Purpose
-
-Contract tests for the `/webhooks` admin API surface (subscription CRUD, delivery log, replay, public event catalogue) that validate runtime responses against the bundled `openapi.yaml`. Exists to catch drift between the OpenAPI spec and actual controller/serializer behavior.
+Contract tests for the `/webhooks` admin surface, checked against the bundled `openapi.yaml`. They cover subscription CRUD, the delivery log, replay, and the public event catalogue. The tests run through the HTTP API as an authenticated admin.
 
 ## Key elements
-
-- **`subscriptionBody(overrides)`** – Local factory that returns a safe subscription payload pointing at a non-resolvable test host, so no test ever triggers a real delivery.
-- **`describe('GET /webhooks/subscriptions')`** – Verifies list shape (no `secret`/`newSecret`, `secretIds` is an array), per-row `actions` object, default vs. `?sort=url` ordering, and 422 on an unlisted sort field.
-- **`describe('GET /webhooks/subscriptions/:id')`** – Single-fetch shape parity with list rows; 404 for unknown *and* malformed IDs; 404 (not 403) for a subscription owned by another tenant (seeded directly via the repository).
-- **`describe('POST /webhooks/subscriptions')`** – 201 with one-time `whsec_…` secret; 422 for `http://` URL and empty `eventTypes`; 409 with `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED` when the env-configured cap is hit, and success after a delete frees a slot.
-- **`describe('PUT /webhooks/subscriptions/:id')`** – Full-replace semantics (omitted `description` is cleared); 422 when body includes `enabled`; 422 when a required field is missing; 404 for out-of-reach IDs.
-- **`describe('PATCH /webhooks/subscriptions/:id')`** – Partial-update semantics (omitted fields preserved); same `enabled`-field 422 guard; 404 for out-of-reach IDs.
-- **Remaining `describe` blocks** (truncated in view) cover delivery-log, replay, and the public event catalogue endpoints, exercising `declaredWebhookEvents` and `webhookDeliveryRepository`.
+- `setupTestDb()`: called at module level to provision the test database.
+- `subscriptionBody(overrides)`: builds a valid subscription payload (`https://example.test/inbox`, `eventTypes: ['user.updated']`). The URL is never actually called, because these tests deliver nothing.
+- `describe` blocks seen in the visible portion:
+  - `GET /webhooks/subscriptions`:
+    - Lists the caller's own subscriptions with no `secret` or `newSecret`, and with a `secretIds` array.
+    - Each row carries an `actions` map.
+    - Sorts by `url`. The default is newest first.
+    - Returns 422 for a sort field the contract doesn't list.
+  - `GET /webhooks/subscriptions/:id`:
+    - Returns the same shape as a list row.
+    - Returns 404 for an unknown id, a malformed id, and another tenant's subscription.
+  - `POST /webhooks/subscriptions`:
+    - Returns 201 with a one-time `whsec_`-prefixed secret.
+    - Returns 422 for plain `http://` URLs and for an empty `eventTypes`.
+    - Returns 409 with code `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED` at the cap. After a delete, creating works again.
+  - `PUT /webhooks/subscriptions/:id`:
+    - Replaces the subscription, and an omitted description is cleared.
+    - Returns 422 if `enabled` is sent or a required field is missing.
+    - Returns 404 for an id outside the admin's reach.
+  - `PATCH /webhooks/subscriptions/:id`:
+    - Leaves omitted fields unchanged.
+    - Returns 422 for `enabled`.
+    - Returns 404 for an unreachable id.
+  - The rest of the file is not visible here.
 
 ## Relationships
-
-- **`tests/support/contract.ts`** – Imported as a side-effect (`import '@tests/contract'`); installs a global interceptor or supertest wrapper that runs each response body through the OpenAPI schema validator.
-- **`tests/support/setup-test-db.ts`** – `setupTestDb()` called at module top to prepare/tear down the in-memory (or seeded) database per test run.
-- **`tests/support/http.ts`** – Provides `api()` (a supertest-like helper bound to the app) and `authenticateAsRole(role)` which returns a `{ bearer }` token.
-- **`tests/support/environment.ts`** – `setEnvironment({...})` lets a test override process env vars (used for `NODE_WEBHOOK_SUBSCRIPTION_CAP`).
-- **`tests/support/webhook-events.ts`** – Exports `declaredWebhookEvents`, the canonical event list the event-catalogue tests assert against.
-- **`src/modules/webhooks/repository.ts`** – `webhookSubscriptionRepository` and `webhookDeliveryRepository` are used directly to seed cross-tenant records that the API must 404 on.
-- **`src/infrastructure/adapters/ssrf-exemptions.ts`** – `registerSsrfExemptOrigin` / `clearSsrfExemptOrigins` manage the SSRF allow-list so tests can exercise URL-validation paths with fixture domains.
+- `tests/support/contract.ts` (`@tests/contract`): imported for its side effects. It presumably wires up the OpenAPI contract validation.
+- `tests/support/setup-test-db.ts`: supplies `setupTestDb`.
+- `tests/support/http.ts`: supplies `api()` (the request client) and `authenticateAsRole('admin')` (returns the `bearer` token).
+- `tests/support/environment.ts`: supplies `setEnvironment`, used to set `NODE_WEBHOOK_SUBSCRIPTION_CAP`.
+- `tests/support/webhook-events.ts`: supplies `declaredWebhookEvents`, which is imported. Its use is not visible in the shown portion, but it is presumably for the event catalogue tests.
+- `src/modules/webhooks/repository.ts`: `webhookSubscriptionRepository` and `webhookDeliveryRepository` seed data directly. For example, a subscription for `another-tenant` is created to test tenant isolation.
+- `src/infrastructure/adapters/ssrf-exemptions.ts`: `registerSsrfExemptOrigin` and `clearSsrfExemptOrigins` are imported. Their use is outside the visible portion.
+- `tests/support/api.ts`: listed as a graph neighbor. It is not imported directly in the visible portion.
 
 ## Notes
-
-- The test file **never performs a real webhook delivery**; every target URL uses a non-resolvable test domain by design.
-- `PUT` is a full replace (absent fields are nulled/cleared), while `PATCH` is a partial update—tests explicitly assert this distinction.
-- The `enabled` field is deliberately **rejected** (422) on both PUT and PATCH; enabling/disabling has dedicated endpoints (implied by the `actions.enable`/`actions.disable` booleans).
-- Cross-tenant access returns **404, not 403**—tests confirm the API does not leak existence of other shops' subscriptions.
-- The one-time secret (`whsec_…`) appears **only** in the 201 POST response; subsequent reads expose `secretIds` (array) but never the plaintext.
-- `setEnvironment` mutates process-level state; the cap test relies on this being isolated by the test runner (or restored by `contract.ts` teardown).
+- `resolve4` (`node:dns/promises`) and `Types` (mongoose) are imported. The visible portion doesn't show how they are used.
+- Not-found and cross-tenant cases both return 404, and malformed ids get the same response as unknown ones.
+- State changes to the subscription cap are made through `setEnvironment` inside the test itself.

@@ -1,41 +1,50 @@
 ---
 source: src/infrastructure/http/middlewares/idempotency.ts
-source_sha256: 3a2a6189c3afa6493393868c7b1f04360a221140bebc419268eeeffef02688ee
-context_sha256: 6cecd978c4c888710ed3875cb6bc0c1a6322b7a15ecbe4ee3eaf113fbd30590a
-generated_at: 2026-11-22T02:50:04.217206+00:00
+source_sha256: d75a68c61fc308e903c18fbecc2cde74c1411d87ab9e4ee7f499d5c46e76567f
+context_sha256: 88092b3ff0af9635873dedc18b0cf1eec4fefec160f905a1c1a1ab05e8e172f0
+generated_at: 2026-12-14T10:42:29.504309+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/middlewares/idempotency.ts
 
 ## Purpose
-Express middleware that makes retried writes safe via the `Idempotency-Key` header. It is mounted per route (never globally). The record ledger lives in Mongo rather than Redis, because the Redis cache runs `allkeys-lru` and could evict a live record and cause a silent duplicate write. Most routes are opt-in at the header level. A do-not-retry route uses `requireIdempotencyKey`, refuses a missing key with 400, and never re-runs a key past its lease. Instead it answers a stored 409 "outcome unknown" and notifies staff.
+
+Express middleware implementing `Idempotency-Key` handling so retried writes are safe. It is mounted per route (never globally). Most routes treat the header as opt-in: no key means no protection and no refusal. Do-not-retry routes (repeating them moves money or stock twice) require a key and refuse a missing one with 400. The ledger is stored in Mongo rather than Redis, because the Redis cache runs `allkeys-lru` and could evict a live record and cause a silent duplicate write.
 
 ## Key elements
-- `IDEMPOTENCY_KEY_HEADER` / `KEY_PATTERN`: read the header and accept a key in either quoted (Structured Field String) or bare form. The inner value is 1–200 chars of `[\w-]`.
-- `hasPrototypeKey(value)`: recursively detects an own `__proto__` key in a body. `canonicalize` from `@guebbit/js-toolkit` silently drops that key, so such bodies are refused rather than mis-fingerprinted.
-- `fingerprintOf(request)`: a keyed hash (via `pseudonymise('idempotency', …)`) of method, concrete `baseUrl + path`, and the canonicalized JSON body. It is keyed so that a database dump cannot be used to guess passwords from `/signup` bodies. It uses the concrete path rather than the route template.
-- `callerKeyOf(request)`: `request.caller?.id`, or `ip:<ip>` for public routes. It scopes the `(key, caller)` unique index so one caller cannot read another's cached reply.
-- `DoNotRetrySubject`, `OutcomeUnknownFacts`, `OutcomeUnknownSink`: the types for the do-not-retry operation, its facts (tenant, subject id, `since`, `recordId`), and the port through which staff are notified.
-- `registerOutcomeUnknownSink(sink)`: registers the sink. A module outside `infrastructure` calls it, and the sink must not throw or reject. No sink registered is a supported state.
+
+- `IDEMPOTENCY_KEY_HEADER` / `KEY_PATTERN`: the header name and the accepted key format. The key is 1–200 characters of `[\w-]`, either bare or quoted (a structured-field string).
+- `hasPrototypeKey`: recursively detects an own `__proto__` key in a body. `canonicalize` from `@guebbit/js-toolkit` silently drops that key, so such bodies are refused rather than mis-fingerprinted.
+- `fingerprintOf`: describes the request as method, concrete path (not the route template) and canonicalized body. It is hashed with `pseudonymise('idempotency', …)`, a keyed hash, so stored fingerprints don't expose plaintext such as signup passwords. Reusing a key with a different fingerprint is treated as a client bug.
+- `callerKeyOf`: scopes keys per caller, using `request.caller.id` or `ip:<address>` for public routes. The unique index is on `(key, caller)`.
+- `DoNotRetrySubject`, `OutcomeUnknownFacts`, `OutcomeUnknownSink`, `registerOutcomeUnknownSink`: a port through which a module can register a fire-and-forget callback. Staff are told when a do-not-retry key's first attempt never reported an outcome. The sink must not throw or reject.
 - `Claim` / `DoNotRetryFacts`: internal shape of what a request knows when it claims a key.
-- `settleIdempotencyMarks(timeoutMs)`: waits, up to a timeout, for the in-progress done-mark writes tracked in `pendingMarks`. It is intended for shutdown.
-- `REPLAYED_HEADERS` / `replayedHeadersOf(response)`: the headers copied into the stored record and replayed on a retry (`WWW-Authenticate`, `Allow`, `ETag`, `Content-Location`). `Retry-After` is deliberately excluded.
-- `IN_FLIGHT_LEASE_MS` (5 minutes) / `isAbandoned(record)`: an `in_flight` record older than the lease is treated as abandoned. An ordinary key may then re-run, while a do-not-retry key answers "outcome unknown".
-- `requireIdempotencyKey`: the do-not-retry variant, referenced in the header docs. Its definition lies beyond the part of the file shown here.
+- `settleIdempotencyMarks(timeoutMs)`: waits for pending done-mark writes (tracked in `pendingMarks`) so a shutdown doesn't strand keys as `in_flight`.
+- `REPLAYED_HEADERS` / `replayedHeadersOf`: the headers stored and replayed with a response (`WWW-Authenticate`, `Allow`, `ETag`, `Content-Location`). `Retry-After` is deliberately excluded.
+- `IN_FLIGHT_LEASE_MS` (5 minutes) / `isAbandoned`: after the lease expires, an ordinary key may run the handler again. A do-not-retry key answers a stored 409 "outcome unknown" and runs nothing.
+- `requireIdempotencyKey`: the do-not-retry variant of the middleware, referenced in the header docs. Its definition and the main middleware body are beyond the visible portion of the file.
 
 ## Relationships
-- `idempotency-model.ts`: provides `idempotencyRecordModel` and `IdempotencyRecordDocument`, the Mongo-backed ledger with TTL expiry.
-- `response.ts`: provides `markDoNotRetry` and `rejectResponse`.
-- `preconditions.ts`: provides `keepEtag`.
-- `mongo-errors.ts`: provides `isDuplicateKey`.
-- `logger.ts`: the logger.
-- `pseudonymise.ts`: the keyed hash used for fingerprints.
-- `settle.ts`: provides `settleWithin`, which backs `settleIdempotencyMarks`. `server-lifecycle.ts` is the likely caller at shutdown, but this is not visible in the shown content.
-- `time.ts`: provides `MINUTE_MS`.
-- `src/modules/account/routes.ts`, `src/modules/addresses/routes.ts`: route modules that mount this middleware.
+
+- `src/infrastructure/http/middlewares/idempotency-model.ts`: provides `idempotencyRecordModel` and the `IdempotencyRecordDocument` type, which backs the `StoredRecord` shape.
+- `src/infrastructure/http/response.ts`: provides `markDoNotRetry` and `rejectResponse`.
+- `src/infrastructure/http/preconditions.ts`: provides `keepEtag`.
+- `src/infrastructure/persistence/mongo-errors.ts`: provides `isDuplicateKey`.
+- `src/infrastructure/persistence/create-repository.ts`: provides `toStoredId`.
+- `src/infrastructure/security/pseudonymise.ts`: provides the keyed hash used for fingerprints.
+- `src/infrastructure/runtime/settle.ts`: provides `settleWithin`, used by `settleIdempotencyMarks`.
+- `src/domain-primitives/time.ts`: provides `MINUTE_MS` for the lease.
+- `src/infrastructure/adapters/logger.ts`: provides `logger`.
+- `src/infrastructure/i18n/index.ts`: provides `t` for messages.
+- `@api/error-codes`: provides `ERROR_CODES`.
+- `src/infrastructure/runtime/server-lifecycle.ts`: a graph neighbor not visible in the shown imports. It is plausibly where `settleIdempotencyMarks` is called on shutdown, but that is not confirmed.
+- `src/modules/account/routes.ts`: a graph neighbor not visible in the shown imports. It is likely a route mounting the middleware, but that is not confirmed.
 
 ## Notes
-- The ledger never records a 429: budgets refuse before the key is claimed, and handlers must not answer 429 after a write.
-- The same key with a different fingerprint is treated as a client bug, not papered over.
-- The done-mark is written after the response is sent, so shutdown should call `settleIdempotencyMarks`. Otherwise a key can be left `in_flight`, and on a do-not-retry route a retry becomes a false "outcome unknown".
+
+- A 429 never enters the ledger: every budget refuses before the key is claimed, and handlers must not answer 429 after a write.
+- The fingerprint uses the concrete path, so `/note/A/archive` and `/note/B/archive` don't collide.
+- `request.baseUrl` plus `request.path` is used, so the middleware must run after the request is matched to its route.
+- Done-marks are written after the response is sent. That is why `settleIdempotencyMarks` exists.
+- Background: `docs/understand/idempotency.md`.

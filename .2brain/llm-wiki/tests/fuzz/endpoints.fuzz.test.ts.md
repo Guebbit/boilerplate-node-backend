@@ -1,41 +1,52 @@
 ---
 source: tests/fuzz/endpoints.fuzz.test.ts
-sha256: 602a2e5ac80ddf9777d9423a445d140da22554387a3f40f50821a2f6d98f9115
-generated_at: 2026-11-14T23:09:39.338949+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bbaff8ff6b22f891421a4d09e6dde958bc836f37eba4e8afe2d755924468d51a
+context_sha256: 683e84296658e2000bb0eef5f006545bfda0869910e213eafed3677a322b8b4c
+generated_at: 2026-12-14T13:04:43.792046+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/fuzz/endpoints.fuzz.test.ts
 
 ## Purpose
-Spec-driven fuzzing (L5): for every operation declared in `openapi.yaml`, generates hostile but spec-valid requests with `fast-check` and asserts the real app never returns 5xx and always matches the documented response contract. Auto-discovers operations via the spec walk, so new routes are covered without updating any test list.
+Spec-driven fuzz suite (L5). It walks every operation declared in `openapi.yaml` and sends spec-valid but hostile requests to the real app. Each response must be non-5xx and must match the spec, status included. Because operations come from `listOperations()`, a new route is covered on the next run with no test changes. It is built on `fast-check`, supertest and the repo's own response-contract checker, not an external tool such as `schemathesis`.
 
 ## Key elements
-- **`SEED`** – Reproducibility seed (from `RANDOM_DATA_SEED` env or random); logged to stdout so a failing nightly can be re-run.
-- **`OPERATIONS` / `FUZZABLE`** – All operations from `listOperations()`; `FUZZABLE` excludes multipart.
-- **`fuzzAs(operation, bearer, world, runs, check, variant)`** – Core helper: draws body + query via arbitraries, fires the request with the given credentials, and passes each response to the assertion callback.
-- **`neverCrashesOffContract(response)`** – The invariant: status < 500 AND `assertResponseMatchesContract` passes.
-- **`jsonBody` / `mergePatchBody`** – `BodyVariant` constructors selecting which declared content-type to fuzz.
-- **`describe('the spec walk itself')`** – Meta-tests guarding the walk: operation count > 40, no unsupported JSON-Schema keywords, no ungeneratable regex patterns, multipart skip ratio is sane.
-- **`describe.each(FUZZABLE.map(...))`** – One jest case per endpoint; each runs the fuzz for admin, customer, and no-credential callers.
-- **`jest.mock('@infrastructure/adapters/pdf')`** – Stubs `renderHtmlToPdf` so the invoice route doesn't 500 on a missing browser.
-- **`afterEach(settleInlineExports → emptyFileSandbox)`** – Waits for `POST /account/export` inline builds, then fails the run if any file remains.
+- **`SEED`**: Read from `RANDOM_DATA_SEED`, or rolled randomly, and always logged with `console.log` so a failure can be reproduced. It is deliberately not pinned.
+- **`OPERATIONS` / `FUZZABLE`**: All spec operations, and the subset that is not multipart. Multipart operations are skipped here (file upload is covered by `tests/integration/upload-security.test.ts`).
+- **`REFUSED_CALLER_RUNS`**: A quarter of `FUZZ_RUNS_PER_OPERATION`, with a minimum of 1. It is used for the unauthenticated runs.
+- **`Draw`, `BodyVariant`, `jsonBody`, `mergePatchBody`**: A drawn `[body, query]` pair, and the choice of which declared request body to send. `mergePatchBody` uses `application/merge-patch+json`.
+- **`fuzzAs(operation, bearer, world, runs, check, variant)`**: The core driver. It builds the URL with `buildUrl`, draws a body and query via `bodyArbitraryFor` and `queryArbitraryFor` (seeded with the real row ids), and sets `Accept-Language: en` plus the required headers. It adds `Authorization` if a bearer is given and sets the content type if the variant has one. It runs `check` on each response inside `fc.assert(fc.asyncProperty(...))`, so mismatches shrink.
+- **`neverCrashesOffContract`**: The shared assertion. The status must be below 500, and `assertResponseMatchesContract` must pass.
+- **`describe('the spec walk itself')`**: Guards against a silently empty or weak walk:
+  - more than 40 operations were found;
+  - `unsupportedKeywords()` is empty;
+  - `ungeneratablePatterns()` is empty;
+  - the skipped multipart count is greater than 0 and less than a quarter of all operations.
+- **`describe.each(FUZZABLE)`**: One case set per operation, with three tests:
+  - as an admin;
+  - as a plain customer;
+  - with no credentials, which must return 401 when `operation.requiresAuth`.
+  Each test has a 120 s timeout.
+- **`MERGE_PATCH_FUZZABLE`**: Operations that declare `mergePatchSchema`. A `describe('the merge-patch operations')` block fuzzes these as a separate body-parser path, where `null` means "clear". Its first test checks the list is non-empty.
+- **A second `describe.each`** (described in the header comment): It sends the same arbitrary as `application/x-www-form-urlencoded`, which no operation declares. The 415 guard must refuse it before a controller sees a field.
 
 ## Relationships
-- **`tests/support/spec-walk.ts`** – Supplies `listOperations`, `unsupportedKeywords`, `ungeneratablePatterns`, and the `Operation` / `SchemaNode` types that drive the entire sweep.
-- **`tests/support/spec-arbitraries.ts`** – Provides `bodyArbitraryFor` and `queryArbitraryFor`, the `fast-check` generators that produce spec-valid (but hostile) payloads.
-- **`tests/support/spec-world.ts`** – `seedWorld`, `buildUrl`, `requiredHeadersOf`, and the `World` type give path-parameter values (real seeded rows) so handlers run past their 404 checks.
-- **`tests/support/http.ts`** – `api()` (supertest wrapper) and `authenticateAs` for issuing requests and attaching bearer tokens.
-- **`tests/support/response-contract.ts`** – `assertResponseMatchesContract` validates status + body against orval-generated Zod schemas; imported directly (not via the `@tests/contract` re-export) so `fast-check` can shrink a mismatch to the minimal failing input.
-- **`tests/support/knobs.ts`** – `FUZZ_RUNS_PER_OPERATION` controls how many requests are drawn per caller.
-- **`tests/support/setup-test-db.ts`** – `setupTestDb()` provisions the test database before the suite runs.
-- **`tests/support/file-sandbox.ts`** – `emptyFileSandbox` is called in `afterEach` to fail the run if any test caused an uncleaned file.
-- **`src/infrastructure/runtime/readiness.ts`** – `markServerListening()` is called once so `GET /readyz` returns 200 instead of 503 during the sweep.
-- **`src/modules/account/services/export.ts`** – `settleInlineExports()` awaits in-flight inline export builds started by a fuzzed `POST /account/export` before the sandbox is checked.
+- `tests/support/http.ts`: provides `api` and `authenticateAs` (admin and user). It also sets `NODE_ENV=test`, so the real boot never runs.
+- `tests/support/setup-test-db.ts`: `setupTestDb()` prepares the database.
+- `tests/support/spec-walk.ts`: provides `listOperations`, `unsupportedKeywords`, `ungeneratablePatterns` and the `Operation` / `SchemaNode` types.
+- `tests/support/spec-arbitraries.ts`: provides `bodyArbitraryFor` and `queryArbitraryFor`.
+- `tests/support/spec-world.ts`: provides `seedWorld`, `buildUrl`, `requiredHeadersOf` and `World`. Together these create real rows so path, body and query ids resolve past a 404.
+- `tests/support/response-contract.ts`: `assertResponseMatchesContract` is called directly inside the property, not through `@tests/contract`, whose automatic `afterEach` would judge the same responses a second time.
+- `tests/support/knobs.ts`: `FUZZ_RUNS_PER_OPERATION` (set by `TEST_FUZZ_RUNS`).
+- `src/infrastructure/runtime/readiness.ts`: `markServerListening()` is called once so `GET /readyz` returns 200 instead of 503.
+- `src/modules/account/services/export.ts`: `settleInlineExports()` waits for background export builds started by fuzzed `POST /account/export`.
+- `tests/support/file-sandbox.ts`: `emptyFileSandbox` is chained after `settleInlineExports` in a global `afterEach`, because teardown fails the run on leftover files.
+- `tests/support/api.ts`: listed as a graph neighbor, but the visible part of the file doesn't use it directly.
 
 ## Notes
-- The multipart *file* half is deliberately skipped (no meaningful `fast-check` arbitrary for binary uploads); the count is asserted so "skipped" can't silently become "skipped everything."
-- Multipart operations are additionally sent as `application/x-www-form-urlencoded` to verify the 415 content-type guard fires before any controller logic.
-- The `@tests/contract` wrapper is intentionally *not* imported: its automatic `afterEach` would judge responses a second time and prevent `fast-check` from shrinking failures to the minimal input.
-- Runs at a small default in `npm run test` (merge gate) and a much larger count in the nightly workflow (`.github/workflows/fuzz.yml`).
-- `REFUSED_CALLER_RUNS` is `FUZZ_RUNS_PER_OPERATION / 4` (min 1): the refusal path rarely depends on body content, so fewer draws suffice.
+- The header comments say the file runs in `npm run test` with a small default `TEST_FUZZ_RUNS`, and nightly with a larger value in a `fuzz.yml` workflow. They also say a failure is usually real.
+- Reproduce a failure with `RANDOM_DATA_SEED=<seed>`. The same variable is used by `tests/support/contract-data.ts` and the paired frontend's `test:e2e:random`.
+- Multipart operations also declare a JSON variant. `readInput` coerces string booleans and arrays only for real multipart, which is why the form-urlencoded check exists.
+- If a schema keyword or a lookaround `pattern` can't be generated, the endpoint would 422 every request while the suite stayed green. The tripwire tests exist to catch this. For patterns, register a sample in `tests/support/pattern-samples.ts`.
+- Related docs: `docs/understand/request-input.md` and `docs/understand/write-methods.md`.

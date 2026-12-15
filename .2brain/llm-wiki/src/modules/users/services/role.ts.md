@@ -1,38 +1,44 @@
 ---
 source: src/modules/users/services/role.ts
-sha256: 3b02e128fbfe708769b5fd56686d99d59163f7788ccbe856821ea115310deec4
-generated_at: 2026-11-14T22:31:35.089411+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4e6f2874f434c777d388b4ba334661d3b3776c8f7d691332a8cc7c0f6bab47c5
+context_sha256: 7df7e7a73cf58cf430307606bfcf5fb8e4758fe9da6c14b9af5b1839375f7989
+generated_at: 2026-12-14T12:24:54.491549+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/services/role.ts
 
 ## Purpose
-The "role door" for existing user accounts: the sole entry points for granting (`assignUserRole`) or removing (`revokeUserRole`) a staff role. Each call is a state change with its own permission gate, idempotency check (409 on no-op), and audit row, executed inside a database transaction so the user stamp and the membership write commit atomically.
+Implements the "role door" for users: `assignUserRole` and `revokeUserRole`, the only way an existing account gets or loses a staff role. Each is a distinct state change with its own check and audit row, so repeating one returns a 409 instead of a second success. Authorization is judged by the `assign:Role` grant, not by `access`'s protection of staff accounts.
 
 ## Key elements
-- **`assignUserRole(id, role, context)`** — Grants a staff role to an account, replacing any existing one. Flow: load user → `grantRefusalAudited` (permission + refusal audit) → compare held role (lower-cased) → `writeRole` transaction → audit on success. Returns 404, 403, 422, or 409 as appropriate.
-- **`revokeUserRole(id, context)`** — Removes the account's staff role, leaving a plain customer. Flow: load user → re-check `assign:Role` ability (defense-in-depth; route already guards this) → confirm a role is held → `writeRole` transaction → audit on success. Returns 404, 403, or 409.
-- **`heldRoleOf(user)`** *(internal)* — Reads the tenant role currently on the account via `accessService.rolesOf`.
-- **`writeRole(user, membership)`** *(internal)* — Single transaction: `markModified('updatedAt')` on the user doc, saves via `userRepository`, then runs the membership write. Bypasses Mongoose change-detection for the role field.
-- **`conflict(code, messageKey)`** *(internal)* — Builds a 409 `ResponseReject` with a localized message.
+- `assignUserRole(id, role, context)` — loads the user, runs an audited grant-refusal check, compares the role against the one currently held, then writes the role and audits success. Returns:
+  - 404 if the user is missing.
+  - A refusal reject (via `roleRefusalReject`) if the grant is refused. Per the doc comment, this covers 403 `ROLE_MANAGEMENT_REQUIRED` and 422 for a role nobody can be given.
+  - 409 `USER_ROLE_ALREADY_ASSIGNED` if the account already holds the role.
+  - 200 with the saved user otherwise.
+- `revokeUserRole(id, context)` — loads the user, re-checks that the caller is a system caller or holds `assign:Role` (otherwise `roleManagementRequired()`), then revokes the role and audits it. Returns 409 `USER_ROLE_NOT_ASSIGNED` when no role is held.
+- `heldRoleOf` (private) — reads the account's tenant role via `accessService.rolesOf` for `DEPLOYMENT_TENANT_ID`.
+- `conflict` (private) — builds a 409 reject from an error code and a locale message key.
+- `writeRole` (private, `@internal`) — in one `withTransaction`, marks `updatedAt` modified, saves the user, then runs the membership write on the same session.
 
 ## Relationships
-- **`src/modules/access/index.ts` (`accessService`)** — Core collaborator: `rolesOf` (read current role), `grantRefusalAudited` (permission gate + refusal audit), `assignRole` / `revokeRole` (membership mutation), `auditRoleAssigned` / `auditRoleRevoked` (post-commit audit). Also imports `roleManagementRequired` for the 403 shape.
-- **`src/modules/users/repository.ts`** — `userRepository.findById` to load the account; `userRepository.save` inside the transaction to persist the updated stamp.
-- **`src/modules/users/model.ts`** — Provides the `UserDocument` type used throughout.
-- **`src/modules/users/services/role-refusal.ts`** — `roleRefusalReject` converts a refusal object (from `grantRefusalAudited`) into the HTTP reject shape for `assignUserRole`.
-- **`src/kernel/ability.ts`** — `holds` checks whether the caller carries `assign:Role` (used in `revokeUserRole`).
-- **`src/kernel/access/tenant.ts`** — `DEPLOYMENT_TENANT_ID` scopes every role read/write/audit to the deployment tenant.
-- **`src/infrastructure/runtime/database.ts`** — `withTransaction` wraps the user-save + membership-write pair.
-- **`src/infrastructure/http/response.ts`** — `generateSuccess` / `generateReject` shape every return.
-- **`src/infrastructure/i18n/index.ts`** — `t` for localized error/success messages.
-- **`src/types/auth-context.ts`** — `CallerContext` type passed into both exports.
+- `@modules/access` (`accessService`, `roleManagementRequired`) does the role work: `rolesOf`, `grantRefusalAudited`, `assignRole`, `revokeRole`, `auditRoleAssigned`, `auditRoleRevoked`.
+- `./role-refusal` supplies `roleRefusalReject`, which turns a grant refusal into a response.
+- `../repository` (`userRepository`) supplies `findById` and `save(user, session)`. `../model` supplies the `UserDocument` type.
+- `@infrastructure/runtime/database` supplies `withTransaction`.
+- `@infrastructure/http/response` supplies `generateReject` and `generateSuccess`.
+- `@infrastructure/i18n` supplies `t` for message text.
+- `@kernel/ability` supplies `holds`. `@kernel/access/tenant` supplies `DEPLOYMENT_TENANT_ID`.
+- `@types` supplies `CallerContext`.
+- `@api/error-codes` supplies `ERROR_CODES` and `ErrorCode`.
 
 ## Notes
-- **Last-write-wins on concurrent re-roles.** There is no optimistic-lock token; two simultaneous `assignUserRole` calls with different roles both succeed and the later write silently overrides the earlier one.
-- **Role names are compared lower-cased.** Held roles are stored in lowercase; the incoming `role` parameter is lower-cased only at comparison time, not normalized before storage (the access layer handles normalization on write).
-- **`markModified('updatedAt')` is required.** The role lives in the membership document, not the user document, so Mongoose's change tracker would not fire and the user's `updatedAt` would stay stale without the explicit mark.
-- **Audit timing differs by outcome.** Failed grants are audited *before* any write (via `grantRefusalAudited`); successful assignments are audited *after* the transaction commits. This is intentional: a failed grant should not leave a pending audit row tied to an uncommitted write.
-- **`revokeUserRole` re-checks the ability** even though the route layer already enforces it — the comment notes this is so the door cannot be reached "around" the route guard.
-- **`writeRole` is `@internal`.** Its JSDoc explicitly warns it performs no caller-permission check; it must only be invoked from behind the two public doors.
+- The write is not fenced by `If-Match`. Two callers naming different roles both succeed, and the last write wins.
+- The loaded account's id (`user.id`) is what gets written and audited, never the text the caller sent.
+- `writeRole` marks `updatedAt` modified because the role lives in the membership, which Mongoose can't see change. Without this, the user's `editRevision` wouldn't move.
+- Audit rows for a successful assign or revoke are emitted only after the transaction commits. A refused grant is audited before anything is written.
+- Held roles are stored lower-cased, so the already-assigned check compares `role.toLowerCase()`.
+- Missing users are returned as a 404 reject, not thrown. A thrown miss can't be told apart from a database error.
+- `revokeUserRole` repeats the `assign:Role` check that the route already makes, so the door can't be reached around the route.
+- `writeRole` is deliberately unexported. A sibling could otherwise re-role an account without checking the caller's permission.

@@ -1,0 +1,477 @@
+---
+tags:
+  - 2brain
+  - 2brain/arch
+  - project/target-repo
+type: architecture
+component: Seed_Schema_Collection_Registry
+---
+
+```mermaid
+graph LR
+    Seed_Shape_ID_Graph_Registry["Seed Shape & ID-Graph Registry"]
+    Account_Self_Service_Security_Services["Account Self-Service & Security Services"]
+    Account_Lifecycle_Mail_Delivery["Account Lifecycle & Mail Delivery"]
+    Seed_Shape_ID_Graph_Registry -- "Provides the structural write-path contract and i18n vocabulary that self-service services consume to validate inputs, parameterise locale, and commit domain writes through the kernel." --> Account_Self_Service_Security_Services
+    Account_Self_Service_Security_Services -- "calls" --> Seed_Shape_ID_Graph_Registry
+    Account_Self_Service_Security_Services -- "Triggers downstream mail delivery and lifecycle consequences after a self-service flow has validated and committed its domain operation." --> Account_Lifecycle_Mail_Delivery
+    Account_Lifecycle_Mail_Delivery -- "Consumes the locale/caller vocabulary for mail composition and the repository factory for verification-token CRUD operations." --> Seed_Shape_ID_Graph_Registry
+    Account_Lifecycle_Mail_Delivery -- "Delegates caller identity resolution and account loading to the self-service guard before executing lifecycle operations." --> Account_Self_Service_Security_Services
+```
+
+## Details
+
+Defines the structural vocabulary for seed data: the CollectionValues shape that normalises heterogeneous fixture documents into a uniform insert payload, the CarriedId / SchemaNode ID-graph that tracks referential integrity across collections, the RequestInputDeclaration that maps seed fields to the HTTP request schema, and the LocaleContext / LocaleOverlay types that parameterise multi-locale seeding. Also houses the check-config validation gate and the idempotency token that makes insertIfAbsent safe under re-runs. This is the shape-and-validation layer between raw fixture data and the kernel write path.
+
+### Seed Shape & ID-Graph Registry
+The structural vocabulary layer that defines how seed data is shaped, validated, and made idempotent. It owns the CollectionValues interface (the uniform insert payload shape that normalises heterogeneous fixture documents), the CarriedId/SchemaNode ID-graph (which tracks referential integrity across collections by walking Zod schema nodes to resolve carried IDs), the RequestInputDeclaration (which maps seed fields to the HTTP request schema's multi-source binding rules), and the LocaleContext/LocaleOverlay types (which parameterise multi-locale seeding). It also houses the check-config validation gate and the idempotency token mechanism. This is the contract between raw fixture data and the kernel write path.
+
+**Related Classes/Methods**: _None_
+
+**Source Files:**
+
+- `scenarios/collection-values.ts`
+  - `scenarios.collection-values.CollectionValues` (L10-L23) - Interface
+- `scripts/ops/check-config.ts`
+  - `scripts.ops.check-config.runScript() callback` (L20-L20) - Function
+- `src/globals.d.ts`
+  - `src.globals.d.'express-serve-static-core'.Request` (L12-L89) - Interface
+- `src/infrastructure/config/shared-rules/registry.ts`
+  - `src.infrastructure.config.shared-rules.registry.SharedRuleEntry` (L25-L32) - Interface
+- `src/infrastructure/http/ids.ts`
+  - `src.infrastructure.http.ids.SchemaNode` (L110-L125) - Interface
+  - `src.infrastructure.http.ids.flatMap() callback` (L172-L173) - Function
+  - `src.infrastructure.http.ids.CarriedId` (L204-L207) - Interface
+- `src/infrastructure/http/middlewares/idempotency.ts`
+  - `src.infrastructure.http.middlewares.idempotency.Claim` (L183-L192) - Interface
+- `src/infrastructure/http/middlewares/upload.ts`
+  - `src.infrastructure.http.middlewares.upload.then() callback.digested.map() callback` (L413-L413) - Function
+- `src/infrastructure/http/request.ts`
+  - `src.infrastructure.http.request.RequestInputDeclaration` (L129-L162) - Interface
+- `src/infrastructure/i18n/context.ts`
+  - `src.infrastructure.i18n.context.LocaleContext` (L22-L32) - Interface
+- `src/infrastructure/i18n/overrides.ts`
+  - `src.infrastructure.i18n.overrides.LocaleOverlay` (L19-L31) - Interface
+- `src/infrastructure/observability/analytics/index.ts`
+  - `src.infrastructure.observability.analytics.index.AnalyticsEventMap` (L27-L27) - Interface
+  - `src.infrastructure.observability.analytics.index.AnalyticsEvent` (L44-L65) - Interface
+- `src/infrastructure/observability/audit-changes.ts`
+  - `src.infrastructure.observability.audit-changes.FieldChange` (L16-L19) - Interface
+  - `src.infrastructure.observability.audit-changes.AuditChanges` (L36-L41) - Interface
+  - `src.infrastructure.observability.audit-changes.AuditedFields` (L44-L49) - Interface
+- `src/infrastructure/observability/audit.ts`
+  - `src.infrastructure.observability.audit.AuditActionMap` (L38-L40) - Interface
+- `src/infrastructure/persistence/conditional-status.ts`
+  - `src.infrastructure.persistence.conditional-status.ConditionalStatusOptions` (L14-L19) - Interface
+- `src/kernel/middlewares/authorizations.ts`
+  - `src.kernel.middlewares.authorizations.FreshAuthOptions` (L1005-L1013) - Interface
+- `src/kernel/outbox.ts`
+  - `src.kernel.outbox.announceInTransaction` (L517-L524) - Class
+  - `src.kernel.outbox.announceInTransaction.withTransaction() callback` (L521-L521) - Function
+  - `src.kernel.outbox.announceInTransaction.then() callback` (L521-L524) - Function
+- `src/modules/access/audit.ts`
+  - `src.modules.access.audit.'@infrastructure/observability/audit'.AuditActionMap` (L19-L21) - Interface
+- `src/modules/access/model.ts`
+  - `src.modules.access.model.TenantDocument` (L35-L41) - Interface
+  - `src.modules.access.model.MembershipDocument` (L51-L65) - Interface
+- `src/modules/account/analytics.ts`
+  - `src.modules.account.analytics.'@infrastructure/observability/analytics'.AnalyticsEventMap` (L32-L34) - Interface
+- `src/modules/account/audit.ts`
+  - `src.modules.account.audit.'@infrastructure/observability/audit'.AuditActionMap` (L105-L107) - Interface
+- `src/modules/account/domain/email-change.ts`
+  - `src.modules.account.domain.email-change.EmailChangeFields` (L46-L52) - Interface
+- `src/modules/account/domain/revocation.ts`
+  - `src.modules.account.domain.revocation.RevocationRow` (L22-L28) - Interface
+- `src/modules/account/emails.ts`
+  - `src.modules.account.emails.twoFactorChangedEmail` (L266-L282) - Class
+  - `src.modules.account.emails.twoFactorChangedEmail.body` (L276-L279) - Method
+  - `src.modules.account.emails.twoFactorBackupCodeUsedEmail` (L296-L312) - Class
+  - `src.modules.account.emails.twoFactorBackupCodeUsedEmail.body` (L306-L309) - Method
+- `src/modules/account/globals.d.ts`
+  - `src.modules.account.globals.d.'express-serve-static-core'.Request` (L17-L24) - Interface
+- `src/modules/account/jobs.ts`
+  - `src.modules.account.jobs.run.then() callback` (L47-L50) - Function
+- `src/modules/account/model.ts`
+  - `src.modules.account.model.AccountExportDocument` (L31-L40) - Interface
+  - `src.modules.account.model.SessionDocument` (L76-L109) - Interface
+  - `src.modules.account.model.VerificationTokenDocument` (L154-L166) - Interface
+  - `src.modules.account.model.ErasureLedgerDocument` (L218-L235) - Interface
+- `src/modules/account/services/erasure-ledger.ts`
+  - `src.modules.account.services.erasure-ledger.ReapplyOptions` (L102-L109) - Interface
+  - `src.modules.account.services.erasure-ledger.ReapplyReport` (L131-L133) - Interface
+  - `src.modules.account.services.erasure-ledger.ReapplyOutcome` (L153-L156) - Interface
+  - `src.modules.account.services.erasure-ledger.then() callback` (L174-L177) - Function
+- `src/modules/account/services/logout.ts`
+  - `src.modules.account.services.logout.logoutEverywhere` (L113-L153) - Class
+  - `src.modules.account.services.logout.logoutEverywhere.then() callback.then() callback` (L131-L132) - Function
+  - `src.modules.account.services.logout.logoutEverywhere.catch() callback` (L136-L136) - Function
+  - `src.modules.account.services.logout.logoutEverywhere.then() callback` (L137-L153) - Function
+- `src/modules/account/services/reauth.ts`
+  - `src.modules.account.services.reauth.codeMatches` (L167-L170) - Class
+  - `src.modules.account.services.reauth.codeMatches.then() callback` (L169-L169) - Function
+  - `src.modules.account.services.reauth.proveMethod` (L177-L205) - Class
+  - `src.modules.account.services.reauth.proveMethod.proved.then() callback` (L196-L203) - Function
+  - `src.modules.account.services.reauth.proveOtp` (L212-L230) - Class
+  - `src.modules.account.services.reauth.proveOtp.then() callback` (L222-L229) - Function
+  - `src.modules.account.services.reauth.reauth` (L245-L271) - Class
+  - `src.modules.account.services.reauth.reauth.withOwnAccount() callback` (L250-L253) - Function
+  - `src.modules.account.services.reauth.reauth.withOwnAccount() callback.then() callback` (L251-L252) - Function
+  - `src.modules.account.services.reauth.reauth.then() callback` (L256-L271) - Function
+- `src/modules/account/services/revocation.ts`
+  - `src.modules.account.services.revocation.moveEpoch` (L71-L81) - Class
+  - `src.modules.account.services.revocation.announceInTransaction() callback` (L77-L78) - Function
+  - `src.modules.account.services.revocation.moveEpoch.announceInTransaction() callback.then() callback` (L78-L78) - Function
+  - `src.modules.account.services.revocation.moveEpoch.announceInTransaction() callback` (L79-L79) - Function
+  - `src.modules.account.services.revocation.moveEpoch.then() callback` (L80-L80) - Function
+  - `src.modules.account.services.revocation.settle` (L91-L104) - Class
+  - `src.modules.account.services.revocation.settle.then() callback` (L96-L96) - Function
+  - `src.modules.account.services.revocation.settle.catch() callback` (L97-L104) - Function
+  - `src.modules.account.services.revocation.revokeFor` (L114-L115) - Class
+  - `src.modules.account.services.revocation.revokeFor.then() callback` (L115-L115) - Function
+- `src/modules/account/services/two-factor-challenge.ts`
+  - `src.modules.account.services.two-factor-challenge.VerifiedChallenge` (L113-L118) - Interface
+  - `src.modules.account.services.two-factor-challenge.redeemChallenge` (L130-L149) - Class
+  - `src.modules.account.services.two-factor-challenge.redeemChallenge.spendThen() callback` (L141-L141) - Function
+  - `src.modules.account.services.two-factor-challenge.redeemChallenge.then() callback` (L142-L148) - Function
+  - `src.modules.account.services.two-factor-challenge.redeemChallenge.then() callback.then() callback` (L144-L147) - Function
+  - `src.modules.account.services.two-factor-challenge.verifyLoginChallenge` (L160-L197) - Class
+  - `src.modules.account.services.two-factor-challenge.verifyLoginChallenge.outcome` (L165-L182) - Class
+  - `src.modules.account.services.two-factor-challenge.verifyLoginChallenge.outcome.then() callback.then() callback` (L176-L179) - Function
+  - `src.modules.account.services.two-factor-challenge.verifyLoginChallenge.outcome.then() callback.then() callback.settleVerdict() callback` (L177-L178) - Function
+  - `src.modules.account.services.two-factor-challenge.verifyLoginChallenge.outcome.catch() callback` (L182-L182) - Function
+  - `src.modules.account.services.two-factor-challenge.verifyLoginChallenge.outcome.then() callback` (L189-L196) - Function
+- `src/modules/account/services/two-factor-enrollment.ts`
+  - `src.modules.account.services.two-factor-enrollment.writeRemoval` (L102-L131) - Class
+  - `src.modules.account.services.two-factor-enrollment.writeRemoval.announceInTransaction() callback.then() callback` (L117-L120) - Function
+  - `src.modules.account.services.two-factor-enrollment.writeRemoval.announceInTransaction() callback.then() callback.then() callback` (L120-L120) - Function
+  - `src.modules.account.services.two-factor-enrollment.writeRemoval.announceInTransaction() callback` (L122-L129) - Function
+  - `src.modules.account.services.two-factor-enrollment.writeRemoval.then() callback` (L130-L130) - Function
+  - `src.modules.account.services.two-factor-enrollment.confirmTwoFactorMethod.outcome` (L334-L356) - Class
+  - `src.modules.account.services.two-factor-enrollment.confirmTwoFactorMethod.outcome.withOwnAccount() callback` (L334-L356) - Function
+  - `src.modules.account.services.two-factor-enrollment.confirmTwoFactorMethod.outcome.withOwnAccount() callback.then() callback` (L348-L354) - Function
+  - `src.modules.account.services.two-factor-enrollment.confirmTwoFactorMethod.outcome.withOwnAccount() callback.then() callback.then() callback` (L350-L353) - Function
+  - `src.modules.account.services.two-factor-enrollment.confirmTwoFactorMethod.outcome.catch() callback` (L356-L356) - Function
+  - `src.modules.account.services.two-factor-enrollment.armMethod` (L396-L416) - Class
+  - `src.modules.account.services.two-factor-enrollment.armMethod.then() callback` (L411-L414) - Function
+  - `src.modules.account.services.two-factor-enrollment.armMethod.then() callback.then() callback` (L412-L413) - Function
+  - `src.modules.account.services.two-factor-enrollment.confirmReplace` (L426-L461) - Class
+  - `src.modules.account.services.two-factor-enrollment.confirmReplace.then() callback` (L440-L459) - Function
+  - `src.modules.account.services.two-factor-enrollment.confirmReplace.then() callback.then() callback` (L452-L457) - Function
+  - `src.modules.account.services.two-factor-enrollment.confirmReplace.then() callback.then() callback.then() callback` (L454-L455) - Function
+  - `src.modules.account.services.two-factor-enrollment.removeTwoFactorMethod.outcome` (L491-L535) - Class
+  - `src.modules.account.services.two-factor-enrollment.removeTwoFactorMethod.outcome.withVerifiedCode() callback.user.twoFactorMethods.findIndex() callback` (L497-L497) - Function
+  - `src.modules.account.services.two-factor-enrollment.removeTwoFactorMethod.outcome.withVerifiedCode() callback` (L503-L533) - Function
+  - `src.modules.account.services.two-factor-enrollment.removeTwoFactorMethod.outcome.withVerifiedCode() callback.then() callback` (L523-L532) - Function
+  - `src.modules.account.services.two-factor-enrollment.disableTwoFactor.outcome` (L554-L581) - Class
+  - `src.modules.account.services.two-factor-enrollment.disableTwoFactor.outcome.withVerifiedCode() callback` (L562-L579) - Function
+  - `src.modules.account.services.two-factor-enrollment.disableTwoFactor.outcome.withVerifiedCode() callback.then() callback` (L575-L578) - Function
+  - `src.modules.account.services.two-factor-enrollment.regenerateBackupCodes.outcome` (L601-L623) - Class
+  - `src.modules.account.services.two-factor-enrollment.regenerateBackupCodes.outcome.withVerifiedCode() callback` (L609-L621) - Function
+  - `src.modules.account.services.two-factor-enrollment.regenerateBackupCodes.outcome.withVerifiedCode() callback.then() callback` (L614-L620) - Function
+- `src/modules/account/services/two-factor-lockout.ts`
+  - `src.modules.account.services.two-factor-lockout.FactorWalk` (L63-L67) - Interface
+  - `src.modules.account.services.two-factor-lockout.verifyInOrder` (L78-L93) - Class
+  - `src.modules.account.services.two-factor-lockout.verifyInOrder.then() callback` (L88-L91) - Function
+  - `src.modules.account.services.two-factor-lockout.settleVerdict` (L187-L207) - Class
+  - `src.modules.account.services.two-factor-lockout.settleVerdict.then() callback` (L198-L198) - Function
+  - `src.modules.account.services.two-factor-lockout.proveSecondFactor` (L221-L236) - Class
+  - `src.modules.account.services.two-factor-lockout.proveSecondFactor.then() callback` (L229-L234) - Function
+  - `src.modules.account.services.two-factor-lockout.proveSecondFactor.then() callback.settleVerdict() callback` (L230-L233) - Function
+  - `src.modules.account.services.two-factor-lockout.proveSecondFactor.then() callback.settleVerdict() callback.then() callback` (L233-L233) - Function
+  - `src.modules.account.services.two-factor-lockout.withVerifiedCode` (L252-L270) - Class
+  - `src.modules.account.services.two-factor-lockout.withVerifiedCode.withOwnAccount() callback` (L260-L270) - Function
+  - `src.modules.account.services.two-factor-lockout.withVerifiedCode.withOwnAccount() callback.then() callback` (L264-L268) - Function
+  - `src.modules.account.services.two-factor-lockout.withVerifiedCode.withOwnAccount() callback.then() callback.settleVerdict() callback` (L265-L268) - Function
+  - `src.modules.account.services.two-factor-lockout.withVerifiedCode.catch() callback` (L270-L270) - Function
+- `src/modules/account/services/two-factor-outcomes.ts`
+  - `src.modules.account.services.two-factor-outcomes.notifyChange` (L62-L79) - Class
+  - `src.modules.account.services.two-factor-outcomes.notifyChange.catch() callback` (L76-L78) - Function
+  - `src.modules.account.services.two-factor-outcomes.ProofNote` (L85-L88) - Interface
+  - `src.modules.account.services.two-factor-outcomes.notifyBackupCodeUsed` (L98-L114) - Class
+  - `src.modules.account.services.two-factor-outcomes.notifyBackupCodeUsed.catch() callback` (L111-L113) - Function
+  - `src.modules.account.services.two-factor-outcomes.saveSpent` (L144-L151) - Class
+  - `src.modules.account.services.two-factor-outcomes.saveSpent.then() callback` (L146-L146) - Function
+  - `src.modules.account.services.two-factor-outcomes.saveSpent.catch() callback` (L148-L151) - Function
+  - `src.modules.account.services.two-factor-outcomes.rejectWrongCode` (L154-L155) - Class
+  - `src.modules.account.services.two-factor-outcomes.rejectWrongCode.then() callback` (L155-L155) - Function
+- `src/modules/account/two-factor/backup-codes.ts`
+  - `src.modules.account.two-factor.backup-codes.generateBackupCodes` (L50-L51) - Class
+  - `src.modules.account.two-factor.backup-codes.generateBackupCodes.Array.from() callback` (L51-L51) - Function
+  - `src.modules.account.two-factor.backup-codes.hashBackupCodes` (L54-L55) - Class
+  - `src.modules.account.two-factor.backup-codes.hashBackupCodes.codes.map() callback` (L55-L55) - Function
+- `src/modules/account/two-factor/delivered-code-verify.ts`
+  - `src.modules.account.two-factor.delivered-code-verify.verifyDeliveredCode` (L26-L47) - Class
+  - `src.modules.account.two-factor.delivered-code-verify.then() callback` (L41-L41) - Function
+  - `src.modules.account.two-factor.delivered-code-verify.verifyDeliveredCode.then() callback` (L45-L45) - Function
+- `src/modules/account/two-factor/methods/email.ts`
+  - `src.modules.account.two-factor.methods.email.emailMethod.verify` (L120-L121) - Method
+- `src/modules/account/two-factor/methods/totp.ts`
+  - `src.modules.account.two-factor.methods.totp.totpMethod.verify` (L60-L100) - Method
+- `src/modules/account/two-factor/registry.ts`
+  - `src.modules.account.two-factor.registry.TwoFactorMethodHandler.verify` (L68-L68) - Method
+- `src/modules/account/two-factor/totp.ts`
+  - `src.modules.account.two-factor.totp.TotpVerification` (L78-L83) - Interface
+  - `src.modules.account.two-factor.totp.verifyTotpCode` (L93-L126) - Class
+  - `src.modules.account.two-factor.totp.verifyTotpCode.then() callback` (L109-L117) - Function
+  - `src.modules.account.two-factor.totp.verifyTotpCode.catch() callback` (L125-L125) - Function
+- `src/modules/api-keys/audit.ts`
+  - `src.modules.api-keys.audit.'@infrastructure/observability/audit'.AuditActionMap` (L21-L23) - Interface
+- `src/modules/api-keys/credentials.ts`
+  - `src.modules.api-keys.credentials.MintedApiKey` (L34-L38) - Interface
+- `src/modules/api-keys/model.ts`
+  - `src.modules.api-keys.model.ApiKeyDocument` (L15-L27) - Interface
+  - `src.modules.api-keys.model.apiKeySchema.permissions.validate.validator` (L64-L64) - Method
+- `src/modules/locales/audit.ts`
+  - `src.modules.locales.audit.'@infrastructure/observability/audit'.AuditActionMap` (L35-L37) - Interface
+- `src/modules/locales/model.ts`
+  - `src.modules.locales.model.LocaleDocument` (L58-L64) - Interface
+  - `src.modules.locales.model.LocaleEntryDocument` (L67-L71) - Interface
+  - `src.modules.locales.model.TranslationDocument` (L74-L78) - Interface
+  - `src.modules.locales.model.derivesBaseLanguage` (L172-L174) - Function
+  - `src.modules.locales.model.translationSchema.fields.default` (L283-L283) - Method
+- `src/modules/locales/services/actions.ts`
+  - `src.modules.locales.services.actions.LanguageStanding` (L19-L24) - Interface
+- `src/modules/notes/analytics.ts`
+  - `src.modules.notes.analytics.'@infrastructure/observability/analytics'.AnalyticsEventMap` (L18-L20) - Interface
+- `src/modules/notes/audit.ts`
+  - `src.modules.notes.audit.'@infrastructure/observability/audit'.AuditActionMap` (L18-L20) - Interface
+- `src/modules/notes/factories.ts`
+  - `src.modules.notes.factories.NoteOverrides` (L15-L28) - Interface
+- `src/modules/observability/audit.ts`
+  - `src.modules.observability.audit.'@infrastructure/observability/audit'.AuditActionMap` (L19-L21) - Interface
+- `src/modules/users/analytics.ts`
+  - `src.modules.users.analytics.'@infrastructure/observability/analytics'.AnalyticsEventMap` (L24-L26) - Interface
+- `src/modules/users/audit.ts`
+  - `src.modules.users.audit.'@infrastructure/observability/audit'.AuditActionMap` (L42-L44) - Interface
+- `src/modules/users/services/create.ts`
+  - `src.modules.users.services.create.create` (L44-L147) - Class
+  - `src.modules.users.services.create.then() callback` (L72-L113) - Function
+  - `src.modules.users.services.create.then() callback.announceInTransaction() callback` (L80-L107) - Function
+  - `src.modules.users.services.create.create.then() callback.announceInTransaction() callback.then() callback` (L93-L106) - Function
+  - `src.modules.users.services.create.create.then() callback.announceInTransaction() callback.then() callback.then() callback` (L106-L106) - Function
+  - `src.modules.users.services.create.create.then() callback.announceInTransaction() callback` (L108-L112) - Function
+  - `src.modules.users.services.create.create.then() callback` (L146-L146) - Function
+- `src/modules/users/services/remove.ts`
+  - `src.modules.users.services.remove.restoreScheduled` (L185-L219) - Class
+  - `src.modules.users.services.remove.restoreScheduled.announceInTransaction() callback.then() callback` (L199-L199) - Function
+  - `src.modules.users.services.remove.restoreScheduled.announceInTransaction() callback` (L200-L204) - Function
+  - `src.modules.users.services.remove.restoreScheduled.then() callback` (L205-L218) - Function
+  - `src.modules.users.services.remove.restoreScheduled.then() callback.then() callback` (L217-L217) - Function
+- `src/modules/webhooks/audit.ts`
+  - `src.modules.webhooks.audit.'@infrastructure/observability/audit'.AuditActionMap` (L29-L31) - Interface
+- `src/modules/webhooks/services/deliveries.ts`
+  - `src.modules.webhooks.services.deliveries.DeliveryListFilters` (L32-L37) - Interface
+- `src/types/server-image.ts`
+  - `src.types.server-image.ServerImageFields` (L10-L17) - Interface
+
+### Account Self-Service & Security Services
+The service-layer operations for account self-service and security flows. It owns the withOwnAccount guard (load the caller's own account or answer 401), the profile update/write services, the reauth code delivery and verification flow, the two-factor enrollment and lockout services, and the account export request service. These services consume the seed shape vocabulary (Group 1) to perform their domain work against the kernel write path, and they are the primary consumers of the CallerContext and LocaleContext types.
+
+**Related Classes/Methods**:
+
+- `src.modules.account.services.caller.withOwnAccount`:28-37
+- `src.modules.account.services.reauth.deliverCode`:107-121
+- `src.modules.account.services.two-factor-enrollment.beginReplace`:229-252
+- `src.modules.account.services.export.requestExport`:189-220
+- `src.modules.account.services.profile.updateProfile`:102-129
+
+**Source Files:**
+
+- `src/modules/account/emails.ts`
+  - `src.modules.account.emails.twoFactorLockedEmail` (L354-L373) - Class
+  - `src.modules.account.emails.twoFactorLockedEmail.body` (L364-L370) - Method
+- `src/modules/account/services/caller.ts`
+  - `src.modules.account.services.caller.withOwnAccount` (L28-L37) - Class
+  - `src.modules.account.services.caller.withOwnAccount.then() callback` (L37-L37) - Function
+- `src/modules/account/services/export.ts`
+  - `src.modules.account.services.export.ExportRowChoice` (L139-L142) - Interface
+  - `src.modules.account.services.export.requestExport` (L189-L220) - Class
+  - `src.modules.account.services.export.requestExport.withOwnAccount() callback` (L195-L217) - Function
+  - `src.modules.account.services.export.requestExport.withOwnAccount() callback.then() callback` (L196-L217) - Function
+  - `src.modules.account.services.export.requestExport.withOwnAccount() callback.then() callback.then() callback` (L214-L215) - Function
+- `src/modules/account/services/profile.ts`
+  - `src.modules.account.services.profile.writeProfile` (L67-L93) - Class
+  - `src.modules.account.services.profile.writeProfile.then() callback` (L89-L92) - Function
+  - `src.modules.account.services.profile.updateProfile` (L102-L129) - Class
+  - `src.modules.account.services.profile.updateProfile.withOwnAccount() callback` (L111-L124) - Function
+  - `src.modules.account.services.profile.updateProfile.withOwnAccount() callback.then() callback` (L115-L123) - Function
+  - `src.modules.account.services.profile.updateProfile.catch() callback` (L125-L125) - Function
+  - `src.modules.account.services.profile.updateProfile.then() callback` (L126-L129) - Function
+- `src/modules/account/services/reauth.ts`
+  - `src.modules.account.services.reauth.ReauthProven` (L70-L72) - Interface
+  - `src.modules.account.services.reauth.reauthMethods` (L96-L101) - Class
+  - `src.modules.account.services.reauth.reauthMethods.withOwnAccount() callback` (L99-L99) - Function
+  - `src.modules.account.services.reauth.deliverCode` (L107-L121) - Class
+  - `src.modules.account.services.reauth.deliverCode.then() callback.then() callback` (L119-L119) - Function
+  - `src.modules.account.services.reauth.deliverCode.then() callback` (L120-L120) - Function
+  - `src.modules.account.services.reauth.sendReauthCode` (L132-L154) - Class
+  - `src.modules.account.services.reauth.sendReauthCode.withOwnAccount() callback` (L137-L145) - Function
+  - `src.modules.account.services.reauth.sendReauthCode.then() callback` (L147-L154) - Function
+- `src/modules/account/services/two-factor-enrollment.ts`
+  - `src.modules.account.services.two-factor-enrollment.twoFactorStatus` (L138-L165) - Class
+  - `src.modules.account.services.two-factor-enrollment.twoFactorStatus.withOwnAccount() callback` (L141-L165) - Function
+  - `src.modules.account.services.two-factor-enrollment.twoFactorStatus.withOwnAccount() callback.methods.enrolled.map() callback` (L151-L154) - Function
+  - `src.modules.account.services.two-factor-enrollment.twoFactorStatus.withOwnAccount() callback.available.filter() callback` (L156-L156) - Function
+  - `src.modules.account.services.two-factor-enrollment.twoFactorStatus.withOwnAccount() callback.available.map() callback` (L157-L160) - Function
+  - `src.modules.account.services.two-factor-enrollment.twoFactorStatus.catch() callback` (L165-L165) - Function
+  - `src.modules.account.services.two-factor-enrollment.setupTwoFactorMethod.outcome` (L191-L219) - Class
+  - `src.modules.account.services.two-factor-enrollment.setupTwoFactorMethod.outcome.withOwnAccount() callback` (L191-L219) - Function
+  - `src.modules.account.services.two-factor-enrollment.setupTwoFactorMethod.outcome.withOwnAccount() callback.some() callback` (L199-L199) - Function
+  - `src.modules.account.services.two-factor-enrollment.setupTwoFactorMethod.outcome.withOwnAccount() callback.then() callback` (L213-L217) - Function
+  - `src.modules.account.services.two-factor-enrollment.setupTwoFactorMethod.outcome.withOwnAccount() callback.then() callback.settleVerdict() callback` (L214-L217) - Function
+  - `src.modules.account.services.two-factor-enrollment.setupTwoFactorMethod.outcome.catch() callback` (L219-L219) - Function
+  - `src.modules.account.services.two-factor-enrollment.beginReplace` (L229-L252) - Class
+  - `src.modules.account.services.two-factor-enrollment.beginReplace.then() callback` (L237-L250) - Function
+  - `src.modules.account.services.two-factor-enrollment.beginReplace.then() callback.then() callback` (L245-L245) - Function
+  - `src.modules.account.services.two-factor-enrollment.beginReplace.then() callback.catch() callback` (L247-L250) - Function
+  - `src.modules.account.services.two-factor-enrollment.beginSetup` (L261-L285) - Class
+  - `src.modules.account.services.two-factor-enrollment.beginSetup.user.twoFactorMethods.some() callback` (L268-L268) - Function
+  - `src.modules.account.services.two-factor-enrollment.beginSetup.then() callback` (L279-L284) - Function
+  - `src.modules.account.services.two-factor-enrollment.beginSetup.then() callback.then() callback` (L283-L283) - Function
+  - `src.modules.account.services.two-factor-enrollment.sendMethodCode.outcome` (L306-L308) - Class
+  - `src.modules.account.services.two-factor-enrollment.sendMethodCode.outcome.withOwnAccount() callback` (L306-L308) - Function
+  - `src.modules.account.services.two-factor-enrollment.sendMethodCode.outcome.catch() callback` (L308-L308) - Function
+- `src/modules/account/services/two-factor-lockout.ts`
+  - `src.modules.account.services.two-factor-lockout.verifyAnyFactor` (L100-L109) - Class
+  - `src.modules.account.services.two-factor-lockout.verifyAnyFactor.then() callback` (L101-L108) - Function
+  - `src.modules.account.services.two-factor-lockout.verifyAnyFactor.then() callback.then() callback` (L104-L108) - Function
+  - `src.modules.account.services.two-factor-lockout.settleMiss` (L130-L146) - Class
+  - `src.modules.account.services.two-factor-lockout.settleMiss.then() callback` (L140-L145) - Function
+  - `src.modules.account.services.two-factor-lockout.verifyArmedFactor` (L160-L178) - Class
+  - `src.modules.account.services.two-factor-lockout.verifyArmedFactor.then() callback` (L167-L178) - Function
+  - `src.modules.account.services.two-factor-lockout.verifyArmedFactor.then() callback.then() callback` (L171-L176) - Function
+  - `src.modules.account.services.two-factor-lockout.verifyArmedFactor.then() callback.then() callback.then() callback` (L175-L175) - Function
+- `src/modules/account/services/two-factor-outcomes.ts`
+  - `src.modules.account.services.two-factor-outcomes.notifyLocked` (L200-L212) - Class
+  - `src.modules.account.services.two-factor-outcomes.notifyLocked.catch() callback` (L209-L211) - Function
+  - `src.modules.account.services.two-factor-outcomes.armedEntries` (L238-L239) - Class
+  - `src.modules.account.services.two-factor-outcomes.armedEntries.filter() callback` (L239-L239) - Function
+  - `src.modules.account.services.two-factor-outcomes.deliverArmedCode` (L266-L294) - Class
+  - `src.modules.account.services.two-factor-outcomes.deliverArmedCode.armed` (L272-L272) - Class
+  - `src.modules.account.services.two-factor-outcomes.deliverArmedCode.armed.find() callback` (L272-L272) - Function
+  - `src.modules.account.services.two-factor-outcomes.deliverArmedCode.target` (L273-L279) - Class
+  - `src.modules.account.services.two-factor-outcomes.deliverArmedCode.target.find() callback` (L277-L277) - Function
+  - `src.modules.account.services.two-factor-outcomes.deliverArmedCode.then() callback` (L291-L292) - Function
+  - `src.modules.account.services.two-factor-outcomes.deliverArmedCode.then() callback.then() callback` (L292-L292) - Function
+- `src/modules/account/two-factor/methods/email.ts`
+  - `src.modules.account.two-factor.methods.email.deliverEmailCode` (L48-L79) - Class
+  - `src.modules.account.two-factor.methods.email.deliverEmailCode.then() callback` (L69-L78) - Function
+  - `src.modules.account.two-factor.methods.email.emailMethod` (L89-L122) - Class
+  - `src.modules.account.two-factor.methods.email.emailMethod.eligibility` (L101-L104) - Method
+  - `src.modules.account.two-factor.methods.email.emailMethod.target` (L106-L106) - Method
+  - `src.modules.account.two-factor.methods.email.emailMethod.setup` (L112-L116) - Method
+  - `src.modules.account.two-factor.methods.email.emailMethod.setup.then() callback` (L113-L116) - Function
+  - `src.modules.account.two-factor.methods.email.emailMethod.send` (L118-L118) - Method
+- `src/modules/account/two-factor/methods/totp.ts`
+  - `src.modules.account.two-factor.methods.totp.totpMethod` (L37-L101) - Class
+  - `src.modules.account.two-factor.methods.totp.totpMethod.available` (L40-L40) - Method
+  - `src.modules.account.two-factor.methods.totp.totpMethod.eligibility` (L41-L41) - Method
+  - `src.modules.account.two-factor.methods.totp.totpMethod.target` (L42-L42) - Method
+  - `src.modules.account.two-factor.methods.totp.totpMethod.setup` (L44-L58) - Method
+  - `src.modules.account.two-factor.methods.totp.verify.then() callback` (L72-L72) - Function
+  - `src.modules.account.two-factor.methods.totp.totpMethod.verify.then() callback.then() callback` (L75-L92) - Function
+  - `src.modules.account.two-factor.methods.totp.totpMethod.verify.then() callback.then() callback.then() callback` (L88-L91) - Function
+  - `src.modules.account.two-factor.methods.totp.totpMethod.verify.then() callback` (L94-L97) - Function
+- `src/modules/account/two-factor/registry.ts`
+  - `src.modules.account.two-factor.registry.MethodEligibility` (L17-L22) - Interface
+  - `src.modules.account.two-factor.registry.TwoFactorMethodHandler` (L37-L76) - Interface
+  - `src.modules.account.two-factor.registry.TwoFactorMethodHandler.available` (L49-L49) - Method
+  - `src.modules.account.two-factor.registry.TwoFactorMethodHandler.eligibility` (L52-L52) - Method
+  - `src.modules.account.two-factor.registry.TwoFactorMethodHandler.target` (L55-L55) - Method
+  - `src.modules.account.two-factor.registry.TwoFactorMethodHandler.setup` (L61-L65) - Method
+  - `src.modules.account.two-factor.registry.TwoFactorMethodHandler.send` (L71-L75) - Method
+  - `src.modules.account.two-factor.registry.HANDLERS.map() callback` (L89-L89) - Function
+  - `src.modules.account.two-factor.registry.availableTwoFactorMethods` (L94-L95) - Class
+  - `src.modules.account.two-factor.registry.availableTwoFactorMethods.HANDLERS.filter() callback` (L95-L95) - Function
+  - `src.modules.account.two-factor.registry.twoFactorMethod` (L104-L105) - Class
+  - `src.modules.account.two-factor.registry.twoFactorMethod.find() callback` (L105-L105) - Function
+  - `src.modules.account.two-factor.registry.orderedEntries` (L114-L120) - Class
+  - `src.modules.account.two-factor.registry.orderedEntries.flatMap() callback` (L117-L120) - Function
+  - `src.modules.account.two-factor.registry.flatMap() callback.entry` (L118-L118) - Class
+  - `src.modules.account.two-factor.registry.orderedEntries.flatMap() callback.entry.entries.find() callback` (L118-L118) - Function
+
+### Account Lifecycle & Mail Delivery
+The lifecycle operations and mail delivery layer for the account module. It owns the verification token repository operations, the per-recipient mail budget enforcement, the lifecycle email builders, and the account deletion, email change, logout, and token management services. This is the consequence layer: after a self-service flow has validated and committed its domain operation, this layer handles the downstream effects — sending notification emails within budget, cleaning up verification tokens, scheduling deletions, and managing session/token lifecycle. It consumes the LocaleContext for email copy and the CallerContext for audit attribution.
+
+**Related Classes/Methods**:
+
+- `src.modules.account.mail-budget.mailRecipientRefusal`:60-71
+- `src.modules.account.repository.removeAllVerificationTokens`:630-634
+- `src.modules.account.emails.deletionScheduledEmail`:461-481
+
+**Source Files:**
+
+- `src/modules/account/emails.ts`
+  - `src.modules.account.emails.verifyRequestEmail` (L109-L126) - Class
+  - `src.modules.account.emails.verifyRequestEmail.body` (L119-L124) - Method
+  - `src.modules.account.emails.emailChangeNoticeEmail` (L137-L154) - Class
+  - `src.modules.account.emails.emailChangeNoticeEmail.body` (L147-L151) - Method
+  - `src.modules.account.emails.deletionScheduledEmail` (L461-L481) - Class
+  - `src.modules.account.emails.deletionScheduledEmail.body` (L471-L478) - Method
+- `src/modules/account/mail-budget.ts`
+  - `src.modules.account.mail-budget.mailRecipientRefusal` (L60-L71) - Class
+  - `src.modules.account.mail-budget.mailRecipientRefusal.then() callback` (L64-L71) - Function
+- `src/modules/account/repository.ts`
+  - `src.modules.account.repository.removeVerificationTokens` (L581-L588) - Class
+  - `src.modules.account.repository.removeVerificationTokens.then() callback` (L588-L588) - Function
+  - `src.modules.account.repository.removeAllVerificationTokens` (L630-L634) - Class
+  - `src.modules.account.repository.removeAllVerificationTokens.then() callback` (L634-L634) - Function
+- `src/modules/account/services/account-deletion.ts`
+  - `src.modules.account.services.account-deletion.AccountDeletionSchedule` (L39-L44) - Interface
+  - `src.modules.account.services.account-deletion.scheduleAccountDeletion` (L61-L112) - Class
+  - `src.modules.account.services.account-deletion.scheduleAccountDeletion.accountUserService.scheduleOwnDeletion() callback` (L71-L72) - Function
+  - `src.modules.account.services.account-deletion.scheduleAccountDeletion.then() callback` (L82-L110) - Function
+  - `src.modules.account.services.account-deletion.handleRestoredByStaff` (L226-L233) - Class
+  - `src.modules.account.services.account-deletion.handleRestoredByStaff.then() callback` (L230-L233) - Function
+- `src/modules/account/services/email-change.ts`
+  - `src.modules.account.services.email-change.requestEmailChange` (L59-L89) - Class
+  - `src.modules.account.services.email-change.requestEmailChange.withOwnAccount() callback` (L64-L87) - Function
+  - `src.modules.account.services.email-change.requestEmailChange.withOwnAccount() callback.then() callback` (L79-L85) - Function
+  - `src.modules.account.services.email-change.requestEmailChange.catch() callback` (L88-L88) - Function
+  - `src.modules.account.services.email-change.requestEmailChange.then() callback` (L89-L89) - Function
+  - `src.modules.account.services.email-change.saveRequestedEmail` (L102-L126) - Class
+  - `src.modules.account.services.email-change.saveRequestedEmail.then() callback` (L107-L126) - Function
+  - `src.modules.account.services.email-change.saveRequestedEmail.then() callback.then() callback` (L116-L124) - Function
+  - `src.modules.account.services.email-change.saveRequestedEmail.then() callback.then() callback.then() callback` (L120-L123) - Function
+  - `src.modules.account.services.email-change.saveRequestedEmail.then() callback.then() callback.then() callback.then() callback` (L121-L122) - Function
+  - `src.modules.account.services.email-change.sendEmailChangeMail` (L184-L197) - Class
+  - `src.modules.account.services.email-change.sendEmailChangeMail.then() callback` (L197-L197) - Function
+  - `src.modules.account.services.email-change.notifyEmailChangeRequested` (L204-L210) - Class
+  - `src.modules.account.services.email-change.notifyEmailChangeRequested.then() callback` (L205-L210) - Function
+- `src/modules/account/services/logout.ts`
+  - `src.modules.account.services.logout.SessionRevocation` (L25-L30) - Interface
+  - `src.modules.account.services.logout.logoutCurrentSession` (L83-L105) - Class
+  - `src.modules.account.services.logout.logoutCurrentSession.then() callback` (L90-L105) - Function
+- `src/modules/account/services/profile.ts`
+  - `src.modules.account.services.profile.getOwnProfile` (L33-L42) - Class
+  - `src.modules.account.services.profile.getOwnProfile.then() callback` (L41-L41) - Function
+- `src/modules/account/services/tokens.ts`
+  - `src.modules.account.services.tokens.issueToken` (L39-L58) - Class
+  - `src.modules.account.services.tokens.issueToken.then() callback` (L57-L57) - Function
+- `src/modules/account/services/two-factor-challenge.ts`
+  - `src.modules.account.services.two-factor-challenge.buildLoginChallenge` (L70-L85) - Class
+  - `src.modules.account.services.two-factor-challenge.buildLoginChallenge.then() callback` (L78-L84) - Function
+  - `src.modules.account.services.two-factor-challenge.buildLoginChallenge.then() callback.methods.armed.map() callback` (L82-L82) - Function
+- `src/modules/account/services/verification.ts`
+  - `src.modules.account.services.verification.VERIFICATION_TARGETS.[EMAIL_VERIFY_TOKEN_TYPE].addressOf` (L67-L67) - Method
+  - `src.modules.account.services.verification.VERIFICATION_TARGETS.[EMAIL_CHANGE_TOKEN_TYPE].addressOf` (L68-L68) - Method
+  - `src.modules.account.services.verification.sendVerificationEmail` (L79-L113) - Class
+  - `src.modules.account.services.verification.sendVerificationEmail.then() callback` (L98-L112) - Function
+  - `src.modules.account.services.verification.requestEmailVerification` (L121-L130) - Class
+  - `src.modules.account.services.verification.requestEmailVerification.then() callback` (L125-L130) - Function
+  - `src.modules.account.services.verification.resendCooldownRemaining` (L142-L146) - Class
+  - `src.modules.account.services.verification.resendCooldownRemaining.then() callback` (L146-L146) - Function
+  - `src.modules.account.services.verification.pacedSend` (L160-L177) - Class
+  - `src.modules.account.services.verification.pacedSend.then() callback` (L167-L176) - Function
+  - `src.modules.account.services.verification.pacedSend.then() callback.then() callback` (L176-L176) - Function
+  - `src.modules.account.services.verification.requestEmailVerificationFor` (L191-L214) - Class
+  - `src.modules.account.services.verification.requestEmailVerificationFor.then() callback` (L195-L214) - Function
+  - `src.modules.account.services.verification.requestEmailVerificationFor.then() callback.pacedSend() callback` (L206-L212) - Function
+  - `src.modules.account.services.verification.requestEmailVerificationFor.then() callback.pacedSend() callback.then() callback` (L207-L211) - Function
+  - `src.modules.account.services.verification.resendPendingEmailVerificationFor` (L229-L251) - Class
+  - `src.modules.account.services.verification.resendPendingEmailVerificationFor.withOwnAccount() callback` (L233-L251) - Function
+  - `src.modules.account.services.verification.resendPendingEmailVerificationFor.withOwnAccount() callback.pacedSend() callback` (L239-L249) - Function
+  - `src.modules.account.services.verification.resendPendingEmailVerificationFor.withOwnAccount() callback.pacedSend() callback.then() callback` (L240-L249) - Function
+- `src/modules/account/session/device-cookie.ts`
+  - `src.modules.account.session.device-cookie.rememberDevice.tokens.filter() callback` (L113-L113) - Function
+  - `src.modules.account.session.device-cookie.rememberDevice.tokens` (L113-L116) - Class

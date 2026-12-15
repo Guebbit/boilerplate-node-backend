@@ -1,58 +1,44 @@
 ---
 source: src/modules/locales/services/translations.ts
-source_sha256: f4c414c89002dad73afd36115d55bff92a405513d4f85d64a167330effad1778
-context_sha256: c93a0753ebcbfa4edc3d08e612705e79e69c9257a2b796446348903cde68ecd3
-generated_at: 2026-11-22T05:48:56.514838+00:00
+source_sha256: 09d650f97dd06405fb208a16692999fcf3a99a7dd5ccf2ab27fad9b955f7552d
+context_sha256: ecb0fc7b52fb23b64ec4fa9f1c94f3a09fd83d8151ff79994b6d70aa617782dc
+generated_at: 2026-12-14T11:54:54.909549+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/services/translations.ts
 
 ## Purpose
-The "translator's door" of the locales module. It reads every locale's translations for an entity and writes PUT/PATCH payloads into them. It is generic over whatever the `translatables` registry declares. It never touches an entity's own collection, except for the derived index-column write that the registry names.
+The translator's entry point for an entity's non-default-language text. It reads every locale an entity has and validates and applies PATCH/PUT writes. It is generic over whatever the `translatables` registry declares. It never writes the entity's own collection except to stamp it edited, because the entity's own text is the default language and only the other languages are stored as rows.
 
 ## Key elements
-- **`EntityTranslationsResult`**: the wire-shaped admin result for GET/PUT/PATCH. It holds `entityType`, `entityId`, `translations`, and `fields`, which lists every field the registry declares for that type. `translations` is already normalized, so controllers don't call `.toJSON()` on it.
-- **`entityNotFoundError(entityType, entityId)`** (exported): builds the 404 `LOCALE_ENTITY_NOT_FOUND` error item. Controllers answer a malformed id with the same item.
-- **`declaredFields`**: the keys of a target's `fieldRules.shape`.
-- **`entityTypeUnknown` / `entityNotFound`**: 404 rejections.
-- **`slotRejection`**: builds the 422 field-error rejection shared by every `planSlot` refusal.
-- **`PlannedWrite`**: a validated slot, either an `upsert` (fields plus origin) or a `delete`.
-- **`planSlot`**: validates one locale slot.
-  - A `null` value means delete. Deleting the fallback locale is rejected.
+- `EntityTranslationsResult`: the wire shape for the GET/PUT/PATCH admin endpoints. It holds `entityType`, `entityId`, `source` (the default-language text), `translations` (already wire-shaped, so controllers don't call `.toJSON()`) and `fields` (the field names the registry declares).
+- `entityNotFoundError(entityType, entityId)`: exported. It builds the 404 error item (`LOCALE_ENTITY_NOT_FOUND`). Controllers use the same item for malformed ids, so the two cases look identical.
+- `planSlot` (internal): validates one locale slot and returns a `PlannedWrite` or a 422 rejection. The checks are:
+  - The default language is refused, including `null`.
+  - `null` becomes a `delete`.
+  - The locale must exist in the `locales` collection.
   - The fields must be non-empty and declared.
-  - Values are parsed with the entity's `fieldRules`, so values are trimmed and the entity's own rules apply.
-  - `origin` defaults to `'human'`.
-  - Non-fallback locales must exist in the `locales` collection via `localeRepository.findByTag`. Inactive languages are allowed, because that is where drafts live.
-- **`isRejection`**: a type guard for `ResponseReject`.
-- **`withCanonicalKeys`**: canonicalizes locale keys (`EN` becomes `en`, `pt-br` becomes `pt-BR`).
-- **`planTranslationWrites`**: the pre-flight validation of a whole batch, with no entity id.
-  - It resolves the target through `translatableTarget` and returns `{ target, fallbackLocale, planned }`, or the first rejection.
-  - It works for entities that don't exist yet, such as one being created in the same request.
-- **`writePlannedTranslations`**: applies an already-validated plan.
-  - It reads the fallback row and derives a source digest with `deriveSourceDigest`.
-  - It then runs `removeEntityLocale` or `upsertEntityLocale` per slot. The digest is passed only for non-fallback upserts, and `translatedBy` is passed through.
-  - It accepts an optional `ClientSession`.
-  - It also handles the derived index-column write for the fallback locale, in the part of the file past the shown content.
-- The remainder of the file, including `updateEntityTranslations`, is not visible here. The file's own comments describe `updateEntityTranslations` as the generic door's caller.
+  - The values must pass the entity's own `fieldRules` (zod `safeParse`).
+  - A valid slot becomes an `upsert`, with `origin` defaulting to `'human'`.
+- `planTranslationWrites` (internal): the pre-flight half of a write, with no entity id. It resolves the target through `translatableTarget` (404 for an unknown `entityType`) and canonicalizes the locale keys. It plans each slot in turn and returns the first rejection, or `{ target, planned }`.
+- `writePlannedTranslations` (internal): applies an already-validated plan. It never validates and doesn't touch the cache tag or audit trail, so the caller owns both. It deletes rows for `delete` slots. For upserts it looks up the stored row and compares it with the new text. A row whose own text changes, or is new, is stamped with the digest of the entity's current source text. A row re-sent unchanged keeps its stored digest.
+- `withCanonicalKeys`, `isRejection`, `slotRejection`, `declaredFields` and `entityTypeUnknown`: small internal helpers for key normalization, rejection narrowing and error construction.
+- The file also imports `invalidateCacheTagsLogged`, `carryVersion`, `rearmPrecondition`, `withTransaction`, `recordAudit` and `localeAuditActions`. The visible part uses none of them, but they point to the update flow that comes later in the file, `updateEntityTranslations`, which the code comments describe as owning the cache tag and audit trail.
 
 ## Relationships
-- **`../repository`**: `localeRepository`, `translationRepository` and `deriveSourceDigest` do the actual persistence and digest work.
-- **`./translatables`**: `translatableTarget` resolves a registry entry. The `TranslatableTarget` type comes from `@kernel/registry`.
-- **`@kernel/translation`**: supplies the `TranslationBatch`, `TranslationWritePlan` and `TranslationWriteSlot` types. The file's comments say fallback-language content still works when `locales` is uninstalled.
-- **`@infrastructure/i18n`**: `canonicalLocale`, `getFallbackLocale` and `t` for message translation.
-- **`@infrastructure/http/response`**: `generateReject`, `generateSuccess` and `fieldError` build responses.
-- **`@infrastructure/object-guards`**: `stripUndefined` and `fillOmittedWithNull`.
-- **`@infrastructure/adapters/cache`**: `invalidateCacheTagsLogged`.
-- **`@infrastructure/persistence/versioning`**: `carryVersion` and `rearmPrecondition`.
-- **`@infrastructure/runtime/database`**: `withTransaction`.
-- **`@infrastructure/observability/audit`** and **`../audit`**: `recordAudit` and `localeAuditActions`.
-- The cache, versioning, transaction and audit imports are not exercised in the visible portion.
+- `../repository` (`localeRepository`, `translationRepository`, `deriveSourceDigest`): used to look up locales and to read, delete and compare translation rows.
+- `./translatables` (`translatableTarget`) and `src/kernel/registry.ts` (`TranslatableTarget`): resolve an `entityType` to its `fieldRules` and `sourceOf`.
+- `src/kernel/translation.ts`: supplies the `TranslationBatch`, `TranslationWritePlan` and `TranslationWriteSlot` types, for batches that internal callers pass in.
+- `src/infrastructure/i18n` (`t`, `canonicalLocale`, `getFallbackLocale`): message lookup, locale-key canonicalization and the default-language check.
+- `src/infrastructure/http/response.ts`: builds the `ResponseReject` and `ResponseSuccess` results and the `fieldError` items.
+- `src/infrastructure/object-guards.ts`: `stripUndefined` and `fillOmittedWithNull`.
+- `src/infrastructure/adapters/cache.ts`, `src/infrastructure/persistence/versioning.ts`, `src/infrastructure/runtime/database.ts`, `src/infrastructure/observability/audit.ts` and `src/modules/locales/audit.ts`: imported for cache invalidation, version and precondition handling, transactions and audit recording.
+- `src/modules/locales/controllers/get-entity-translations.ts`: presumably a consumer of this service. It is a graph neighbor, but the visible code doesn't show the call.
 
 ## Notes
-- `planTranslationWrites` and `writePlannedTranslations` are deliberately split. `writePlannedTranslations` never validates, so skipping the plan step first can corrupt data.
-- The whole batch is validated before anything is written, so a rejected slot leaves no partial edit.
-- The fallback locale skips the `locales` collection lookup. It can't be deleted or deactivated.
-- The derived index column write is centralized in `writePlannedTranslations` so every caller behaves the same way. `title` and `description` on the entity's own document must reflect the fallback-locale row.
-- `writePlannedTranslations` does not touch the cache tag or audit trail. Callers with their own document (for example a product create or update, per the file's comments) own both.
-- Validation failures use HTTP 422. Unknown entity types and missing entities use 404.
+- The whole batch is validated before anything is written, so a rejected slot never leaves a partial edit.
+- Locale keys are canonicalized (`EN` becomes `en`, `pt-br` becomes `pt-BR`) before they are compared.
+- Inactive languages are deliberately writable, so translations can be drafted. The read paths drop their rows until the language goes live.
+- Unknown `entityType` returns 404 (`LOCALE_ENTITY_TYPE_UNKNOWN`). Validation failures return 422 with `details.field` paths such as `locale` or `locale.field`.
+- Skipping `planTranslationWrites` before `writePlannedTranslations` can corrupt data.

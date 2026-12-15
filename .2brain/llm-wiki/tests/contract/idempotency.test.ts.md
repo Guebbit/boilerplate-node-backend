@@ -1,34 +1,35 @@
 ---
 source: tests/contract/idempotency.test.ts
-sha256: 5d8bcf5d85fe99f0f3e1a5a18cfc8a85b9fd268ca344cad0eb8e746ac1f45d99
-generated_at: 2026-11-14T22:57:31.293117+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fbb41907aebe1c63fee813c67ecbdc3ccb2733705c32ca85c0976cf7bcf84e79
+context_sha256: 968122a7f7011082e9d1970295f4802c3a6ff655d297292f8cf3472b0763f5cf
+generated_at: 2026-12-14T12:49:52.429289+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/idempotency.test.ts
 
 ## Purpose
-Contract (integration) test that exercises the `Idempotency-Key` HTTP middleware against a real database, driving it through the `POST /tasks` route. It verifies the three-way branch on key collision — replay, mismatch, and in-flight conflict — plus the no-key and malformed-key paths. The unit test (`tests/unit/infrastructure/http/middlewares/idempotency.test.ts`) covers pure fingerprinting logic; this file covers what actually happens on a live store.
+Contract test of the `Idempotency-Key` middleware against a real database, driven through `POST /notes`. That route is opted in to idempotency and stays in the build when the shop module is stripped (`requires-module: notes`). The pure fingerprinting logic is covered by a separate unit test. This file covers the three-way branch (replay, mismatch, in-flight) on a real collision.
 
 ## Key elements
-- **`setupTestDb()`** — initializes a real (test) database before the suite runs.
-- **`PAYLOAD`** — a fixed valid task body (`name`, `email`, `subject`, `message`) reused across cases so each test isolates the idempotency behaviour, not validation.
-- **`describe('Idempotency-Key — POST /tasks')`** — six test cases:
-  - *Replay success* — same key + same body → second call returns the first body verbatim, `idempotent-replayed: true`, and exactly **one** ledger row.
-  - *Replay refusal* — a 422 (bad email) is replayed with its original status, `application/problem+json` media type, and body.
-  - *Key mismatch* — same key, different body → 422 with `IDEMPOTENCY_KEY_MISMATCH`.
-  - *In-flight conflict* — manually sets ledger state back to `in_flight`, then a second request → 409 with `IDEMPOTENCY_IN_FLIGHT`.
-  - *Malformed key* — key containing a space → 422, **zero** ledger rows written.
-  - *No key* — request succeeds normally, no ledger row.
-- **`idempotencyRecordModel.countDocuments` / `.updateOne`** — used to assert ledger side-effects and to simulate an in-flight state.
+- `PAYLOAD`: a valid note body (`{ title, body }`) that the replay cases repeat.
+- `bearer` and the `beforeEach` hook: sign in as the `editor` role before each test. The comment says one account per test, because a second account at the same address is refused.
+- `create(body, key?)`: sends an authenticated `POST /notes`. It sets the `Idempotency-Key` header only when `key` is given.
+- Test cases, in the `Idempotency-Key — POST /notes` suite:
+  - Same key and same body replays the first 201 response. The replay carries an `idempotent-replayed: true` header and an identical body. There is one ledger row.
+  - A replayed validation failure comes back as 422 with `application/problem+json` and the same body as the first response.
+  - Same key with a different body gives 422 with code `IDEMPOTENCY_KEY_MISMATCH`.
+  - A key whose record is in `in_flight` state gives 409 with code `IDEMPOTENCY_IN_FLIGHT`.
+  - A malformed key (`'has a space'`) gives 422, and no ledger row is written.
+  - No key means the request runs normally (201) and leaves no ledger row.
 
 ## Relationships
-- **`src/infrastructure/http/middlewares/idempotency-model.ts`** — provides `idempotencyRecordModel` (Mongoose model); this file reads and mutates it to verify/force ledger state.
-- **`tests/support/contract.ts`** — side-effect import (`@tests/contract`); sets up the shared contract-test environment (app wiring, middleware registration).
-- **`tests/support/http.ts`** — provides the `api()` supertest-style client used for every HTTP call in the file.
-- **`tests/support/setup-test-db.ts`** — provides `setupTestDb()` which provisions and tears down the real test database.
+- `src/infrastructure/http/middlewares/idempotency-model.ts`: supplies `idempotencyRecordModel`. The tests use it to count ledger rows and to flip a record's `state` to `in_flight` directly.
+- `tests/support/setup-test-db.ts`: `setupTestDb()` sets up the real test database for the suite.
+- `tests/support/http.ts`: supplies `api()` for the request agent and `authenticateAsRole()` for the editor bearer token.
+- `tests/support/contract.ts`: imported for side effects only (`@tests/contract`).
+- `tests/support/api.ts`: not imported directly by this file.
 
 ## Notes
-- The in-flight test **manually rewrites** the ledger row's `state` back to `'in_flight'` after the first request has already completed. This is the only way to hit that branch without two genuinely concurrent sockets; the comment in the file calls this out explicitly.
-- Tests assert on **ledger row count** (`countDocuments({})`) to prove exactly one (or zero) records exist, not just response shape.
-- The route chosen (`POST /tasks`) is deliberately the simplest public, single-field endpoint so the test does not need to negotiate auth headers.
+- The 409 case does not use real concurrency. After a completed request, the test forces the ledger record back to `in_flight`. This simulates a racing request without two concurrent sockets.
+- The replay test checks `countDocuments` equals 1. The comment says this confirms the write ran only once.

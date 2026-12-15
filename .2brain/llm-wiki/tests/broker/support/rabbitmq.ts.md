@@ -1,37 +1,52 @@
 ---
 source: tests/broker/support/rabbitmq.ts
-sha256: 520b36655ee3761733815f3636a0135ca3e3bf1341f036e50efb9bf26a368c71
-generated_at: 2026-11-08T09:17:34.318061+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4693bf612496d58a4705654153c5131975f6a5373c0bdcc9a8055058464b6379
+context_sha256: 77e8182fc606bf87aad430cc7def8c838b256836057b39c23d29f1030ecde4d3
+generated_at: 2026-12-14T12:48:51.365437+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/broker/support/rabbitmq.ts
 
 ## Purpose
-
-Provides a fully managed, per-run RabbitMQ broker for the queue-broker integration suite. It either connects to a CI-supplied instance or spins up a `rabbitmq:4-management` container, then creates an isolated virtual host (with full permissions for the built-in `guest` user) so each run gets a clean topology. It also exposes a small typed management-API handle for asserting queue declarations and force-dropping connections.
+Test-support helper that gives the broker test suite a real RabbitMQ to publish to, plus a small management-API handle. It either uses an already-listening broker (`NODE_TEST_RABBITMQ_URL`, as in CI) or starts a throwaway container from the management image. Each run gets its own vhost, because the adapter's queue and exchange names are fixed (`worker.email.send`, `dead-letter`). A shared broker that remembered an earlier run would answer `PRECONDITION_FAILED`.
 
 ## Key elements
-
-- **`startRabbitMq()`** – Main entry point. Resolves broker source (env URL vs. container), waits for AMQP readiness, creates the vhost, and returns a `TestRabbitMq` object.
-- **`TestRabbitMq`** – Returned handle: scoped AMQP `url`, `vhost` name, `management` API, and `stop()` (deletes vhost, stops container if this run started one).
-- **`ManagementApi`** – Two methods the suite actually calls: `queue(name)` (returns declared definition) and `dropConnections()` (closes all vhost connections broker-side).
-- **`ManagedQueue`** – Narrowed shape of the management API's queue JSON (`type`, `durable`, `arguments`, message counters).
-- **`waitForBroker`** – Polls an AMQP connect/close cycle until the broker accepts a connection (90 s timeout, 500 ms interval).
-- **`listConnections` / `closeAll`** – Polls the management API until at least one connection appears (to work around the broker's ~5 s stats interval), then issues `DELETE` on each.
-- **`createVhost`** – `PUT /vhosts/{name}` followed by `PUT /permissions/{vhost}/{user}` granting full `.*` rights.
-- **`call` / `jsonOrThrow`** – Thin `fetch` wrapper that injects Basic-auth headers (since `fetch` rejects URL-embedded credentials) and rejects on non-2xx.
+- `startRabbitMq()`: the only runtime export. It resolves to a `TestRabbitMq`.
+  - It rejects with a descriptive error if there is no `NODE_TEST_RABBITMQ_URL` and no container engine. The suite deliberately refuses to skip.
+  - Otherwise it starts a container (ports 5672 and 15672, name prefix `node-backend-broker`) unless a URL was provided.
+  - It then waits up to 90s for AMQP, creates a vhost named `broker-test-<8 hex>`, and grants the user full permissions on it.
+- `TestRabbitMq` (interface):
+  - `url`: AMQP URL of the run's vhost.
+  - `vhost`: the vhost name, unencoded.
+  - `managementUrl`: management origin with credentials.
+  - `management`: the `ManagementApi` handle.
+  - `stop()`: deletes the vhost, then stops the container if this run started one.
+- `ManagementApi` (interface):
+  - `queue(name)`: returns the declared queue as a `ManagedQueue`.
+  - `dropConnections()`: closes every connection on the vhost from the broker's side and returns how many it closed.
+- `ManagedQueue` (interface): the fields the suite reads from `GET /api/queues/{vhost}/{name}`. These are `type`, `durable`, `arguments`, `messages_ready` and `messages_unacknowledged`.
+- Internal helpers:
+  - `image()`: reads `NODE_TEST_RABBITMQ_IMAGE`, else `composeImage('compose.override.yaml', 'queue')`.
+  - `call`: `fetch` with a Basic auth header.
+  - `jsonOrThrow`: parses a response as JSON or rejects with the status.
+  - `waitForBroker`: retries an AMQP connect until it succeeds or times out.
+  - `listConnections`: polls the connection list.
+  - `closeAll`: deletes the named connections.
+  - `managementFor`: builds the `ManagementApi` for one vhost.
+  - `createVhost`: creates the vhost and sets permissions.
 
 ## Relationships
-
-- **`tests/support/container-engine.ts`** – Supplies `containerEngineAvailable()` and `startContainer()` used to launch the RabbitMQ container when no `NODE_TEST_RABBITMQ_URL` is set.
-- **`tests/support/eventually.ts`** – Supplies `retryUntil()` used by `waitForBroker` to poll for AMQP readiness.
-- **`tests/broker/queue-broker.test.ts`** – Primary consumer; calls `startRabbitMq()` to obtain the broker URL and management handle for its assertions.
+- `tests/support/compose-image.ts`: `composeImage` resolves the default image name.
+- `tests/support/container-engine.ts`: supplies `containerEngine`, `containerEngineAvailable` and `startContainer`, which start and stop the throwaway broker.
+- `tests/support/eventually.ts`: `retryUntil` drives the `waitForBroker` retry loop (500 ms interval).
+- `amqplib` is used only to probe broker readiness.
+- The broker test files (`live-broker.test.ts`, `queue-broker.test.ts`, `worker-shutdown.test.ts`) are its neighbors in the dependency graph. They are the suite that consumes this helper. The file's own header says the returned `url` is meant for `NODE_RABBITMQ_URL`.
+- `src/infrastructure/adapters/logger.ts` is a graph neighbor, but this file contains no direct interaction with it.
 
 ## Notes
-
-- The **management image** (`rabbitmq:4-management`) is mandatory: production runs `rabbitmq:4-alpine`, which ships without the management plugin. This file never runs against the production image.
-- **Vhost-per-run** is not optional isolation—it prevents `PRECONDITION_FAILED` on the adapter's fixed queue/exchange names (`worker.email.send`, `dead-letter`) if a previous run's topology lingered.
-- `stop()` is **best-effort**: vhost-deletion errors are swallowed (`.catch(() => undefined)`) so teardown never blocks test reporting.
-- The suite **refuses to skip**: if neither an env URL nor a container engine is available, it rejects with an explicit error rather than silently passing.
-- `NODE_TEST_RABBITMQ_MANAGEMENT_URL`, when unset, is derived from the AMQP URL's host/credentials on port **15672**.
+- The test image is the management flavour from `compose.override.yaml`. Production runs `rabbitmq:4-alpine`, which lacks the management plugin. The management API is needed to read queue arguments and to drop connections.
+- Management URL: `NODE_TEST_RABBITMQ_MANAGEMENT_URL` is used when set. Otherwise it is the AMQP host on port 15672 (or the container's mapped port), with the same credentials.
+- Credentials: the default is `guest:guest`. They are sent as a Basic auth header because `fetch` refuses credentials embedded in a URL.
+- `dropConnections` polls for up to 20s. The management API lists connections only on its stats interval (about 5s), so a fresh connection may not appear immediately.
+- `stop()` swallows errors from the vhost deletion before stopping the container.

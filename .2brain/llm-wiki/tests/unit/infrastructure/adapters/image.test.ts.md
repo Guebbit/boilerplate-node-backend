@@ -1,30 +1,37 @@
 ---
 source: tests/unit/infrastructure/adapters/image.test.ts
-sha256: a4aeb1a782bdebceb4a686e20a410f90e6151f61d482af3f8043fb109ca6246f
-generated_at: 2026-11-08T10:07:17.635296+00:00
-model: ollama:qwen3.8:27b
+source_sha256: de6c1bfa60c84c0398e39f64e84511ce01644b1588ce963d32693a6a4314e486
+context_sha256: 7b954c9f7ef1ad83cfdb98a96cbf503148cb9b1c17b5553290e7cc26d7f466a6
+generated_at: 2026-12-14T13:40:27.794599+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/image.test.ts
 
 ## Purpose
-
-Unit tests for the sharp-based image adapter, executed against **real** sharp (no mocking) so that assertions verify actual encoded bytes—format, dimensions, and metadata presence—rather than only that the right methods were called. sharp is native and fast enough that this stays within unit-test scope.
+Unit tests for the sharp-based image adapter. They use real sharp and real image bytes, so they check the encoded output: format, dimensions, and whether EXIF survives. A mocked sharp could only show that a call was made. sharp is native and fast, so these stay unit tests.
 
 ## Key elements
-
-- **`metadataOf(buffer)`** – thin wrapper around `sharp(buffer).metadata()` to keep call-sites clean.
-- **`makeImage(format, width, height, withExif?)`** – fixture generator that produces a solid-colour (r 200, g 40, b 10) image in PNG/JPEG/WebP, optionally injecting EXIF (Copyright, Make) via `withExif`.
-- **`describe('digestImage')`** – asserts format is preserved (PNG→PNG, JPEG→JPEG, WebP→WebP), EXIF is stripped, longest edge is capped by `NODE_IMAGE_MAX_DIMENSION`, sub-cap images pass through unchanged, the cap is read at **call time** (not import time), non-image bytes are rejected, and inputs exceeding `NODE_IMAGE_MAX_INPUT_PIXELS` (decompression-bomb guard) are rejected.
-- **`describe('thumbnailImage')`** – asserts output is always WebP regardless of source format, longest edge is capped by `NODE_IMAGE_THUMBNAIL_DIMENSION`, EXIF is stripped, and non-image bytes are rejected.
+- `metadataOf(buffer)`: a small wrapper around `sharp(buffer).metadata()`.
+- `makeImage(format, width, height, withExif?)`: builds a solid-colour PNG, JPEG or WebP fixture. When `withExif` is true, it adds EXIF (`Copyright` and `Make`).
+- `describe('digestImage')` checks that:
+  - PNG, JPEG and WebP inputs keep their format and are never converted.
+  - EXIF is stripped.
+  - The longest edge is capped at `NODE_IMAGE_MAX_DIMENSION`. A 400×200 image becomes 50×25 with a cap of 50.
+  - Images already under the cap keep their size.
+  - The cap is read on each call, not at import time.
+  - Bytes that aren't an image reject with `/unsupported image format/`.
+  - An input over `NODE_IMAGE_MAX_INPUT_PIXELS` rejects with `/exceeds pixel limit/`. This is the decompression-bomb guard.
+- `describe('thumbnailImage')` checks that:
+  - Output is always WebP, whatever the source format.
+  - The longest edge is capped at `NODE_IMAGE_THUMBNAIL_DIMENSION`. A 400×800 image becomes 16×32 with a cap of 32.
+  - EXIF is stripped.
+  - Non-image bytes reject with `/unsupported image format/`.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/image.ts`** – source of `digestImage` and `thumbnailImage`, the two functions under test.
-- **`tests/support/environment.ts`** – provides `setEnvironment`, used to swap `NODE_IMAGE_MAX_DIMENSION`, `NODE_IMAGE_THUMBNAIL_DIMENSION`, and `NODE_IMAGE_MAX_INPUT_PIXELS` between test cases without restarting the process.
+- Tests `digestImage(buffer, mime)` and `thumbnailImage(buffer)` from `@infrastructure/adapters/image` (`src/infrastructure/adapters/image.ts`).
+- Uses `setEnvironment` from `@tests/environment` (`tests/support/environment.ts`) to set the `NODE_IMAGE_*` limits for each test.
 
 ## Notes
-
-- The "call-time vs import-time" test (`reads NODE_IMAGE_MAX_DIMENSION at call time`) is the only one that changes the env var *between* two calls on the same fixture—this guards against accidental module-level caching of the env value.
-- `makeImage` always uses a 3-channel RGB background; tests do not exercise alpha-channel inputs.
-- The decompression-bomb test uses a 50×50 (2 500 px) image against a 100-px cap, so the guard must fire at the *decode* step, not at a post-resize check.
+- The tests only pass if the adapter reads its `NODE_IMAGE_*` settings on each call. The "call time, not import time" test changes the cap between two calls on the same input.
+- Some tests don't set the env vars they depend on. For example, the format and EXIF tests rely on defaults or on whatever the shared test setup provides.

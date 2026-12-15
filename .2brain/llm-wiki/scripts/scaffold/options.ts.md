@@ -1,49 +1,43 @@
 ---
 source: scripts/scaffold/options.ts
-source_sha256: cc95b7f8f89646267676bfd4ea047831f3fbb8897d1ea8e6dc698dbcdc9ff4ab
-context_sha256: b881a6140d0e60ae533b003da0a0259972bc139855925fbfa6d900dd27957664
-generated_at: 2026-11-22T02:15:53.228015+00:00
+source_sha256: cca03b8f0783424792767b3785e6c02cc871ddc05c4d2009868d04b5b0550860
+context_sha256: 60304acfeda4b6cd3ccc292a4228d225de1e17e7654b603f8987f5e415849162
+generated_at: 2026-12-14T10:13:30.326502+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/scaffold/options.ts
 
 ## Purpose
-Parses the `scaffold:module` command line into a typed `ScaffoldOptions` object. It is pure: `argv` goes in, and either options or a refusal comes out. This keeps the CLI's I/O layer a thin shell around it.
+Parses the module scaffolder's command line (`npm run scaffold:module -- <name> [options]`) into a typed option set. It is pure: `argv` goes in, and either options or a refusal comes out. This keeps the CLI's I/O layer a thin shell around it.
 
 ## Key elements
-- `ScaffoldOptions`: the parsed option set.
+- `ScaffoldOptions`: the parsed result.
   - `name`: the folder name.
-  - `entity?`: an optional explicit record type name.
-  - `group`: `'foundation'` or `'shop'` (the `ModuleDescriptor` group type minus `'example'`).
-  - `summary`: one sentence for the docs index.
+  - `entity?`: an explicit record type name.
+  - `tier`: `core` or `shop` (`Tier` without `'empty'`).
+  - `summary`: the docs-index sentence.
   - `audit`: whether to emit `audit.ts` and record actions.
-  - `regenerate`: whether to run `regenerate --no-sync` afterwards.
+  - `regenerate`: whether to run `regenerate --no-sync` after writing.
 - `USAGE`: the usage text, printed on a refusal.
-- `ParseRefusal`: `{ error: string }`, holding the reason the arguments are unusable.
+- `ParseRefusal`: `{ error: string }`, a printable reason.
 - `parseArguments(argv)`: returns `ScaffoldOptions | ParseRefusal`.
-  - It takes the single positional argument as the module name.
-  - It reads the `--entity`, `--group` and `--summary` values.
-  - It treats `--no-audit` and `--no-regenerate` as switches.
-- `isRefusal(result)`: a type guard that checks for an `error` key.
-- `valueAfter` (private): returns the token after a flag, or `undefined` if it is missing or starts with `--`.
+  - Positional arguments are the non-`--` tokens, excluding values that follow `--entity`, `--tier` or `--summary`.
+  - It refuses a missing name, extra positionals, an invalid module name, a non-PascalCase `--entity`, and a `--tier` other than `core` or `shop`.
+  - Defaults: tier is `core`; summary is `TODO: one sentence on what <name> is for.`; `audit` and `regenerate` are true unless `--no-audit` or `--no-regenerate` is present.
+  - `entity` is omitted from the result when not given.
+- `isRefusal(result)`: type guard that checks for an `error` key.
+- `valueAfter` (private): returns the token after a flag, or `undefined` if the flag is last or the next token starts with `--`.
 
 ## Relationships
-- Imports `isValidModuleName` and `isValidEntityName` from `./names` to validate the name and entity.
-- Imports the `ModuleDescriptor` type from `scripts/docs/module-descriptor.ts` to derive the allowed `group` values.
-- The other scaffold files (`apply.ts`, `plan.ts`, `scaffold-module.ts`, the templates) and the unit tests (`options.test.ts`, `apply.test.ts`, `plan.test.ts`) are graph neighbors. They presumably consume `ScaffoldOptions`, but this file does not show how.
+- Validates input with `isValidModuleName` and `isValidEntityName` from `names.ts`.
+- Takes the `Tier` type from `scripts/docs/module-descriptor.ts`.
+- The scaffold modules in the same folder (`plan.ts`, `apply.ts`, `scaffold-module.ts`, and the templates) are graph neighbors. They presumably consume `ScaffoldOptions`, but that is not visible in this file.
+- `options.test.ts` covers it.
 
 ## Notes
-- Defaults:
-  - `group` is `foundation`.
-  - `summary` is `TODO: one sentence on what <name> is for.`
-  - `audit` and `regenerate` are `true`.
-- Validation order:
-  1. A missing name is refused.
-  2. A second positional argument is refused.
-  3. An invalid module name is refused. The message says digits are refused because permission keys are letters and dots only.
-  4. An invalid `--entity` (it must be PascalCase) is refused.
-  5. A `--group` other than `foundation` or `shop` is refused.
-- Positional detection skips any `--` token and any token directly after `--entity`, `--group` or `--summary`. An unknown `--flag` is silently ignored rather than refused.
-- If a value flag has no value, because it is last or followed by another flag, it falls back to its default. For `--entity`, that means it is treated as absent.
-- Because the token after a value flag is excluded from the positional list, a value that begins with `--` is not accepted as a flag value.
+- A flag whose value is missing or starts with `--` is treated as absent, not as an error. For example, `--tier` with no value falls back to `core`.
+- Flag values are looked up with `argv.indexOf`, so only the first occurrence of a flag is used.
+- A `--summary` value that starts with `--` is not accepted as a value.
+- Unknown `--` flags are silently ignored.
+- Module names may not contain digits, because a permission key is letters and dots only.

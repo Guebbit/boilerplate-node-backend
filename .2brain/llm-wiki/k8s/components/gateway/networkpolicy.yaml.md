@@ -1,29 +1,27 @@
 ---
 source: k8s/components/gateway/networkpolicy.yaml
-source_sha256: 2a8a71ec7d223d147c1f787478cc4687b77990217801dfb6eda0a7e6183f6a60
-context_sha256: d3eb04c1a987683288414d4c2d6ffc76229cc5f9cb2f7059db547420ff24ccba
-generated_at: 2026-11-22T01:38:50.987985+00:00
+source_sha256: b24bd5267efeef7659279273eaf49e558c6992a1c445e8508167fe242d17319f
+context_sha256: 9bc552405e43b12e4c5cc4b57bc878e2ceb0648bbfbf61b7544c2e3bb38c7821
+generated_at: 2026-12-14T09:47:28.108105+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/components/gateway/networkpolicy.yaml
 
 ## Purpose
-A Kustomize-component `NetworkPolicy` that lets the Gateway's proxy pods reach the `app` pods on TCP port 3000. The base policy (`k8s/base/networkpolicy.yaml`) denies all other ingress, so this is the only allowed path from the Gateway to `app`.
+Defines two NetworkPolicies that let the Gateway's proxy pods reach the `app` and `media` workloads. A base policy elsewhere denies all other ingress to them. The proxy runs in the Gateway controller's namespace with controller-chosen labels, so this file deliberately names none of them. Each overlay must patch in the real selectors.
 
 ## Key elements
-- **`allow-gateway`**: `NetworkPolicy` with `policyTypes: [Ingress]`.
-- **`spec.podSelector`**: selects the pods labeled `app.kubernetes.io/name: app`.
-- **Single `from` entry** with both a `namespaceSelector` and a `podSelector`. The two selectors combine as AND, so only the proxy pods in the controller's namespace match.
-- **`ports`**: TCP 3000 only.
-- **Placeholders**: `kubernetes.io/metadata.name: set-by-the-overlay` and the label `set-by-the-overlay: set-by-the-overlay`. These are deliberately non-functional values.
+- **`allow-gateway`** (NetworkPolicy): selects pods labelled `app.kubernetes.io/name: app`. It allows Ingress over TCP port `3000` from the proxy pods.
+- **`allow-gateway-media`** (NetworkPolicy): selects pods labelled `app.kubernetes.io/name: media`. It allows Ingress over TCP port `3902`, the media bucket's web port, which serves `/images/*`.
+- **Placeholder selectors**: both policies have a `from` entry with `namespaceSelector` (`kubernetes.io/metadata.name: set-by-the-overlay`) and `podSelector` (`set-by-the-overlay: set-by-the-overlay`). These values are not valid for any real cluster until patched.
 
 ## Relationships
-- **`k8s/base/networkpolicy.yaml`**: denies the remaining ingress to `app`. This file adds the one exception for the Gateway.
-- **`k8s/base/app.yaml`**: defines the `app` workload. The policy targets its pods by label and its HTTP port, 3000.
-- **`k8s/components/gateway/kustomization.yaml`**: the component that includes this policy.
-- **`k8s/overlays/kind/kustomization.yaml`**: patches the two placeholder selectors with the namespace and labels used by Envoy Gateway.
+- `k8s/base/app.yaml` and `k8s/base/media.yaml`: these define the workloads the `podSelector`s target through the name labels (`app`, `media`). The ports `3000` and `3902` are meant to match their HTTP ports.
+- `k8s/components/gateway/kustomization.yaml`: this is the component that includes this file.
 
 ## Notes
-- The file doesn't work as-is. The proxy runs in the controller's namespace with labels the controller chooses, so every overlay that uses this component must patch both placeholder selectors. Until it does, the policy matches nothing real.
-- Keep the namespace and pod selectors in a single `from` entry. Splitting them into two entries would turn the AND into an OR. That would allow every pod in the namespace plus every pod with those labels in any namespace.
+- Each policy's `from` entry holds `namespaceSelector` and `podSelector` together, so they combine with AND and match only the proxy pods in that namespace. Splitting them into two entries would be OR. That would admit every pod in the namespace plus every pod elsewhere with those labels. Keep them in one entry when patching.
+- Any overlay that uses this component and does not patch both policies leaves them matching nothing real, so the Gateway cannot reach the backends.
+- Only `Ingress` is governed (`policyTypes: [Ingress]`).
+- The file's comments say the overlay at `k8s/overlays/kind/` patches the selectors for Envoy Gateway, and that `k8s/base/networkpolicy.yaml` holds the deny baseline.

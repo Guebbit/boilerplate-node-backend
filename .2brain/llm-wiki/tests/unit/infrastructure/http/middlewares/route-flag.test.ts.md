@@ -1,32 +1,30 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/route-flag.test.ts
-sha256: 2cf46cc0cd77c15e45999fc1ea2eae68df5ce6e1ceda13cb4f28735218dbce78
-generated_at: 2026-11-08T10:16:52.915583+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 22932067feff8a0902b553b7b906e57eaf7586fd6419da93e53a0329cc827499
+context_sha256: c66c2545d09002f3c0fa3fb648aef87c96305839a80d6725bfb005941a9a7616
+generated_at: 2026-12-14T13:50:14.714458+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/route-flag.test.ts
 
 ## Purpose
-
-Unit tests that pin the `routeFlag` middleware's own contract: it writes a string flag onto `request.params` and calls `next`. This exists because the end-to-end flow (two routes reaching one controller) is covered by the products/users integration suites; these cases isolate the middleware so a regression in its write logic is caught without exercising the full handler chain.
+Unit tests for the `routeFlag` middleware. `routeFlag` lets `DELETE /products/:id/hard` and `DELETE /products/:id?hardDelete=true` reach the same controller with a single input declaration, rather than two entry points. These cases pin the middleware's own behaviour. The end-to-end mechanism is covered by the products/users integration suites. That mechanism relies on express keeping a mutated `request.params` for the rest of the route's handler chain.
 
 ## Key elements
-
-- **`makeRequest(params?)`** – helper that builds a stub `Request` via `asStub<Request>`, pre-seeding `params` if provided.
-- **`response`** – a bare `{}` cast to `Response`; never asserted on, satisfies the Express signature only.
-- **`describe('routeFlag')`** – four cases:
-  - *writes the flag onto request.params so readInput can find it* – verifies the new key appears alongside existing params and `next` is called once.
-  - *writes a string, not a boolean* – asserts the value is the literal string `'true'`, matching the type of every route param.
-  - *accepts an explicit value* – confirms the optional second argument (e.g. `'false'`) is written verbatim.
-  - *does not disturb the params the route already matched* – ensures pre-existing keys (`id`, `productId`) are untouched.
+- `makeRequest(params)`: builds a request stub via `asStub<Request>({ params })`. Each case overrides only the fields it tests.
+- `response`: a shared `asStub<Response>({})`. The middleware never touches the response on the pass path.
+- Test cases for `routeFlag`:
+  - Writes the flag onto `request.params` (`{ id: 'abc', hardDelete: 'true' }`) and calls `next` exactly once.
+  - Writes the string `'true'`, not a boolean. Route params are always strings, and `readInput` decodes the declared booleans from string transports.
+  - Accepts an explicit value: `routeFlag('hardDelete', 'false')` writes `'false'`.
+  - Leaves params the route already matched (`id`, `productId`) unchanged.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/route-flag.ts`** – the module under test; this file imports `routeFlag` and asserts its return value (a `RequestHandler`) writes to `request.params` and calls `next`.
-- **`tests/support/stub.ts`** – provides `asStub<T>`, used here to produce a typed `Request` stub without pulling in the full Express app or supertest.
+- Tests `routeFlag` from `@infrastructure/http/middlewares/route-flag` (`src/infrastructure/http/middlewares/route-flag.ts`). The call shape is `routeFlag(name, value?)(request, response, next)`.
+- Uses `asStub` from `@tests/stub` (`tests/support/stub.ts`) to build typed `Request` and `Response` stubs without full express objects.
+- Mentions `readInput` only in comments. It is not imported or exercised here.
 
 ## Notes
-
-- The middleware always writes a **string**, never a JS `boolean`. The decoding step (string → real `true`) is the responsibility of `readInput`, so any change to `routeFlag`'s value type will break that contract here before it reaches integration tests.
-- The `response` object is intentionally empty and never asserted; if a future version of `routeFlag` needs to set headers or status, this stub will need to be upgraded to a mock with spies.
+- The default flag value is `'true'`, as a string. The tests show this, but the default's implementation is in the source file.
+- `next` is a `jest.fn()`. Only the first case asserts on it.

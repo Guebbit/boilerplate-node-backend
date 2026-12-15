@@ -1,34 +1,28 @@
 ---
 source: src/infrastructure/security/config.ts
-source_sha256: 521dce4e05529af764ddc131a071d7beb0b7e62c93ed9ee5bb0db9e7c9ce3dfb
-context_sha256: 096520e9f51704d8c1d6f4ebe1f7e5352b7c984920c0467fa629f08bb82412da
-generated_at: 2026-11-22T03:08:25.820966+00:00
+source_sha256: cfea81753551a15bbe95d8ae7c79e169daec77adfdd755ad720abea4379249f1
+context_sha256: ad651f5fc0c14a594ac0e3e12e81bcd198a9908aef22f8584848963dde077042
+generated_at: 2026-12-14T10:56:29.600482+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/security/config.ts
 
 ## Purpose
-Declares the configuration slices that the security helpers read: the pseudonymisation root secret, the PII field-encryption key ring, and the breached-password check switches. Each slice is built with `defineConfig` and the shared field builders.
+Declares the configuration slices that the security helpers read: the root secret for HMAC pseudonymisation and the key ring for PII field encryption. It keeps these definitions in one place so the helpers don't need to know how config is declared or validated.
 
 ## Key elements
-- `pseudonymConfig` — config slice named `pseudonymisation`. It has one field, `NODE_PSEUDONYM_KEY`, a `secret` (min length 16, min 32 bytes, placeholder `your-pseudonym-key-here`, `productionOnly: true`). It is the root secret every HMAC pseudonym is derived from.
-- `PII_ENCRYPTION_KEY_FIELD` — a `versionedKeyRing()` field definition. It is exported on its own so other modules can reuse the shape.
-- `piiConfig` — config slice named `pii-encryption`. It exposes `NODE_PII_ENCRYPTION_KEY`, which uses `PII_ENCRYPTION_KEY_FIELD`.
-- `breachedPasswordsConfig` — config slice named `breached-passwords`. Its fields are:
-  - `NODE_PASSWORD_BREACH_LIST`: flag, default `true`.
-  - `NODE_PASSWORD_BREACH_HIBP`: flag, default `false`.
-  - `NODE_PASSWORD_BREACH_HIBP_TIMEOUT_MS`: int, default `1500`, min `1`.
+- `pseudonymConfig`: a `defineConfig` slice named `'pseudonymisation'`. It has one field, `NODE_PSEUDONYM_KEY`, a `secret` with `minLength: 16`, `minBytes: 32`, the placeholder `'your-pseudonym-key-here'`, and `productionOnly: true`. This is the root secret from which every HMAC pseudonym is derived.
+- `PII_ENCRYPTION_KEY_FIELD`: a `versionedKeyRing()` field definition. It describes the shape only and does not decide whether the key is required.
+- `piiConfig`: a `defineConfig` slice named `'pii-encryption'`. It maps `NODE_PII_ENCRYPTION_KEY` to `PII_ENCRYPTION_KEY_FIELD`. It is the slice the encryption helper reads.
 
 ## Relationships
-- Imports `defineConfig` from `src/infrastructure/config/define.ts`. It imports `flag`, `int`, `secret` and `versionedKeyRing` from `src/infrastructure/config/fields.ts`.
-- The slices are consumed by the security helpers: `pseudonymise.ts` (pseudonymisation), `pii-encryption.ts` (PII encryption) and `src/infrastructure/security/breached-passwords/index.ts` (breached-password ladder). The file's docs describe these slices as what those helpers read.
-- `src/modules/users/config.ts` is the module that decides whether the PII key is required. It is expected to reuse `PII_ENCRYPTION_KEY_FIELD`.
-- `src/app/config.ts` is a graph neighbor. This file does not show how the two interact.
+- Imports `defineConfig` from `src/infrastructure/config/define.ts`, and `secret` and `versionedKeyRing` from `src/infrastructure/config/fields.ts`.
+- Its slices are meant for `src/infrastructure/security/pseudonymise.ts` (pseudonym key) and `src/infrastructure/security/pii-encryption.ts` (PII key ring).
+- The comments say that the module which requires the PII key decides whether it is required, and that deleting the module deletes the requirement. `src/modules/users/config.ts` is a graph neighbor and likely the place where `PII_ENCRYPTION_KEY_FIELD` is reused, but this file does not show that.
+- `src/app/config.ts` is a graph neighbor. This file does not show how it uses these slices.
 
 ## Notes
-- It uses relative imports only, on purpose. `pseudonymise.ts` is on the logger's import chain, which jest's `globalSetup` loads outside path-alias resolution, so path aliases would break there.
-- The PII key ring is shape-only here. Whether it is required is the `users` module's decision, so deleting that module also deletes the requirement.
-- `NODE_PSEUDONYM_KEY` is `productionOnly`.
-- The breached-password "ladder" is a bundled list first, then optionally Have I Been Pwned. The bundled list is on by default and HIBP is off.
-- Ownership of configuration is documented in the "who owns what" section of the configuration operations docs (`docs/operate/`).
+- Imports must stay relative, with no path aliases. `pseudonymise.ts` is on the logger's import chain, which jest's `globalSetup` loads outside path-alias resolution.
+- `PII_ENCRYPTION_KEY_FIELD` is exported separately from `piiConfig` so that other modules can reuse the field shape and apply their own requirement rules.
+- The module doc points to `docs/operate/configuration.md#who-owns-what` for configuration ownership.

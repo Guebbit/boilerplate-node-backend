@@ -1,35 +1,28 @@
 ---
 source: src/modules/users/index.ts
-sha256: d7fd08d183c1c363b572bf362a074b6d7099f02861866e39eaf014e52987356d
-generated_at: 2026-11-14T22:22:32.198522+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:18:40.573124+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/index.ts
 
 ## Purpose
-
-Public barrel for the `users` module — the **only** import surface a sibling module (currently `account`) is allowed to use. It re-exports the module's public API (services, events, emails, model types) while deliberately keeping the repository, the model runtime, and the `friends/account.ts` step file internal. See `docs/theory/strategic-ddd.md` §5 for the governing rule.
+Public barrel for the `users` module. It is documented as the only surface a sibling module may import. It re-exports the module's services, events, and model types. The doc comment says it is wider than most barrels because `account` is the `users` end of the repo's one domain-primitives relationship, so `account` authenticates and co-administers the same document that `users` owns.
 
 ## Key elements
-
-- **`export * from './services'`** — exposes `userService` and any other service-layer functions; this is the primary entry point for sibling modules.
-- **`export * from './events'`** — re-exports event types/emitters defined by the module.
-- **`export * from './emails'`** — re-exports email-related helpers or templates.
-- **`export type * from './model'`** — re-exports the Zod schema types (the "Zod twin") from the model file. Types only; the runtime model (`userModel`) is **not** exported.
+- `export * from './services'`: re-exports the service layer, including `userService`, which siblings are meant to go through.
+- `export * from './events'`: re-exports the module's events.
+- `export type * from './model'`: type-only re-export of the model, described as "the schema's Zod twin". No runtime values from the model are exported.
 
 ## Relationships
-
-All listed graph neighbors live in `src/modules/account/` and are the current consumers of this barrel:
-
-- **Controllers** (`post-login.ts`, `post-login-2fa.ts`, `get-oauth-callback.ts`) and **services** (`login.ts`, `logout.ts`, `oauth.ts`, `password-reset*.ts`, `email-change.ts`, `account-deletion.ts`, `deletion-sign-in.ts`, `export-job.ts`, `caller.ts`) import `userService` (and related exports) through this barrel to perform authentication, password/email lifecycle, and data-export operations on the user document that `users` owns.
-- **`src/modules/account/emails.ts`** likely imports or references email exports from this barrel.
-- **`src/modules/account/module.ts`** is the module-registration entry point that wires the above services and controllers together.
+- The graph neighbors are all under `src/modules/account/` (controllers, `emails.ts`, `module.ts`, and services such as login, logout, oauth, password reset, email change, account deletion, and export job). They sit on the consuming side of this barrel, which matches the comment that `account` is the sibling with wider access.
+- The file content doesn't show which symbol each neighbor imports.
 
 ## Notes
-
-- `userRepository` and the model runtime are intentionally hidden — no sibling should reach for them. Sibling code goes through `userService`.
-- `userModel` is unexported by design; nothing outside this module calls it.
-- The barrel does **not** publish `friends/account.ts`; `account`'s internal steps remain behind that internal seam.
-- Adding a new public symbol to `./services`, `./events`, or `./emails` automatically widens the barrel surface. Gate new exports through the barrel's JSDoc rule before committing.
-- Architectural rationale is documented in `docs/theory/strategic-ddd.md` §5 and `docs/modules/users.md`; consult those before proposing changes to the export surface.
+- Deliberately not exported:
+  - `userRepository`.
+  - The model's runtime.
+  - `userModel`, which nothing outside the module calls.
+- Per the doc comment, `account`'s own steps sit behind `friends/account.ts`, which the barrel does not publish.
+- Siblings should use `userService` and not reach into the repository or model.
+- Further context is in `docs/understand/strategic-ddd.md#_5-published-language-—-the-barrel` and `docs/modules/users.md#the-doors-a-sibling-module-may-use`.

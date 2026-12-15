@@ -1,37 +1,32 @@
 ---
 source: src/modules/webhooks/controllers/get-delivery.ts
-sha256: f0ec0a4f28183212d534806a80777959c205e8c1e4c4d51948bf7432fc483ce8
-generated_at: 2026-11-08T09:00:54.243270+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 92a570110b515a76ee4d292e12d79558fa5603933d003e8e4f1b43d27e0321aa
+context_sha256: 41282c652a4957b0dd42eed65a06307d529edf8989245c932e8dbef57729fea0
+generated_at: 2026-12-14T12:34:48.592425+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/controllers/get-delivery.ts
 
 ## Purpose
-
-HTTP controller for the `GET /webhooks/deliveries/:id` route. It extracts and validates the delivery ID, delegates the fetch to the webhooks service scoped to the caller's tenant, and shapes the response. It exists to keep the route handler thin and to centralise the "not found / not yours" security contract in one place.
+Express controller for `GET /webhooks/deliveries/:id`. It returns a single webhook delivery from the calling tenant's delivery log.
 
 ## Key elements
-
-- **`getWebhookDelivery(request, response)`** — The sole export. A plain Express handler that:
-  1. Calls `requireId` to pull and validate `:id` from the request params (returns a generic 404 if absent or malformed).
-  2. Calls `webhooksService.getDelivery(id, tenantCallerContextOf(request))`.
-  3. Checks the result with `refused` (handles tenant-ownership failures as 404).
-  4. Serialises a successful result via `successResponse<WebhookDelivery>`.
-  5. Catches any thrown error through `catchAs(response, 'getWebhookDelivery')`.
+- **`getWebhookDelivery(request, response)`**: the exported handler.
+  - It validates the `:id` param with `requireId`, passing `notFound: 'generic.error-item-gone'`. If validation fails, it returns early because `requireId` has already written the response.
+  - It calls `webhooksService.getDelivery(id, tenantCallerContextOf(request))`.
+  - If `refused(response, result)` reports a refusal, it stops. Otherwise it sends `successResponse<WebhookDelivery>(response, result.data)`.
+  - Rejections go to `catchAs(response, 'getWebhookDelivery')`.
 
 ## Relationships
-
-- **`src/modules/webhooks/routes.ts`** — Registers `getWebhookDelivery` as the handler for the `GET /webhooks/deliveries/:id` route.
-- **`src/modules/webhooks/services/index.ts`** — Provides `webhooksService.getDelivery`, the domain operation that actually looks up the delivery record.
-- **`src/infrastructure/http/controller.ts`** — Supplies `catchAs` (unified error formatting) and `refused` (tenant-ownership rejection → 404).
-- **`src/infrastructure/http/ids.ts`** — Supplies `requireId`, which extracts the route param and short-circuits with a 404 if it is missing or invalid.
-- **`src/infrastructure/http/request.ts`** — Supplies `tenantCallerContextOf`, which derives the tenant identifier from the incoming request for service scoping.
-- **`src/infrastructure/http/response.ts`** — Supplies `successResponse`, the standard envelope for 200 payloads.
-- **`src/types/index.ts`** — Provides the `WebhookDelivery` type used as the generic parameter for the success response.
+- **`@infrastructure/http/ids` (`requireId`)**: parses and validates the path id and sends the not-found reply on a bad id.
+- **`@infrastructure/http/request` (`tenantCallerContextOf`)**: builds the tenant caller context from the request, which scopes the lookup to the tenant.
+- **`@infrastructure/http/controller` (`refused`, `catchAs`)**: handles refused service results and maps thrown errors to responses.
+- **`@infrastructure/http/response` (`successResponse`)**: formats the success payload.
+- **`../services` (`webhooksService`)**: supplies `getDelivery`, which does the lookup.
+- **`@types` (`WebhookDelivery`)**: the response data type.
+- **`src/modules/webhooks/routes.ts`**: wires this handler to the route.
 
 ## Notes
-
-- **Security-by-404:** A missing ID, a malformed ID, and a delivery belonging to a different tenant all produce the same generic 404 (`generic.error-item-gone`). This prevents an attacker from probing for valid IDs or confirming cross-tenant existence.
-- **Promise chain, not async/await:** The handler uses `.then/.catch` rather than `async`/`await`; keep this style consistent if editing.
-- **`refused` before `successResponse`:** The service can return a "refused" result (e.g. wrong tenant) without throwing; forgetting the `refused` check would leak cross-tenant data as a 200.
+- Per the doc comment, a missing delivery, a malformed id and another tenant's delivery all return 404. A caller can't tell whether an id exists for a different tenant.
+- The handler returns `undefined` on early exits and doesn't throw. Responses are written through the helpers.

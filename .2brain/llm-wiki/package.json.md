@@ -1,63 +1,47 @@
 ---
 source: package.json
-source_sha256: fbb169bb20c43ae32e0f61183fb8bf8153271179fd733530db4fbaa8594685be
-context_sha256: e684ad81fc2f55b9ffe14442ffd5fafe2d207009a0d445860d934823358d8284
-generated_at: 2026-11-22T01:40:57.302955+00:00
+source_sha256: 3c151562ba4a48096a0290c3bc36c0854b50a641ebfd020921ef9fe4c33ed665
+context_sha256: 5d6eaf62477a423c9a5033474bc2e3be0c6bf6452291de8469a81dea4eac2aca
+generated_at: 2026-12-14T09:49:28.183901+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # package.json
 
 ## Purpose
-npm manifest for `boilerplate-node-api-mongodb-mongoose` (v3.0.0, AGPL-3.0-or-later). It declares the entry point (`src/main.ts`), the dependency set, and a large catalogue of npm scripts that drive development, code generation, contract linting, testing, mutation testing, auditing, database/ops tasks, containers, and docs. TypeScript is run directly through `tsx`; there is no build step visible for `start` (`node --import tsx src/main.ts`).
+Manifest for `boilerplate-node-api-mongodb-mongoose` (v3.0.0, AGPL-3.0-or-later). It declares the entry point (`src/main.ts`), the dependency set, and a large catalog of npm scripts that drive development, testing, contract validation, code generation, database tooling, container orchestration, and the aggregate "complete" quality gates.
 
 ## Key elements
-- **Run scripts**
-  - `dev` / `dev:docker` run the API with watch mode (`tsx watch` or `nodemon --legacy-watch`).
-  - `dev:worker`, `dev:worker:heavy` and `dev:worker:docker` run `src/worker.ts`. The heavy variant sets `NODE_WORKER_ROLE=heavy` and `NODE_WORKER_PORT=3011`.
-  - `start` and `debug` run `src/main.ts`.
-  - `e2e:serve`, `e2e:worker` and `e2e:worker:heavy` set `NODE_E2E_RUN=1`.
-  - `demo` runs `scenarios/run-server.ts`.
-  - `host` is a `cross-env` wrapper that clears `NODE_DB_URI` and `NODE_REDIS_URL` and points Mongo and Redis at 127.0.0.1, then runs another npm script.
-- **Quality gates**
-  - `ts-check`, `lint` (`--max-warnings 0`), and `prettier:check` / `prettier:fix`.
-  - OpenAPI and AsyncAPI linting: `lint:openapi*` and `lint:asyncapi*` (Spectral plus a custom validator).
-  - `check` runs a generated-artifacts freshness check, an AsyncAPI breaking-change check, pairing spec identity, doc reference checks, and three `depcruise` passes (`src/tests`, `src/modules`, and the contracts bundle script).
-- **Aggregates**
-  - `complete`, `complete:static`, `complete:static:gates`, `complete:fix`, `complete:light:*` and `complete:manual` chain the gates together.
-  - `test` runs unit, cross-cutting, integration, contract and fuzz suites in sequence.
-- **Generation**
-  - `postinstall` regenerates scenario registries, the authorization bundle, the permission vocabulary, shared rule schemas, contract bundles, the API client (`gen:api`, via orval plus generated error-code, content-type, upload and redirect-query files), and the AsyncAPI types (`gen:asyncapi`).
-  - `regenerate` and `check:generated` also handle generated artifacts.
-- **Testing**
-  - Suites run through `scripts/testing/run-suite.ts` (`unit`, `cross-cutting`, `integration`, `contract`, `fuzz`).
-  - Variants include cookie-session mode (`NODE_SESSION_MODE=cookie`), `test:prism`, `test:replicas`, `test:broker`, `test:staged`, and `test:order-random`.
-  - `mutation*` scripts use Stryker. `bench` and `bench:k6` run k6 in a container.
-- **Audits**
-  - `audit:shallow`, `audit:unused` (knip), `audit:duplicates` (jscpd), `audit:check-clean`, and `audit:test-candidates`.
-- **Data and ops**
-  - `db:sync`, `db:bootstrap`, `db:cache:clear`, `access:bootstrap`, `deploy:setup`, `config:check`, `job`, `reencrypt`, `ops:reapply-erasures`, and `refresh:breached-passwords`.
-  - `scenario:*` scripts seed and reset demo data and generate seed images and webhook-sink TLS material.
-- **Scaffolding and pairing**
-  - `scaffold:module`, `measure:scaffold`, `demo:remove`, and `sync:frontend`.
-- **Containers, k8s and docs**
-  - `compose*` wraps `${CONTAINER_ENGINE:-podman} compose`.
-  - `backup:drill`, `deploy:drill` and `k8s:rig` run shell scripts.
-  - `docs:dev`, `docs:build` and `docs:preview` use VitePress.
-- **Hooks**
-  - `prepare` runs `husky`. Commitlint, lint-staged and husky are in devDependencies.
-- **Dependencies**
-  - Visible runtime dependencies include CASL (`@casl/ability`, `@casl/mongoose`), `@guebbit/js-toolkit`, and OpenTelemetry packages (api, core, OTLP HTTP trace exporter, and express/http/mongoose/redis instrumentations). The list is cut off in the provided content.
-  - devDependencies cover Jest 30 with SWC/ts-jest, Stryker, fast-check, supertest, mongodb-memory-server, Spectral, Redocly, Prism, AsyncAPI tooling, orval, dependency-cruiser, knip, ESLint 10 with plugins, Prettier, and TypeScript ~6.0.
+- **Entry points**: `main` is `src/main.ts`. `start` runs it via `node --import tsx`. `dev` uses `tsx watch`. `dev:docker` uses `nodemon --legacy-watch`. There is also a separate worker process (`src/worker.ts`) with `dev:worker`, `dev:worker:heavy` (`NODE_WORKER_ROLE=heavy`, port 3011) and `dev:worker:docker`.
+- **E2E / demo**: `e2e:serve`, `e2e:live`, `e2e:worker`, `e2e:worker:heavy` set `NODE_E2E_RUN=1`. `demo` runs `scenarios/run-server.ts`.
+- **Host helper**: `host` runs another npm script with DB and Redis env overrides pointing to `127.0.0.1`.
+- **Static checks**:
+  - `ts-check` runs `tsc --noEmit`.
+  - `lint` and `lint:fix` run ESLint with zero warnings allowed.
+  - `prettier:check` and `prettier:fix` run Prettier.
+  - `lint:openapi*` and `lint:asyncapi*` run Spectral or a custom validator against `openapi.yaml`, `asyncapi*.yaml`, per-module specs and `shared/contracts` rulesets.
+  - `check` runs artifact freshness, AsyncAPI breaking-change, spec-identity and doc-reference checks, plus three dependency-cruiser passes (`src`+`tests`, `src/modules`, and the bundle-build bootstrap).
+- **Generation**: `regenerate`, `check:generated`, `contracts:bundle`, `gen:api` (Orval plus generated error codes, request content types, upload types, redirect query and permission vocabulary into `api.generated/`), `gen:asyncapi` (writes a generated AsyncAPI types file under `src/types/`), `sync:frontend`.
+- **Testing**: `test` chains unit, cross-cutting, integration, contract and fuzz suites, all run through `scripts/testing/run-suite.ts`. Variants include cookie session mode (`NODE_SESSION_MODE=cookie`), staged tests, random order, Prism smoke, replicas, broker and storage (each with its own jest config), and unit reports. `bench` runs k6 in a container.
+- **Mutation and audit**: `mutation`, `mutation:full`, `mutation:check` and `mutation:pull` (Stryker-based scripts). `audit:*` covers shallow candidates, knip, jscpd, check-clean, tier parity and test-honesty candidates.
+- **Database / ops**: `db:sync`, `db:sync-media`, `db:bootstrap`, `scenario:apply[:reset]`, `deploy:setup`, `job`, `tool`, `setup`, `scaffold:module`, `measure:scaffold`.
+- **Containers / docs**: `compose*` scripts (podman by default via `CONTAINER_ENGINE`), drill scripts (`backup:drill`, `dependency:drill`, `deploy:drill`), `k8s:rig`, and VitePress `docs:*`.
+- **Aggregate gates**: `complete:static`, `complete:static:gates`, `complete`, `complete:fix`, `complete:manual`, `complete:light:fix`, `complete:light:gates`.
+- **Lifecycle hooks**: `postinstall` runs `scripts/regenerate-artifacts.ts --install`. `prepare` runs `husky`.
+- **Dependencies** (visible portion):
+  - Runtime: `express` 5, `helmet`, `cors`, `cookie-parser`, `express-rate-limit`, `ejs`, `i18next`, `dotenv`, `amqplib`, `@aws-sdk/client-s3`, `@casl/ability` and `@casl/mongoose`, `altcha-lib`, `bowser`, `disposable-email-domains-js`, `@guebbit/js-toolkit`.
+  - OpenTelemetry: `api`, `core`, `sdk-node`, `resources`, `sdk-trace`, `semantic-conventions`, the OTLP HTTP trace exporter, and instrumentations for express, http, mongoose and redis.
+  - Dev: TypeScript ~6.0, Jest 30 (`ts-jest`, `@swc/jest`), ESLint 10 with plugins, Prettier, Orval, AsyncAPI tooling, Spectral, Prism, Stryker, dependency-cruiser, knip, jscpd, husky, commitlint, lint-staged, VitePress, `mongodb-memory-server`, `supertest`, `fast-check`.
 
 ## Relationships
-- The OpenTelemetry dependencies match the telemetry and runtime files in the graph: `src/app/telemetry.ts`, `src/infrastructure/runtime/otel-sdk.ts` and `tests/unit/infrastructure/runtime/otel-sdk.test.ts`.
-- The express/http/mongoose/redis instrumentation packages relate to the app layer (`src/app.ts`, `src/app/routes.ts`, `src/app/request-context.ts`, `src/app/error-handling.ts`, `src/app/security.ts`, `src/app/static-assets.ts`) and to `src/infrastructure/runtime/server-lifecycle.ts`.
-- The `demo`, `scenario:*` and `e2e:*` scripts relate to the `scenarios/` files (`scenarios/flows/loopback.ts`, `scenarios/support/demo.ts`, `scenarios/support/doubles/payments/levers.ts`).
-- The run scripts and `main` point at application entry files, which are not among the graph neighbors listed here. The neighbor files are tied to the manifest only through its dependencies and the scenario and test scripts.
+- `src/app.ts`, `src/app/*` (routes, security, error-handling, request-context, static-assets, telemetry) and `src/infrastructure/*` are consumers of the declared runtime dependencies. Examples are express, helmet, cors, cookie-parser, rate limiting and ejs for the HTTP layer, and the `@opentelemetry/*` packages for `telemetry.ts`, `otel-sdk.ts` and `tests/unit/infrastructure/runtime/otel-sdk.test.ts`.
+- `src/infrastructure/runtime/server-lifecycle.ts` is part of the runtime started by the `dev`, `start` and `e2e:*` scripts.
+- `src/modules/account/session/device-label.ts` likely uses `bowser` for user-agent parsing, and `src/infrastructure/adapters/image.ts` likely relies on a declared image dependency. Neither mapping is confirmed by the visible content.
+- `scenarios/support/demo.ts` belongs to the scenario tooling invoked by `demo`, `e2e:live`, `scenario:apply` and `scenario:apply:reset`.
 
 ## Notes
-- `npm install` triggers a heavy `postinstall` that regenerates contracts, the API client and AsyncAPI types, so those generated outputs (the `api.generated/` directory and the AsyncAPI types produced by `gen:asyncapi`) are produced on install. `gen:api` begins with `rm -rf ./api.generated`.
-- Container scripts default to Podman and can be overridden with `CONTAINER_ENGINE`.
-- `lint` fails on any warning (`--max-warnings 0`).
-- The `host` script is a prefix: it runs the next npm script with local-host env overrides (for example `npm run host dev`).
+- `postinstall` regenerates artifacts, so `npm install` runs project code. `check` and `check:generated` enforce that generated files stay fresh.
+- Scripts run TypeScript directly through `tsx`, with no build step visible.
+- `host` is a wrapper meant to be followed by a script name, e.g. `npm run host dev`.
+- `bench` and `compose` default to podman. Set `CONTAINER_ENGINE` to switch engines.
+- `@stoplight/spectral-rulesets` is pinned to an exact version (`1.22.7`), while most other dependencies use caret ranges.

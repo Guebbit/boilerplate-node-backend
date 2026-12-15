@@ -1,42 +1,49 @@
 ---
 source: tests/cross-cutting/account-protection.test.ts
-sha256: 2f29c9fc18222d463355511be7cea6506546bc30f42bf6fd8adce8b6503fb08b
-generated_at: 2026-11-14T23:00:38.346326+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 01e17faabbfbeddba9e69137b754a0b00fb7e3f93c8a256f3b9a3b82f67b89d5
+context_sha256: cbc348f294878f2a760c6b1137000fcb7117d91baeb45909f7d56284e8f38c47
+generated_at: 2026-12-14T12:52:27.087975+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/account-protection.test.ts
 
 ## Purpose
-
-Integration test that verifies the "protection of staff accounts" rule through the real HTTP API and a real database: a caller holding a users key may mutate a plain customer's account freely, but may only mutate an account that holds a staff role if they also hold `assign:Role` (administrator-only, never mintable as an API key). Each row in `PROTECTION_ROWS` is exercised as every role that holds the row's key, against five account kinds (customer, staff, admin, platform-only, self). A second suite confirms API keys carry only their minted permissions and cannot impersonate their minter.
+End-to-end test, run through the real app and a real database, of how staff accounts are protected. A holder of a users key (e.g. `update:User`, `ban:User`) may change a plain customer's account. Changing an account that holds a staff role also requires `assign:Role`, which among the preset roles only the administrator has, and which no API key can hold. The file checks this rule for every protection row, every caller role and every kind of target account.
 
 ## Key elements
-
-- **`TENANT_ROLES`** — `PRESET_ROLES` filtered to assignable tenant-scoped roles; the universe of callers.
-- **`holdersOf(key)`** — returns the names of tenant roles whose permissions include `key`.
-- **`managesRoles(role)`** — `true` if the role holds `assign:Role`; drives the expected outcome for staff/admin/self targets.
-- **`outcomeOf(response)`** — collapses an HTTP response to one of `'passed'`, `'ROLE_MANAGEMENT_REQUIRED'`, or `'refused:<code>'`.
-- **`send(bearer, request)`** — dispatches a `ProtectionRequest` via the supertest `api()` helper, attaching a random `Idempotency-Key`.
-- **`runRow(row, callerRole)`** — authenticates as `callerRole`, creates all five owner kinds, fires the row's prepared request against each, and asserts the full outcome map.
-- **`describe('the protection of staff accounts, row by row')`** — outer loop over `PROTECTION_ROWS`; for each row, tests every holder role and also asserts that a `customer`-role caller is refused by the key (not by the protection rule).
-- **`KEY_MINTABLE`** — `{'update:User', 'ban:User'}`; the keys that can appear on an API key (`delete:User` is session-only).
-- **`patchAsKey(secret, owner)`** — shorthand for `PATCH /users/:id` with a bearer secret, returning the reduced outcome.
-- **`describe('an API key holds exactly the keys it was minted with')`** — verifies a key reaches a customer but is blocked on a staff account; verifies a key cannot be used against its own minter; verifies minting with `assign:Role` is rejected.
+- `TENANT_ROLES`: `PRESET_ROLES` filtered to tenant-scoped, assignable roles. These are the roles a person can log in as.
+- `holdersOf(key)`: the role names that hold a permission key. Each is a caller for that row.
+- `managesRoles(role)`: true if the role holds `assign:Role`.
+- `outcomeOf(response)`: reduces a response to `ROLE_MANAGEMENT_REQUIRED`, `refused:<code>` (401 or 403 for any other reason), or `passed`.
+- `send(bearer, request)`: issues the row's request with an `Authorization` header and a random `Idempotency-Key`.
+- `inCapitalsOf(request, owner)`: uppercases the account id in the URL. It first asserts that uppercasing actually changes the id.
+- `runRow(row, callerRole, inCapitals)`: authenticates as the role and creates five targets. These are a customer, a staff account (`support`), an admin, a platform-only account (`operator`) and the caller's own account (`self`). It sends the row's request against each and compares the outcomes to the expected map. A role manager passes everywhere. Everyone else passes only for the customer.
+- Main `describe` block: for each `PROTECTION_ROWS` entry, it runs these checks:
+  - At least one role holds the key.
+  - Each holder gets the expected outcomes.
+  - Holders that cannot manage roles are retried with the id in capitals.
+  - A plain `customer` caller is refused with `refused:FORBIDDEN`. This shows the refusal comes from the key, not from the protection.
+- `KEY_MINTABLE` and `patchAsKey`: only `update:User` and `ban:User` can be minted into an API key. `delete:User` is session-only. `patchAsKey` sends `PATCH /users/:id` with a key.
+- API-key `describe` block:
+  - A key with `update:User` reaches a customer but is refused an admin.
+  - A key is refused its own minter, in both normal and capitalized id spellings, for each mintable row.
+  - A `ban:User` key cannot deactivate an admin whose id is typed in capitals, and the admin stays `active`.
+  - Minting a key with `update:User` plus `assign:Role` fails with `mint failed in test setup`.
 
 ## Relationships
-
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` is invoked at module top level (import-time side effect) to provision the schema before any test runs.
-- **`tests/support/http.ts`** — provides `api()` (supertest app) and `authenticateAsRole()` used by every request and by the customer-refusal check.
-- **`tests/support/credentials.ts`** — `credentialHolding()` mints a key with a given permission set; `credentialOf()` resolves a key back to its caller/minter metadata.
-- **`tests/support/account-protection-rows.ts`** — supplies `PROTECTION_ROWS`, `createOwner()`, and the `ProtectionRow` / `ProtectionRequest` / `Owner` types that structure the entire first suite.
-- **`src/kernel/permissions.ts`** — `PRESET_ROLES` defines the role/permission matrix from which `TENANT_ROLES`, `holdersOf`, and `managesRoles` are derived.
-- **`src/modules/users/tests/factories.ts`** — exports `userRepository`; the file calls `userRepository.findById()` to resolve the minter's user record for the impersonation test.
+- `src/kernel/permissions.ts`: supplies `PRESET_ROLES`, which determines the callers and who counts as a role manager.
+- `tests/support/account-protection-rows.ts`: supplies `PROTECTION_ROWS` (each with `key`, `route` and `prepare(owner)`), `createOwner` and the `Owner`, `ProtectionRequest` and `ProtectionRow` types.
+- `tests/support/http.ts`: provides `api()` and `authenticateAsRole`.
+- `tests/support/credentials.ts`: provides `credentialHolding` (mints an API key) and `credentialOf` (resolves a key to its caller).
+- `tests/support/setup-test-db.ts`: `setupTestDb()` prepares the real database.
+- `tests/support/contract.ts`: imported for its side effects.
+- `src/modules/users/tests/factories.ts`: exports `userRepository`, used to look up the minter and to confirm the admin is still active.
+- `src/modules/users/repository.ts` and `src/modules/notes/tests/integration/sitemap.test.ts` are graph neighbors, but this file shows no direct interaction with them.
 
 ## Notes
-
-- `setupTestDb()` runs as a module-level side effect, so the database is prepared before Jest executes any `describe` block.
-- The `system` role is deliberately excluded from `TENANT_ROLES` because it is never assigned to a tenant account; tests that need it use a `platform-only` owner instead.
-- The idempotency key (`protect-<random>`) is unique per `send()` call to prevent the server from replaying a prior response within the same test run.
-- The "refused its own minter" test guards against a subtle bug: an API key embeds its minter's user ID, and the server must treat that ID as a *credential carrier*, not as the acting principal.
-- The customer-refusal test (`refused:FORBIDDEN`) is separate from the protection tests because a `customer`-role caller lacks the key entirely — the rejection is the key check, not the `ROLE_MANAGEMENT_REQUIRED` guard.
+- Several imports use path aliases (`@tests/...`, `@modules/...`, `@kernel/...`).
+- The capitals variants exist because ids are compared case-insensitively. The tests assert that the uppercase id still reaches the same account.
+- The capitals variant skips role managers, because they pass in both spellings and so would show nothing.
+- A key carries its minter's id. The tests check that the key is never treated as the minter, whatever permissions it holds.
+- The documented reference is `docs/modules/access.md#protecting-people`.

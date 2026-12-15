@@ -1,26 +1,25 @@
 ---
 source: src/modules/access/authorization.yaml
 source_sha256: 00541d996fb9875b9c1ee415963434138889e7b688d2ad63c9763de2de641ba4
-context_sha256: 917e3987ded8aed12c449b0a40e835992776137bf84205e50fcab5cd230a3835
-generated_at: 2026-11-22T03:15:37.996784+00:00
+context_sha256: 50743b5d24b422e40a4efef9cbc215686064019a6f85733beeb54b65ac824e28
+generated_at: 2026-12-14T11:05:54.858308+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/access/authorization.yaml
 
 ## Purpose
-Declares the authorization rule and permission set that guard staff-role management in the `access` module. It defines a single permission, `assign:Role`, which protects *people* rather than customers: whoever holds it may grant or revoke a staff role and may edit, ban or erase an account that already holds one.
+Declares the authorization rules and permission sets for the `access` module's role management. It defines a single permission, `assign:Role`, which protects people (staff accounts) rather than customer data, and bundles it into a permission set.
 
 ## Key elements
-- **Rule `assign` on subject `Role`** (module `access`, scope `tenant`, `credential: false`): hands a staff role to an account or takes it away, and changes an account holding one (edit, ban, erase). Described as held by administrators.
-  - `stepUp: critical`: requires a fresh login at the same tier as minting an API key.
-  - `deniedCode: ROLE_MANAGEMENT_REQUIRED`: callers lacking it get this specific code instead of a bare `FORBIDDEN`.
-- **Set `RoleManagement`** (module `access`): bundles the single rule `assign:Role`.
+- **`rules` → `assign` / `Role`** (module `access`, scope `tenant`, `credential: false`): lets the holder hand a staff role to an account or take it away, and edit, ban or erase an account that already holds one. Described as held by administrators.
+  - `stepUp: critical`: requires a fresh login at the same tier used for minting an API key.
+  - `deniedCode: ROLE_MANAGEMENT_REQUIRED`: a caller without the permission gets this specific code instead of a bare `FORBIDDEN`.
+- **`sets` → `RoleManagement`** (module `access`): a permission set that contains only `assign:Role`.
 
 ## Relationships
-- `src/modules/access/module.ts` is the neighboring module file in the same `access` module. Both declare `module: access`, so this file's rule and set belong to that module. The file content does not show how `module.ts` loads or references it.
+- `shared/contracts/authorization-keys.root.yaml` and `src/modules/access/authorization-roles.yaml` are graph neighbors. This file does not reference either by name, so no further interaction is visible here. The `module: access` and `assign:Role` identifiers suggest it feeds the shared authorization keys and that roles consume the `RoleManagement` set, but that is not stated in this file.
 
 ## Notes
-- Other `users` rules only affect customers. A moderator who may erase accounts therefore cannot erase an administrator's account; only `assign:Role` holders can act on accounts holding a staff role.
-- A role is just a bundle of permission sets. There is no level or rank to compare.
-- `stepUp: critical` exists because changing someone's powers is the one admin act a stolen session must not be able to do quietly.
+- Other `users` rules change customers only. Only `assign:Role` covers accounts that already hold a staff role, so a moderator who may erase accounts cannot erase an administrator's.
+- A role is just a bundle of permission sets. There is no level or rank.

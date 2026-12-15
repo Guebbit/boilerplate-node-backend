@@ -1,33 +1,37 @@
 ---
 source: src/modules/account/tests/integration/staff-restore.test.ts
-source_sha256: 4bf5c86ec93a06f94016238e3ce1f40ba7b4138a82297c595b1e0f551da723de
-context_sha256: d7ecdee942f73ebd666fd2f0beda2eb5a7ca9af5b16bea8eae12c6312f9005d4
-generated_at: 2026-11-22T04:02:26.388135+00:00
+source_sha256: 280105e883f3c80e84897752ba714dde005b048448f97c1110447cd9e88a8e95
+context_sha256: b86634a88f134f43dcdd33ca055e37ea96dd9ff5d8bcbfc5d0ecd5ac45475011
+generated_at: 2026-12-14T11:36:51.134768+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/staff-restore.test.ts
 
 ## Purpose
-Integration test for `POST /users/{id}/restore`, where staff cancel an account deletion that its owner had scheduled. It checks the cross-module flow: `users` clears the deletion schedule and emits an event, and `account` reacts by dropping the restore link and emailing the owner. It runs over HTTP with the outbox relayed, because the event is what connects the two modules.
+HTTP-level integration test for `POST /users/{id}/restore`, where staff cancel a deletion that the account's owner scheduled. The `users` module clears the deletion schedule and emits an event. The `account` module reacts by dropping the restore link token and emailing the owner. The test runs both modules with the outbox relayed, because that event is the only link between them.
 
 ## Key elements
-- `mockOutbox`: array that captures every email the app queues (`to`, `template`, `data`), newest last. It is cleared in `beforeEach`.
-- `jest.mock('@infrastructure/adapters/mailer')`: keeps the real module but replaces `enqueueEmail` with a function that pushes to `mockOutbox`.
-- `scheduled(purgeAt, email?)`: helper that creates a verified user with `deletedAt` set to one day ago, `deletedBy: 'owner'` and the given `purgeAt`. It also plants an `account-restore` token for that user.
-- Test 1: an admin restores the account. The response is 200, `deletedAt` and `purgeAt` are cleared, no tokens remain, and an `account.restored` mail goes to the owner with a non-empty `staffNote`.
-- Test 2: `GET /users?pageSize=50` as admin. Each row shows `purgeAt`. `actions.restore` is `true` when the purge date is in the future and `false` when it has passed.
-- Test 3: a `support` role caller gets 403 (lacks `delete:User`), and the user's `deletedBy` stays `'owner'`.
+- `mockOutbox`: array that collects every mail the app queues (`to`, `template`, `data`), newest last.
+- `jest.mock('@infrastructure/adapters/mailer')`: keeps the real module but replaces `enqueueEmail` with a function that pushes into `mockOutbox`.
+- `setupTestDb()`: sets up the test database.
+- `beforeEach`: registers `accountModule` and `usersModule`, and clears `mockOutbox`.
+- `afterEach`: calls `resetDomainEvents()`.
+- `scheduled(purgeAt, email?)`: helper that creates a verified user. The user was deleted a day ago by `'owner'`, has the given `purgeAt`, and has an `account-restore` token planted (default email `tess@example.com`).
+- Tests:
+  - **Restore as admin:** returns 200 and clears `deletedAt` and `purgeAt`. It removes all of the user's tokens and queues an `account.restored` mail to the owner with a non-empty `staffNote`.
+  - **Listing as admin:** `GET /users?pageSize=50&deleted=include` shows `purgeAt`. It sets `actions.restore` to true inside the grace period and false once `purgeAt` has passed.
+  - **Restore as `support`:** returns 403 and leaves the schedule untouched (`deletedBy` is still `'owner'`).
 
 ## Relationships
-- `@tests/http` (`tests/support/http.ts`): provides `api`, `authenticateAs` and `authenticateAsRole` for authenticated requests.
-- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): `setupTestDb()` sets up the test database.
-- `@tests/checkout-modules` (`tests/support/checkout-modules.ts`): `registerCheckoutModules()` is called in `beforeEach` to register the modules so their event handlers are wired.
-- `@kernel/events`: `resetDomainEvents()` runs in `afterEach` to clear handlers between tests.
-- `@kernel/outbox`: `settleOutboxNudges()` is awaited after the restore call so the outbox relays the event before the assertions.
-- `@modules/users/tests/factories`: `createUser` builds the fixture users, and `userRepository` reads back the stored state.
-- `../factories` (`src/modules/account/tests/factories.ts`): `plantToken` creates the restore token and `tokenTypesOf` lists a user's tokens.
+- `@kernel/registry` (`registerModules`) with `@modules/account/module` and `@modules/users/module`: wires up the two modules under test.
+- `@kernel/events` (`resetDomainEvents`): clears event subscriptions between tests.
+- `@kernel/outbox` (`settleOutboxNudges`): awaited after the restore request so the outbox event is relayed to `account` before assertions run.
+- `@modules/users/tests/factories` (`createUser`, `userRepository`): creates users and reads the stored state back.
+- `../factories` (account) (`plantToken`, `tokenTypesOf`): plants the restore token and inspects which tokens remain.
+- `@tests/http` (`api`, `authenticateAs`, `authenticateAsRole`) and `@tests/setup-test-db`: provide the HTTP client, auth bearers and DB lifecycle. These are most likely the `tests/support/http.ts` and `tests/support/setup-test-db.ts` neighbors.
 
 ## Notes
-- Mail assertions go through the mocked `enqueueEmail`, so no real mail is sent.
-- Test 2 builds its dates from `Date.now()`. One fixture is 5 days in the future and the other is 1 second in the past.
+- Mail assertions go through the mocked `enqueueEmail`, so no mail is actually sent.
+- The restore endpoint is gated on the `delete:User` permission. The `support` role lacks it, and the admin has it.
+- The `past` account in the listing test has `purgeAt` one second in the past, which is how it ends up outside the grace period.

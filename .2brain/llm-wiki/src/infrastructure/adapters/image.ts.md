@@ -1,35 +1,34 @@
 ---
 source: src/infrastructure/adapters/image.ts
 source_sha256: ceca05e9c79264a999377ba524371255765e3c6d48b41343795dee596a54f37c
-context_sha256: 55bdd5f6b39bec2ec2390fb6b13f5503ffe31fb733f3d86eb5889b87878b90f8
-generated_at: 2026-11-22T02:37:26.007603+00:00
+context_sha256: b896a80000bcf3622d0e1f6985ddaee963bd105f0249c0a3fc65f40fdbd2b347
+generated_at: 2026-12-14T10:32:19.545093+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/image.ts
 
 ## Purpose
-A thin wrapper around `sharp` that turns an uploaded image buffer into safe, public-ready bytes. It exposes two pure Buffer→Buffer transforms built on one shared decode step. All sharp-specific code lives here, so replacing the library means rewriting these functions and nothing else.
+A thin wrapper around `sharp` that provides two pure `Buffer → Buffer` image transforms: `digestImage` (sanitise and re-encode an upload) and `thumbnailImage` (make a WebP thumbnail). All sharp-specific code is kept in this file, so replacing the library means rewriting these two functions and nothing else.
 
 ## Key elements
-- **`ReencodableImageMime`** (type): the MIME types an upload can declare and `digestImage` can re-encode. Derived from the `reencodable: true` entries in `imageRuleData.formats` (generated from `shared/rules/images.yaml`). The code's `reencode` switch handles `image/png`, `image/jpeg` and `image/webp`.
-- **`digestImage(input, mime)`**: auto-orients the image, caps its longest edge at `NODE_IMAGE_MAX_DIMENSION` (`fit: 'inside'`, `withoutEnlargement`), and re-encodes it into the same format it was given. This strips EXIF/ICC/XMP metadata and drops anything smuggled in ancillary chunks. Returns `Promise<Buffer>`.
-- **`thumbnailImage(input)`**: the same decode and resize, using `NODE_IMAGE_THUMBNAIL_DIMENSION`. Always outputs WebP, because thumbnails are stored at their own key (`/images/thumbs/v1/<stem>.webp`).
-- **`decode` (private)**: calls `sharp(input, { limitInputPixels })` with `NODE_IMAGE_MAX_INPUT_PIXELS`, then `.rotate()` to bake in the EXIF orientation before metadata is stripped.
-- **`reencode` (private)**: an exhaustive `switch` over `ReencodableImageMime`. Adding a new format without a branch is a compile error.
-- **Module-level sharp setup**: `sharp.concurrency(1)` and `sharp.cache(false)`.
+- `ReencodableImageMime` (type): the MIME types `digestImage` accepts. It is derived from the `reencodable: true` entries of `imageRuleData.formats`, which come from `shared/rules/images.yaml`. The switch in `reencode` handles `image/png`, `image/jpeg` and `image/webp`.
+- `sharp.concurrency(1)` and `sharp.cache(false)`: module-level side effects that run on import. They limit libvips to one thread per process and disable its operation cache.
+- `decode(input)` (private): calls `sharp(input, { limitInputPixels })` and then `.rotate()`. The pixel limit comes from `imageConfig().NODE_IMAGE_MAX_INPUT_PIXELS`. `rotate()` applies the EXIF orientation to the pixels before metadata is dropped.
+- `reencode(pipeline, mime)` (private): a `switch` over the closed `ReencodableImageMime` union that calls `.png()`, `.jpeg()` or `.webp()`. A new format added to the union without a matching case fails to compile.
+- `digestImage(input, mime)`: decodes, resizes to fit within `NODE_IMAGE_MAX_DIMENSION` (`fit: 'inside'`, `withoutEnlargement: true`), re-encodes into the same format it was given, and returns a `Promise<Buffer>`. EXIF/ICC/XMP metadata is dropped because sharp omits it by default.
+- `thumbnailImage(input)`: decodes, resizes to fit within `NODE_IMAGE_THUMBNAIL_DIMENSION` using the same fit options, and always outputs WebP.
 
 ## Relationships
-- **`config.ts`**: `imageConfig()` supplies `NODE_IMAGE_MAX_INPUT_PIXELS`, `NODE_IMAGE_MAX_DIMENSION` and `NODE_IMAGE_THUMBNAIL_DIMENSION`.
-- **`image.worker.ts` and `image-store.ts`**: neighbors in the image pipeline. This file's own comments say a digest runs in every worker copy, or inline in a web copy without a broker. The comments name "promote to `public/`" and "store as a derivative" as the next steps.
-- **`scenarios/tools/generate-seed-images.ts`**: a graph neighbor of this file.
-- **`package.json`**: declares the `sharp` dependency.
-- **Tests**: `image.test.ts` covers this file directly. `image.worker.test.ts` covers the worker.
+- `config.ts`: supplies `imageConfig()`, which provides `NODE_IMAGE_MAX_INPUT_PIXELS`, `NODE_IMAGE_MAX_DIMENSION` and `NODE_IMAGE_THUMBNAIL_DIMENSION`. These are read at call time.
+- `package.json`: declares the `sharp` dependency.
+- `image-store.ts` and `image.worker.ts`: neighbors in the dependency graph. The file's comments mention a "worker copy", a web copy that runs "inline" when there is no broker, and promotion from quarantine to the public store. The functions are meant to be called from these places.
+- `image.test.ts` and `image.worker.test.ts` (under `tests/unit/infrastructure/adapters/`): the unit tests for this file and its worker.
 
 ## Notes
-- `digestImage` never converts formats. The file extension on disk determines the `Content-Type` that `express.static` sends, so changing the bytes' format without changing the extension would create a mismatch.
-- `limitInputPixels` is a decompression-bomb guard. A small PNG can decode to gigabytes of pixels, and sharp's default cap is 268 MP.
-- Config is read at call time (`imageConfig()` inside each function), not frozen at import.
-- `sharp.concurrency(1)` limits each process to one libvips thread, so N worker copies don't each run a full thread pool. `sharp.cache(false)` stops one-shot digests from filling memory with cached operations.
-- Both functions throw if the input won't decode or exceeds the pixel limit.
-- Smaller images are never enlarged.
+- `digestImage` never converts formats. The file extension on disk determines the `Content-Type` that `express.static` sends, so converting would reintroduce a mismatch between the bytes and the extension.
+- Thumbnails are always WebP and are stored at their own key (`/images/thumbs/v1/<stem>.webp`), so they never share a URL with the original.
+- Re-encoding is also a security step: a payload hidden in an ancillary PNG chunk does not survive the decode/encode round trip. `limitInputPixels` guards against decompression bombs, since sharp's default is 268 megapixels.
+- Both functions throw (reject) when the input cannot be decoded or exceeds the pixel limit.
+- Images smaller than the size cap are not enlarged.
+- The `sharp.concurrency(1)` and `sharp.cache(false)` calls apply to the whole process as soon as this module is imported.

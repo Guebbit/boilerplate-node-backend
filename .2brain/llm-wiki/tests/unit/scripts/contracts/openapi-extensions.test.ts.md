@@ -1,37 +1,51 @@
 ---
 source: tests/unit/scripts/contracts/openapi-extensions.test.ts
-sha256: 93047cd9c15f55b4ed222f3b04642aa1bccd96d99841da9cff3249200be06d3c
-generated_at: 2026-11-08T10:34:00.390144+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 37da12f9ae125b2680eb97af7b26b93e22c969cee065a9a5f1e547c6c74dfc7d
+context_sha256: 4e800af266d6643545ba0ad7b2ea6ac32147fdd3c32955c34bcb6168eee40a6e
+generated_at: 2026-12-14T14:08:24.529732+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/openapi-extensions.test.ts
 
 ## Purpose
-
-Unit tests for the `openapi-extensions` module, which lets a module extend another module's OpenAPI enums and discriminated unions via an `x-extends` key in a sidecar `openapi.<owner>.yaml` file. The tests drive the merge logic with scratch module trees written to temp directories and a minimal in-memory bundle, focusing on the merge rule and its refusal paths rather than any production module tree.
+Unit tests for `scripts/contracts/openapi-extensions.ts`, a module that lets one module extend another module's enums and unions with a fragment of its own. The tests use scratch module trees in temp directories and a minimal bundle. They check the merge rule and its refusals, not the modules that use extensions today.
 
 ## Key elements
-
-- **`modulesWith(files)`** — creates a temp directory tree (registered in `roots`) containing the given `<module>/<file>` YAML texts plus a fixed `owner/openapi.yaml`; returns the root path. All temp trees are removed in `afterEach`.
-- **`bundle()`** — builds a stub `OpenApiDocument` (via `asStub`) with two open targets: `Kind` (enum with `x-enum-from`) and `Notice` (oneOf with discriminator), plus their referenced variants.
-- **`fragmentsOf(text)`** — writes a single `shop/openapi.owner.yaml` into a scratch tree and runs `extensionFragments` over it.
-- **`run(text, document?)`** — convenience wrapper that applies `withUnionExtensions` to a (default) bundle and returns the resulting `components.schemas`.
-- **`describe('extensionFragments')`** — verifies file discovery (only `openapi.<owner>.yaml` with `x-extends`), shape validation of `x-extends`, owner-existence check, and schema-name validation.
-- **`describe('enumSourcesOf')`** — confirms that multiple fragments appending to the same enum schema are joined in fragment order.
-- **`describe('checkExtensions')`** — validates that a target must be either a `oneOf` or declare `x-enum-from`; refuses otherwise.
-- **`describe('withExtensionSchemas')`** — checks that fragment schemas are injected into a root YAML string as `$ref` pointers to the staged file, and that name collisions are refused.
-- **`describe('withUnionExtensions')`** — the largest group: verifies oneOf variant appending, discriminator mapping (including reading the property name from the union itself), schema ordering, non-interference with enum keys, and refusals (undeclared variant, missing discriminator value, duplicate discriminator value).
+- **`modulesWith(files)`**: creates a temp `src/modules` directory with a default owner contract (the `owner` module's `openapi.yaml`) plus the given `<module>/<file>` texts. Each temp root is tracked in `roots` and removed in `afterEach`.
+- **Fixtures**:
+  - `OWNER`: the owner contract, with `Kind` (an enum with `x-enum-from`) and `Notice` (an empty `oneOf`).
+  - `VARIANT`: a `ShopNotice` schema.
+  - `FRAGMENT`: a shop-like fragment file for the `owner` module, with `x-extends` for `Kind` and `Notice`.
+  - `bundle()`: a stub `OpenApiDocument` (built with `asStub`) holding an open enum and a discriminated union.
+  - `partsBundle()`: a stub bundle for the property-extension tests, with an `Answer` schema carrying `x-properties-from` and parts `AnswerA` and `AnswerB`.
+- **Helpers**: `fragmentsOf(text)` returns the extensions found in a scratch tree. `run(text, document?)` applies `withUnionExtensions` and returns the schemas. `partB(document)` returns the bundle's `AnswerB` part.
+- **`describe('extensionFragments')`**: checks that it:
+  - finds fragment files (named `openapi.<owner>.yaml`) that carry `x-extends` and skips other `openapi.*` files;
+  - throws on an empty or comment-only fragment;
+  - throws on an `x-extends` that is not a map of string lists;
+  - throws when the owner module has no contract;
+  - throws when `x-extends` names a schema the owner does not declare.
+- **`describe('enumSourcesOf')`**: checks that values several fragments append to the same schema are joined in fragment order.
+- **`describe('checkExtensions')`**: accepts an enum with `x-enum-from` or a `oneOf`. It refuses a missing target, and a target that is neither a `oneOf` nor declares `x-enum-from`.
+- **`describe('withExtensionSchemas')`**: checks that it adds fragment schemas to the root as `$ref`s to the staged file. It returns the root unchanged when there are no fragments, and refuses a schema name the root already declares.
+- **`describe('withUnionExtensions')`**: checks that it:
+  - appends variants to `oneOf` and maps each under its discriminator value;
+  - reads the value from the union's own `propertyName`;
+  - moves fragment schemas to the end of the schema list, in fragment order;
+  - leaves enum keys alone;
+  - ignores a target with no `oneOf`;
+  - refuses an undeclared variant, a variant with no discriminator value, and a value two variants share.
+- **`describe('withPropertyExtensions')`**: starts after the point where the visible content ends.
 
 ## Relationships
-
-- **`scripts/contracts/openapi-extensions.ts`** — the system under test. All five exported functions (`checkExtensions`, `enumSourcesOf`, `extensionFragments`, `withExtensionSchemas`, `withUnionExtensions`) are imported and exercised.
-- **`scripts/contracts/openapi-document.ts`** — imported for the `OpenApiDocument` type used to shape the `bundle()` stub.
-- **`tests/support/stub.ts`** (`@tests/stub`) — provides `asStub` for creating type-safe mutable document fixtures.
+- Imports `checkExtensions`, `enumSourcesOf`, `extensionFragments`, `withExtensionSchemas`, `withPropertyExtensions` and `withUnionExtensions` from `scripts/contracts/openapi-extensions.ts`, which is the module under test.
+- Uses the `OpenApiDocument` type from `scripts/contracts/openapi-document.ts` to type the stub bundles.
+- Uses `asStub` from `tests/support/stub.ts` (imported as `@tests/stub`) to build partial documents and to cast them for mutation.
+- `scripts/contracts/build-bundles.ts` is a graph neighbor, but the visible content shows no direct interaction with it.
 
 ## Notes
-
-- Temp directories are created in `os.tmpdir()` under the prefix `extensions-`; the `roots` array and `afterEach` cleanup are the sole lifecycle management.
-- The YAML fixture constants (`OWNER`, `FRAGMENT`, `VARIANT`) are raw strings, not parsed objects. `withExtensionSchemas` is tested against a *string* root (parsed back with `yaml/parse`), while `withUnionExtensions` operates on the in-memory `bundle()` object.
-- `asStub` returns a deeply mutable object; tests that need a mutated variant (e.g. removing a schema, changing a discriminator) cast and mutate the stub directly rather than building a new fixture.
-- The test file does **not** import `scripts/contracts/build-bundles.ts` or `tests/support/routes.ts`; those graph neighbors are related transitively through the production module under test.
+- Fragment files are named `openapi.<owner>.yaml`. The owner is taken from the filename, and the fragment's module from its directory.
+- An empty fragment is treated as a mistake and refused, not skipped.
+- The tests write to real temp directories (`os.tmpdir()`), not an in-memory filesystem.
+- `withExtensionSchemas` takes the modules root as an extra argument, and the staged `$ref` it produces is a relative path of the form `../../src/modules/<module>/openapi.<owner>.yaml#/components/schemas/<Name>`.

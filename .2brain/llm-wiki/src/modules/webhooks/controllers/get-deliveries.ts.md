@@ -1,32 +1,32 @@
 ---
 source: src/modules/webhooks/controllers/get-deliveries.ts
-sha256: fce007350d916e6678fc1fbf5ba3a486a41d36bca81fc89c58657fa4a17f8fa4
-generated_at: 2026-11-08T09:00:43.701647+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ae98725d5d044cbabf4ea67efe9dd7eae376595d8c964a4c98f4ffe3e08a2978
+context_sha256: 630931876a31bccaaeb71b8fb1c619335be91fd9d85ed817643de98b3ddcc158
+generated_at: 2026-12-14T12:34:43.325585+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/controllers/get-deliveries.ts
 
 ## Purpose
-
-Thin HTTP controller for `GET /webhooks/deliveries`. It validates query parameters, extracts tenant context from the request, and delegates to `webhooksService.listDeliveries`. Exists to keep route wiring (in `routes.ts`) free of validation and service-call logic.
+Controller for `GET /webhooks/deliveries`. It returns the calling tenant's webhook delivery log, newest first. The log can optionally be filtered by subscription and/or status.
 
 ## Key elements
-
-- **`listWebhookDeliveries`** (exported) — The sole export. Built via `createListController` with entity name `'webhookDeliveries'`. Accepts a partial query schema (subscription, status, page, pageSize) and returns `Promise<WebhookDeliveriesResponse>`.
-- **Query schema** — `ListWebhookDeliveriesQueryParams` extended with `pageSchema` / `pageSizeSchema`, then `.partial()`'d so every param is optional. The `status` field is constrained to the generated wire enum (unrecognised values → 422).
+- `listWebhookDeliveries`: the exported controller, built with `createListController`.
+  - `entity: 'webhookDeliveries'` names the list entity.
+  - `schema` is the query-param schema. It starts from the generated `ListWebhookDeliveriesQueryParams`, replaces `page` and `pageSize` with the infra `pageSchema` and `pageSizeSchema`, and then calls `.partial()`.
+  - `runList(parsed, request)` calls `webhooksService.listDeliveries(tenantCallerContextOf(request), parsed)`. It returns a `Promise<WebhookDeliveriesResponse>`.
 
 ## Relationships
-
-- **`create-list-controller` (infrastructure/surfaces)** — Factory that wraps schema validation, pagination normalization, and error shaping around the `runList` callback.
-- **`webhooksService` (modules/webhooks/services)** — Called as `webhooksService.listDeliveries(tenantCtx, parsedParams)`; owns the actual data fetch.
-- **`tenantCallerContextOf` (infrastructure/http/request)** — Extracts the tenant/caller identity from the incoming request object.
-- **`pageSchema`, `pageSizeSchema` (infrastructure/http/schemas)** — Reused infra pagination schemas; kept separate from the API-level `ListWebhookDeliveriesQueryParams` so absent values stay `undefined` for `normalizePagination` to apply defaults.
-- **`WebhookDeliveriesResponse` (types)** — Return type annotation on the `runList` callback.
-- **`routes.ts` (modules/webhooks)** — Registers `listWebhookDeliveries` on the `GET /webhooks/deliveries` route.
+- `src/infrastructure/surfaces/create-list-controller.ts`: supplies the `createListController` factory that this file configures.
+- `src/infrastructure/http/schemas.ts`: provides `pageSchema` and `pageSizeSchema`, which override the generated pagination fields.
+- `src/infrastructure/http/request.ts`: provides `tenantCallerContextOf`, which derives the tenant caller context from the request.
+- `src/modules/webhooks/services/index.ts` (`webhooksService`): `listDeliveries` does the actual work.
+- `src/types/index.ts`: provides the `WebhookDeliveriesResponse` return type.
+- `src/modules/webhooks/routes.ts`: the route module that wires this controller to the endpoint. This is inferred from the graph, and the file itself does not show it.
 
 ## Notes
-
-- The schema is `.partial()` — every query param is optional. Pagination defaults are applied downstream by `normalizePagination` inside `createListController`, not here.
-- `status` is intentionally closed to the generated enum (mirrors the `audit-logs` `outcome` pattern) so a typo yields a 422 rather than silently returning all rows.
-- The `page`/`pageSize` fields are swapped for the infra pair specifically so that an absent value remains `undefined` (rather than defaulting to `1`/`20` at the schema level) and is handled uniformly by the list-controller factory.
+- `status` is restricted to the generated wire enum. An unrecognised value gets a 422 instead of silently matching every row, the same as `outcome` in `audit-logs`.
+- `page` and `pageSize` are swapped for the infra schemas so that an absent value stays absent. `normalizePagination` then applies the defaults.
+- `.partial()` makes every query param optional.
+- The base query schema `ListWebhookDeliveriesQueryParams` comes from the generated `@api/schemas.zod` module.

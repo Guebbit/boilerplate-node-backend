@@ -1,50 +1,46 @@
 ---
 source: k8s/base/app.yaml
-source_sha256: abf202111026905dd8d5c77f6a28fa498e4e98a7a7b5584b630609ffddb7a463
-context_sha256: ddb63123fcb5adec2762ba1057ed2d0dc74de87a71f894c30624cf048ceb4932
-generated_at: 2026-11-22T01:36:37.260384+00:00
+source_sha256: 7232634c54c5d09f1e3e5bae9b095b64d46ae7e230076c0df8766f20a593d78c
+context_sha256: 63dfb76d1460f5e56b3c0f578932868518ba28b86eee16a6d06fe7c782c052cd
+generated_at: 2026-12-14T09:45:18.259480+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/base/app.yaml
 
 ## Purpose
-Kubernetes base manifest for the HTTP API (`app`). It defines a 3-replica Deployment, a ClusterIP Service in front of it, and a shared PersistentVolumeClaim named `data`. Its comments tie each setting back to the equivalent in the compose setup, so the two deployments stay consistent.
+Defines the `app` workload (the HTTP API) for the Kubernetes base: a three-replica Deployment, a ClusterIP Service in front of it, and a PersistentVolumeClaim for stored files. Its comments say that each setting mirrors an answer the compose file gives elsewhere (e.g. `x-hardening` in `compose.production.yaml`).
 
 ## Key elements
 - **Deployment `app`**
   - 3 replicas with a `RollingUpdate` strategy of `maxSurge: 1` and `maxUnavailable: 0`, so no copy is removed before its replacement is Ready.
-  - `automountServiceAccountToken: false`. The app never talks to Kubernetes, and this frees `/var/run/secrets` to avoid colliding with `/run/secrets`.
-  - `terminationGracePeriodSeconds: 30`. This covers the 5 s lame-duck delay (`NODE_SHUTDOWN_DELAY_MS`) plus up to 15 s of drain (`NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS`).
-  - Pod security context: non-root, uid/gid 1000 (the image's `node` user), `fsGroup: 1000`, `RuntimeDefault` seccomp.
-  - Container `app` (image `boilerplate-app`):
-    - Config comes from `envFrom` the ConfigMaps `app-env` and `edge-env`.
-    - Port `http` is 3000.
-    - Requests are 100m CPU and 640Mi memory. The memory limit is 1Gi, and there is deliberately no CPU limit.
-    - Container security context: read-only root filesystem, no privilege escalation, all capabilities dropped.
-    - Uses `args`, not `command`, to keep the image's `dumb-init` ENTRYPOINT as PID 1.
-- **Probes**
-  - `startupProbe` on `/livez`: 5 s period, 36 failures allowed, so a 3-minute boot budget.
-  - `livenessProbe` on `/livez`: 10 s period, process-only, never dependency-based.
-  - `readinessProbe` on `/readyz`: 2 s period, fails on the first miss, so a draining pod leaves the endpoints quickly.
-- **Volumes**
-  - `tmp`: an `emptyDir` limited to 64Mi, mounted at `/tmp`.
-  - `secrets`: Secret `app-secrets`, mounted read-only at `/run/secrets` with mode 0444.
-  - `data`: the PVC, mounted at three subPaths: `/app/public/images`, `/app/tmp/storage`, `/app/tmp/quarantine`.
-- **Service `app`**: ClusterIP on port 3000, targeting the named port `http`. Only Ready pods are behind it.
-- **PVC `data`**: `ReadWriteOnce`, 1Gi.
+  - Container `app` uses image `boilerplate-app` and exposes port `http` (3000). It takes its environment from the ConfigMaps `app-env` and `edge-env` via `envFrom`.
+  - `args` is deliberately not used for the command, so the image's `dumb-init` ENTRYPOINT stays PID 1 and SIGTERM reaches Node.
+  - Resources: requests of 100m CPU and 640Mi memory, and a 1Gi memory limit. There is no CPU limit.
+  - Probes:
+    - `startupProbe` and `livenessProbe` both hit `/livez`. The startup probe allows a 3 minute boot (36 × 5 s).
+    - `readinessProbe` hits `/readyz` every 2 s and fails on the first miss.
+  - Pod security: `runAsNonRoot`, uid/gid/fsGroup 1000, seccomp `RuntimeDefault`, `automountServiceAccountToken: false`. The container has a read-only root filesystem, no privilege escalation, and drops all capabilities.
+  - `terminationGracePeriodSeconds: 30`.
+  - Volumes:
+    - `tmp`: an emptyDir limited to 64Mi, mounted at `/tmp`.
+    - `secrets`: Secret `app-secrets`, mounted read-only at `/run/secrets` with mode 0444.
+    - `data`: the PVC `data`, mounted twice via subPath, at `/app/tmp/storage` (`storage`) and `/app/tmp/quarantine` (`quarantine`).
+- **Service `app`**: ClusterIP on port 3000, targeting the named port `http`. The selector matches the pods' `app` name label, so only Ready pods are behind it.
+- **PersistentVolumeClaim `data`**: `ReadWriteOnce`, 1Gi.
 
 ## Relationships
-- `src/infrastructure/runtime/server-lifecycle.ts` implements the SIGTERM, lame-duck, drain, exit sequence that `terminationGracePeriodSeconds` must exceed.
-- `docker/Dockerfile` supplies the `node` user (uid/gid 1000), the `dumb-init` ENTRYPOINT, the mount directories, and the `INSTALL_CHROMIUM=false` build argument.
-- `compose.production.yaml` is the compose counterpart. This file mirrors its `x-hardening` and its three named volumes, which become subPaths of one claim here.
-- `docs/operate/health-checks.md` explains the liveness vs. readiness rules the probes follow.
-- `k8s/base/kustomization.yaml` includes this file in the base. The ConfigMaps `app-env` and `edge-env` and the Secret `app-secrets` come from elsewhere in the kustomization.
-- The sibling workloads and policies (`worker.yaml`, `worker-heavy.yaml`, `cron.yaml`, `cache.yaml`, `mongo.yaml`, `networkpolicy.yaml`) are part of the same base.
-- `k8s/components/gateway/httproute.yaml` and `k8s/components/gateway/networkpolicy.yaml` expose and allow traffic to the `app` Service.
+- Listed in `k8s/base/kustomization.yaml` as part of the base. It also references the ConfigMaps `app-env` and `edge-env`, and the Secret `app-secrets`, none of which are defined here.
+- The comments say images are stored in the `media` bucket (`k8s/base/media.yaml`), not on the `data` volume.
+- The `data` PVC is defined in this file. Because it is `ReadWriteOnce`, the pods sharing it must run on one node.
+- The `app` Service and the pod labels are what other manifests, such as the gateway `httproute.yaml` and `networkpolicy.yaml`, would use to reach the pods. This file does not show those references.
+- Sibling manifests (`cache.yaml`, `cron.yaml`, `mongo.yaml`, `namespace.yaml`, `worker.yaml`, `worker-heavy.yaml`) are in the same base. This file does not reference them directly.
 
 ## Notes
-- The `data` PVC is `ReadWriteOnce`. That works only because the pods share one node, as on the one-node rig. A multi-node cluster needs a ReadWriteMany class or an object store (`src/infrastructure/adapters/image-store.ts`).
-- The memory sizing is measured, not arbitrary. NODE_OPTIONS in `app.env` caps the heap at 640 so Node collects before the kernel OOM-kills the pod. 512Mi is OOMKilled at boot, and 768Mi would leave too little headroom above the peak.
-- `/dev/shm` is not mounted because only Chromium (invoice PDFs) needs it. If `INSTALL_CHROMIUM` is enabled, add an in-memory `emptyDir` at `/dev/shm` at the same time.
-- An `emptyDir` cannot be `noexec`, unlike compose's tmpfs. The root stays read-only, and nothing runs files from `/tmp`.
+- The termination grace period (30 s) must stay above the lame-duck delay (`NODE_SHUTDOWN_DELAY_MS`, 5 s) plus the drain timeout (up to 15 s by default), or the kubelet will SIGKILL a copy that is still draining.
+- The memory sizing is tied to the heap cap set by `NODE_OPTIONS` in `app.env`: 640 MB heap, 1Gi limit. Measurements on the kind rig show 512Mi is OOMKilled at boot.
+- Liveness checks only that the process answers, never a dependency, so a database blip does not restart a healthy pod.
+- `ReadWriteOnce` works on the one-node rig only. A multi-node cluster needs a `ReadWriteMany` class for the stored files and the quarantine.
+- The `tmp` emptyDir cannot be `noexec`, unlike compose's tmpfs.
+- No `/dev/shm` mount is provided. It matters only for Chromium (the `browser` module's PDFs), and the comments say to add a `medium: Memory` emptyDir there if it is needed.
+- Pods are labelled `boilerplate/stage: app`.

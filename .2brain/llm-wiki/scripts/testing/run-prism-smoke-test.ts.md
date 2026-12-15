@@ -1,34 +1,33 @@
 ---
 source: scripts/testing/run-prism-smoke-test.ts
-source_sha256: 6409f1305e2127700ae7a9fa28de87a5bdd7bedd25462aafc86c768b0b4c7231
+source_sha256: b26b5a67a4bd309ab83f338a3fbc4d9f301a86c8c56ec3249260c9310375361d
 context_sha256: 11bfc73b07b11f84ad93f441b27715a64fa979fec9ffb529f78301beaba353fb
-generated_at: 2026-11-22T02:19:30.907293+00:00
+generated_at: 2026-12-14T10:16:42.862640+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/run-prism-smoke-test.ts
 
 ## Purpose
-A smoke test of the OpenAPI contract, run via `npm run test:prism`. It boots Prism (`prism mock openapi.yaml`), probes one route, and passes if Prism answers with a 2xx. Because Prism serves the spec's own examples, a green run means the document is complete enough to mock. It is kept out of the pre-commit gate because it binds a real port.
+A script (run via `npm run test:prism`) that boots a Prism mock server against `openapi.yaml`, probes one route, and exits 0 or 1. It smoke-tests the API contract rather than the app: Prism serves the spec's own examples, so a passing run means the document is complete enough to mock. It is kept out of the pre-commit gate because it binds a real port. It owns the Prism child process so a failed probe cannot leave a server running.
 
 ## Key elements
-- `PORT`: from `PRISM_PORT`, default `4010`.
-- `PROBE`: route requested, from `PRISM_PROBE`, default `/`. `/` belongs to no module, so it survives `demo:remove`. It is also the route whose body Prism generates from a `$ref`'d schema.
-- `BOOT_TIMEOUT_MS`: 30 seconds for Prism to become answerable.
-- `prism`: child process spawned with `mock openapi.yaml --errors --port <PORT>`. It runs with `cwd: REPO_ROOT` and piped stdout/stderr. `--errors` makes Prism refuse requests that break the spec.
-- `output`: buffer of everything Prism printed. It is shown only on failure.
-- `stop()`: sends `SIGTERM` to Prism if it is still running. It is registered on the process `exit` event. `SIGINT` exits with code 130, which triggers that hook.
-- `finish(code, message)`: stops Prism, logs the outcome (`info` on success, `error` on failure, plus Prism's output on failure), and exits.
-- `waitForBoot()`: polls `fetch` against `http://127.0.0.1:<PORT><PROBE>` every 250 ms until it gets a response. It returns that first response instead of probing again. It calls `finish(1, …)` if the deadline passes.
-- `main()`: awaits `waitForBoot()`, then calls `finish(1, …)` for a non-2xx response or `finish(0, …)` for a 2xx.
+- `PORT`: Prism's listen port. Defaults to 4010 and can be overridden with `PRISM_PORT`.
+- `PROBE`: the route requested. Defaults to `/` and can be overridden with `PRISM_PROBE`. `/` belongs to no module, so it is present on every tier. It is also the route whose body Prism generates from a `$ref`'d schema.
+- `BOOT_TIMEOUT_MS`: 30 seconds allowed for Prism to become reachable.
+- `prism`: the child process, spawned as `prism mock openapi.yaml --errors --port <PORT>` with `cwd` set to `REPO_ROOT`. `--errors` makes Prism reject requests that violate the spec. stdout and stderr are piped and accumulated into `output`, which is shown only on failure.
+- `stop()`: sends SIGTERM to Prism if it is still running.
+- `finish(code, message)`: stops Prism, logs the outcome (`info` on success, `error` on failure), prints Prism's captured output on failure, and exits.
+- `waitForBoot()`: polls `fetch` against `http://127.0.0.1:<PORT><PROBE>` every 250 ms until it gets a response. It returns that first response, which is the test result, so there is no second probe. If the deadline passes, it calls `finish(1, ...)`.
+- `main()`: awaits `waitForBoot()`, fails on a non-2xx status, and otherwise reports success.
 
 ## Relationships
-- `scripts/modules-on-disk.ts`: supplies `REPO_ROOT`, used as the spawned Prism process's working directory.
-- `scripts/fail-script.ts`: supplies `failScript`, attached as the `.catch` handler on `main()` for unexpected errors.
+- `scripts/modules-on-disk.ts`: supplies `REPO_ROOT`, the working directory for the spawned `prism` process.
+- `scripts/fail-script.ts`: `failScript` is attached as the catch handler for `main()`, so an unexpected rejection is reported through it.
 
 ## Notes
-- Failure paths: a spawn error (it suggests checking that `@stoplight/prism-cli` is installed), Prism exiting with a non-zero code before the probe answers, a boot timeout, or a non-2xx probe response.
-- The `exit` handler on `prism` only treats a non-zero exit code as failure.
-- `main` is wrapped in a function rather than using top-level await, because the package is CommonJS and esbuild rejects top-level await there.
-- The script owns the Prism process, so a failed probe cannot leave a server running.
-- The timeout message hardcodes "30s" rather than using `BOOT_TIMEOUT_MS`.
+- Prism is shut down on every exit path. `stop` is registered on the process `exit` event, and SIGINT triggers `process.exit(130)`, so `exit` still runs.
+- Two Prism events end the run as failures. A spawn `error` (the binary is missing) prints a hint to install `@stoplight/prism-cli`. A non-zero `exit` before the probe answers reports "server exited early". Only a non-zero exit code is treated as early exit.
+- The 30-second timeout message hardcodes "30s" instead of using `BOOT_TIMEOUT_MS`.
+- `main()` is wrapped in a function because the package is CommonJS and esbuild rejects top-level `await`.
+- Requires the `prism` binary on `PATH`.

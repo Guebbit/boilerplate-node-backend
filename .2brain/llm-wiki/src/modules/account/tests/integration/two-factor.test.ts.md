@@ -1,47 +1,49 @@
 ---
 source: src/modules/account/tests/integration/two-factor.test.ts
-source_sha256: 6c3a7aba8d6f6e13e769d8eea7d3bedce19e2f77ced5f01b2653ced3f6036c11
-context_sha256: b9af1d72f4d7dc33b2b9ace7997712cff52481e5b14953aaa11f7be8eef9ee0d
-generated_at: 2026-11-22T04:03:13.594116+00:00
+source_sha256: 26574666b5464bf003050364a6e834f0e2bcadc615a311a14b4c21d4ca77a2a7
+context_sha256: 64309aacc387f64bcbcc956be50a57b2414bddf3c9c335b92752760515d38290
+generated_at: 2026-12-14T11:37:51.030123+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/two-factor.test.ts
 
 ## Purpose
-End-to-end integration suite for two-factor authentication. It drives the real Express app over HTTP to cover enrolling a device (TOTP) factor and a delivered (email) factor, the two-step login challenge, removing a factor, and disabling the rest. Its header calls out a bypass check, that a challenge token must not authenticate a request on its own, as the most important test.
+End-to-end integration suite for two-factor authentication. It drives the real Express app over HTTP (routing, guards and serialization all run) to enroll a device (TOTP) factor and an emailed-code factor, log in through the two-step challenge, remove a factor, and disable the rest. Its header singles out a bypass check as the most important test: a challenge token must not be able to authenticate a request on its own.
 
 ## Key elements
-- `mockOutbox` / `jest.mock('@infrastructure/adapters/mailer')`: replaces `enqueueEmail` so queued mails are captured in memory and nothing is sent. The real module is otherwise kept. It is named `mock*` because `jest.mock` is hoisted.
-- `mailedCode()`: returns the digits from the latest `account.two-factor-code` mail. This is the only way to read a delivered code, since the account stores only its HMAC. It throws if no such mail was queued.
-- `mailsOf(template)`: filters the outbox by template.
-- `authenticateVerified()` / `authenticateUnverified()`: create a user through the factory, log in via `POST /account/login`, and return `{ user, bearer }`. The email factor requires a verified address, so the suite states verification explicitly instead of relying on the `authenticateAs` default.
-- `enrollTotp(bearer)`: calls TOTP `setup` then `confirm` using `codeFor(secret, 0)`. It returns the secret and backup codes.
-- `enrollEmail(bearer, proof?)`: calls email `setup` (with an optional proof code from an already-armed factor), then `confirm` with the mailed code. It returns the backup codes.
-- `startLogin(email)`: does the password-only login step, which answers with a challenge rather than a token.
-- `mintChallenge(userId)`: builds a DB-backed login challenge at service level via `userRepository.findByIdWithCredentials` and `buildLoginChallenge(user, ['pwd'])`, with no login round trip.
-- Test groups visible: `status`, `status while an enrollment is pending`, `changing factors once one is armed`. More groups follow, including the bypass check named in the header.
+- `mockOutbox` / `jest.mock('@infrastructure/adapters/mailer')`: `enqueueEmail` is replaced so queued mails are pushed into an in-memory array. This is the only way to read a delivered code, since the account stores only its HMAC. The `mock*` prefix is required because `jest.mock` is hoisted.
+- `setupTestDb()` plus two `beforeEach` hooks. One sets `NODE_MAIL_TRANSPORT` to `outbox` so a mailed code is offered. The other clears the outbox.
+- `mailedCode()`: returns the digits from the latest `account.two-factor-code` mail. It throws if none was queued.
+- `mailsOf(template)`: returns all queued mails for a template.
+- `authenticateVerified()` / `authenticateUnverified()`: create a user with or without a verified email, log in through `POST /account/login`, and return `{ user, bearer }`.
+- `enrollTotp(bearer)`: calls TOTP setup, then confirm with a code from `codeFor(secret, 0)`. It returns `secret` and `backupCodes`.
+- `enrollEmail(bearer, proof?)`: calls email setup (with an optional proof code for a second factor), confirms with the mailed code, and returns `backupCodes`.
+- Both enroll helpers call `forgetSessionEpoch(bearer)` after confirming.
+- `startLogin(email)`: performs the password step only, which answers with a challenge instead of a token.
+- `mintChallenge(userId)`: builds a fresh DB-backed login challenge directly via `buildLoginChallenge(user, ['pwd'])`, skipping the HTTP round trip.
+- Visible `describe` blocks:
+  - `status`: `GET /account/2fa` reports `enabled`, `methods`, `available` (with `enrollable` and `reason`), and `backupCodesRemaining`. A fresh account has none armed and 10 backup codes after enrolling.
+  - `status while an enrollment is pending`: an unconfirmed method is not armed. An armed email refuses a replace with 422 before any code is checked, so no backup code is spent. The device factor stays armed while a replace awaits confirm.
+  - `changing factors once one is armed`: the first factor needs no code. A second method or a replace without a code gets 422.
+- The file continues past this point.
 
 ## Relationships
-- `tests/support/*` (`http`, `setup-test-db`, `environment`, `totp`, `cookies`, `session-epoch`, `callers`):
-  - `api()` and `authenticateAs` drive the HTTP calls.
-  - `setupTestDb()` handles database setup.
-  - `setEnvironment` sets the mail transport.
-  - `codeFor` generates TOTP codes.
-  - `forgetSessionEpoch` is called after each enrollment.
-  - `setCookie` and `testCallerContext` are imported for use in the rest of the file.
-- `src/modules/users/tests/factories.ts`: supplies `createUser`, `userRepository`, `PLAIN_PASSWORD` and `REPLACEMENT_PASSWORD`.
-- `src/modules/account/tests/factories.ts` (imported as `../factories`): supplies `plantToken`.
-- `src/modules/account/services/two-factor-challenge.ts`: `buildLoginChallenge` is used by `mintChallenge`.
-- `src/modules/account/services/index.ts`: `twoFactorService` is imported.
-- `src/modules/account/two-factor/index.ts`: `DELIVERED_CODE_MAX_ATTEMPTS` is imported.
-- `src/modules/account/session/config.ts`: `getExpiryTime` is imported.
-- `src/types/index.ts`: `RememberTier` is imported.
-- `jose`: `decodeJwt` is imported.
-- `src/modules/users/repository.ts`: reached through the factories' `userRepository`.
+- `tests/support/*` (`http`, `environment`, `cookies`, `callers`, `api`): supply the `api()` / `authenticateAs` HTTP harness, environment overrides, cookie and caller-context helpers. Some are imported through `@tests/...` aliases. The header cites `tests/support/http.ts` for the real-app approach.
+- `src/modules/users/tests/factories.ts`: `createUser`, `userRepository`, `PLAIN_PASSWORD` and `REPLACEMENT_PASSWORD`.
+- `src/modules/users/repository.ts`: the repository behind `userRepository`, used by `mintChallenge` via `findByIdWithCredentials`.
+- `src/modules/account/services/two-factor-challenge.ts`: `buildLoginChallenge`.
+- `src/modules/account/services/index.ts`: `twoFactorService`.
+- `src/modules/account/two-factor/index.ts`: `DELIVERED_CODE_MAX_ATTEMPTS`.
+- `src/modules/account/session/config.ts`: `getExpiryTime`.
+- `src/modules/account/tests/factories.ts`: `plantToken`.
+- `src/modules/account/metrics.ts`: `authTwoFactorSecretUnreadableTotal`.
+- `src/infrastructure/adapters/logger.ts`: `logger`.
+- `src/types/index.ts`: `RememberTier`.
 
 ## Notes
-- The mail transport is set to `outbox` in `beforeEach`, because a mailed code is offered only where mail actually reaches a person (`mailDelivers`). The suite default `log` would drop it. The outbox is cleared in a separate `beforeEach`.
-- A pending or replaced factor counts as disarmed in the status response. A replace disarms the factor before its new code is proved, so `enabled` becomes false and `methods` is empty.
-- Once a factor is armed, adding a second method or replacing one without a code returns 422. The armed factor stays armed and no mail is queued. The first factor needs no code.
-- A confirmed enrollment yields 10 backup codes (`backupCodesRemaining` is 10).
+- Several other imports are not visible in use in the shown portion: `decodeJwt`, `setCookie`, `testCallerContext`, `REPLACEMENT_PASSWORD`, `twoFactorService`, `getExpiryTime`, `plantToken`, `logger`, `authTwoFactorSecretUnreadableTotal` and `DELIVERED_CODE_MAX_ATTEMPTS`. They presumably serve later tests.
+- `authenticateAs` verifies the account by default. This suite creates users explicitly through `authenticateVerified` / `authenticateUnverified` instead of relying on that default.
+- The email factor requires a verified address. An unverified account sees email as `enrollable: false` with a `reason`.
+- Once any factor is armed, enrolling or replacing another requires a code from an armed factor, which can be a backup code.
+- The default test mail transport is `log`, which drops mail. The suite switches to `outbox` so codes are offered.

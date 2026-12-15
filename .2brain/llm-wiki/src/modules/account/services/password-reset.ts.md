@@ -1,56 +1,55 @@
 ---
 source: src/modules/account/services/password-reset.ts
-source_sha256: ee79244c226f609e55f2481a97806ccc0838d8ed594828aab83ec0d82f8c98fe
-context_sha256: 8eabb8304e4442e4a0e91d55a48738af154fe0a10437c465aa31aa61344369f4
-generated_at: 2026-11-22T03:39:20.296740+00:00
+source_sha256: 307cd516acfbe17f47466ad54f4710d104dd74df08bc81651e258f05edcd091c
+context_sha256: 98bc10fe8453419da2aec588d19b4d57b7af32adcdcce7acf2a7780cd1f85f21
+generated_at: 2026-12-14T11:21:43.254271+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/password-reset.ts
 
 ## Purpose
-Completes a password reset from the mailed link. It finds the live reset token, validates the new password, then spends the token and writes the password in one transaction, and finally notifies the account owner. Requesting the link lives in `./password-reset-request`.
+Completes a password reset from its mailed link. It finds the live reset token, validates the new password, then spends the token and writes the password in one transaction, and finally notifies the account owner. Requesting the link lives in `./password-reset-request`.
 
 ## Key elements
-- `completePasswordReset(token, password, passwordConfirm, context, termsAccepted?)` — the only export, backing `POST /account/password/reset/confirm`. It runs these steps in order:
-  1. Validate the password pair with `validatePasswordChange`. A bad pair returns a 422.
-  2. `findLiveToken` looks the token up. This is a read only.
-  3. `resetWith` does the rest.
+- **`completePasswordReset(token, password, passwordConfirm, context, termsAccepted?)`** (exported) is the handler for `POST /account/password/reset/confirm`. Its steps run in this order:
+  1. Validate the password pair with `validatePasswordChange`. Failure returns a 422.
+  2. Find the live token with `findLiveToken`. If none is found, it returns the refused-link reject.
+  3. Call `resetWith`.
   4. Database errors are mapped through `rejectDatabaseEnvelope('auth', …)`.
-- `resetWith` (internal) — runs once the link is found:
-  - It requires `termsAccepted === true` when the account has no `termsAcceptedAt`, and answers a 422 field error on `termsAccepted` otherwise.
-  - It runs the breached-password check (`assertPasswordNotBreached`).
-  - It calls `spendThen(PASSWORD_RESET_TOKEN_TYPE, token, passwordWrite(...))`, which spends the token and writes the password in one transaction.
-  - If the spend finds no token (the link was used concurrently), it returns the refused-link response.
-  - On success it runs `afterPasswordWrite`, then `afterReset`.
-- `markResetCompleted` (internal) — the mutation applied during the password write:
-  - It zeroes `mfaFailures` and clears `mfaLockedUntil`.
-  - It calls `markVerified`, since the mailbox is proven.
-  - If the account has no Terms record, it assigns `termsAcceptance()`.
-- `afterReset` (internal) — runs only on success. It does two fire-and-forget things:
-  - It records the `AUTH_PASSWORD_RESET_COMPLETED` audit row. A failure to audit is logged as a warning and does not fail the reset.
-  - It sends the `resetConfirmEmail` through `sendAccountMail`. The mail uses the recipient's own locale first, with the request's locale as the fallback. It lists the user's OAuth providers.
-- `resetLinkRefused` (internal) — the 422 for a dead link, via `refuseLink(context, 'password_reset', 'account.reset.token-not-found')`.
+
+  It returns `ResponseSuccess<UserDocument> | ResponseReject`.
+- **`resetWith`** (internal) runs once the link is found.
+  - If the account has no `termsAcceptedAt` and `termsAccepted !== true`, it returns a 422 field error on `termsAccepted`.
+  - Next it runs the breach check, `assertPasswordNotBreached`.
+  - Then it calls `spendThen(PASSWORD_RESET_TOKEN_TYPE, token, passwordWrite(...))`, which spends the token and writes the password together.
+  - If the spend returns nothing, it returns the refused-link reject. Otherwise it runs `afterPasswordWrite` and then `afterReset`.
+- **`markResetCompleted`** (internal) is the extra write the reset rides along on.
+  - It clears `mfaFailures` and `mfaLockedUntil`, and calls `markVerified`.
+  - If the account has no Terms record, it applies `termsAcceptance()`.
+  - It does not reset `mfaTotalFailures`.
+- **`afterReset`** (internal) runs only on success.
+  - It records an `AUTH_PASSWORD_RESET_COMPLETED` audit row, fire-and-forget. A failure is logged with `logger.warn`.
+  - It sends a confirmation email, fire-and-forget, using `resetConfirmEmail`. The recipient's own locale comes first, with the request context as fallback. The email names any linked OAuth providers.
+- **`resetLinkRefused`** (internal) returns the 422 for a dead link via `refuseLink(context, 'password_reset', 'account.reset.token-not-found')`.
 
 ## Relationships
-- `./tokens`: provides `findLiveToken`, `spendThen` and `refuseLink`.
-- `./password`: provides `validatePasswordChange`, `passwordWrite` and `afterPasswordWrite`.
-- `./verification`: `markVerified`.
-- `./mail` and `../emails`: `sendAccountMail`, `resetConfirmEmail`, `greetableName` and `recipientLocale`.
-- `./caller` and `../audit`: `recordAccountAudit` and `accountAuditActions`.
-- `../consent-record`: `termsAcceptance`.
-- `@infrastructure/security/breached-passwords`: `assertPasswordNotBreached`.
-- `@infrastructure/http/response` and `@infrastructure/http/errors`: `generateReject`, `fieldError`, the response types, and `rejectDatabaseEnvelope`.
-- `@infrastructure/i18n`: `t` for the terms-not-accepted message.
-- `@infrastructure/adapters/logger`: the audit-failure warning.
-- `../token-types`: `PASSWORD_RESET_TOKEN_TYPE`.
+- `./tokens` provides `findLiveToken`, `spendThen` and `refuseLink`, which cover the find/spend/refuse lifecycle of the reset token. The token type constant `PASSWORD_RESET_TOKEN_TYPE` comes from `../token-types`.
+- `./password` provides `validatePasswordChange`, `passwordWrite` and `afterPasswordWrite`.
+- `./breached-passwords` provides `assertPasswordNotBreached`.
+- `./verification` provides `markVerified`, which marks the address verified on a completed reset.
+- `../consent-record` provides `termsAcceptance`, used for accounts with no Terms record.
+- `../emails` provides `resetConfirmEmail`, `greetableName` and `recipientLocale`. `./mail` provides `sendAccountMail`, which sends the result.
+- `../audit` provides `accountAuditActions`, and `./caller` provides `recordAccountAudit`.
+- `@infrastructure/http/response` provides `generateReject`, `fieldError` and the response types. `@infrastructure/http/errors` provides `rejectDatabaseEnvelope`.
+- `@infrastructure/i18n` provides `t`, used for the terms-not-accepted message. `@infrastructure/adapters/logger` is used for the audit-failure warning.
 
 ## Notes
-- Ordering matters. Everything before the token spend is a read, and the spend comes last. A refused password (mismatch, breach, missing Terms tick) therefore never burns the link. The atomic spend also settles two simultaneous uses of one link.
-- A failing password write rolls back the spend, so the link stays live for a retry.
-- Unknown, expired and already-used links all return the same 422 on purpose.
-- The Terms refusal happens only after the link is found, so only the holder of a live token ever sees it.
-- The audit row and confirmation mail are fire-and-forget. The password has already changed by then, so neither can turn a successful reset into an error.
-- Completing a reset clears the 2FA lock deliberately, because anyone who can read the mailbox already has the account's recovery path.
-- The `account.sessions_revoked` event is emitted with the password write, not in this file.
-- The same find/spend split is used by `two-factor-challenge.ts`.
+- The token is spent last on purpose. Reads and checks come first (password shape, link lookup, Terms tick, breach check), so a refused password never burns the link. The atomic spend also settles two simultaneous uses of the same link.
+- The spend and the password write share one transaction. If the write fails, the link stays live for a retry.
+- Unknown, expired and already-used links all produce the same 422, so they cannot be told apart.
+- The Terms check happens after the link is found, so only the holder of a live token sees that refusal.
+- The audit row and the email are fire-and-forget, so a failure in either does not turn a successful reset into an error.
+- The `account.sessions_revoked` event leaves with the password write, not from this file.
+- The 2FA lock is cleared on reset (the wait ends). Only a correct code resets the running total.
+- `oauthAccounts` is `select: false`, so it may be absent. The code treats that as no providers, and an ESLint disable comment covers the resulting type mismatch.

@@ -1,34 +1,31 @@
 ---
 source: tests/cross-cutting/locale-parity.test.ts
-sha256: 3c92e161b6b208bbfb76820d57c2ed3351bf11f3ba9fc594ab167e4d60aa0b71
-generated_at: 2026-11-08T09:27:42.821412+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f59cec456a7e1b5bf5d57b4cefe3b20603e8e76b19bcfb6e4616a0f475eae1ca
+context_sha256: 69b6d78e65624b5c2d542bc8c861ae955e28064814a96c54dba2217a1bcf252e
+generated_at: 2026-12-14T12:57:22.512025+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/locale-parity.test.ts
 
 ## Purpose
-
-Cross-cutting test asserting that every supported locale declares the **exact same set of keys** across the merged dictionaries (shared file + all registered module directories). It exists because a missing key in one locale is invisible at build time and surfaces only as a raw key string printed to a user in the wrong language — no per-module test catches that.
+A cross-cutting test asserting that every supported language declares exactly the same translation keys. It checks the merged dictionaries (the shared file plus every module's locale files), so a module that ships a file for one language but not another fails, and so does a shared key translated in only one language. A missing key would otherwise reach users as the raw key in the wrong language.
 
 ## Key elements
-
-- **`flattenKeys(dictionary, prefix?)`** — Recursively extracts all leaf keys from a nested object, dot-joins them, and returns a sorted array. Used to produce a comparable key signature for any locale.
-- **`supported`** — The locale list obtained at import time from `listSupportedLocales()`. Drives all subsequent assertions so the test set tracks the actual deployment configuration.
-- **`reference` / `others`** — Splits `supported` into one reference locale (first element, defaulting to `'en'`) and the rest. Comparison is one-vs-rest rather than pairwise to avoid N² defect reports.
-- **`referenceKeys`** — The flattened, sorted key set of the reference locale, computed once and compared against every other locale.
-- **Canary test (`more than one language`)** — Fails if only one locale is configured, preventing `it.each` from running zero cases and the file passing vacuously.
-- **Parity test (`it.each(others)`)** — For each non-reference locale, asserts its flattened key set is strictly equal to `referenceKeys`.
-- **Canary test (`more than the shared dictionary`)** — Asserts `referenceKeys.length > 20`, ensuring `registerLocaleDirectories` was actually called and module directories merged in; without it all locales would "agree" on the shared half alone.
+- `flattenKeys(dictionary, prefix)`: recursively collects every leaf key of a nested dictionary, dot-joined and sorted.
+- `supported`: the result of `listSupportedLocales()`.
+- `reference` / `others`: the first supported locale (falling back to `'en'`) is the reference. The rest are compared against it. Comparing against one reference is enough because parity is symmetric, and pairwise comparison would report the same defect several times.
+- `referenceKeys`: the flattened keys of the reference locale's dictionary.
+- Tests in `describe('locale files')`:
+  - Canary: `supported.length` must be greater than 1, otherwise `it.each` would run zero cases and the file would pass while checking nothing.
+  - `it.each(others)`: each other locale's flattened keys must `toEqual` the reference keys.
+  - Canary: `referenceKeys.length` must be greater than 20. This proves the module merge ran, since the shared half alone would still show parity.
 
 ## Relationships
-
-- **`src/infrastructure/i18n/catalog.ts`** — Source of `listSupportedLocales` and `readLocaleDictionary`, the two functions the test relies on to enumerate locales and load merged dictionaries.
-- **`src/infrastructure/i18n/index.ts`** — Barrel re-export; the test imports both functions through the `@infrastructure/i18n` package specifier, which resolves to this index.
+- Imports `listSupportedLocales` and `readLocaleDictionary` from `@infrastructure/i18n` (`src/infrastructure/i18n/index.ts`). That barrel's backing code, including `catalog.ts`, is the only dependency. The test reads the same deployed locale files that are loaded at boot.
+- The merge canary refers to `registerLocaleDirectories`. The test does not call it, so the merge must already have happened when the test runs.
 
 ## Notes
-
-- **TIER 1 only.** This test covers the static, deployed JSON files loaded at boot. It must not be extended to cover database-served translations (managed by `src/modules/locales`); doing so would couple the suite's pass/fail to external data.
-- **Domain-agnostic by design.** No specific module is named. Per-module copy quality is each module's `validation-messages` spec's responsibility; this file checks only the structural invariant that all locales share the same key set.
-- **Locales are read, not named.** Adding or removing a language in `shared/locales/` (or via `NODE_SUPPORTED_LOCALES`) automatically includes or excludes it here without editing the test.
-- **Symmetric comparison, asymmetric reporting.** Any locale could serve as reference; the first in the list is used. This keeps defect reports to one per locale rather than one per pair.
+- The locale list is never hard-coded. A language added later is covered automatically. A removed one stops being asserted. Narrowing the set with `NODE_SUPPORTED_LOCALES` keeps the test correct.
+- The test covers static, build-time parity of the deployed files only. It deliberately does not cover the database rows served by `src/modules/locales`. Completeness there is `entryCount` in `GET /locales`, and conflating the two would fail repos that don't own the translation.
+- Per-module copy is tested by each module's own `validation-messages` spec, not here.

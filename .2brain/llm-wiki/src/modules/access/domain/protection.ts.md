@@ -1,28 +1,28 @@
 ---
 source: src/modules/access/domain/protection.ts
-source_sha256: 88d20a8c8c2df43643b700f3d8cc08bf1c35ec5cbe43155d9a21927f6f3e22e6
-context_sha256: 22d95f8896cc202e42dd7286d2e75096a715fdc8d2432fe1f687152bb51688b8
-generated_at: 2026-11-22T03:15:57.582771+00:00
+source_sha256: 70c46d140244c801fe5901c24ab3862b0521427484a9235574220bf7d6044475
+context_sha256: 2e99e98ef84dcf50f6b37c20a684eaeb75a81274a9ebacd93447414623237e4e
+generated_at: 2026-12-14T11:06:09.382235+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/access/domain/protection.ts
 
 ## Purpose
-Holds the pure, I/O-free rules for "protecting people": whether a caller may change an account, and whether a given order, payment or return belongs to the caller. The data lookups that feed these rules live in `src/modules/access/services/protection.ts`; this file only decides.
+Defines the pure rule for protecting people: whether a caller may change an account. It does no I/O. The lookup that supplies its inputs lives in `src/modules/access/services/protection.ts`. This file is the single place the rule is written.
 
 ## Key elements
-- **`mayChangeAccount(caller, account)`**: returns `true` when the account holds no staff role, or the caller holds `assign:Role`. Takes `{ holdsAssignRole }` and `{ holdsStaffRole }` shapes, not full contexts.
-- **`isOwnThing(context, ownerId)`**: returns `true` only when there is a context, the caller is not the system actor, `ownerId` is truthy, and `context.caller.id === ownerId`. An `undefined` context, the system actor, or a missing owner is never "own".
-- **`ownOrderFlag(context, ownerId)`**: returns `{ ownOrder: true }` when `isOwnThing` holds, otherwise `{}`. It is spread into the audit metadata of money steps.
+- `mayChangeAccount(caller, account)`: returns a boolean that is `!account.holdsStaffRole || caller.holdsAssignRole`. In words, the caller may change the account when the account holds no staff role, or when the caller holds `assign:Role`.
+  - `caller`: `{ holdsAssignRole: boolean }`
+  - `account`: `{ holdsStaffRole: boolean }`
 
 ## Relationships
-- Takes the `CallerContext` type from `@types` (`src/types/auth-context.ts`, re-exported via `src/types/index.ts`).
-- `src/modules/access/services/protection.ts` does the lookups and calls `mayChangeAccount` (via `canChangeAccount`). The users service (`src/modules/users/services/actions.ts`) asks the same rule of a whole page of rows after one batched lookup.
-- The money and return services in the neighbor list (`src/modules/orders/services/cancel.ts`, `src/modules/payments/services/offline.ts`, `src/modules/payments/services/refund-settlement.ts`, `src/modules/payments/services/refunds.ts`, `src/modules/returns/services/decide.ts`, `src/modules/returns/services/proof.ts`, `src/modules/returns/services/receive.ts`) are consumers of the own-order helpers. The `ownOrder` audit flag is described as part of money steps.
-- `src/modules/access/domain/index.ts` is the domain barrel. `src/modules/access/tests/unit/protection.test.ts` is the unit test for these rules.
+- `src/modules/access/services/protection.ts`: its `canChangeAccount` performs the lookup and then calls `mayChangeAccount`.
+- `src/modules/users/services/actions.ts`: `users` applies the rule to a whole page of rows after one batched lookup.
+- `src/modules/access/domain/index.ts`: a neighbor in the dependency graph, presumably the domain entry point. The file content doesn't show how it uses this module.
+- `src/modules/access/tests/unit/protection.test.ts`: unit tests for the rule.
 
 ## Notes
-- The caller's own account is deliberately not a special case in `mayChangeAccount`. A key shares its minter's id, so an "own account" exemption would let a key act on its minter.
-- `ownOrderFlag` exists so a staff member acting on their own order is allowed but visibly flagged in the audit record, which makes self-dealing easy to spot in review.
-- `mayChangeAccount` is meant to be the single place this rule is written. Don't re-implement it elsewhere.
+- There is deliberately no "own account" case. A key shares its minter's id, so an "own account" exemption would let a key act on its minter.
+- Keep the rule free of I/O. Callers do the lookups and pass in plain booleans.
+- Further context is in `docs/modules/access.md#protecting-people`.

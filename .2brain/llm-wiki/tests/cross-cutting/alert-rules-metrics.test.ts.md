@@ -1,33 +1,31 @@
 ---
 source: tests/cross-cutting/alert-rules-metrics.test.ts
-sha256: e9ac7bd6470d51fae29f762b1f51c7a6a6ee9ca42def81f9a6da55ae3884694a
-generated_at: 2026-11-08T09:22:42.390978+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 827aa1e2623b959984ef91401b2dff942cd3e0ae6f6bd6e9a7b15a5df41b8d9f
+context_sha256: d77041d204eb8b97ac1dd8cedd06475c56150f39d49f1f3541168f88612e0ec0
+generated_at: 2026-12-14T12:52:33.392760+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/alert-rules-metrics.test.ts
 
 ## Purpose
-
-Guards against a silent failure mode: an alert rule referencing a metric name that the code never registers. Such a rule evaluates to an empty vector, never fires, and produces no error. This test statically cross-checks every `*_total` counter used in the Prometheus alert-rules YAML against the metric names registered in `src/`, without booting any process.
+A static guard test that checks every `*_total` counter read by a Prometheus alert rule is actually registered in the source code. A misspelled or renamed metric makes an alert expression evaluate to an empty vector, so the alert never fires and nothing reports it. The test reads the rule file and the source files as text, so it boots no process.
 
 ## Key elements
-
-- **`RuleFile`** (interface) — Typed shape of the parsed alert-rules YAML: `groups → rules → { alert, expr }`.
-- **`sourceFiles(directory)`** — Recursively collects all `.ts` file paths under a directory; deliberately skips the `tests` subtree.
-- **`rules`** — The parsed contents of `docker/observability/prometheus.alert-rules.yaml`.
-- **`registered`** (Set) — All metric names matched by the regex `name:\s*'([a-z][a-z0-9_]*)'` across every source file under `src/`.
-- **`readByRules`** — Flat list of `{ alert, metric }` pairs extracted from rule expressions via the `\b([a-z][a-z0-9_]*_total)\b` pattern.
-- **Test: "read some counters at all…"** — Sanity guard ensuring the extraction logic actually found data (≥ 10 rule references, ≥ 30 registered names), preventing a vacuous pass.
-- **Test: `%s reads %s, which the code registers`** — Parametrized (`it.each`); one assertion per `(alert, metric)` pair confirming the metric exists in the `registered` set.
+- `RuleFile`: interface for the parsed rules YAML (`groups[].rules[]` with `alert` and `expr`).
+- `sourceFiles(directory)`: recursively lists `.ts` files under a directory. It skips any directory named `tests`.
+- `rules`: `docker/observability/prometheus.alert-rules.yaml`, read from `REPO_ROOT` and parsed with `yaml`.
+- `registered`: a `Set` of every metric name found by matching `name: '<metric>'` literals (regex `name:\s*'([a-z][a-z0-9_]*)'`) in all `.ts` files under `src/`.
+- `readByRules`: a list of `{ alert, metric }` pairs, one for each `*_total` identifier found in a rule's `expr`.
+- Test suite `alert rules and the metrics behind them`:
+  - A sanity test asserts `readByRules.length > 10` and `registered.size > 30`, so the checks can't pass on empty lists.
+  - A parameterized `it.each` test asserts, for each `(alert, metric)` pair, that `registered.has(metric)` is true.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — Imports `REPO_ROOT`, which anchors all `readFileSync` / `readdirSync` calls to the repository root so the test works regardless of the current working directory.
+- Imports `REPO_ROOT` from `@tests/paths` (`tests/support/paths.ts`). It uses it to locate both the alert rules YAML and the `src/` directory.
 
 ## Notes
-
-- Only `*_total` counters are validated. Metrics like `up`, `http_*`, and `nodejs_*` are intentionally excluded because they are emitted by Prometheus or `prom-client`'s built-in collectors, not by a `name:` literal in this repo.
-- The test is purely text-based (YAML parse + regex on source); it never imports application code or starts a server.
-- The `registered` regex requires the metric name to be wrapped in single quotes after `name:`, matching the convention used by the project's counter/gauge registration helpers.
-- The `sourceFiles` helper skips the `tests/` directory so test-local fixtures don't inflate the registered set.
+- Only `*_total` counters are checked. The rules also read `up`, `http_*` and `nodejs_*` metrics. These come from Prometheus and prom-client's default collectors, not from `name:` literals in this repo, so they are excluded.
+- Registration is detected by regex over source text, not by inspecting a live registry. A metric name that is built dynamically, or declared in a form other than `name: '...'`, would not be recognized.
+- `registered` includes any `name: '...'` literal in `src/`, not only counters, so a name that matches a non-counter would still pass.
+- The sanity thresholds (`> 10` rules, `> 30` registered names) are hard-coded. They would need updating if the rule set or metric count falls below them.

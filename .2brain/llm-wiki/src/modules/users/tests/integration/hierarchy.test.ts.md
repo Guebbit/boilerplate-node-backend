@@ -1,46 +1,54 @@
 ---
 source: src/modules/users/tests/integration/hierarchy.test.ts
-sha256: 0284b02cc614df0e0cfac6378fe3a98a0c3dd1d43c188b59acbb05bcdf00ff07
-generated_at: 2026-11-14T22:34:42.013352+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a26f5533efed3e1b1e7d221cdce6334ae224752026193f25b4be37a405720468
+context_sha256: ff7e1fc8767dfcf751bfb2e7974b7d4fc79ff8f248536f0a4a19c07217acd0f6
+generated_at: 2026-12-14T12:27:36.884157+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/integration/hierarchy.test.ts
 
 ## Purpose
-
-Integration tests for the role-hierarchy rules enforced by `userService`: which caller roles may activate/deactivate, edit, delete, restore, or assign/revoke roles on accounts that hold a staff role, and what error codes result when they may not. Tests are driven through the service layer (not the HTTP route) so each case explicitly names the caller's role and the target's held role.
+Integration tests for who may change whom through `userService`. They cover the refusals an admin write owes after the route's own permission check. These are the protection of accounts holding a staff role (only a holder of `assign:Role` may change one, including the caller's own account) and the same check on the role-assignment door. The tests call the service directly, not the route, so each case names the caller's role and the role the target holds. The route-level matrix lives in the cross-cutting account-protection suite.
 
 ## Key elements
-
-- **`accountHolding(role, name?)`** — creates a user via `createUser` factory and returns it; distinct email per call.
-- **`stored(id)` / `activeOf(id)` / `usernameOf(id)`** — read back the persisted account (or a single field) to assert a refusal left state unchanged.
-- **`heldRole(id)`** — queries `accessService.rolesOf` with `DEPLOYMENT_TENANT_ID` to read the tenant role.
-- **`refusalCode(result)`** — asserts `result.success === false` and returns `errors[0].code` from a `ResponseReject`.
-- **`someoneElse(role)`** — shorthand for `callerContextAs(role, 'someone-else')` (non-own-account caller).
-- **`describe('activate and deactivate')`** — moderator/admin permissions on the `active` flag, 409 on repeat, 404 on missing id, refusal on protected accounts.
-- **`describe('the protection of staff accounts')`** — parameterised matrix (`it.each`) of caller-role × held-role → allow/refuse; verifies no state change + audit event on refusal; tests self-edit, platform-operator protection, dual-scope roles, and soft/hard-delete + restore.
-- **`describe('the role door')`** — `assignUserRole` / `revokeUserRole` access, last-write-wins on reassignment, 409 on idempotent repeat with no audit write, refusal without role management.
-- **`jest.mock('@infrastructure/observability/audit', …)`** — replaces the audit port with `auditPortMock()` from `tests/support/ports`; individual tests call `observePort(auditPort.emitAuditEvent)` to spy.
+- **Mocked audit port**: `jest.mock` swaps `@infrastructure/observability/audit` for `auditPortMock()` from `@tests/ports`. `observePort(auditPort.emitAuditEvent)` then gives a spy to assert on.
+- **Helpers**:
+  - `accountHolding(role, name)` creates a user with a distinct email and username holding a tenant role.
+  - `stored`, `activeOf` and `usernameOf` read the persisted account through `userRepository`.
+  - `heldRole` reads the tenant role through `accessService.rolesOf`.
+  - `refusalCode` asserts `success === false` and returns the first error code of the `ResponseReject`.
+  - `someoneElse(role)` builds a caller context for a role acting on an account that isn't theirs.
+- **`activate and deactivate`**:
+  - A moderator can deactivate and an admin can activate.
+  - A repeat returns 409 with `USER_ALREADY_ACTIVE` or `USER_ALREADY_INACTIVE`.
+  - A missing account returns 404.
+  - A caller without role management cannot deactivate an admin, and the account stays active (`ROLE_MANAGEMENT_REQUIRED`).
+- **`the protection of staff accounts`**:
+  - An `it.each` matrix of caller role × held role for `updateById`, expecting either `allowed` or `ROLE_MANAGEMENT_REQUIRED`.
+  - A refused update leaves the account untouched and emits an audit event: `security.forbidden`, outcome `failure`, `targetType: 'user'`, and `metadata.reason: 'role_protected'`.
+  - The caller's own account is judged like any other. An admin can edit theirs and a support caller cannot.
+  - A platform `operator` membership (seeded with `seedMembership`) protects an account. Only an admin may edit it.
+  - A role held in either scope (tenant or platform) protects the account.
+  - The protection applies to `removeById` (soft and hard) and `restoreById`.
+  - A moderator can still erase a plain customer.
+- **`the role door`**: `assignUserRole` and `revokeUserRole`.
+  - A caller without role management is refused and nothing is written.
+  - An admin can grant and revoke a role.
+  - Assigning a different role replaces the held one (last write wins).
+  - Repeating a move returns 409 (`USER_ROLE_ALREADY_ASSIGNED` or `USER_ROLE_NOT_ASSIGNED`), with no write and no audit event.
+  - Revoking without role management is refused.
 
 ## Relationships
-
-- **`src/modules/users/services/index.ts`** — the system under test; every assertion exercises a `userService` method.
-- **`src/modules/users/tests/factories.ts`** — provides `createUser` (account seeding) and `userRepository` (direct state reads).
-- **`src/modules/access/tests/factories.ts`** — `seedMembership` grants a platform-scope role to test cross-scope protection.
-- **`src/modules/access/index.ts`** — exports `accessService`, used to verify the target account's current role after an operation.
-- **`src/kernel/access/tenant.ts`** — `DEPLOYMENT_TENANT_ID` scopes the role query to the deployment tenant.
-- **`tests/support/callers.ts`** — `callerContextAs(role, id?)` builds the caller identity for each service call.
-- **`tests/support/ports.ts`** — `observePort` wraps the mocked audit function for per-test spying; `auditPortMock` is the jest mock factory.
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` initialises the test database before all tests.
-- **`src/infrastructure/http/response.ts`** — `ResponseReject` type used to extract error codes from failed results.
-- **`src/infrastructure/observability/audit.ts`** — mocked at module level; `emitAuditEvent` is the function under observation.
+- Exercises `userService` (`@modules/users/services`) and reads state via `userRepository` (`@modules/users/repository`, re-exported through the users test factories).
+- Uses `accessService` (`@modules/access`) to check which tenant role an account holds, and `DEPLOYMENT_TENANT_ID` (`@kernel/access/tenant`) as the tenant scope.
+- Uses `createUser` (`@modules/users/tests/factories`) and `membershipModel` / `seedMembership` (`@modules/access/tests/factories`) to build fixtures.
+- Uses `setupTestDb`, `observePort` / `auditPortMock` and `callerContextAs` from `tests/support/*` for the database, port doubles and caller contexts.
+- Imports the `ResponseReject` type from `@infrastructure/http/response` to read error codes.
+- Mocks `@infrastructure/observability/audit` so audit emissions can be asserted.
 
 ## Notes
-
-- The audit port is **replaced** (module-level `jest.mock`), not spied on at the real implementation level. Per-test spying uses `observePort` on the mock.
-- The module docstring explicitly states this suite complements (does not replace) a separate route-level cross-cutting account-protection suite.
-- `it.each` matrix: a caller is allowed to edit any account whose held role is *strictly below* their own in the hierarchy (support > unverified/customer; moderator > support/customer; admin > all tenant roles). Equal or higher held roles trigger `ROLE_MANAGEMENT_REQUIRED`.
-- Platform-operator membership (`seedMembership(id, null, 'platform', 'operator')`) elevates protection so only `admin` may edit, regardless of tenant role.
-- The file is truncated in the provided snapshot; the final test in "the role door" is incomplete.
-- All refusal tests verify **both** the error code **and** that persisted state is unchanged (and, where relevant, that no audit event was emitted).
+- The audit port is replaced with a mock rather than spied on (see `tests/support/ports.ts`).
+- The "repeat" test calls `auditSpy.mockClear()` after setup, so it only counts audit calls made by the two moves under test.
+- The matrix creates the target with `accountHolding(ownerRole, 'owner')` and uses the caller id `'someone-else'`, so no case is a self-edit unless it says so.
+- `ROLE_MANAGEMENT_REQUIRED` is the code for every protection refusal. The role-assignment test passes `'Support'` (mixed case) and still gets `USER_ROLE_ALREADY_ASSIGNED`.

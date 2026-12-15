@@ -1,30 +1,34 @@
 ---
 source: tests/cross-cutting/locale-namespaces.test.ts
-sha256: c7a66306f3deec5dc2b5f9dd4eabffb24638e835d3554f030e1f10e43fdbab96
-generated_at: 2026-11-08T09:27:31.293296+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6e2b767cbdd381f2cc5704d62046b06cc9f8de3fb735777fdbe6e8ccd8565b34
+context_sha256: d77041d204eb8b97ac1dd8cedd06475c56150f39d49f1f3541168f88612e0ec0
+generated_at: 2026-12-14T12:57:09.256702+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/locale-namespaces.test.ts
 
 ## Purpose
-
-Guards against two silent locale-merge failures that the deep, last-writer-wins merge at boot would otherwise hide: a module redefining a shared cross-repo contract key, and two modules colliding on the same key. Also enforces a naming convention (each key lives under its owning module's prefix) so key ownership is derivable from the key string alone.
+A cross-cutting test suite guarding locale ownership across modules. Each module ships its own dictionaries under `src/modules/<name>/locales/`, and `infrastructure` deep-merges them onto the shared dictionary at boot (last writer wins). That merge fails silently with wrong copy rather than an error, so these tests catch two cases. The first is a module shadowing a shared key. The second is two modules colliding on the same key. Shared keys such as `generic.error-internal-server-error` are a contract with the paired frontend.
 
 ## Key elements
-
-- **`flatten(value, prefix?)`** — Recursively walks a nested object and returns every dotted leaf key (e.g. `account.email.reset-request.subject`).
-- **`readDictionary(file)`** — Reads and parses a JSON locale file into a plain object.
-- **`moduleKeys()`** — Scans `MODULES_ROOT` for `<name>/locales/en.json` and returns a `Map<moduleName, string[]>` of that module's flattened keys.
-- **`CO_OWNED_NAMESPACES`** — Whitelist of prefixes (`tasks.task-kind.`, `tasks.task-category.`) that are co-owned by `notifications` and `shop-tasks`, exempted from the single-owner namespace rule.
-- **`describe('locale namespaces across modules')`** — Four tests: (1) a canary asserting the sweep actually found ≥ 1 module with copy; (2) no module key overlaps the shared `shared/locales/en.json` key set; (3) no two modules claim the same key; (4) every key starts with its module name's prefix unless it falls under a co-owned namespace.
+- `SHARED_LOCALES`: path to `shared/locales` under `REPO_ROOT`.
+- `flatten(value, prefix)`: returns every dotted leaf key of a nested dictionary, e.g. `account.email.reset-request.subject`.
+- `readDictionary(file)`: reads and parses a JSON dictionary file.
+- `moduleKeys()`: scans `MODULES_ROOT` and returns a `Map` of module name to the flattened English keys. It reads each module's English dictionary under `locales/` if one exists, so modules are discovered from disk rather than listed.
+- `CO_OWNED_NAMESPACES`: the prefixes that more than one module may write into: `tasks.task-kind.`, `tasks.task-category.` and `validation.attributes.`.
+- Tests in `describe('locale namespaces across modules')`:
+  - **Canary:** `MODULES_ROOT` is non-empty and at least one module ships a dictionary.
+  - **No shadowing:** no module key may exist in the shared English dictionary.
+  - **No collisions:** no key may be claimed by two modules.
+  - **Namespace discipline:** every module key must start with `<moduleName>.` or fall under a co-owned prefix.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — Supplies `MODULES_ROOT` and `REPO_ROOT` constants used to locate the `src/modules/` directory and the `shared/locales/` directory on disk.
+- Imports `MODULES_ROOT` and `REPO_ROOT` from `@tests/paths`, which is `tests/support/paths.ts`. These locate the module folders and the shared locales folder.
+- Its header comment refers to a separate language-parity test that checks all languages declare the same keys against the merged dictionaries. This file does not do that check.
 
 ## Notes
-
-- The language-parity check (every locale file declares the same keys) lives in a sibling file, `tests/cross-cutting/locale-parity.test.ts`; this file only inspects `en.json` and key *ownership*, not cross-locale completeness.
-- The co-owned namespace exception exists because task-kind/category *names* are written by `notifications` (staff mail) while the *values* come from `shop-tasks`. The test still requires each individual key to be claimed by exactly one module.
-- The "finds dictionaries" canary test deliberately asserts against the directory listing (disk truth) rather than a hardcoded module count, so adding a new domain does not break this locale test.
+- Only the English dictionaries are inspected. Other languages are not checked here.
+- Co-owned prefixes are exempt from the "own namespace" rule, but individual keys under them must still be claimed by exactly one module, which the collision test enforces.
+- The canary deliberately avoids pinning a module count, so adding a module doesn't break a locale test.
+- Failures are reported as lists of human-readable clash strings, compared with `toEqual([])`.

@@ -1,41 +1,39 @@
 ---
 source: src/modules/webhooks/tests/integration/reencrypt.test.ts
-sha256: 32f407d6b9d02697218dc42ffd5ed43d0929daeb0f9bd6f216234e3f6e3d0930
-generated_at: 2026-11-14T22:50:26.069107+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c55bd39e3a8d45f88f31cd3366b927fe58893c5e49ff76c57849225dab81e692
+context_sha256: 3a7a5911c5cbafdc4b62200ca6d4a39a8ce7f41039be00ce1847eba4711d884f
+generated_at: 2026-12-14T12:43:38.404445+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/integration/reencrypt.test.ts
 
 ## Purpose
-
-Integration test for the webhook ring-secret key-rotation flow. It verifies that after a `v1`→`v2` key rotation, the `reencrypt` walk rewrites the stored ciphertext to the new version while the secret still decrypts correctly under its entry id. The test reads the raw collection document (below the repository's own decrypt layer) to inspect the version stamp directly.
+Integration test for the webhooks module's `reencrypt` walk. It checks that after a webhook-secret key rotation, a ring secret still stamped with the old key's label is rewritten under the new key's label, and that it still decrypts under its entry id. The test reads the stored document raw, below the repository's own decrypt, so it can see the stamped version.
 
 ## Key elements
-
-- **`ROTATED_WEBHOOK_KEY`** — A two-segment key string (`v2:…,v1:…`) simulating a deployment mid-rotation where the new key is front and the old test key is behind.
-- **`describe('webhooks reencrypt')`** — Single test case that:
-  - Creates a user, then an admin-owned `*`-stream subscription (the `*` wildcard requires admin read rules).
-  - Runs `webhooksModule.reencrypt(false)` inside `withEnvironmentOverrides` with the rotated key.
-  - Asserts `report.rewritten === 1`.
-  - Fetches the raw document via `webhookSubscriptionModel.collection.findOne` and checks `keyVersionOf(ciphertext) === 'v2'`.
-  - Confirms `decryptRingSecret` still yields a token matching `/^whsec_/`.
+- `setupTestDb()`: called at module level to prepare the test database.
+- `ROTATED_WEBHOOK_KEY`: a key ring string with a new key in front (`new-webhook-key-material`) and the worker's own test key behind it (`test-webhook-secret-encryption-key`). It simulates a deployment mid-rotation.
+- `NEW_KEY`: the first entry from `parseVersionedKeyRing(ROTATED_WEBHOOK_KEY)`. Its `version` is the label the ring gives the new key.
+- The single test, `moves a ring secret to the new key and it still decrypts under its entry id`:
+  1. Creates a user with `createUser()`.
+  2. Creates a subscription for `https://example.com/hook` with `eventTypes: ['*']`, called as `callerAs('admin')`. A comment in the file says only an admin can get a `*` stream, because it needs every event's read rule.
+  3. Sets `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY` to the rotated ring through `withEnvironmentOverrides`, then calls `webhooksModule.reencrypt(false)`.
+  4. Asserts `report.rewritten` is `1`.
+  5. Reads the raw document with `webhookSubscriptionModel.collection.findOne({})` and takes `secrets[0]`, which has `id` and `ciphertext`.
+  6. Asserts `keyVersionOf(entry.ciphertext)` equals `NEW_KEY.version`.
+  7. Asserts `decryptRingSecret(entry.ciphertext, entry.id)` matches `/^whsec_/`.
 
 ## Relationships
-
-- **`src/modules/webhooks/module.ts`** — Imports the default `webhooksModule` export; the test invokes `reencrypt` on it.
-- **`src/modules/webhooks/model.ts`** — Imports `webhookSubscriptionModel` to read the raw (un-decrypted) collection document.
-- **`src/modules/webhooks/services/subscriptions.ts`** — Imports `create` to seed a subscription with a `*` event-type stream.
-- **`src/modules/webhooks/secrets.ts`** — Imports `decryptRingSecret` to prove the rotated ciphertext still round-trips.
-- **`src/infrastructure/security/versioned-secret.ts`** — Imports `keyVersionOf` to assert the stamped version is `v2`.
-- **`src/modules/users/tests/factories.ts`** — Imports `createUser` to seed the user that owns the subscription.
-- **`tests/support/setup-test-db.ts`** — Imports `setupTestDb` to initialise the in-memory DB for the test run.
-- **`tests/support/callers.ts`** — Imports `callerAs` to build the admin identity required for the `*` stream.
-- **`tests/support/response.ts`** — Imports `asSuccess` to unwrap the `Either` returned by `createSubscription`.
-- **`tests/support/environment.ts`** — Imports `withEnvironmentOverrides` to inject `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY` scoped to the reencrypt call.
+- `src/modules/webhooks/module.ts`: the default export `webhooksModule` provides the `reencrypt` method under test.
+- `src/modules/webhooks/services/subscriptions.ts`: `create` is used to set up a subscription that holds a ring secret.
+- `src/modules/webhooks/model.ts`: `webhookSubscriptionModel` is used to read the stored document directly from its collection.
+- `src/modules/webhooks/secrets.ts`: `decryptRingSecret` is used to check the rewritten ciphertext still decrypts.
+- `src/infrastructure/security/versioned-secret.ts`: `parseVersionedKeyRing` and `keyVersionOf` identify the new key's version and the version stamped on the stored ciphertext.
+- `src/modules/users/tests/factories.ts`: `createUser` seeds a user.
+- `tests/support/setup-test-db.ts`, `callers.ts`, `response.ts` and `environment.ts`: provide `setupTestDb`, `callerAs`, `asSuccess` and `withEnvironmentOverrides`.
 
 ## Notes
-
-- The test intentionally reads the **raw** collection document (`model.collection.findOne`) rather than going through the repository, because the repository would decrypt and hide the version stamp. `keyVersionOf` is applied to the stored ciphertext, not the decrypted value.
-- The `*` event-type stream is restricted to admin callers; a non-admin subscription would fail at creation, which is why `callerAs('admin')` is required.
-- The rotated key constant embeds both the new (`v2`) and the legacy test key (`v1:test-webhook-secret-encryption-key`) in a single comma-separated value, mimicking a production key ring during rotation.
+- The rotated key setting is applied only inside the `withEnvironmentOverrides` callback. The subscription is created before it, so the secret is first stored under the worker's default test key.
+- `reencrypt(false)` is called with a `false` argument. The file does not say what the argument means.
+- The test verifies the stamped version from the raw collection read rather than through the repository, because the repository's own decrypt would hide it.

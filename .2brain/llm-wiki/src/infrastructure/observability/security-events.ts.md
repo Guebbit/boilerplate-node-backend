@@ -1,32 +1,33 @@
 ---
 source: src/infrastructure/observability/security-events.ts
-source_sha256: 0b1c25ef864aad9aaca00617ddc364958a1ac786fae9a37f0bfbf276516e1b59
-context_sha256: 3479931a8d68a98f717ec674114a4a3a8a294a94bf1ae7e015f32964af860b3c
-generated_at: 2026-11-22T03:00:36.837127+00:00
+source_sha256: 291503cc3f8ec2013e6f2c085d4fbf844590905259302aebd1a46f0153175a8f
+context_sha256: cfb4aec9e50be7012d7917ad554aaeaee56b90bcaa0adea94b7c60fe5d09a717
+generated_at: 2026-12-14T10:50:50.589994+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/security-events.ts
 
 ## Purpose
-Pairs each `security.*` audit action that names an attack on a credential with a Prometheus counter. The audit entry is the evidence and the counter is what an alert rule can watch. Both are emitted together in one call, so the log and the metric cannot disagree on how many events occurred.
+Pairs each `security.*` audit action that names an attack with a Prometheus counter. The audit entry is the evidence and the counter is what an alert rate rule can watch. Both are emitted together so they cannot disagree about how many events occurred.
 
 ## Key elements
-- `securityEventsTotal`: a `prom-client` `Counter` registered on `metricsRegistry`, labelled by `event`. The label is the audit action string and is bounded by `SecurityEventAction`, never request data.
-- `staleCredentialsTotal`: a `Counter` for refused credentials a customer plausibly still holds, such as expired or revoked sessions and keys. It is a counter plus a log line only, with no stored audit row.
-- `SecurityEventAction`: a type, the `security.*` subset of `AuditAction`. It covers the guards' own actions plus any a module declares and registers.
-- `registerSecurityEvents(actions)`: increments each action's series by 0, so an `increase()` alert sees the first event after a restart. A module that records an attack calls it from its own `audit.ts`.
-- `recordSecurityEvent(context, action, metadata?)`: increments `securityEventsTotal` for the action, then calls `recordAudit`. The audit entry has actor user and role `'anonymous'`, outcome `'failure'`, and optional `metadata`.
+- `securityEventsTotal` – `prom-client` Counter labelled by `event`. The label is the audit action string, bounded by `SecurityEventAction`, never request data. It is registered on `metricsRegistry`.
+- `staleCredentialsTotal` – Counter for refused credentials a customer plausibly still holds: expired or revoked sessions and keys, and keys of a suspended minter. It is a counter and a log line only, never a stored row, because the FE token expires every few minutes.
+- `SecurityEventAction` – type: any `AuditAction` matching `` `security.${string}` ``. This covers the guards' own actions plus whatever a module declares and registers.
+- `registerSecurityEvents(actions)` – pre-sets each action's series to 0 so an `increase()` alert sees the first event after a restart. Modules that record an attack call it from their own `audit.ts`.
+- `recordSecurityEvent(context, action, metadata?)` – increments the counter, then calls `recordAudit` with `outcome: 'failure'`, `actorUserId: 'anonymous'` and `actorRole: 'anonymous'`. Optional `metadata` is included only when provided.
 
 ## Relationships
-- `src/infrastructure/observability/audit.ts` provides `recordAudit`, `coreAuditActions` and the `AuditAction` type.
-- `src/infrastructure/observability/metrics-registry.ts` provides `metricsRegistry`, where both counters register.
-- `src/infrastructure/observability/metric-config.ts` provides `counterConfig`, which builds the counter options for both counters.
-- `src/types/index.ts` provides `CallerContext` (imported via `@types`). `src/types/auth-context.ts` is a neighbor, but this file does not show how it relates.
-- Per the header comment, other modules' `audit.ts` files (such as `src/modules/observability/audit.ts` and `src/modules/payments/audit.ts`) call `registerSecurityEvents` for their own `security.*` actions. The visible code does not show which modules actually do.
-- `src/kernel/middlewares/authorizations.ts` is a graph neighbor. The file itself does not show how it uses this module.
+- `./audit` – supplies `recordAudit`, `coreAuditActions` and the `AuditAction` type.
+- `./metrics-registry` – supplies `metricsRegistry`, where both counters are registered.
+- `./metric-config` – supplies `counterConfig`, which builds the counter definitions.
+- `@types` – supplies `CallerContext` (see `src/types/auth-context.ts` and `src/types/index.ts`).
+- Neighbors `src/modules/observability/audit.ts`, `src/kernel/middlewares/authorizations.ts` and `src/modules/observability/metrics-scraper.ts` sit in the same dependency graph. The file itself only states that modules call `registerSecurityEvents` from their own `audit.ts`.
+- Tests: `tests/integration/security-events.test.ts`, `tests/unit/kernel/authorizations.test.ts` and `tests/unit/infrastructure/config/ops-rules-schemas.test.ts`.
 
 ## Notes
-- At import time, the module pre-registers `SECURITY_TOKEN_INVALID_SIGNATURE`, `SECURITY_TOKEN_MALFORMED` and `SECURITY_API_KEY_REVOKED`.
-- `recordSecurityEvent` always records the actor as anonymous, so it fits refused requests that have no authenticated identity.
-- `staleCredentialsTotal` is only declared and exported here. No increment helper exists in this file.
+- At module load, three core actions are pre-registered: `SECURITY_TOKEN_INVALID_SIGNATURE`, `SECURITY_TOKEN_MALFORMED` and `SECURITY_API_KEY_REVOKED`.
+- `recordSecurityEvent` always records the actor as `anonymous`. It is meant for refused requests, not for authenticated actors.
+- Any action passed to `recordSecurityEvent` should first go through `registerSecurityEvents`, so its series starts at 0.
+- Background doc: `docs/understand/observability-layer.md#the-layer-in-one-table`.

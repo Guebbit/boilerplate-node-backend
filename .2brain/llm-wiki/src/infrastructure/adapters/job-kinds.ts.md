@@ -1,35 +1,29 @@
 ---
 source: src/infrastructure/adapters/job-kinds.ts
-source_sha256: b84094d66018acfdb830b4dc602f81eae2dc67084bc8d4c59d26cbd0a10ef308
-context_sha256: bb3030c187fb016ad140600a3e5a87fbfce603e5fe10427ff7459c56cb96ca0c
-generated_at: 2026-11-22T02:38:32.482979+00:00
+source_sha256: f74f18331b02cf2228d9b67f5062455e30ed4a148313e3f47809d35b7d54c976
+context_sha256: 31a985f4987afd153d51193174d3e1498bd5eb27a3189102b33c54587084e0fd
+generated_at: 2026-12-14T10:33:14.064522+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/job-kinds.ts
 
 ## Purpose
-Declares what *kind* of work each job channel carries and which worker role processes which kind. It exists because a single process can't be sized for both cheap I/O-bound jobs and CPU/memory-heavy ones: the `standard` worker takes light and external jobs with many in flight, while the `heavy` worker takes heavy jobs one at a time under a memory cap, so a burst of uploads can't starve a mail.
+Classifies the work carried by job channels into kinds (`light`, `external`, `heavy`) and decides which worker role processes which kind. It exists because one process can't be sized for all three: the standard `worker` handles cheap, I/O-bound jobs with many in flight, while `worker-heavy` handles heavy jobs one at a time under a memory cap, so a burst of uploads can't starve mail delivery.
 
 ## Key elements
-- `JOB_KINDS`: `['light', 'external', 'heavy']`, ordered cheapest first.
-- `JobKind`: the union type derived from `JOB_KINDS`.
-  - `light`: a quick database or in-memory step. No channel uses it today.
-  - `external`: waits on something outside the process, such as SMTP or a subscriber's endpoint.
-  - `heavy`: CPU, memory or a large read, such as an image decode or a whole-account export.
-- `JOB_KIND_BY_CHANNEL`: `Record<WorkerChannel, JobKind>` mapping each channel to its kind:
-  - `EMAIL_SEND`, `EMAIL_URGENT` and `WEBHOOK_DELIVER` map to `external`.
-  - `IMAGE_DIGEST` and `ACCOUNT_EXPORT` map to `heavy`.
-- `KINDS_OF_ROLE` (module-private): maps `standard` to `light` and `external`, and `heavy` to `heavy`.
-- `isServedBy(role, channel)`: returns true if a worker in `role` takes jobs from `channel`. A channel name with no declared kind is served by no role.
+- `JOB_KINDS`: readonly tuple `['light', 'external', 'heavy']`, ordered cheapest first.
+- `JobKind`: union type derived from `JOB_KINDS`.
+- `KINDS_OF_ROLE` (module-private): maps each `WorkerRole` to the kinds it takes. `standard` takes `light` and `external`; `heavy` takes `heavy`.
+- `isServedBy(role, consumer)`: returns whether a worker in `role` takes a consumer's jobs. `consumer` is anything with a `kind: JobKind`.
 
 ## Relationships
-- `@types` (`src/types/index.ts`): supplies `WORKER_CHANNELS` and the generated `WorkerChannel` type used to key the mapping.
-- `@infrastructure/runtime/config`: supplies the `WorkerRole` type (`standard` | `heavy`) used to key `KINDS_OF_ROLE`.
-- `src/app/workers.ts` and `src/infrastructure/adapters/job-drain.ts`: graph neighbors, presumably the consumers that decide which channels a worker process takes. The file itself shows no code that calls them.
-- `tests/unit/infrastructure/adapters/job-kinds.test.ts`: unit tests for this module.
+- Imports the `WorkerRole` type from `src/infrastructure/runtime/config.ts`. `KINDS_OF_ROLE` is keyed by it, so every role must be mapped.
+- Its neighbors `src/app/workers.ts`, `src/infrastructure/adapters/job-drain.ts` and `src/kernel/registry.ts` are linked to it in the dependency graph. The file itself shows only that consumers declare a `kind`, and that `isServedBy` is the check for whether a role handles one.
+- Covered by `tests/unit/infrastructure/adapters/job-kinds.test.ts` and `tests/integration/job-drain.test.ts`.
 
 ## Notes
-- The mapping is typed against `WorkerChannel`, so adding a channel is a compile error until it is given a kind.
-- The mapping lives in code, not in the contract. The twin backends share channel names, and each decides its own sizing.
-- `isServedBy` takes `channel` as a plain `string` and looks it up with `Object.entries(...).find` instead of indexing. This is so an unknown name returns `false` rather than being treated as a key.
+- Each consumer declares its own `kind`. A new consumer fails to compile until it has one, and no central per-queue table needs editing here.
+- No channel currently uses `light`.
+- Kind-to-role mapping is not part of the shared contract between the twin backends. They share channel names but each decides its own sizing.
+- Further background is in `docs/understand/rabbitmq.md#job-kinds`.

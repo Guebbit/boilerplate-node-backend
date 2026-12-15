@@ -1,32 +1,27 @@
 ---
 source: tests/unit/infrastructure/adapters/antibot-providers/index.test.ts
-sha256: 35467e13ad7530fe70b3c556008b5205f0f2dbb48d7e15d9d1971aefa4af400d
-generated_at: 2026-11-08T10:05:22.909574+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 35467e13ad7530fe70b3c556008b5205f0f2dbb48d7e15d9d1971aefa4af400d
+context_sha256: 1fe3c56e8b811593d66e11e77d4b927a3e6ccc16ac4d2ff5d7e8db810b91dd8e
+generated_at: 2026-12-14T13:38:12.380223+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/antibot-providers/index.test.ts
 
 ## Purpose
-
-Unit tests for the antibot-provider selection factory and the built-in no-op (`none`) provider. The suite encodes the port's contract: default off, explicit opt-in by name, and a hard throw (not a silent fallback) on an unrecognized provider name.
+Unit tests for the selection rules of the antibot (human-challenge) provider port. They check that the provider defaults to a no-op `none`, that a configured name selects the matching implementation, and that an unknown name throws instead of silently falling back. This stops a misconfigured deployment from quietly disabling the challenge rung.
 
 ## Key elements
-
-- **`describe('resolveHumanChallengeProvider')`** — three cases covering the factory's three outcomes:
-  - *Defaults to `none`* — when `NODE_ANTIBOT_PROVIDER` is unset, the returned provider is named `'none'` and `isHumanChallengeEnabled()` is `false`.
-  - *Selects the named implementation* — setting the env to `'turnstile'` yields a provider named `'turnstile'` with `isHumanChallengeEnabled()` `true`.
-  - *Throws on unknown name* — an unrecognized value (`'recaptcha'`) causes `resolveHumanChallengeProvider()` to throw a message containing `'Unknown NODE_ANTIBOT_PROVIDER'`.
-- **`describe('the `none` provider')`** — verifies the no-op provider's behavior: `publicParameters(anyPath)` returns `{}` and `verify(anything)` resolves to `'ok'`.
-- **`setEnvironment`** (from test support) — sets `NODE_ANTIBOT_PROVIDER` per test case so each case is isolated.
+- **`describe('resolveHumanChallengeProvider')`**: three cases, all driven by `NODE_ANTIBOT_PROVIDER`:
+  - Unset: the provider's `name` is `'none'` and `isHumanChallengeEnabled()` is `false`.
+  - `'turnstile'`: the provider's `name` is `'turnstile'` and `isHumanChallengeEnabled()` is `true`.
+  - `'recaptcha'` (not a known provider): resolving throws an error containing `Unknown NODE_ANTIBOT_PROVIDER`.
+- **`describe('the `none` provider')`**: with the variable unset, `publicParameters('/antibot/challenge')` returns `{}`, and `verify('anything')` resolves to `'ok'`. So it passes every caller and publishes nothing to render.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/antibot-providers/index.ts`** — the module under test; the suite imports `resolveHumanChallengeProvider` and `isHumanChallengeEnabled` from it.
-- **`tests/support/environment.ts`** — provides `setEnvironment`, used to control `NODE_ANTIBOT_PROVIDER` without mutating real `process.env` globally.
+- Imports `resolveHumanChallengeProvider` and `isHumanChallengeEnabled` from `@infrastructure/adapters/antibot-providers`, which resolves to `src/infrastructure/adapters/antibot-providers/index.ts`. That module is the code under test.
+- Imports `setEnvironment` from `@tests/environment`, a test-support helper (`tests/support/environment.ts`). It sets `NODE_ANTIBOT_PROVIDER` for each case, and `undefined` clears it.
 
 ## Notes
-
-- The design intent (stated in the module doc block) is that a typo in the deployment config must **throw at startup**, not silently disable the antibot rung. The `'recaptcha'` test case guards that specific invariant.
-- `setEnvironment` is called at the top of each `it` block; the support helper is responsible for restoring prior values so other suites are unaffected.
-- The `none` provider's `verify` resolving to the string `'ok'` is the contract callers rely on — it is not `null` or a token.
+- Every case sets the environment itself, so the tests don't depend on ambient state.
+- A leftover comment says the selected provider is "saved so [it is] restored for every other suite". The file has no explicit save or restore code, so any restoration must come from `setEnvironment` or the test setup. That isn't visible here.

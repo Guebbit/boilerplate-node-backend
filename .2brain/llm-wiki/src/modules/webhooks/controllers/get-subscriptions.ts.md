@@ -1,39 +1,30 @@
 ---
 source: src/modules/webhooks/controllers/get-subscriptions.ts
-sha256: 69cc8002cd89730a37556879c17f70d75c9644379941eb7b3eb452efc050d1ab
-generated_at: 2026-11-08T09:01:20.016252+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 621d0a16d17c2f80f0f7edefebfd55d02dfcf7f1d327c06bc4404df6de0427f4
+context_sha256: 630931876a31bccaaeb71b8fb1c619335be91fd9d85ed817643de98b3ddcc158
+generated_at: 2026-12-14T12:35:03.427344+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
-# src/modules/webhooks/subscriptions/controllers/get-subscriptions.ts
+# src/modules/webhooks/controllers/get-subscriptions.ts
 
 ## Purpose
-
-HTTP controller for `GET /webhooks/subscriptions`. It exposes the tenant's webhook subscriptions as a paginated, filterable list (newest-first by default) while guaranteeing that no secret material is returned. It delegates the actual data-fetching to the webhooks service and relies on the shared list-controller factory for pagination, input decoding, and response shaping.
+Controller for `GET /webhooks/subscriptions`. It returns the calling tenant's webhook subscriptions, newest first unless `sort` says otherwise. It never returns a secret. It's a thin declarative wrapper around the shared list-controller factory.
 
 ## Key elements
-
-- **`listWebhookSubscriptions`** (exported const) — The single endpoint handler, produced by `createListController`. Configured with:
-  - `entity: 'webhookSubscriptions'`
-  - `schema` — `ListWebhookSubscriptionsQueryParams` extended with infra `page`/`pageSize` schemas, then `.partial()` so every param is optional.
-  - `input.booleans: ['enabled', 'autoDisabled']` — flags pre-decoded by the infra `readInput` step.
-  - `input.csvLists: ['sort']` — comma-separated sort keys split into an array.
-  - `runList(parsed, request)` — calls `webhooksService.listSubscriptions(tenantCallerContextOf(request), parsed)` and returns `Promise<WebhookSubscriptionsResponse>`.
+- `listWebhookSubscriptions`: the exported controller, built with `createListController` using `entity: 'webhookSubscriptions'`.
+  - `schema`: `ListWebhookSubscriptionsQueryParams` (from `@api/schemas.zod`), extended so `page` and `pageSize` use the infra `pageSchema`/`pageSizeSchema`, then made `.partial()`. A missing `page` or `pageSize` stays absent so `normalizePagination` can apply its defaults.
+  - `input`: `{ booleans: ['enabled', 'autoDisabled'], csvLists: ['sort'] }`. `readInput` decodes `enabled` and `autoDisabled` as booleans and splits `sort` on commas.
+  - `runList`: calls `webhooksService.listSubscriptions(tenantCallerContextOf(request), parsed)` and returns `Promise<WebhookSubscriptionsResponse>`.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `@infrastructure/http/schemas` | Imports `pageSchema` and `pageSizeSchema` to replace the API-level pagination fields with the infra-standard pair. |
-| `@infrastructure/surfaces/create-list-controller` | Calls `createListController` to assemble the full request→parse→run→respond pipeline around `runList`. |
-| `@infrastructure/http/request` | Calls `tenantCallerContextOf(request)` inside `runList` to resolve the calling tenant's context before hitting the service. |
-| `../services` (webhooks services barrel) | Imports `webhooksService` and calls `listSubscriptions` to perform the actual query. |
-| `@types` | Imports the `WebhookSubscriptionsResponse` type used as the return type of `runList`. |
-| `src/modules/webhooks/routes.ts` | Registers `listWebhookSubscriptions` on the `GET /webhooks/subscriptions` route. |
+- `src/infrastructure/surfaces/create-list-controller.ts`: supplies `createListController`, which builds the controller from the config above.
+- `src/infrastructure/http/schemas.ts`: provides `pageSchema` and `pageSizeSchema`, which replace the generated pagination fields.
+- `src/infrastructure/http/request.ts`: provides `tenantCallerContextOf`, which derives the tenant caller context from the request.
+- `src/modules/webhooks/services/index.ts`: provides `webhooksService`, whose `listSubscriptions` does the actual listing.
+- `src/types/index.ts`: provides the `WebhookSubscriptionsResponse` type (imported as `@types`).
+- `src/modules/webhooks/routes.ts`: the neighboring routes file, presumably where this controller is wired to the route.
 
 ## Notes
-
-- **Pagination defaulting:** `page` and `pageSize` are intentionally the *infra* schemas (not the API-level ones) so that when a client omits them the values stay `undefined` and `normalizePagination` (inside `create-list-controller`) can apply its defaults.
-- **Boolean / CSV decoding is declarative:** `enabled`, `autoDisabled`, and `sort` are not manually parsed in this file; the `input` config tells `createListController`'s `readInput` step how to coerce them before they reach `runList`.
-- **Secrets:** The module-level JSDoc explicitly states this endpoint *never returns a secret*. Enforced downstream in the service/mapper, not here.
-- **Partial schema:** `.partial()` on the extended schema means every query param is optional; the controller relies on the service to apply sensible defaults.
+- The query schema comes from the generated API schemas (`@api/schemas.zod`). Only the pagination fields are overridden.
+- Boolean and CSV parsing happens through the `input` options, not in the schema.

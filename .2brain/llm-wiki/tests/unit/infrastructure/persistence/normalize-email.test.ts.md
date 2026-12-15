@@ -1,33 +1,31 @@
 ---
 source: tests/unit/infrastructure/persistence/normalize-email.test.ts
-sha256: 5237fd1b6af45d38e6b0a1a94e5257a5791859fda6cf07e39cf3148df5f12d7f
-generated_at: 2026-11-08T10:22:23.682056+00:00
-model: ollama:qwen3.8:27b
+source_sha256: da348226d42ede4e7adafa9c21c3387b12d5328eded98b68c78a0cf788d35daa
+context_sha256: 696fe32659dc4b16babd079a3cd185a2b0bb749034309f3abecf527c65a8e4bd
+generated_at: 2026-12-14T13:56:26.405430+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/persistence/normalize-email.test.ts
 
 ## Purpose
-
-Unit tests for the two email-normalization helpers exported by `normalize-email.ts`: the simple `normalizeEmail` (trim + lowercase) and the more opinionated `canonicalMailbox` (strip local-part `+tags`, apply Gmail-specific dot/domain folding, preserve everything else). The file pins down the exact boundary between "same mailbox" and "different mailbox" so future changes to the rules are caught immediately.
+Unit tests for the email helpers in `@infrastructure/persistence/normalize-email`. They pin down two behaviors: `normalizeEmail` does simple cleanup, and `canonicalMailbox` folds addresses that deliver to the same mailbox into a single form.
 
 ## Key elements
-
-- **`describe('normalizeEmail')`** — verifies trim + lowercase and that the operation is idempotent on an already-clean address.
-- **`describe('canonicalMailbox')`** — the main block; covers:
-  - Stripping all `+tag` segments from the local part (including multiple tags).
-  - Gmail-specific rules: dropping `.` in the local part and mapping `googlemail.com` → `gmail.com`.
-  - *Not* applying those Gmail rules to other domains (`a.da@example.com` stays intact).
-  - Distinct mailboxes (different user, different domain) remain distinct after canonicalization.
-  - Malformed inputs (leading `+`, no `@`): only lowercased, no other mutation — validation is left to a separate step.
-  - `+` characters **inside the domain** are never touched.
+- **`describe('normalizeEmail')`**
+  - Trims surrounding whitespace and lowercases (`'  Ada@Example.com  '` → `'ada@example.com'`).
+  - Is idempotent on an address that is already normalized.
+- **`describe('canonicalMailbox')`**
+  - A table-driven `it.each` checks that case, whitespace and `+tag` suffixes (including several, like `+a+b`) all fold to `ada@example.com`.
+  - **Gmail rules:** dots in the local part are dropped, and `googlemail.com` becomes `gmail.com`. Other providers keep their dots (`a.da@example.com` is unchanged).
+  - **Distinct mailboxes:** addresses that differ in local part or in domain must not collapse together (`ada` vs `bob`, `.com` vs `.org`).
+  - **Malformed input:** `+tag@example.com` is returned as is, and `NoAtSign` is only lowercased (`noatsign`).
+  - **Domain `+`:** a `+` in the domain is never stripped (`ada@exa+mple.com` is unchanged).
 
 ## Relationships
-
-- **`src/infrastructure/persistence/normalize-email.ts`** — the system under test. The test file imports `normalizeEmail` and `canonicalMailbox` and asserts their output; no other dependencies exist.
+- Imports `normalizeEmail` and `canonicalMailbox` from `src/infrastructure/persistence/normalize-email.ts` through the `@infrastructure` path alias. That module is the only code under test, and the file has no other dependencies.
 
 ## Notes
-
-- The Gmail dot/domain special-casing is intentional and documented *in the test comments*: other providers treat dots as significant, so the canonicalization is provider-aware, not a blanket rule.
-- Malformed-address cases (`+tag@…`, `NoAtSign`) are explicitly **not** fixed here; the contract is "lowercase and pass through." Don't expect this module to validate.
-- The `+`-in-domain test (`ada@exa+mple.com`) guards against an overly aggressive regex that strips `+` everywhere rather than only in the local part.
+- The tests use global `describe`, `it` and `expect`, so there are no test-framework imports.
+- The comments in the file say Gmail is the only provider that ignores dots and aliases its domain.
+- The comments also say an address with no `@` is left for validation to handle, not rejected by `canonicalMailbox`.

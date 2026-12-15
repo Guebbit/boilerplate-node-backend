@@ -1,38 +1,37 @@
 ---
 source: tests/unit/infrastructure/http/validation-messages.test.ts
-sha256: a79144cacd66ce6e654d4bfcf756e96a919d0ec48ad9ac162540e14701e8bed8
-generated_at: 2026-11-08T10:19:10.625228+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 795a351f7d0e6002a6ea603dcc0cfbb6e4657b0acb1bc5b071ca7d518a9ac54b
+context_sha256: cbe4ca8f0b7ccda91dd85532d0e0554bf5106d9b45c708a13c6330d142cad91f
+generated_at: 2026-12-14T13:52:43.379359+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/validation-messages.test.ts
 
 ## Purpose
-
-End-to-end verification of Zod's global error map as installed by `registerValidationMessages`. Rather than unit-testing the mapper in isolation, every assertion drives a real `safeParse` through a one-field schema and compares the rendered English (or Italian) sentence against the shipped i18n dictionary. The file exists to catch the silent regression where a message falls back to Zod's own English, which looks plausible but bypasses the translation pipeline.
+Unit tests for the Zod global error map installed by `registerValidationMessages()`. The tests parse real Zod schemas instead of calling the mapper directly, because parsing is the only path a request takes through the map. Each branch is asserted against the shipped English copy, rendered with the field's label. The goal is to catch a message silently falling back to Zod's own English, which looks like a valid message rather than a bug.
 
 ## Key elements
-
-- **`dictionary` / `copy`** – Cast the `en` locale dictionary and extract the `validation` section so no test re-types a sentence literal.
-- **`render(key, values)`** – Renders a `validation.*` i18n key with placeholders via the same `translator('en')` the error map uses, keeping expectations in lockstep with production.
-- **`messageOf(schema, value)`** – Asserts a `safeParse` failure and returns the first issue's message.
-- **`messagesOf(schema, value)`** – Same but returns all issue messages (used for multi-error object checks).
-- **`field(name, schema)`** – Wraps a schema in a single-key `z.object` so the field label is part of every assertion.
-- **`beforeAll → registerValidationMessages()`** – Installs the error map on the Zod singleton before any parse runs.
-- **Describe blocks** – Cover: required-vs-typed distinction, label resolution (innermost, unlabelled-segment fallback, neutral fallback, locale switching), size constraints with correct units and singular/plural variants, format-specific sentences, remaining named constraints (multipleOf, unrecognized keys, enum), and a catch-all "nothing falls through to Zod English" block.
+- `dictionary` / `copy`: the English locale dictionary (`readLocaleDictionary('en')`) and its `validation` section. Expected sentences are built from this copy, so the tests don't retype any text.
+- `render(key, values)`: fills a `validation.<key>` sentence using `translator('en')`, the same `t` the map uses.
+- `messageOf` / `messagesOf`: assert that a `safeParse` fails, then return the first issue's message or all issue messages.
+- `field(name, schema)`: wraps a schema in a one-field object so the field label is part of what's asserted.
+- `beforeAll`: calls `registerValidationMessages()`.
+- Test groups:
+  - **Missing vs wrongly-typed:** `required`, the `type-*` keys (string, number, integer, boolean, array, object, other), and a `null` value that must not answer "required".
+  - **Field label resolution:** innermost labelled path segment, indexes skipped, unlabelled segments skipped in favour of the segment above, `attribute-fallback` when nothing is labelled, and the Italian locale via `runWithLocale('it', …)`.
+  - **Size constraints:** string (characters), number (value), and array/set (items) minimums and maximums. Covers `filled` for a minimum of 1, the `-one` singular variants, and the `-exclusive` variants for `gt`/`lt`.
+  - **Formats:** `format-email`, `-url`, `-uuid`, `-datetime`, `-date`, `-time`, and `invalid-format` for a bare regex.
+  - **Other named constraints:** `not-multiple-of` (with `divisor`), `unrecognized-keys` (comma-joined keys), and `invalid-value` (enum values).
+  - **No fall-through to Zod English:** a message-less `.refine()` gives `invalid`, a failed union doesn't contain "Invalid input", and a multi-error parse translates every issue.
 
 ## Relationships
-
-- **`src/infrastructure/http/validation-messages.ts`** – The module under test; `registerValidationMessages` is its sole export consumed here.
-- **`src/infrastructure/i18n/catalog.ts`** – Source of `readLocaleDictionary`, used to load the `en` and `it` dictionaries for expectations.
-- **`src/infrastructure/i18n/context.ts`** – Source of `runWithLocale`, used to assert locale-aware rendering (Italian case).
-- **`src/infrastructure/i18n/index.ts`** – Barrel re-export through which `translator` and the other helpers are imported.
-- **`tests/unit/scripts/scaffold/demo-remove-validation-labels.test.ts`** – Shares the i18n validation-attribute concern; exercises the scaffold script that removes attribute labels, a sibling concern to the label-resolution tests here.
+- `src/infrastructure/http/validation-messages.ts`: the module under test. Only `registerValidationMessages` is imported, and it installs the error map on the Zod singleton.
+- `src/infrastructure/i18n/index.ts`: the barrel the test imports `readLocaleDictionary`, `runWithLocale` and `translator` from. These supply the dictionary, the locale context and the translator.
+- `src/infrastructure/i18n/catalog.ts` and `src/infrastructure/i18n/context.ts`: not imported directly. They sit behind the i18n barrel, which presumably provides the locale dictionary reading and the per-request locale (`runWithLocale`) that the tests use.
 
 ## Notes
-
-- The map is installed on the **Zod singleton**, so order matters: `registerValidationMessages()` must run before any parse. The `beforeAll` hook handles this, but parallel test runners or a missing import will silently let Zod's default English through.
-- Label resolution walks the issue path **from the innermost labelled segment outward**, skipping array indexes and unlabelled segments (e.g. `record` keys). The tests explicitly assert each fallback tier.
-- Singular vs. plural messages are separate i18n keys (`too-big-items-one` vs. `too-big-items`). A constraint boundary of exactly 1 must hit the `*-one` key; this is a common source of copy drift.
-- `z.set()` is tested under "items" (not "characters"), confirming the mapper treats Sets like arrays for unit selection.
-- The "nothing falls through" block includes a bare `.refine()` with no message and a failed `z.union`, both of which previously leaked Zod's `"Invalid input"` string.
+- Expected strings are always generated from the real English dictionary, so editing the copy won't break the tests, but a missing or renamed key will.
+- The test uses `z.email()`, `z.iso.datetime()`, and `z.url()`, which are Zod 4 style APIs.
+- Test fields such as `sort`, `page`, `pageSize`, `status`, `title`, `text` and `body` are used because they have labels in `validation.attributes`. `unlabelledField` is deliberately absent from that map to exercise the fallback.
+- The locale test only runs an Italian parse inside `runWithLocale`. Other tests rely on the default locale being English.

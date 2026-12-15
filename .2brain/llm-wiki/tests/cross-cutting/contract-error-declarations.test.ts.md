@@ -1,43 +1,45 @@
 ---
 source: tests/cross-cutting/contract-error-declarations.test.ts
-sha256: 441e6b60ddcb72b8ec0861462d9afcbf4170a38e03d435a3694e6a9307f86955
-generated_at: 2026-11-14T23:02:35.107738+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c01d3b72da192125edcd8e6830aa92aac157783ab634358565e7f1ffb9c14fd5
+context_sha256: eb3b5260d6230b6415df75a60540faeff0f49c879842aa4b7999793573eccf03
+generated_at: 2026-12-14T12:55:00.239804+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/contract-error-declarations.test.ts
 
 ## Purpose
-
-Cross-cutting contract test that verifies every OpenAPI operation fragment correctly declares the error responses and `x-error-codes` that the runtime guards and the shared id-rule *must* produce. It exists because an undeclared status is not cosmetic: the generated frontend client has no type for it, and the PHP twin's response-schema suite will reject it.
+A cross-cutting Jest suite that checks the OpenAPI contract declares every error status and code the API can actually answer. The contract is shared byte for byte with the paired frontend and the PHP twin, so an undeclared status means a response their generated types lack. It reads the per-module `openapi.yaml` fragments, not the generated bundle, so a failure points at a line someone edits.
 
 ## Key elements
-
-- **`operations()`** — Reads every module's `openapi.yaml` fragment under `MODULES_ROOT`, flattens all path × method pairs into `{ module, route, method, codes[] }` entries.
-- **`TAKES_AN_ID`** — Regex (`/\{[^}]*[Ii]d\}/`) matching any path parameter whose name contains "id"; the trigger for the 404 obligation.
-- **`takingAnId()`** — Filters `operations()` to those matching `TAKES_AN_ID`.
-- **`sendsEnrollment(action, subject)`** — Replays the kernel's ability check for every preset role × verified state to determine whether a guard would emit `SECOND_FACTOR_ENROLLMENT_REQUIRED` (403) for a given ask.
-- **`obligationsOf(route)`** — Given a mounted route, returns the list of `{ status, code }` pairs its guards obligate the operation to declare (401 `REAUTH_REQUIRED` from fresh-auth guards or step-up rules, 403 `deniedCode`, 403 enrollment).
-- **`specKey(route)`** — Converts a mounted-route path (Express `:param`) to OpenAPI `{param}` form for cross-referencing.
-- **`describe('declared error responses')`** — Asserts every id-taking operation lists `404` in its responses.
-- **`describe('declared error codes')`** — Three assertions: (1) no non-app-scoped catalogue code is orphaned, (2) every guard-made code is listed on every operation whose route mounts that guard, (3) security-scope permission names match the guard's asks exactly (both directions).
+- `operations()` reads each module's `openapi.yaml` under `MODULES_ROOT`. For every operation whose verb is in `METHODS`, it returns the module, route, method and declared response codes.
+- `takingAnId()` keeps operations whose path matches `TAKES_AN_ID` (`/\{[^}]*[Ii]d\}/`). It matches the parameter name rather than a list of routes.
+- `describe('declared error responses')` holds two tests:
+  - A canary test expects more than 40 operations and at least 20 id-taking ones, so an empty sweep cannot pass.
+  - A second test requires `404` on every operation with an id in its path. A malformed id gets the same 404 as an unknown one (`requireId`).
+- `sendsEnrollment(action, subject)` decides whether a guard would answer `SECOND_FACTOR_ENROLLMENT_REQUIRED`. It tries every preset role, verified and unverified, with an unenrolled stub `AuthContext`. It returns true when `staffRoleWithheld` applies, the role would hold the rule once enrolled, and it does not hold it now.
+- `obligationsOf(route)` returns the `{status, code}` pairs a mounted route's guards require:
+  - `REAUTH_REQUIRED` (401) from `requireFreshAuth(When)(` guards or a rule's `stepUp`.
+  - The rule's `deniedCode` (403).
+  - The enrollment code (403).
+- `specKey(route)` turns a mounted route into the spec's `METHOD /path/{param}` form.
+- `describe('declared error codes')` builds on `errorCodeIndex()`. Its tests:
+  - Every catalogue code that is not app-scoped is listed on at least one operation. The idempotency codes are exempt unless some operation takes an `Idempotency-Key` header.
+  - Every guard-made code is listed on every operation whose route mounts the guard. Mounted routes that match no spec operation also fail, so the sweep cannot shrink silently.
+  - The permission names in an operation's `bearerAuth`/`apiKeyAuth` security scopes match what its route guards ask, in both directions. An entry no mounted guard asks for counts as stale. This test is cut off in the source I was given.
+- `jest.mock('@kernel/middlewares/authorizations', …)` swaps in `authGuardsMock()` from `@tests/routes`.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — Provides `MODULES_ROOT` (directory of per-module contract fragments).
-- **`tests/support/contract-routes.ts`** — Provides `everyMountedRoute()` and the `MountedRoute` type used to enumerate actual guard mounts and their permission asks.
-- **`tests/support/spec-walk.ts`** — Provides `errorCodeIndex()` (catalogue, app-scoped set, per-operation listed codes), `listOperations()`, and `readSpec()` for cross-referencing `x-error-codes` and `security` blocks.
-- **`tests/support/stub.ts`** — Provides `asStub<AuthContext>()` to construct synthetic auth contexts inside `sendsEnrollment`.
-- **`src/kernel/permissions.ts`** — Source of truth for `PRESET_ROLES`, `findRule`, `ruleId`, `staffRoleWithheld`, `callerForSubject`; the test mirrors the guard's logic through these same helpers.
-- **`src/kernel/ability.ts`** — `holds()` is the ability check the test invokes to replicate the guard's enrollment decision.
-- **`src/types/index.ts` / `src/types/auth-context.ts`** — `AuthContext` type used when constructing stub contexts.
-- **`scripts/contracts/generate-request-content-types.ts`** — Consumes the same contract fragments this test reads; a test failure signals a gap the generator would propagate into the frontend client.
+- `@tests/spec-walk` supplies `errorCodeIndex`, `listOperations` and `readSpec`.
+- `@tests/contract-routes` (`tests/support/contract-routes.ts`) supplies `everyMountedRoute` and `MountedRoute`, which carry each route's guards and permission asks.
+- `@tests/paths` supplies `MODULES_ROOT`.
+- `@tests/stub` supplies `asStub`, used to build the fake `AuthContext`.
+- `@kernel/permissions` supplies `PRESET_ROLES`, `callerForSubject`, `findRule`, `ruleId` and `staffRoleWithheld`. `@kernel/ability` supplies `holds`. Both are reused so the test never keeps a second list of rules.
+- `AuthContext` comes from `@types` (`src/types`).
+- The generated request content types are produced by `scripts/contracts/generate-request-content-types.ts`. Sibling `tests/contract/upload-types.test.ts` also sits in the contract-test area.
 
 ## Notes
-
-- **Reads fragments, not the bundle.** The bundled `openapi.yaml` is generated; a failure there would point at a line nobody edits. This test always resolves back to a per-module fragment.
-- **Explicit non-assertion of 500s on three endpoints** (`GET /account`, `GET /observability/events`, `GET /observability/metrics`) — the doc block states whether those are omissions or deliberate shapes is an endpoint-level question requiring a three-repo change.
-- **422 for body/query ids** is deliberately out of scope; `tests/integration/malformed-ids.test.ts` covers that path.
-- **Canary assertion** (`operations().length > 40`, `takingAnId().length ≥ 20`) guards against a renamed fragment or path-shape change silently emptying the sweep.
-- **`sendsEnrollment` uses `as never` casts** on the action/subject parameters because the caller (`obligationsOf`) already typed them via the guard mount; the cast is a type-system acknowledgement, not a runtime escape hatch.
-- The `jest.mock` of `@kernel/middlewares/authorizations` delegates to `authGuardsMock()` from `@tests/routes`, so the permission rules exercised here are the real kernel rules, not a separate copy.
+- The 422 on a body or query id is covered by `tests/integration/malformed-ids.test.ts`, not here.
+- `GET /account`, `GET /observability/events` and `GET /observability/metrics` are deliberately not asserted. The contract file is shared by three repos, so whether each is an omission or a deliberate shape is for those endpoints to answer.
+- The header comment says `tests/support/response-contract.ts` covers the runtime side. It fails any HTTP test whose answer carries a code its operation does not list.
+- `ask.action` and `ask.subject` are cast to `never` because the asks come from `requirePermission` mounts that are already typed.

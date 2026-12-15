@@ -1,35 +1,39 @@
 ---
 source: src/modules/locales/controllers/post-locale.ts
-source_sha256: aa050a895a328c58d8e43a0af2fb51192358f2b63f51c33872c043371ef4b454
+source_sha256: 84b98b86a7300836ba4207adb382b1c5ea7f30c1447fa54e6f46bb374c7eec27
 context_sha256: 5e9bb3e37a382a138c7c3b0c3868a178f34c764c1800705fd24a370b994fdc76
-generated_at: 2026-11-22T05:43:33.500458+00:00
+generated_at: 2026-12-14T11:52:38.027770+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/controllers/post-locale.ts
 
 ## Purpose
-Controller for `POST /locales` (admin): registers a new language in the dynamic tier. Per the file's header, a language switched on becomes servable immediately: subsequent requests are negotiated against the new list, and product text and search follow. The API's own messages fall back to the default language until a dictionary file is deployed for it. Editing and removal live in `./update-locale.ts` and `./delete-locale.ts`.
+Express controller for the admin-only `POST /locales` endpoint, which registers a new language in the dynamic tier. A newly registered language that is switched on can be served immediately: later requests are negotiated against the updated list, and translated text and search follow. The API's own messages fall back to the default language until a dictionary file is deployed for it. Editing and deletion live in `./update-locale.ts` and `./delete-locale.ts`.
 
 ## Key elements
-- `createLocale(request, response)`: the only export, an Express handler that:
-  1. Validates the body with `parseBody`, using `CreateLocaleBody` extended so that `tag` goes through `wellFormedLocale`, and `name` and `nativeName` go through `localeService.localeDisplayName`. It returns early if validation fails.
-  2. Calls `localeService.createLanguage(body, callerContextOf(request))`. If the result is refused (`refused(response, result)`), it returns early.
-  3. Re-reads the stored language with `localeService.describeStoredLanguage(result.data, localeService.standingOn(request.caller))`.
-  4. Sets validators and the resource location with `answerAsResource(response, language, location)`, where `location` is `/locales/<tag>`. It then replies with `createdResponse<Language>(response, language, location)`.
-  5. Maps any rejected promise to a response via `catchAs(response, 'createLocale')`.
+- **`createLocale(request, response)`**: the only export. It handles `POST /locales`.
+  - It validates the body with `CreateLocaleBody` (from `@api/schemas.zod`), extended so that:
+    - `tag` goes through `wellFormedLocale(...)`.
+    - `name` and `nativeName` are checked with `localeService.localeDisplayName`.
+  - It calls `localeService.createLanguage(body, callerContextOf(request))`.
+  - If the result is refused, it stops there. Otherwise it calls `localeService.describeStoredLanguage(...)` on `result.data`, using `localeService.standingOn(request.caller)`.
+  - It sets `Location: /locales/<tag>` and calls `answerAsResource` so the response is treated as the new resource (RFC 9110 §8.8.3). This means the first edit needs no re-read.
+  - It sends the language with `createdResponse<Language>(response, language, location)`.
+  - Rejected promises go to `catchAs(response, 'createLocale')`.
 
 ## Relationships
-- `src/infrastructure/http/controller.ts`: supplies `parseBody`, `refused` and `catchAs`, which handle validation, refusal and error mapping.
-- `src/infrastructure/http/schemas.ts`: supplies `wellFormedLocale`, which wraps the `tag` schema.
-- `src/infrastructure/http/request.ts`: `callerContextOf` builds the caller context passed to the service.
-- `src/infrastructure/http/response.ts`: `createdResponse` sends the creation response.
-- `src/infrastructure/http/preconditions.ts`: `answerAsResource` marks the response as the resource at its location. The inline comment says this saves the first edit a re-read.
-- `src/modules/locales/services/index.ts` (`localeService`): does the actual work (`createLanguage`, `describeStoredLanguage`, `standingOn`, `localeDisplayName`). Its unit tests are in `src/modules/locales/tests/unit/service.test.ts`.
-- `src/modules/locales/routes.ts`: the route module for locales, the neighbor that wires the `POST /locales` endpoint.
-- `src/types/index.ts` (`@types`): provides the `CreateLocaleRequest` and `Language` types.
+- **`@infrastructure/http/controller`** supplies `parseBody` (validation), `refused` (short-circuits on a refused service result) and `catchAs` (error handling).
+- **`@infrastructure/http/schemas`** supplies `wellFormedLocale`, which refines the `tag` field.
+- **`@infrastructure/http/request`** supplies `callerContextOf`, which builds the caller context passed to the service.
+- **`@infrastructure/http/response`** supplies `createdResponse`, which builds the 201 response.
+- **`@infrastructure/http/preconditions`** supplies `answerAsResource`, which attaches resource and location semantics for later conditional requests.
+- **`../services`** supplies `localeService`, which holds the language creation, display and validation logic.
+- **`@types`** supplies the `CreateLocaleRequest` and `Language` types.
+- **`src/modules/locales/routes.ts`** is the file that mounts this handler. Admin gating is not visible in this file.
+- **`src/modules/locales/tests/unit/service.test.ts`** is a unit test for the locale service that this controller relies on.
 
 ## Notes
-- The handler returns promises and is not `async`; failures are handled through `.catch(catchAs(...))`.
-- Early returns after `parseBody` and `refused` assume those helpers have already written the response.
-- The returned `Language` is built from the stored record (`describeStoredLanguage`), and the location uses the stored `language.tag` rather than the submitted one.
+- If body validation fails, `parseBody` has already written the response, so the handler returns early with no value.
+- The `tag` is taken from the stored language (`language.tag`) when building `Location`, not from the request body.
+- The handler returns the promise chain, not an awaited value. Errors from `createLanguage` or `describeStoredLanguage` are caught by the final `.catch`.

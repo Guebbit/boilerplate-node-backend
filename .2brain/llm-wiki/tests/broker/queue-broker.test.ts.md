@@ -1,41 +1,41 @@
 ---
 source: tests/broker/queue-broker.test.ts
-sha256: 048606ab9b5cf93794b64a139d850a8c4ad1063d004f0630ca2041d7e3967de1
-generated_at: 2026-11-08T09:17:19.515236+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8b9f98f3d1aa6116cd33a70b3530e324861de8cfd67eb3b03391ebbe88515a4e
+context_sha256: e7fdeaae28025339810c1492037b58385e873e80b67b91f7ed6944d2a5b6290a
+generated_at: 2026-12-14T12:48:26.115558+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/broker/queue-broker.test.ts
 
 ## Purpose
-
-Integration test suite that exercises the queue adapter (`src/infrastructure/adapters/queue.ts`) against a **real** RabbitMQ broker. Where the unit suite mocks `amqplib` and only proves which arguments are handed over, these cases verify what the broker actually does: whether the quorum-queue topology declares cleanly, whether a retry republish stamps `x-retry-attempt` the way `attemptsOf` expects, and where a message lands once the delivery limit is exhausted. The webhook path and publish-confirm refusal are intentionally excluded (covered by e2e and unit suites respectively).
+Integration tests for the queue adapter (`src/infrastructure/adapters/queue.ts`) running against a real RabbitMQ. The unit suite mocks `amqplib` and only proves the arguments `queue.ts` passes. This file covers what only a broker can answer: whether the topology declares on the running version, whether retry republishes carry the `x-retry-attempt` header that `attemptsOf` reads, and where a message ends up once a delivery limit is spent. It deliberately omits the webhook path through the broker and publish-confirm refusal/timeout.
 
 ## Key elements
-
-- **`bootAdapter(env?)`** — Resets Jest's module registry, dynamically imports a fresh copy of the adapter (each copy owns one connection, simulating separate processes), starts it, and resolves once `queueState() === 'ready'`.
-- **`inBrokerEnvironment(body, extra?)`** — Wraps a test body with `withEnvironmentOverrides` setting `NODE_RABBITMQ_URL`, short retry delay (1 s), and max attempts (2).
-- **`recorder(decide?)`** — Returns a handler that logs every delivery (payload, raw message, timestamp) and delegates ack/nack/retry to the `decide` callback.
-- **`crashOnce` / `crashRepeatedly`** — Simulate a worker dying mid-delivery by consuming without ack and immediately closing the channel; the broker requeues the message with `x-delivery-count` incremented.
-- **`depth(queueName)`** — Reads a queue's ready-message count via a passive declare (`checkQueue`), avoiding the management API's stats-interval lag.
-- **`waitUntil(check, what, timeoutMs?)`** — Polls a predicate (via `retryUntil`) until truthy or rejects with a descriptive timeout message.
-- **`uniqueQueue()`** — Returns a random `broker-test.*` name so cases never see each other's queues.
-- **`rawChannel()`** — Opens a raw `amqplib` channel on the test vhost for inspector operations.
-- **`afterEach` cleanup** — Stops every adapter copy and closes every raw connection the case opened; tolerates already-closed handles.
-- **Test suites** — *"the topology on a real broker"* (quorum type, delivery-limit, dead-letter, overflow arguments on work/retry/dead queues; idempotent re-declare) and *"retry and parking"* (retry redelivery with `x-retry-attempt` header, dead-letter parking after max attempts, `parkedCounts` reporting).
+- **Constants**: `RETRY_DELAY_SECONDS = 1`, `MAX_ATTEMPTS = 2` and `DELIVERY_LIMIT = 3`. The delivery limit mirrors `QUORUM_DELIVERY_LIMIT` in `queue.ts`. `jest.setTimeout(120_000)` allows for image pulls and real TTLs.
+- **Lifecycle hooks**: `beforeAll` starts the broker with `startRabbitMq()`, and `afterAll` stops it. `afterEach` calls `stopQueue()` on every adapter copy, closes all raw connections and clears the `inspector` channel. It swallows close errors.
+- **`uniqueQueue()`**: returns a random queue name so cases don't share leftovers.
+- **`waitUntil(check, what, timeoutMs)`**: polls through `retryUntil` every 100 ms (default timeout 15 s) and throws `Timed out waiting for <what>`.
+- **`quiet(ms)`**: a plain sleep, used to assert that something does not happen.
+- **`inBrokerEnvironment(body, extra)`**: wraps `withEnvironmentOverrides` to set `NODE_RABBITMQ_URL`, `NODE_QUEUE_RETRY_DELAY_SECONDS` and `NODE_QUEUE_MAX_ATTEMPTS`, plus any extras.
+- **`bootAdapter(environment)`**: calls `jest.resetModules()`, imports a fresh copy of the adapter, runs `startQueue()` and waits for `queueState() === 'ready'`. It registers the copy for cleanup.
+- **`rawChannel()`**: opens a plain amqplib connection and channel, tracked for cleanup, to stand in for non-adapter clients.
+- **`depth(name)` / `consumers(name)`**: read live message and consumer counts through a passive `checkQueue`. They use a lazily opened shared `inspector` channel and avoid the management API, whose counters lag.
+- **`recorder(decide)`**: a handler that records each delivery as a `Seen` (`payload`, `raw`, `at`). `decide` gets the call index and returns true to ack, false to park, or throws to retry.
+- **`crashOnce(queue)` / `crashRepeatedly(queue, times)`**: take a delivery and close the channel without acking, which simulates a crashed worker. The second one returns each delivery's `x-delivery-count` header.
+- **Test groups visible**:
+  - *"the topology on a real broker"*: checks that the work, `.retry` and `.dead` queues are quorum queues with the expected arguments. These are the delivery limit, at-least-once dead-lettering, `reject-publish` overflow, the dead-letter exchange and routing keys, and the retry TTL. It also checks that a second adapter copy re-declaring the same topology is accepted.
+  - *"retry and parking"*: a throwing handler is redelivered after the TTL with `x-retry-attempt` set to 1, and a job is parked in `<queue>.dead` once its attempts are spent. More cases follow in that group.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/queue.ts`** — The module under test. Imported dynamically inside `bootAdapter` after `jest.resetModules()` so each test gets an isolated adapter instance.
-- **`tests/broker/support/rabbitmq.ts`** — Provides `startRabbitMq` (spins up the container with management plugin) and the `TestRabbitMq` type; called in `beforeAll`, stopped in `afterAll`.
-- **`tests/support/environment.ts`** — `withEnvironmentOverrides` is the mechanism both `inBrokerEnvironment` and `bootAdapter` use to point the adapter at the test broker and tune retry knobs.
-- **`tests/support/eventually.ts`** — `retryUntil` powers the `waitUntil` polling helper.
+- **`src/infrastructure/adapters/queue.ts`**: the adapter under test. It is imported with `startQueue`, `stopQueue`, `queueState`, `publishToQueue` and `consumeFromQueue`.
+- **`tests/broker/support/rabbitmq.ts`**: provides `startRabbitMq` and the `TestRabbitMq` type, which the tests use for the broker's `url`, its `stop()` and its management-API queue lookups.
+- **`tests/support/environment.ts`** (imported as `@tests/environment`): provides `withEnvironmentOverrides`.
+- **`tests/support/eventually.ts`** (imported as `@tests/eventually`): provides `retryUntil`, which `waitUntil` wraps.
+- **`tests/support/database.ts`** and **`tests/integration/kernel/outbox.test.ts`**: graph neighbors, but nothing in the visible portion of this file uses them.
 
 ## Notes
-
-- `jest.setTimeout(120_000)` is set globally because real TTLs plus a container image pull exceed Jest's default 5 s timeout.
-- `jest.resetModules()` is essential: the adapter caches its `amqplib` channel in module-level state, so a plain `require` would share the connection across "processes."
-- `DELIVERY_LIMIT` (3) mirrors `QUORUM_DELIVERY_LIMIT` in `queue.ts`; tests assert the broker enforces this count, not just that the argument was passed.
-- `depth` deliberately uses a passive declare instead of the management API because RabbitMQ's management counters update on a stats interval and can lag.
-- The `inspector` channel is lazily created and shared within a single test case to avoid opening a new connection per `depth` call.
-- `afterEach` swallows close errors on connections a case already dropped, so a failed assertion doesn't cascade into a teardown failure.
+- Each `bootAdapter()` call is a separate module copy with its own connection and channel state. That is why two copies stand in for two processes.
+- Settings the adapter reads at import time need to go through `bootAdapter`'s `environment` argument, because they have to be set while the module loads.
+- Timing assertions are loose on purpose, for example the redelivery gap is at least `RETRY_DELAY_SECONDS * 900` ms.
+- The suite needs a RabbitMQ broker with the management plugin. The file header points to `tests/broker/support/rabbitmq.ts` for how that broker is provided.

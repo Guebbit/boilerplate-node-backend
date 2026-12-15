@@ -1,60 +1,55 @@
 ---
 source: src/modules/locales/routes.ts
-source_sha256: 2ef4f172ec872175ddfbb8f02038558dcb6396917c23299f0ffa33e3a3911090
+source_sha256: b9554e318012c020d724848b94ae4669a3b85d111736f24b9a4465b71365d54f
 context_sha256: 0e7db93327ca52eafa92dc6a78a1436b4046d2b1c1d32ef8a59ab974db67ddd3
-generated_at: 2026-11-22T05:46:33.584581+00:00
+generated_at: 2026-12-14T11:54:12.186582+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/routes.ts
 
 ## Purpose
-Express router (mounted at `/locales`) for locale discovery and translation administration. Public GET reads serve dictionaries and the language manifest, and are cached in Redis. Every write is permission-gated and invalidates the relevant cache tags.
+Express router for locale discovery and translation administration, mounted at `/locales`. Public GET reads let unauthenticated clients fetch dictionaries. All writes are admin-gated and invalidate the shared Redis cache by tag.
 
 ## Key elements
 - `router` — the exported Express `Router`.
-- `MANIFEST_TAG` — cache tag (`locales:manifest`) for list-wide answers (the manifest and `/apps`). Every language write clears it.
-- `localeTag(locale)` — builds `locale:<canonical>` using `canonicalLocale`, so `PT-br` and `pt-BR` share one tag.
-- `languageTags(request)` — tag resolver that reads `:locale` from the path.
-- `clearLanguage` — `invalidateCache` middleware that clears the path's language tag and the manifest tag.
-- `clearCreatedLanguage` — the same for `POST /locales`, where the tag comes from the body (via `bodyRecordOf`). If the body has no string tag, it clears only the manifest.
-- `messagesCache` — `setCache` for `/:locale/messages`. It keys on `?app=`.
-- `publicLocaleCache(tags)` — factory for the one-hour public caches. They are language-neutral and set `browserRevalidate`. Each has a `scopeKey` built on `hasAnonymousReadScope`.
-  - `manifestCache` — built with `MANIFEST_TAG`.
-  - `languageCache` — built with `languageTags`.
-- Routes:
-  - **Public reads:**
-    - `GET /`
-    - `GET /apps`
-    - `GET /:locale/messages`
-    - `GET /:locale/dictionary`
-    - `GET /:locale`
-  - **Language writes:**
-    - `POST /`
-    - `PUT`, `PATCH` and `DELETE /:locale`
-    - `POST /:locale/activate` and `POST /:locale/deactivate`
-  - **Entry routes under `/:locale/apps/:app/entries[/:entryId]`:**
-    - GET list and GET one
-    - POST
-    - PUT and PATCH on the list
-    - PUT and DELETE on one entry
-  - **Entity translations:** `GET`, `PUT` and `PATCH /translations/:entityType/:id`.
+- `MANIFEST_TAG` (`'locales:manifest'`) — cache tag for list-wide answers (the manifest and apps). Every language write clears it.
+- `localeTag(locale)` — builds `locale:<canonical>` using `canonicalLocale`, so `PT-br` and `pt-BR` share a tag.
+- `languageTags(request)` — returns the per-language tag read off `request.params.locale`.
+- `clearLanguage` — `invalidateCache` middleware that clears that language's tag and the manifest tag.
+- `clearCreatedLanguage` — the same for `POST /locales`. It reads the tag from the body via `bodyRecordOf`. If the body has no string tag, it clears only the manifest.
+- `messagesCache` — `setCache(HOUR_SECONDS)` for `/:locale/messages`. It keys on the `?app=` parameter.
+- `publicLocaleCache(tags)` — factory for the public read caches. They are language-neutral, `browserRevalidate`, and use a `scopeKey` based on `hasAnonymousReadScope`.
+  - `manifestCache` uses it with `[MANIFEST_TAG]`.
+  - `languageCache` uses it with `languageTags`.
+
+### Routes
+- **Public reads:**
+  - `GET /` (`getLocales`), `/apps` (`getLocaleApps`), `/:locale/messages`, `/:locale/dictionary` (`getLocaleDictionary`), `/:locale` (`getLocale`).
+  - `getAuth` is mounted on `/`, `/:locale/messages` and `/:locale`. It lets staff see inactive languages, and no token still works.
+- **Language writes:**
+  - `POST /`, `PUT` and `PATCH /:locale`, `POST /:locale/activate` and `/deactivate`, and `DELETE /:locale`.
+  - These need `create`, `update` or `delete` on `Locale`, and they clear the cache.
+- **Entries:**
+  - Under `/:locale/entries` and `/:locale/apps/:app/entries[/:entryId]`.
+  - The reads need `update:Locale` and are uncached. The writes clear the cache.
+- **Entity translations:**
+  - Under `/translations/:entityType/:id`: GET (`read:Translation`), PUT and PATCH (`update:Translation`). These are uncached.
 
 ## Relationships
-- **Controllers** in `./controllers/*` implement every handler. The router only wires middleware to them (`get-locales`, `get-locale-messages`, `get-locale-apps`, `get-locale-entries`, `post-locale-activation`, `delete-locale`, `delete-locale-entry`, `get-entity-translations`, and others).
-- **`@kernel/middlewares/authorizations`** supplies `getAuth`, `isAuthOrCredential` and `requirePermission`.
-- **`@infrastructure/http/middlewares/cache`** supplies `setCache`, `invalidateCache` and the `CacheTags` type.
-- **`@kernel/access/query`** supplies `hasAnonymousReadScope`, which the cache `scopeKey` functions use to tell a caller with more than anonymous read scope from a guest.
-- **`@infrastructure/http/request`**: `bodyRecordOf` reads the tag from the body for `POST /locales`.
-- **`@infrastructure/i18n`**: `canonicalLocale` normalizes tags.
-- **`@domain-primitives/time`**: `HOUR_SECONDS` is the cache TTL.
+- `@kernel/middlewares/authorizations` supplies `getAuth`, `isAuthOrCredential` and `requirePermission`, spelled out on each write route.
+- `@infrastructure/http/middlewares/cache` supplies `setCache`, `invalidateCache` and the `CacheTags` type.
+- `@infrastructure/http/request` supplies `bodyRecordOf`.
+- `@kernel/access/query` supplies `hasAnonymousReadScope`, which the cache `scopeKey` functions use to tell staff callers apart from guests.
+- `@domain-primitives/time` supplies `HOUR_SECONDS`, the cache TTL.
+- `@infrastructure/i18n` supplies `canonicalLocale`.
+- `./controllers/*` implement every handler. These include `get-locales`, `get-locale-messages`, `get-locale-apps`, `get-locale-entries`, `post-locale-activation`, `delete-locale`, `delete-locale-entry` and `get-entity-translations`. The others are `post-locale`, `update-locale`, `post-locale-entry`, `put-locale-entry`, `update-locale-entries` and `update-entity-translations`.
 
 ## Notes
-- **Route order matters.** `/apps` and `/:locale/messages` (and `/:locale/dictionary`) are declared before `/:locale`, so the wildcard does not capture them. `/translations/...` routes are declared last.
-- **Auth is spelled per route.** Writes list `getAuth, isAuthOrCredential, requirePermission(...)` individually, not through a shared `router.use`.
-- **`getAuth` on public reads.** `GET /`, `/:locale`, and `/:locale/messages` use `getAuth` alone, so an unauthenticated request still gets an answer. Staff additionally see inactive languages. `scopeKey` bypasses Redis for those callers. `/apps` and `/:locale/dictionary` have no `getAuth`.
-- **`browserRevalidate`** is deliberate. Without it, an editor's save clears Redis but the browser keeps serving its own copy, which looks like saving is broken. It costs one conditional request per read, answered `304` when nothing changed.
-- **Entries and translations reads are uncached.** They are editing screens.
-- **Entries reads require `update:Locale`**, not `read:Locale`, because every visitor holds the read key and these routes list every string.
-- **Entity-translation routes do not use `clearLanguage`.** Their cache tag comes from the translatables registry per `entityType`, and the service invalidates it, not this router. Their permissions are `read` and `update` on `Translation`.
-- **Language activation** uses `update:Locale`, the same as editing. It was the same PATCH until `active` left the body.
+- **Route order matters.** `/apps` and `/:locale/messages` are declared before `/:locale`, because Express matches the first route that fits.
+- **Guards are spelled per route.** They are not applied with a shared `router.use`.
+- **`browserRevalidate` is intentional.** Without it, an editor's save would clear Redis but not the browser's copy, and saving would look broken. The cost is one conditional request per read, answered `304` when nothing changed.
+- **`scopeKey` bypasses Redis for staff.** For callers who are not guest-equivalent it skips the shared cache. This matters on the routes that use `getAuth`, since staff may see inactive languages.
+- **Entry and translation reads are uncached on purpose.** They use `update:Locale` rather than `read:Locale`, because every visitor holds the read key and this is the editing screen.
+- **Entity translations invalidate inside the service.** The cache tag comes from the translatables registry per `entityType`, which this module does not know, so the routes carry no `clearLanguage`.
+- **Deleting the fallback language is refused.** A comment says the fallback language cannot be removed. The enforcement is not in this file.

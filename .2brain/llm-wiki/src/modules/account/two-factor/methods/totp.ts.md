@@ -1,39 +1,46 @@
 ---
 source: src/modules/account/two-factor/methods/totp.ts
-source_sha256: 6be4773e2700d03a76ab74aee68d6fcccb0f7134dcddb9f77067a0ed1058cd81
-context_sha256: 898ba0a98d04bbd1d64dd5fec6e7047b20c46ed9dd3b85b575ceaf70142ad1e9
-generated_at: 2026-11-22T04:11:39.749423+00:00
+source_sha256: 2ced05bdea03e9aa768202189c0d064c5821ea18ea0b5deb05a311043807df27
+context_sha256: f7f0871feaa646db802c801151385a811fed0a638c20e8052f745b989d6bb654
+generated_at: 2026-12-14T11:42:32.060600+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/two-factor/methods/totp.ts
 
 ## Purpose
-Registry adapter that exposes TOTP (authenticator-app) two-factor as a `TwoFactorMethodHandler`. It is a "device" method: nothing is delivered to the user. Its job is to mint a secret at setup and verify the six-digit codes derived from it. The actual crypto lives in the sibling module `src/modules/account/two-factor/totp.ts`.
+The two-factor handler for authenticator apps (TOTP). It is a "device" method: it delivers nothing to the user. It mints a shared secret at enrollment and checks the six-digit code the app derives from that secret. The crypto lives in the sibling module `src/modules/account/two-factor/totp.ts`. This file is only the adapter that plugs that crypto into the two-factor registry.
 
 ## Key elements
-- `totpMethod` (export): the handler, with `name: 'totp'` and `delivers: false`.
-  - `available()` always returns `true`, and `eligibility()` always returns `{ enrollable: true }`. No channel or account property is required.
-  - `target()` returns `undefined`, since there is nothing to send to.
-  - `setup(user, entry)`:
-    - Generates a fresh base32 secret with otplib's `generateSecret`.
-    - Stores it encrypted on `entry.secret`, with the entry's `_id` (as a string) passed to `encryptTotpSecret`.
-    - Clears `entry.lastUsedStep` to reset the replay window.
-    - Resolves with `{ method: 'totp', delivers: false, secret, otpauthUri }`, where the URI is built from the secret and the user's email.
-  - `verify(user, entry, code)`:
-    - Returns `false` if the entry has no secret.
-    - Decrypts the secret and calls `verifyTotpCode` with the code and `entry.lastUsedStep`.
-    - On a valid result, claims the time step through `accountUserService.claimTotpStep`.
-    - If the claim succeeds, it updates `entry.lastUsedStep` in memory and returns `true`.
+- **`totpMethod`** (exported `TwoFactorMethodHandler`): the handler, with `name: 'totp'` and `delivers: false`.
+  - `available()` always returns `true`.
+  - `eligibility()` always returns `{ enrollable: true }`.
+  - `target()` returns `undefined`.
+  - **`setup(user, entry)`**:
+    - Generates a fresh base32 secret with otplib's `generateSecret()`.
+    - Stores it encrypted on `entry.secret` via `encryptTotpSecret(secret, String(entry._id))`.
+    - Resolves `{ method, delivers: false, secret, otpauthUri }`, where the URI comes from `buildOtpauthUri(secret, user.email)`.
+  - **`verify(user, entry, code)`**:
+    - Resolves `'unread'` if the entry has no secret.
+    - Decrypts the stored secret, then calls `verifyTotpCode(secret, code, entry.lastUsedStep)`.
+    - Resolves `'missed'` if the code is invalid or has no `timeStep`.
+    - Otherwise claims the time step through the account user service. A successful claim sets `entry.lastUsedStep` and resolves `'matched'`. A failed claim resolves `'missed'`.
+- **`reportUnreadable(user, error)`** (module-private): logs an error with the user id and the extracted error message, never the secret. It records the error on the active span, increments `authTwoFactorSecretUnreadableTotal`, and resolves `'unread'`.
 
 ## Relationships
-- `src/modules/account/two-factor/registry.ts`: supplies the `TwoFactorMethodHandler` type that `totpMethod` implements.
-- `src/modules/account/two-factor/totp.ts`: provides `buildOtpauthUri`, `encryptTotpSecret`, `decryptTotpSecret` and `verifyTotpCode`. All crypto and code-checking is delegated there.
-- `src/modules/users/friends/account.ts` (`accountUserService`): `claimTotpStep` does the persistent replay-protection write.
+- **`../registry`** (`src/modules/account/two-factor/registry.ts`): supplies the `TwoFactorMethodHandler` type that `totpMethod` implements.
+- **`../totp`** (`src/modules/account/two-factor/totp.ts`): provides `buildOtpauthUri`, `encryptTotpSecret`, `decryptTotpSecret` and `verifyTotpCode`.
+- **`@modules/users/friends/account`** (`src/modules/users/friends/account.ts`): `accountUserService` is used to perform the replay-protection step claim.
+- **`@modules/users`** (`src/modules/users/index.ts`): supplies the `UserDocument` type.
+- **`../../metrics`** (`src/modules/account/metrics.ts`): provides the `authTwoFactorSecretUnreadableTotal` counter.
+- **`@infrastructure/adapters/logger`**: used for the error log.
+- **`@infrastructure/observability/tracer`**: `recordErrorOnActiveSpan` records the decryption failure.
 
 ## Notes
-- Replay protection is a conditional write: only a later time step wins. If two requests carry the same code, one claim fails and is treated as a wrong code.
-- The encryption call is keyed to the entry's `_id`, and decryption must use the same id.
-- `setup` resets `lastUsedStep` because the old high-water mark belongs to a replaced secret. Keeping it would reject the first valid code.
-- `verifyTotpCode` is expected to return `timeStep` whenever `valid` is true. The code checks for `undefined` only because the type does not guarantee it.
-- A comment states that the entry's `_id` already exists when `setup` runs, because the enrollment code pushes the entry first.
+- **Replay protection:** the step claim is a conditional write in which only a later time step wins. Two concurrent requests with the same code cannot both succeed, and the loser gets `'missed'`.
+- **Decryption failure:**
+  - If the entry is armed (`enrolledAt` is set), the failure is reported through `reportUnreadable` and resolves `'unread'`. Other factors can then be tried.
+  - If the entry is not armed (for example a `/confirm`), the error is rethrown so it does not look like a wrong code.
+- Only decryption errors reach that handler. A failure in the step claim propagates.
+- The secret is encrypted with the entry's `_id` as an extra argument, and decryption uses the same value.
+- `setup` returns the plaintext secret in its result so it can be shown to the user, while only the encrypted form is stored on the entry.

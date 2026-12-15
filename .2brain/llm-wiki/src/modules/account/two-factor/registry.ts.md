@@ -1,40 +1,41 @@
 ---
 source: src/modules/account/two-factor/registry.ts
-source_sha256: 714f0b3c200ef353045493fd998b14a4c01a1d1fb81b1ea6d31b50e1cdd19977
-context_sha256: 2594f677710af392e2629810b511576ff22f9abba4803c5bfa1e58f6b4cc51e3
-generated_at: 2026-11-22T04:11:53.659941+00:00
+source_sha256: 62c26f7e755bb6bb8faa1a394cddfaba4a7216d673342a5044e9de6205441793
+context_sha256: 9f6f1bca9f1066016bc290ead8b66c4e3060339f38d1d772aa75e7fc6e7cc8a2
+generated_at: 2026-12-14T11:42:47.456095+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/two-factor/registry.ts
 
 ## Purpose
-Defines the set of second-factor methods this deployment can run and the `TwoFactorMethodHandler` interface each one implements. Services, controllers and the contract deal only in a `method` string and a handler looked up from it, so adding a channel means adding a handler here rather than branching in the login flow.
+Defines the set of second-factor methods a deployment can run and the `TwoFactorMethodHandler` interface each one implements. Services, controllers and the contract work with a `method` string and look up a handler from it. Adding a new channel means adding a handler here, not a branch in the login flow.
 
 ## Key elements
-- `MethodEligibility`: `{ enrollable, reason? }`. Says whether an account may add a method now, with a translated reason when it may not.
+- `MethodEligibility`: `{ enrollable, reason? }`. It says whether an account may enroll a method now, with a translated reason when it may not.
+- `FactorCheck`: `'matched' | 'missed' | 'unread'`. `unread` means nothing was compared, for example an unreadable app secret or an emailed code that is gone or expired. Only `missed` counts as a wrong guess.
 - `TwoFactorMethodHandler`: the per-method interface.
-  - `name`: wire name.
-  - `delivers`: true if the server sends the code, false if the caller reads it off their own device.
+  - `name`: the wire name.
+  - `delivers`: true if the server sends the code (cooldown, expiry and attempt ceiling). False if the caller reads it off a device (replay guard).
   - `available()`: whether the deployment can run the method at all.
   - `eligibility(user)`: whether this account may enroll it.
-  - `target(user)`: masked destination, `undefined` for device methods.
+  - `target(user)`: masked destination for delivered methods, `undefined` for device methods.
   - `setup(user, entry, context)`: begins enrollment and returns a `TwoFactorSetup`.
-  - `verify(user, entry, code)`: checks a typed code.
-  - `send?(user, entry, context)`: delivers a fresh code and returns a `TwoFactorDelivery`. It is present exactly when `delivers` is true.
-- `HANDLERS` (private): `[totpMethod, emailMethod]`, in the order clients should offer them. The device method (TOTP) comes first.
+  - `verify(user, entry, code)`: checks a typed code and returns a `FactorCheck`.
+  - `send?(...)`: delivers a fresh code and returns a `TwoFactorDelivery`. It is present exactly when `delivers` is true.
+- `HANDLERS` (private): `[totpMethod, emailMethod]`, in the order a client should offer them. The device method (TOTP) comes first.
 - `availableTwoFactorMethods()`: the handlers whose `available()` returns true.
-- `twoFactorMethod(name)`: looks up an available handler by wire name. An unknown method and an unavailable one both return `undefined`.
-- `orderedEntries(entries)`: pairs a user's stored `twoFactorMethods` entries with their handlers in `HANDLERS` order. Entries with no available handler are dropped.
+- `twoFactorMethod(name)`: looks up an available handler by wire name. It returns `undefined` for an unknown method and for an unavailable one.
+- `orderedEntries(entries)`: pairs a user's stored `twoFactorMethods` entries with their handlers, in `HANDLERS` order. It drops unknown or unavailable methods.
 
 ## Relationships
-- `src/modules/account/metrics.ts` supplies `authTwoFactorDisableTotal`, which this file initialises at module load.
-- `src/modules/users/index.ts` supplies the `UserDocument` and `TwoFactorMethodRecord` types that handlers operate on.
-- `@types` supplies `CallerContext`, `TwoFactorSetup` and `TwoFactorDelivery`.
+- Imports `totpMethod` from `src/modules/account/two-factor/methods/totp.ts` and `emailMethod` from `src/modules/account/two-factor/methods/email.ts`, and registers both.
+- Imports `authTwoFactorDisableTotal` from `src/modules/account/metrics.ts`.
+- Uses types from `src/modules/users/index.ts` (`TwoFactorMethodRecord`, `UserDocument`) and from `src/types/auth-context.ts` or the `@types` alias (`CallerContext`, `TwoFactorSetup`, `TwoFactorDelivery`).
+- Per the graph, the account services (`two-factor-enrollment.ts`, `two-factor-lockout.ts`, `two-factor-outcomes.ts`, `reauth.ts`), `src/modules/account/two-factor/index.ts` and the unit tests in `two-factor.test.ts` are the likely consumers of the registry. This file's content does not show how they use it.
 
 ## Notes
-- Handlers mutate the entry they are given and never touch the database. The calling service persists once, covering the factor, backup codes and account flag together.
-- Delivered methods get a cooldown, an expiry and an attempt ceiling. Device methods get a replay guard instead.
-- At import time, `authTwoFactorDisableTotal` is incremented by 0 for every `method` (`all` plus each handler name) and each `status` (`success`, `failure`). This makes the series exist from startup so the failure alert sees the first failure after a restart.
-- `defaultMethod` on a login challenge is the first armed method in `HANDLERS` order.
-- `twoFactorMethod` deliberately returns the same answer for an unknown and an unavailable method, so callers cannot tell that a channel exists but is switched off.
+- At module load, `authTwoFactorDisableTotal` is incremented by 0 for every combination of `method` (`all` plus each handler name) and `status` (`success`, `failure`). This makes the series exist from startup, so the failure alert sees the first failure after a restart.
+- Handlers mutate the entry they are given and persist nothing themselves, apart from their own conditional writes. Examples are TOTP's replay mark and a delivered code being spent or counted. The calling service persists the rest in a single write.
+- `twoFactorMethod` treats "unknown" and "unavailable" the same on purpose, so a caller can't tell that a disabled channel exists.
+- `defaultMethod` on a login challenge is the first handler in `HANDLERS` order that the account has armed.

@@ -1,29 +1,41 @@
 ---
 source: tests/unit/infrastructure/persistence/versioning.test.ts
-sha256: 7eba8368dc90fa1a12273b4a816cf5b073a350d020ccf83b07bff755c001b82e
-generated_at: 2026-11-08T10:22:56.282421+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bdab208009f5f49fb3a6af16c2d015055228789e4af460dc3a697187c72f9f28
+context_sha256: 1ab81027077e519e7b559a045e7573bbfa32bc8a490ecaae6e2da64a0182e03b
+generated_at: 2026-12-14T13:56:56.567265+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/persistence/versioning.test.ts
 
 ## Purpose
-Unit tests for the row-versioning and write-precondition logic in `@infrastructure/persistence/versioning`. The suite exercises the pure decision logic (accept, refuse, fence) of `fencedSave`, `checkedDelete`, and their helpers without a Mongoose or database dependency — writes are mocked with `jest.fn()`.
+Unit tests for `@infrastructure/persistence/versioning`, which defines a row's version (an `editRevision` counter) and the precondition (an `If-Match`-style etag check) a write is checked against. The tests use hand-built plain-object documents and mock write functions, so they test the accept/refuse/fence decision rather than Mongoose.
 
 ## Key elements
-- **`versionOf` tests** — verifies the counter is read from `editRevision`, that `updatedAt` is ignored, and that invalid values (string, float, `NaN`, `null`, `undefined`, missing) yield `undefined`.
-- **`carryVersion` tests** — confirms a reshaped object still answers its source row's version, that the value rides *beside* the object (wire shape untouched), and that chaining a second reshaping preserves it.
-- **`etagOf` tests** — single check that a numeric revision is returned as a quoted strong entity-tag (`"7"`).
-- **`fencedSave` tests** — the largest block. Covers: no-precondition pass-through; precondition on a different row; matching-tag acceptance and fence injection (`$where` on the document); unversioned row fenced at `null`; fence removal after both success and failure; multi-tag acceptance; stale-tag refusal; weak-tag (`W/…`) refusal; unversioned row + `If-Match: *` acceptance; Mongoose `DocumentNotFoundError` / `VersionError` → `PreconditionFailedError`; unrelated errors passed through unchanged; and that only the *first* save in a sequence is precondition-checked.
-- **`checkedDelete` tests** — stale-tag refusal; matching-tag and no-precondition deletion; fence injection and `deletedCount: 0` treated as a conflict *only* when a precondition was sent.
-- **Helpers** — `loaded()`, `unversioned()`, and `on(...etags)` build fixture documents and `Precondition` objects scoped to `row-1`.
+- **Fixtures**: `REVISION = 7` and `DIGEST = 'abc123'`. `loaded()` builds a document with an `editRevision`. `unversioned()` builds one with no counter. `on(...etags)` builds a `Precondition` for `row-1`.
+- **`versionOf`**: reads `editRevision` and returns `undefined` for `updatedAt`, non-objects, and non-integer or non-numeric counters. `0` is a valid version.
+- **`carryVersion`**: lets a reshaped object report the source row's version without changing its wire shape. The version survives a second reshaping. It does nothing when the source has no version.
+- **`etagOf` / `versionOfTag`**: `etagOf(7, 'abc123')` gives `"7.abc123"` (quoted, strong). `versionOfTag` reads the edit part back and returns `undefined` for weak tags, malformed tags, and unquoted tags.
+- **`fencedSave`**:
+  - It runs the write untouched when no precondition is open or the precondition names another row.
+  - On a match it sets `$where: { editRevision }` on the document while the write runs, and removes it afterwards, whether the write succeeded or failed.
+  - A row with no counter is fenced on `editRevision: null`.
+  - Any of several tags can match. Only the edit part of a tag is compared, not the digest.
+  - It throws `PreconditionFailedError` without writing for a stale tag, a weak tag, or an unversioned row, unless the header was `*` (`etags: 'any'`).
+  - Mongoose `DocumentNotFoundError` and `VersionError` are converted to `PreconditionFailedError`. Other errors pass through unchanged.
+  - Only the first save under a precondition is checked.
+- **`checkedDelete`**: has the same stale-tag refusal and the same `$where` fence. It throws `PreconditionFailedError` if the write reports `deletedCount: 0` under a precondition. With no precondition, a zero count is not treated as a conflict.
+- **`preconditionFilter`** (tested through the local `filterOn` helper): builds a Mongo filter.
+  - `$in` lists the versions from the tags.
+  - Version `0` also matches `null`.
+  - A header with no usable tag gives `$in: []`.
+  - `*`, no precondition, or a precondition for another row gives `{}`.
+  - The precondition is consumed by its first call.
 
 ## Relationships
-- **`src/infrastructure/persistence/versioning.ts`** — the sole subject under test. The file imports `carryVersion`, `checkedDelete`, `etagOf`, `fencedSave`, `PreconditionFailedError`, `runWithPrecondition`, `versionOf`, and the `Precondition` type from that module. No other production or test files are imported.
+Imports everything under test from `src/infrastructure/persistence/versioning.ts` (via the `@infrastructure` alias): `carryVersion`, `checkedDelete`, `etagOf`, `versionOfTag`, `fencedSave`, `PreconditionFailedError`, `preconditionFilter`, `runWithPrecondition`, `versionOf` and the `Precondition` type.
 
 ## Notes
-- **Fence inspection via `Reflect.get(doc, '$where')`** — tests assert the fence *is* present while the write is in-flight and *is removed* once the write settles (both resolve and reject paths). This implies `fencedSave`/`checkedDelete` attach and then delete a `$where` property on the document object.
-- **`runWithPrecondition` is always the outer context** — it establishes the precondition scope; `fencedSave` and `checkedDelete` read it via the ambient context rather than receiving it as an argument.
-- **`etags: 'any'`** represents `If-Match: *` (HTTP semantics) and is the only way an unversioned row can pass a precondition check.
-- **Weak etags (`W/` prefix) are always refused** — the comparison is strong-only, matching HTTP `If-Match` behaviour.
-- **`REVISION = 7`** is the single shared fixture value; `row-1` is the canonical document ID throughout.
+- The precondition is ambient. Tests open it with `runWithPrecondition(precondition, fn)`, and `fencedSave`, `checkedDelete` and `preconditionFilter` read it from that scope.
+- The precondition is single-use. Both `fencedSave` and `preconditionFilter` consume it on first use, so a later save in the same scope is unchecked.
+- To see the fence, tests read `$where` with `Reflect.get(document, '$where')` from inside the mock write, since it is gone once the write settles.

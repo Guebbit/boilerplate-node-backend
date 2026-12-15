@@ -1,40 +1,56 @@
 ---
 source: src/modules/users/routes.ts
-sha256: b53a08008fe03717c20815a1dbe97c2c4e6afc3f134bf641db64a6a9715e17d3
-generated_at: 2026-11-14T22:25:42.226977+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 76fd87dbde07f3d2a7b6e35b4d69023ed4b8164fbd330fba4bfc4710122a34c2
+context_sha256: 08792d92a2baaf3af4aa6cc0010ca084c3dd90eefab2b7152ab575060a2ca66d
+generated_at: 2026-12-14T12:20:47.838920+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/routes.ts
 
 ## Purpose
-
-Express router that mounts every admin-facing `/users` endpoint (search, CRUD, purchase-hold, activation, restore, hard-delete). It wires each route to the correct permission check, cache headers, upload handling, and conditional re-authentication so that individual controllers stay free of routing concerns.
+Defines the admin-only `/users` Express router. It covers search, list, read, create, replace, update, delete, restore, activate/deactivate and hard-delete. Each route applies its own permission check, cache headers, upload handling and fresh-auth rules before it reaches a controller.
 
 ## Key elements
-
-- **`router`** – The exported Express `Router`. All user-management routes are attached here; the module exports nothing else.
-- **`changesPowers(request)`** – Guard predicate (returns `Promise<boolean>`) used by `requireFreshAuthWhen` on `POST /users`. Returns `true` only when the caller holds `assign:Role` **and** the body sets `role` or flips `active` to `false`, triggering a critical-tier fresh-session prompt.
-- **`switchesAccount(request)`** – Guard predicate for `POST /:id/activate` and `POST /:id/deactivate`. Returns `true` whenever the caller holds `assign:Role`, forcing a critical re-auth on any role-manager activation/deactivation toggle.
-- **Router-level middleware** – `getAuth` + `isAuthOrCredential` (not `isAuth`) so `sk_…` API keys are accepted; each individual route adds its own `requirePermission(…)`.
-- **Cache middleware usage** – `noStore` on `POST /search`, `privateNoCache` on `GET /` and `GET /:id`; all other responses inherit Express defaults.
-- **`routeFlag('hardDelete')`** – Attached only to `DELETE /:id/hard`, providing the hard-delete flag to the `deleteUsers` handler.
-- **`uploadLimiter` + `upload.image()`** – Rate-limit and multipart parsing applied to `POST /`, `PUT /:id`, and `PATCH /:id`.
+- `router`: the exported Express `Router`. It first applies `getAuth` and `isAuthOrCredential` to every route, so both sessions and `sk_...` API keys can reach it.
+- `changesPowers(request)`: a predicate for `requireFreshAuthWhen`. It returns true only if the caller holds `assign:Role` and the body sets a `role` or `active` is `false` (or the string `'false'`).
+- `switchesAccount(request)`: a predicate that returns true whenever the caller holds `assign:Role`.
+- Routes (permission in parentheses):
+  - `POST /search` (read): `noStore`, `getUsers`.
+  - `GET /` (read): `privateNoCache`, `getUsers`.
+  - `POST /` (create): `uploadLimiter`, image upload, fresh auth at the `'critical'` tier when `changesPowers`, then `createUser`.
+  - `GET /:id` (read): `privateNoCache`, `getUserItem`.
+  - `PUT /:id` (update): `uploadLimiter`, image upload, `replaceUser`.
+  - `PATCH /:id` (update): `uploadLimiter`, image upload, `updateUser`.
+  - `DELETE /:id` (delete): `deleteUsers`. It does a soft delete unless `?hardDelete=true`.
+  - `POST /:id/activate` and `POST /:id/deactivate` (ban): fresh auth at the `'critical'` tier when `switchesAccount`, then `postActivate` or `postDeactivate`.
+  - `POST /:id/restore` (delete): `restoreUsers`.
+  - `DELETE /:id/hard` (delete): `routeFlag('hardDelete')`, then `deleteUsers`.
 
 ## Relationships
-
-- **`src/modules/users/controllers/*`** – Each controller function (`getUsers`, `getUserItem`, `createUser`, `replaceUser`, `updateUser`, `deleteUsers`, `restoreUsers`, `postPlacePurchaseHold`, `postLiftPurchaseHold`, `postActivate`, `postDeactivate`) is the terminal handler for one or more routes defined here.
-- **`src/kernel/ability.ts`** – `holds(caller, 'assign', 'Role')` is called inside both guard predicates to decide whether fresh auth is required.
-- **`src/kernel/middlewares/authorizations.ts`** – Supplies `getAuth`, `isAuthOrCredential`, `requirePermission`, and `requireFreshAuthWhen`, which form the auth/permission chain on every route.
-- **`src/infrastructure/http/middlewares/cache.ts`** – `noStore` and `privateNoCache` set `Cache-Control` on the respective responses.
-- **`src/infrastructure/http/middlewares/rate-limit.ts`** – `uploadLimiter` throttles the three image-writing routes.
-- **`src/infrastructure/http/middlewares/upload.ts`** – Provides the `upload` middleware whose `image()` method parses multipart form data before the handler runs.
-- **`src/infrastructure/http/middlewares/route-flag.ts`** – `routeFlag('hardDelete')` supplies the flag that `deleteUsers` reads to choose hard vs. soft delete.
+- `src/kernel/middlewares/authorizations.ts` supplies `getAuth`, `isAuthOrCredential`, `requirePermission` and `requireFreshAuthWhen`.
+- `src/kernel/ability.ts` supplies `holds`, which the two predicates use to check `assign:Role`.
+- `src/infrastructure/http/middlewares/cache.ts` supplies `noStore` and `privateNoCache`.
+- `src/infrastructure/http/middlewares/rate-limit.ts` supplies `uploadLimiter`.
+- `src/infrastructure/http/middlewares/upload.ts` supplies the `upload` middleware, whose `image()` handler is used on create, replace and update.
+- `src/infrastructure/http/middlewares/route-flag.ts` supplies `routeFlag`, used only by `DELETE /:id/hard`.
+- Controllers in `src/modules/users/controllers/`:
+  - `get-users.ts`: `getUsers`
+  - `get-user.ts`: `getUserItem`
+  - `post-user.ts`: `createUser`
+  - `update-user.ts`: `replaceUser` and `updateUser`
+  - `delete-users.ts`: `deleteUsers`
+  - `post-user-restore.ts`: `restoreUsers`
+  - `post-user-activation.ts`: `postActivate` and `postDeactivate`
+- `src/modules/users/module.ts` is a graph neighbor, and `src/modules/users/tests/unit/routes.test.ts` tests this router. This file doesn't show how either uses it.
 
 ## Notes
-
-- **Route order matters**: `POST /search` is declared before `GET /:id` to prevent the literal string `"search"` from being captured as an `:id` parameter.
-- **No single router-level permission key** is used. A previous design gated the whole router on one key, which blocked callers holding a different (but valid) permission. Each route now states its own `requirePermission(…)`.
-- **`changesPowers` reads `request.body`**, so it must appear *after* `upload.image()` in the middleware chain; multipart bodies are only populated once the upload middleware has run.
-- **`active` is checked as both `false` and `'false'`** because a multipart body delivers booleans as strings until the validator converts them.
-- The hard-delete endpoint (`DELETE /:id/hard`) is functionally identical to `DELETE /:id?hardDelete=true`; it exists so the destructive intent is visible in the path rather than hidden in a query string.
+- There is no router-wide permission key. Each route names its own, because one shared key would have made roles like `manager` (reads) and `support` (reads and updates) unreachable.
+- `POST /search` is registered before `/:id` so that "search" isn't read as an id.
+- No response here is cached in Redis. Search and POST answers use `noStore`. Reads use `privateNoCache`, so only the browser may keep a copy, and it revalidates every time.
+- `changesPowers` reads `request.body`, so `requireFreshAuthWhen(changesPowers, ...)` must come after the image upload middleware. That middleware fills the body for multipart requests, and the body is read before validation turns the string into a boolean.
+- A caller without `assign:Role` is never asked for fresh auth. The service refuses them with an audited 403 `ROLE_MANAGEMENT_REQUIRED`. Role changes on existing accounts go through a separate `assign-role` endpoint, which requires fresh auth on every call.
+- Activate and deactivate both use the `ban` permission. Each answers 409 if the account is already in the requested state.
+- `DELETE /:id/hard` does the same thing as `DELETE /:id?hardDelete=true`, with the flag set by `routeFlag` instead of the query string.
+- The restore route uses the `delete` permission.
+- No controller reads `authContext`.

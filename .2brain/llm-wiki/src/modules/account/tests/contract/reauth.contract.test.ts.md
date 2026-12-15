@@ -1,56 +1,57 @@
 ---
 source: src/modules/account/tests/contract/reauth.contract.test.ts
-source_sha256: cd366e3e65246b0baeffa992bf50bc8aaf6f39c686d427dcc5dda0aaa846359d
-context_sha256: 28244e5f755657ae1b09b6fd071e17de6fb38730abab5b5a70c716f6d6141a54
-generated_at: 2026-11-22T03:51:04.369880+00:00
+source_sha256: 02fb3f8a4da5c2c24621ddd833d34cd7ae878cdf122e58a5d7a7ca827d1aba07
+context_sha256: 3ace952a844c8eb95a1602c4baf3acd249bcf352bd8e88c263c0f1595314be39
+generated_at: 2026-12-14T11:27:48.235788+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/contract/reauth.contract.test.ts
 
 ## Purpose
-Contract tests for step-up re-authentication in the account module. They cover which reauth methods an account is offered, the mailed-code flow for accounts without a password, and what the re-minted session claims (`amr`). The password path's session behaviour (cookie tiers, failed re-mint) is deliberately left to `api.contract.test.ts`.
+Contract tests for step-up re-authentication in the account module. They cover which reauth methods an account is offered, the mailed-code flow for accounts with no password, and what the re-minted session claims in `amr`. The password path's session behaviour (cookie tiers, failed re-mint) is tested in `api.contract.test.ts`, not here.
 
 ## Key elements
-- `mockOutbox`: array filled by a `jest.mock` of `@infrastructure/adapters/mailer`. `enqueueEmail` is replaced to push `{ template, data }` instead of sending, and the rest of the mailer module stays real.
-- `mailedCode()`: returns the `code` from the latest `account.reauth-code` mail in the outbox.
-- `sessionFor(amr, withPassword)`: builds a user (via `createUser`, or `userRepository.create` for a passwordless "oauthonly" account), then mints a session with the given `amr`. Returns `{ user, bearer, jwtCookie }`. It imitates an OAuth callback without a provider round trip.
-- `reauthByEmail(bearer)`: requests a code through `/account/reauth/methods/email/send`, then spends it at `/account/reauth`.
-- `describe` blocks:
-  - `GET /account/reauth`: password offered when the account has one, email when it has none, and an empty list with no password and no verified address.
-  - `POST /account/reauth/methods/email/send`: sends the code and returns a masked `sentTo`; 422 for an account with a password; 429 inside the cooldown; 422 for an unknown method such as `sms`.
-  - `POST /account/reauth with a mailed code`:
-    - the re-minted session claims only `['email']`;
-    - a code works once;
-    - a wrong code gives 422, never 401;
-    - five wrong guesses burn the code;
-    - a code with nothing sent gives 422;
-    - an account with a password gets 422 even with a code.
-  - The same block covers stale-session export behaviour:
-    - after re-proof, `POST /account/export` goes from 401 to 202;
-    - a stale `GET /account/export/file` returns 401;
-    - a stale `GET /account/export` status read returns 200.
-  - `the step-up window`: changing `NODE_REAUTH_TIME_SENSITIVE` takes effect per request. A stale `DELETE /account/sessions` returns 401 with `details: { maxAge: 60 }`.
-  - `POST /account/reauth with a password`: begins at the end of the visible content (the visible start is a test about an account with no password).
+- **`mockOutbox` and the `enqueueEmail` mock**: `jest.mock` replaces `enqueueEmail` from `@infrastructure/adapters/mailer` and pushes `{ template, data }` into `mockOutbox`. Nothing is actually sent. The rest of the mailer module keeps its real implementation.
+- **`mailedCode()`**: returns the `code` from the latest `account.reauth-code` mail in the outbox.
+- **`sessionFor(amr, withPassword)`**: builds a verified user and a session with `mintSession`. The user comes from `createUser` if it has a password. Otherwise it is a provider-style account created via `userRepository.create` (`oauthonly`). It returns `{ user, bearer, jwtCookie }`.
+- **`reauthByEmail(bearer)`**: POSTs to `/account/reauth/methods/email/send`, then POSTs the mailed code to `/account/reauth`.
+- **Test groups**:
+  - `GET /account/reauth` checks the offered methods: `['password']`, `['email']`, or `[]` for an account with no password and no verified address.
+  - `POST /account/reauth/methods/email/send` covers these cases:
+    - It mails a code and returns a masked `sentTo` (`o***h@example.com`).
+    - It returns 422 for an account that has a password.
+    - It returns 429 inside the cooldown.
+    - It returns 422 for an unknown method (`sms`).
+  - `POST /account/reauth with a mailed code` covers these cases:
+    - A code typed with a dash is accepted.
+    - The re-minted session claims only `['email']`.
+    - A code is single-use.
+    - A wrong code returns 422, not 401.
+    - Five wrong guesses burn the code.
+    - A code with nothing sent is refused.
+    - An account that has a password is refused.
+    - A stale passwordless session becomes fresh again and can then `POST /account/export` (202).
+    - A stale session gets 401 on `GET /account/export/file`.
+    - A stale session can still read export status (200, `ready`).
+  - `the step-up window` checks that the window is read per request. It sets `NODE_REAUTH_TIME_SENSITIVE` to `60` and freezes the clock. The rest of this group is not shown here.
 
 ## Relationships
-- `@kernel/config` (`src/kernel/config.ts`): `reauthWindowSeconds('sensitive')` sets how far to advance the clock to make a session stale.
-- `../../model` (`sessionModel`) and `../factories` (`mintSession`): create sessions with a chosen `amr`.
-- `@modules/users/tests/factories` and the users repository: `createUser`, `userRepository`, and `PLAIN_PASSWORD` set up accounts.
-- `./support`: `bearerIn` and `claimedAmr` read the bearer and `amr` from a re-mint response.
-- `../../services/export`: `settleInlineExports()` waits for background export builds. It runs after each test and where a test needs a finished export.
-- `tests/support` helpers:
-  - `contract`: imported for its side effects.
-  - `setup-test-db`: `setupTestDb()` prepares the database.
-  - `environment`: `setEnvironment` overrides env vars.
-  - `http`: `api()` and `bearerForCookie`.
-  - `clock`: `freezeDate` and `advanceDate`.
-  - `file-sandbox`: `emptyFileSandbox` sweeps written export files.
+- `@tests/contract` is imported for its side effects, and `setupTestDb()` from `tests/support/setup-test-db.ts` prepares the DB.
+- `tests/support/http.ts` supplies `api` and `bearerForCookie`.
+- `tests/support/clock.ts` supplies `freezeDate` and `advanceDate`, which push sessions past the window.
+- `tests/support/environment.ts` supplies `setEnvironment`, used to set `NODE_MAIL_TRANSPORT=outbox` and `NODE_REAUTH_TIME_SENSITIVE`.
+- `tests/support/file-sandbox.ts` supplies `emptyFileSandbox`, used in the `afterEach` sweep.
+- `src/kernel/config.ts` supplies `reauthWindowSeconds('sensitive')`, which sizes the clock advance past the window.
+- `src/modules/users/tests/factories.ts` supplies `createUser`, `userRepository` and `PLAIN_PASSWORD`. `PLAIN_PASSWORD` is imported but not used in the visible part of the file.
+- `src/modules/account/tests/factories.ts` supplies `mintSession`.
+- `src/modules/account/tests/contract/support.ts` supplies `bearerIn` and `claimedAmr`, which read the re-minted session from a response.
+- `src/modules/account/model.ts` supplies `sessionModel`, which is imported but not used in the visible part.
+- `src/modules/account/services/export.ts` supplies `settleInlineExports`, which waits for background export builds.
+- `tests/support/api.ts`, `tests/support/contract.ts` and `src/modules/users/repository.ts` are graph neighbors. The visible code has no direct interaction with them, apart from the `@tests/contract` side-effect import.
 
 ## Notes
-- `NODE_MAIL_TRANSPORT` is set to `outbox` before each test, because the default `log` transport drops mail and the mailed code is offered only where mail reaches a person (`mailDelivers`).
-- Every test clears the outbox and restores real timers in `afterEach`.
-- Wrong-code tests pick `000000` or `111111` so the guess never equals the real code.
-- The replay test uses `bearerIn(first)` because re-proof replaces the session. This keeps the 422 coming from the code rather than from a 401 on a dead session.
-- Stale-session tests rely on `freezeDate()` and `advanceDate()` and on re-deriving the bearer with `bearerForCookie`.
-- `sessionModel`, `PLAIN_PASSWORD` and `setEnvironment` are imported, and the visible part of the file doesn't show how `sessionModel` and `PLAIN_PASSWORD` are used. They are probably used in the password-path tests.
+- A mailed code is offered only where mail reaches a person. The suite's default `log` transport drops it, so a `beforeEach` sets `NODE_MAIL_TRANSPORT` to `outbox`.
+- Export requests build in the background, so an `afterEach` calls `settleInlineExports()` and then `emptyFileSandbox`. Another `afterEach` restores real timers.
+- Re-proof replaces the session. The replay test therefore sends the bearer from the first response (`bearerIn(first)`), so the 422 under test comes from the spent code and not from a 401.
+- The export POST returns 202 because asking is what a fresh session unlocks. The build runs behind it.

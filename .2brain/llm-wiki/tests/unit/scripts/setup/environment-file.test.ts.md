@@ -1,28 +1,30 @@
 ---
 source: tests/unit/scripts/setup/environment-file.test.ts
-sha256: 347ea982d4a693fb756ff9b914fe546a717cef37986083e81557534aadf3d309
-generated_at: 2026-11-08T10:42:55.388369+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 347ea982d4a693fb756ff9b914fe546a717cef37986083e81557534aadf3d309
+context_sha256: 8685fe125a6109763422a4c935e7738ac202c954f7e15c2a50883d7e472ebf9f
+generated_at: 2026-12-14T14:17:42.218130+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/setup/environment-file.test.ts
 
 ## Purpose
-
-Unit tests for the pure, in-memory text-level functions that power `npm run setup`'s environment-file handling. This file exercises string manipulation only (no filesystem I/O); the end-to-end `.env-example` flow is covered separately in `first-run.test.ts`.
+Unit tests for the pure, text-level helpers behind `npm run setup`: filling placeholder values in `.env`-style content, generating secrets, and reading values back. No filesystem access is involved.
 
 ## Key elements
-
-- **`describe('fillPlaceholders')`** — Verifies that `fillPlaceholders` replaces only an exact `KEY=placeholder` line with a generated value, leaves already-set keys untouched, is idempotent on a second pass, ignores substring matches, and fills multiple keys independently in a single pass.
-- **`describe('generateSecret')`** — Asserts the generated secret is ≥ 32 chars, contains neither `,` nor `:`, and differs across calls.
-- **`describe('readEnvironmentValue')`** — Confirms the function returns the value for a present key, returns `undefined` for an absent key, and returns `undefined` (not the comment text) for a commented-out line (`#KEY=…`).
+- **`describe('fillPlaceholders')`**: checks that
+  - an exact `KEY=placeholder` line is replaced with the output of the supplied generator, and `filled` lists the key;
+  - a key already set to a real value is left untouched;
+  - a second pass over its own output is a no-op (idempotent);
+  - a line that merely contains the placeholder as a substring (e.g. `change-me-but-longer`) is not touched;
+  - several keys, each with its own placeholder, are filled independently in one pass. The generator receives the key name.
+- **`describe('generateSecret')`**: the secret contains no `,` or `:`, is at least 32 characters, and differs on each call.
+- **`describe('readEnvironmentValue')`**: returns a key's current value, returns `undefined` for a key the file never sets, and returns `undefined` for a commented-out (`#SECRET=x`) key.
 
 ## Relationships
-
-- **`scripts/setup/environment-file.ts`** — The module under test. This file imports `fillPlaceholders`, `generateSecret`, and `readEnvironmentValue` from it and asserts on their string-level behavior.
+Imports `fillPlaceholders`, `generateSecret` and `readEnvironmentValue` from `scripts/setup/environment-file.ts` and tests them directly.
 
 ## Notes
-
-- The placeholder match is an **exact whole-line** comparison (`KEY=placeholder`), not a substring search; a value like `change-me-but-longer` is intentionally left alone.
-- The `fillPlaceholders` signature takes a `generateFn: (key: string) => string` callback rather than a fixed string, allowing per-key values.
-- Because no filesystem is involved, these tests run fast and have no fixture setup/teardown; the integration counterpart (`first-run.test.ts`) owns real-file scenarios.
+- `fillPlaceholders` takes `(content, [{ key, placeholder }], generator)` and returns `{ content, filled }`. Injecting the generator makes output deterministic.
+- The `,` and `:` exclusions in `generateSecret` are described in the test as avoiding the key-ring separator and the placeholder-list separator.
+- The file header comment says the real `.env-example` is covered end to end by a separate `first-run.test.ts`.

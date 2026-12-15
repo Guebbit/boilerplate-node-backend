@@ -1,24 +1,24 @@
 ---
 source: src/infrastructure/http/middlewares/route-flag.ts
-source_sha256: a8facbad4c8ed47b73c57f77db44f2a562826080e542531cf2032dd660e8ba47
-context_sha256: 6eed5dc0474c88c69f7f54a398931993d177b953b53920f850ed9aa8a1b54d7d
-generated_at: 2026-11-22T02:52:12.863082+00:00
+source_sha256: 59d284374340e9a7e87266aad31d42152bb713c8dd4c12780964707645d3ea84
+context_sha256: 4b65352f627b69cb507b3f28f64811de2c0b7c3917f95b73094ecc0a1775a2d5
+generated_at: 2026-12-14T10:43:42.517373+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/middlewares/route-flag.ts
 
 ## Purpose
-Provides an Express middleware factory that turns a route-level detail spelled in the URL (e.g. a `/hard` suffix) into a route param. `readInput` can then read it like any other param, so two spellings of the same operation (`DELETE /products/:id/hard` and `DELETE /products/:id?hardDelete=true`) share one controller entry point.
+Provides an Express middleware factory that turns a route-level detail in the URL (for example a `/hard` path suffix) into a route param. The controller's `readInput` can then read it like any other param. This lets two spellings of one operation (`DELETE /notes/:id/hard` and `DELETE /notes/:id?hardDelete=true`) share a single controller entry point.
 
 ## Key elements
-- `routeFlag(field, value = 'true')`: returns a `RequestHandler` that sets `request.params[field] = value` and calls `next()`. The `_response` argument is unused.
+- `routeFlag(field, value = 'true')`: returns a `RequestHandler`. On each request it sets `request.params[field] = value` and calls `next()`. `value` defaults to the string `'true'`.
 
 ## Relationships
-- `src/modules/orders/routes.ts`, `src/modules/products/routes.ts` and `src/modules/users/routes.ts` are the route modules in the dependency graph that use this middleware. They attach it to routes so a path suffix such as `/hard` supplies a param to the controller.
-- `tests/unit/infrastructure/http/middlewares/route-flag.test.ts` is the unit test for this middleware.
-- `readInput` is the consumer of the injected param. It is referenced in the file's comments but not imported here.
+- `src/modules/users/routes.ts`: a route module, and the kind of place this middleware is meant to be mounted. The graph links the two files, but the file itself shows no usage.
+- `tests/unit/infrastructure/http/middlewares/route-flag.test.ts`: unit tests for this middleware.
 
 ## Notes
-- It writes to `request.params`, not `request.query`. Express 5 exposes `query` through a getter that isn't writable, and the path segment is genuinely a route param.
-- The default `value` is the string `'true'`, not a boolean. Params are strings.
+- It writes to `request.params`, not `request.query`. Express 5 exposes `query` through a getter that isn't writable, and the path segment really is a route param.
+- The value is always a string. The default `'true'` matches what a query-string flag would deliver.
+- The flag is set only when the middleware runs, so it has to be mounted on the specific route (or suffix route) that should carry the flag.

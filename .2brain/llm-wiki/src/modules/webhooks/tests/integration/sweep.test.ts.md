@@ -1,40 +1,47 @@
 ---
 source: src/modules/webhooks/tests/integration/sweep.test.ts
-sha256: d8650e50a53b35a278385a2da103c68730e2f953d3529c5654a03dd1f3b9e04a
-generated_at: 2026-11-14T22:51:34.951233+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 961493b696df49893a7af775f3882177e9be89c563ce383b0bad4cb15ae27f4c
+context_sha256: 74e3189ebeb0f5fe6e15524ccad3380c477cbd117f207de8a4e96abc147b0a5f
+generated_at: 2026-12-14T12:44:18.827581+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/integration/sweep.test.ts
 
 ## Purpose
-
-Integration test for the retry sweep (`sweepDueWebhookDeliveries`) run against a real database with the queue broker and HTTP delivery mocked. It closes the gap left by `delivery.test.ts`, which always invokes `processDeliveryJob` directly and never exercises the sweep's enqueue path. Covers: what the sweep enqueues, lease-expiry republish, the overdue gauge, and the inline-delivery fallback when the broker is unavailable.
+Integration tests for the webhook retry sweep (`src/modules/webhooks/services/sweep.ts`) running against a real test database, with the queue publisher and the delivery step mocked. It covers what the sweep actually enqueues or sends. The file's header says `delivery.test.ts` never exercises this, because it calls `processDeliveryJob` directly on fixtures.
 
 ## Key elements
-
-- **`createSubscription`** – helper that persists a real `WebhookSubscriptionDocument` (one ring secret via `mintRingSecret`) to the test DB.
-- **`createDue`** – helper that persists a pending delivery row already past its `nextAttemptAt`.
-- **`overdueNow`** – helper that scrapes the `webhook_deliveries_overdue` gauge through `metricsRegistry` and returns the first metric value.
-- **Queue-publish tests** – verify the sweep calls `publishToQueue` exactly once with `{ queue: WORKER_CHANNELS.WEBHOOK_DELIVER, payload: { deliveryId } }`, leaves the row `pending` (no claim), republishes expired-lease rows, and skips live-lease or not-yet-due rows.
-- **Overdue-gauge tests** – confirm a row 5 min late does not increment the gauge but an 11-min-late row does (the 10-minute alert threshold).
-- **No-broker fallback tests** (`publishToQueue` resolves `false`) – the sweep delivers inline via `deliverWebhook`, records the outcome, handles multiple rows, respects live leases, and isolates a single send failure without aborting the batch.
+- `publishToQueueMock` / `isQueueEnabledMock`: mock `@infrastructure/adapters/queue`. They control whether a broker is configured and whether a publish is accepted.
+- `deliverWebhookMock`: replaces `deliverWebhook` from `@modules/webhooks/transport/webhook-delivery` (the rest of that module stays real). The cases assert which rows it ran for.
+- `createSubscription()`: saves a real subscription with one ring secret from `mintRingSecret()`.
+- `createDue(subscription, eventId)`: saves a `pending` delivery whose `nextAttemptAt` is one second in the past.
+- `overdueNow()`: reads the `webhook_deliveries_overdue` gauge from `metricsRegistry`. Each `get()` runs `collect`.
+- Test groups:
+  - **Default (broker up):**
+    - A due `pending` row is published as `{ queue: WORKER_CHANNELS.WEBHOOK_DELIVER, payload: { deliveryId } }`. The row stays `pending`, so the sweep does not claim it.
+    - An `in_flight` row with an expired lease is republished.
+    - An `in_flight` row with a live lease is ignored.
+    - A `pending` row not yet due is ignored.
+  - **Overdue gauge (`WebhookRetriesStalled` alert):** a pending row 5 minutes late gives 0. Adding one 11 minutes late gives 1.
+  - **No broker configured:**
+    - `sweepDueWebhookDeliveries` sends due rows itself and records the outcome (`succeeded`).
+    - It sends each of 7 due rows once.
+    - It leaves rows under a live lease alone.
+    - It resolves even if one send throws, and still attempts the other row.
+  - **Broker configured but down (publish returns `false`):**
+    - The cron `sweepDueWebhookDeliveries` leaves the due row `pending` and sends nothing.
+    - `sendDueWebhookDeliveries` (the worker's fallback sweep) sends it without publishing, and the row becomes `succeeded`.
 
 ## Relationships
-
-- **`src/modules/webhooks/services/sweep.ts`** – system under test; `sweepDueWebhookDeliveries` is the sole entry point called in every test.
-- **`src/modules/webhooks/repository.ts`** – `webhookSubscriptionRepository` / `webhookDeliveryRepository` create and read the real fixtures the assertions depend on.
-- **`src/modules/webhooks/secrets.ts`** – `mintRingSecret` produces a valid entry for the subscription's `secrets` array.
-- **`src/modules/webhooks/model.ts`** – provides the `WebhookSubscriptionDocument` type used in helper signatures.
-- **`src/modules/webhooks/metrics.ts`** – imported for its side effect (registers the overdue gauge with the registry at module load, mirroring boot).
-- **`src/infrastructure/observability/metrics-registry.ts`** – `metricsRegistry` is queried directly to assert gauge values.
-- **`src/types/index.ts`** – source of the `WORKER_CHANNELS.WEBHOOK_DELIVER` constant used in publish-payload assertions.
-- **`tests/support/setup-test-db.ts`** – `setupTestDb` initialises the real database connection for the suite.
-- **`tests/support/callers.ts`** – `TEST_TENANT_ID` is the tenant stamped on every fixture row.
+- Exercises `src/modules/webhooks/services/sweep.ts` (`sweepDueWebhookDeliveries`, `sendDueWebhookDeliveries`).
+- Creates and reads data through `webhookSubscriptionRepository` and `webhookDeliveryRepository` in `src/modules/webhooks/repository.ts`, typed with `WebhookSubscriptionDocument` from `src/modules/webhooks/model.ts`.
+- Uses `mintRingSecret` from `src/modules/webhooks/secrets.ts` to build subscription secrets.
+- Imports `src/modules/webhooks/metrics.ts` for its side effect. That registers the overdue gauge with `metricsRegistry` from `src/infrastructure/observability/metrics-registry.ts`.
+- Uses `WORKER_CHANNELS` from `src/types/index.ts` for the expected queue name.
+- Uses `TEST_TENANT_ID` from `tests/support/callers.ts` and `setupTestDb()` from `tests/support/setup-test-db.ts` for the database lifecycle.
 
 ## Notes
-
-- The sweep is intentionally **unclaiming**: it never flips a row to `in_flight` before publishing. The file's comment cites `sweep.ts`'s docblock explaining that a duplicate publish is safe, so the row stays `pending` after the call.
-- The `metrics` import is purely a side-effect import; without it the gauge would be unregistered and the scrape test would fail.
-- The "no broker" section mocks `publishToQueue` to resolve `false`, which is the sweep's signal to fall back to inline `deliverWebhook`. This is the only path where `deliverWebhookMock` is expected to fire.
-- A single failing send (mocked via `mockRejectedValueOnce`) must not prevent subsequent sends in the same sweep run.
+- A broker that is configured but down is deliberately not handled by the cron sweep. The test comment says this avoids every delivery going out twice, since a worker sends it via `sendDueWebhookDeliveries`.
+- The message carries only the delivery id (Claim Check pattern). The sweep never sets `in_flight`. The test refers to `sweep.ts`'s docblock for why a duplicate publish is safe.
+- The mock for `deliverWebhook` is reset in the top-level `beforeEach`. The broker-down and no-broker groups set their own resolved values in nested `beforeEach` blocks.

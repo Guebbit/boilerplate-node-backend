@@ -1,28 +1,23 @@
 ---
 source: tsconfig.jest.json
-sha256: a59684198238ed13bfc9d679b5c819f05e7371b64e9c5ccea2e51b6affbdabaa
-generated_at: 2026-11-08T10:45:23.720422+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:20:09.949986+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tsconfig.jest.json
 
 ## Purpose
-
-Jest-specific TypeScript config that extends the project `tsconfig.json` with overrides required for ts-jest's per-file transpilation model. It exists because the app's resolution strategy (bundler-style, subpath exports) and module syntax guarantees are incompatible with ts-jest's CJS VM without explicit adjustments.
+A TypeScript config used only when running tests with ts-jest. It extends the main base config and overrides three compiler options so that test files can import the app (for example `src/app.ts`) under jest's CommonJS VM.
 
 ## Key elements
-
-- **`extends: "./tsconfig.json"`** — inherits all project compiler options; only the three options below are overridden.
-- **`module: "node16"`** — enables Node 16-style resolution so subpath exports (e.g. `@opentelemetry/semantic-conventions/incubating`) resolve correctly. `commonjs`/`node` would not.
-- **`moduleResolution: "node16"`** — pairs with the `module` setting; required for the subpath-export lookup described above.
-- **`verbatimModuleSyntax: false`** — relaxes the bundler-era requirement that type-only imports be explicitly marked with `import type`. ts-jest transpiles each file in isolation and does not rely on that guarantee.
+- `extends`: inherits all base compiler options from the project's main `tsconfig.json`.
+- `module: node16` and `moduleResolution: node16`: needed because the app imports subpath exports such as `@opentelemetry/semantic-conventions/incubating`, which only `node16` resolution understands. Without this, `src/app.ts` cannot be imported by a test.
+- `verbatimModuleSyntax: false`: turns off the requirement that type-only imports be marked. The app is written for a bundler-style resolver that enforces this, but ts-jest transpiles per file and does not need it.
 
 ## Relationships
-
-No graph neighbors are recorded. The file is consumed by ts-jest (invoked via `jest.config.js`), which reads it when transpiling test files.
+None of this file's graph neighbors are known. Its only visible dependency is the `extends` reference to the base `tsconfig.json`. The comments also mention a jest configuration that suppresses a ts-jest warning, and a pre-commit hook that runs the unit suite. This file's own content does not show how jest is pointed at it.
 
 ## Notes
-
-- **Do not add `isolatedModules: true`.** ts-jest emits a warning recommending it, but enabling it stops the downlevelling of `await import(…)` to `require`, breaking dynamic imports in `tests/unit/services/products.test.ts` under Jest's CJS VM. The warning is suppressed via `diagnostics.ignoreCodes` in `jest.config.js` because the unit suite runs from the pre-commit hook (58 lines of banner per test file, every commit).
-- The `node16` choice is load-bearing: without it, `src/app.ts` cannot be imported by any test at all due to the subpath-export syntax.
+- Do not add `isolatedModules: true`, even though ts-jest warns that a hybrid module kind wants it. With it, ts-jest stops downlevelling `await import(...)` to `require`, and dynamic imports in unit tests then fail under jest's CJS VM.
+- The warning is deliberately suppressed in the jest configuration. Left unsuppressed, it prints a banner (58 lines of output) for each test file on every commit.
+- The file uses `//` comments, so it is JSONC rather than strict JSON.

@@ -1,28 +1,29 @@
 ---
 source: src/infrastructure/persistence/changes.ts
 source_sha256: 14e66f31b84e317cdb2e5a5c2a752924feebb757fc1ca997f78f5a3b3692ef6a
-context_sha256: fc5e6528f2ccf7b0c7fd39494d8db9f4bd1d955f45e7349191e891a82ffe6898
-generated_at: 2026-11-22T03:01:16.668478+00:00
+context_sha256: 507d6d98e6c288983e094f9a7b590940bc4f336d3a142b24e4595d8a60c02e7b
+generated_at: 2026-12-14T10:51:11.099607+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/persistence/changes.ts
 
 ## Purpose
-Helpers for applying an update's change-set to Mongoose. It defines how `null` ("clear this field") and `undefined` (an unset path) map onto what is stored. It covers both hydrated-document assignment and direct Mongo update documents. Both rely on the same convention: a cleared optional field is removed with `$unset`, not stored as `null`.
+Helpers for applying an update's change-set to Mongoose documents and Mongo update documents. A `null` in a change-set means "clear this field", and a cleared optional field is stored as an unset path, not a literal `null`. This file converts between those representations.
 
 ## Key elements
-- `clearedOrValue(value)`: returns `value`, or `undefined` if it is `null`. Assigning `undefined` to a hydrated document path makes `.save()` emit `$unset` for it.
-- `SetAndUnset`: interface with optional `$set` (`Record<string, unknown>`) and `$unset` (`Record<string, 1>`).
-- `setAndUnset(changes)`: splits a path → value map into `$set` (defined values) and `$unset` (`undefined` values, each mapped to `1`). An empty half is omitted, because Mongo rejects an empty `$set` or `$unset`. The result is meant to be spread into an update document.
+- **`clearedOrValue(value)`**: returns `value` unchanged, or `undefined` if it was `null` (via `??`). Assigning `undefined` to a path on a hydrated document makes `.save()` emit `$unset` for that path.
+- **`SetAndUnset`**: interface with optional `$set` (`Record<string, unknown>`) and optional `$unset` (`Record<string, 1>`). A half with nothing in it is absent.
+- **`setAndUnset(changes)`**: takes a map of field path to new value (`undefined` means clear) and splits it. Defined values go to `$set`. `undefined` values go to `$unset` with the placeholder `1`. The result can be spread into an update document.
 
 ## Relationships
-The graph lists these neighbors but the file itself imports nothing. They are presumably its consumers, though this file's content does not show how they use it:
-- Repositories: `src/modules/addresses/repository.ts`, `src/modules/locales/repository.ts`, `src/modules/orders/repository.ts`, `src/modules/payments/repository.ts`, `src/modules/webhooks/repository.ts`.
-- Services: `src/modules/products/services/crud.ts`, `src/modules/users/services/update.ts`, `src/modules/webhooks/services/subscriptions.ts`.
-- Related persistence helper: `src/infrastructure/persistence/translatable-columns.ts`.
-- Tests: `tests/unit/infrastructure/persistence/changes.test.ts`.
+The neighbor modules are the likely consumers of these helpers. The file itself imports nothing, so these links can't be confirmed from its content.
+- `src/modules/locales/repository.ts` and `src/modules/webhooks/repository.ts`: repository-layer neighbors.
+- `src/modules/users/services/update.ts` and `src/modules/webhooks/services/subscriptions.ts`: service-layer neighbors that handle updates.
+- `tests/unit/infrastructure/persistence/changes.test.ts`: unit tests for this file.
 
 ## Notes
-- `null` and `undefined` mean different things at different layers. `clearedOrValue` converts `null` to `undefined` for document assignment. `setAndUnset` treats only `undefined` as a clear, so a `null` value would be `$set` as `null`.
-- The module doc references a "put replaces, patch merges" section of the request-flow documentation.
+- `setAndUnset` omits empty `$set` and `$unset` halves because Mongo rejects an empty operator.
+- The two helpers cover different paths. `clearedOrValue` is for assigning to a hydrated document, and `setAndUnset` is for building update operators directly.
+- `setAndUnset` treats only `undefined` as "clear". A `null` value would end up in `$set`, so convert nulls with `clearedOrValue` first.
+- The module doc links to `docs/understand/request-flow.md#put-replaces-patch-merges` for the PUT vs PATCH semantics.

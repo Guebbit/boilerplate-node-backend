@@ -1,34 +1,35 @@
 ---
 source: src/modules/antibot/service.ts
 source_sha256: c7fe34220ebf2976def01596abd34dd5ccfc4b318b361129f5f1fd71a285f946
-context_sha256: 1f6f6c756ab1b63362125c0d468de428b4d59e625095a0dd8f7ff380f879ede3
-generated_at: 2026-11-22T04:19:54.311586+00:00
+context_sha256: de8db32ce8e5885dd1ca22430a712c5bcb16cbd9a80d1ff5b970ff919e67919e
+generated_at: 2026-12-14T11:44:03.038858+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/antibot/service.ts
 
 ## Purpose
-Supplies the antibot module's contribution to `GET /config`. It reports which human-challenge provider is active, the public parameters a client needs to render that provider's widget, and a summary of the other protection "rungs" (identity budgets and email policy).
+Supplies the antibot module's contribution to `GET /config`. It reports which human-challenge provider is active, the public parameters the client needs to render that provider's widget, and a summary of the other antibot "rungs" (identity budgets and email policy).
 
 ## Key elements
-- `antibotService.config()`: returns `Promise<AntibotConfig>`. It resolves the active provider with `resolveHumanChallengeProvider()` and returns:
-  - `provider`: the provider's `name`.
-  - `parameters`: `provider.publicParameters(CHALLENGE_URL)`.
-  - `rungs`: `{ identityBudgets: true, emailPolicy: resolveEmailPolicy() }`.
-- `CHALLENGE_URL` (`'/antibot/challenge'`): module-private constant passed to the provider so self-hosted providers can point their widget at this module's challenge route.
+- `antibotService.config()` is the only export. It returns a `Promise<AntibotConfig>` with this shape:
+  - `provider`: the active provider's `name`.
+  - `parameters`: the result of `provider.publicParameters(CHALLENGE_URL)`.
+  - `rungs.identityBudgets`: always `true`.
+  - `rungs.emailPolicy`: the result of `resolveEmailPolicy()`.
+- `CHALLENGE_URL` is the private constant `'/antibot/challenge'`. It is the module's own route, which self-hosted providers use to hand out their widget.
 
 ## Relationships
-- `@infrastructure/adapters/antibot-providers` (`index.ts`): supplies `resolveHumanChallengeProvider`, which yields the provider object with `name` and `publicParameters`.
-- `@infrastructure/adapters/antibot`: supplies `resolveEmailPolicy`.
-- `@types` (`src/types/index.ts`): supplies the `AntibotConfig` return type.
-- `src/app/config-routes.ts`: the `GET /config` aggregation that calls this service. It is the "caller" that turns rejections into server errors.
-- `src/modules/antibot/index.ts`: the module's entry point, which presumably exposes `antibotService`.
-- `src/modules/antibot/tests/unit/service.test.ts`: unit tests for this service.
+- `src/infrastructure/adapters/antibot-providers/index.ts` supplies `resolveHumanChallengeProvider`, which picks the provider.
+- `src/infrastructure/adapters/antibot.ts` supplies `resolveEmailPolicy`.
+- `src/types/index.ts` supplies the `AntibotConfig` type (imported as `@types`).
+- `src/modules/antibot/module.ts` defines the module's `basePath`, which `CHALLENGE_URL` must match.
+- `src/modules/antibot/index.ts` is a neighbor in the same module.
+- `src/modules/antibot/tests/unit/service.test.ts` is the unit test file for this service.
 
 ## Notes
-- `config` rejects if `NODE_ANTIBOT_PROVIDER` or `NODE_ANTIBOT_EMAIL_POLICY` names something this build does not include. The caller answers that rejection as a server error.
-- The default `none` provider returns an empty parameter map, which means the client should render nothing.
-- `CHALLENGE_URL` lives in the module, not the adapter, because an adapter must not know its own mount path. It must stay in sync with `module.ts`'s `basePath` plus `routes.ts`'s `/challenge`.
-- `Promise.resolve().then(...)` wraps the synchronous resolvers, so a throw from `resolveHumanChallengeProvider` becomes a rejected promise rather than a synchronous exception. `resolveEmailPolicy()` is called inside the `.then` callback, so it is covered the same way.
-- `identityBudgets: true` is hardcoded and not read from configuration.
+- Resolution runs inside a promise chain (`Promise.resolve().then(...)`). Synchronous throws from the resolvers therefore become rejections instead of escaping the call.
+- `config` rejects if `NODE_ANTIBOT_PROVIDER` or `NODE_ANTIBOT_EMAIL_POLICY` names something this build doesn't have. The caller is expected to answer that with a server error.
+- The default `none` provider returns an empty parameter map, which means "render nothing".
+- The challenge URL is defined here, not in the provider adapter, because an adapter must not know its own mount path.
+- `CHALLENGE_URL` is documented as matching the module's `basePath` plus the `/challenge` route. If either changes, it must be updated by hand, since nothing in this file links them.

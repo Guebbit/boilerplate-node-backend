@@ -1,25 +1,25 @@
 ---
 source: scripts/setup/required-keys.ts
 source_sha256: 8230f2ba05b4b48b0ad4c8eac87ce72c6f9a176f877f253343e49bed87f410d9
-context_sha256: ad70f1c0520f7c2aeecc24ec4a92636fbbf43b49e00998697cde51bbe4c80c6b
-generated_at: 2026-11-22T02:18:21.526716+00:00
+context_sha256: 0f0a4292e34a0cba27b6c975fe9e6a6fca1983fbb4aeea1eae8e4529b9265ae2
+generated_at: 2026-12-14T10:15:39.060960+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/setup/required-keys.ts
 
 ## Purpose
-Computes the list of environment variables that `npm run setup` is able to fill in. It reuses the boot gate's own config definitions instead of keeping a separate list, so a new module's secret is picked up automatically.
+Computes the list of environment variables that `npm run setup` is able to fill in. It reads the boot gate's own config slices instead of keeping a separate list, so a new module's secret is covered automatically.
 
 ## Key elements
-- `FillableKey` (interface): `{ key, placeholder }`. `key` is the env var name. `placeholder` is the exact text in `.env` that marks the variable as unset.
-- `fillableKeys()`: returns `FillableKey[]`. It goes through every field of every slice from `allConfigSlices(enabledModules)`. A field is kept only if its `presence` rule has a `placeholder`. Results are de-duplicated by name using a `Map`, so if the same name appears again, the later placeholder replaces the earlier one.
+- `FillableKey` (interface): one variable, with `key` (the env var name) and `placeholder` (the exact text in `.env` that marks it as unset).
+- `fillableKeys()`: walks `allConfigSlices(enabledModules)` and collects each field whose `presence` rule has a `placeholder`. It de-duplicates by field name in a `Map` and returns `FillableKey[]`.
 
 ## Relationships
-- Imports `allConfigSlices` from `src/app/config.ts`. This supplies the app-level and module-declared config slices.
-- Imports `enabledModules` from `src/modules.ts`. This restricts the scan to modules that are enabled.
-- Its consumers are the sibling setup scripts (`environment-file.ts`, `index.ts`). Their tests, `required-keys.test.ts` and `first-run.test.ts`, are also graph neighbors. None of these files appear in the content shown, so the exact usage isn't visible here.
+- **`src/app/config.ts`**: provides `allConfigSlices`, which combines the app-level and module-declared config slices.
+- **`src/modules.ts`**: provides `enabledModules`, which scopes the slices to the modules that are enabled.
+- The other neighbors (`environment-file.ts`, `index.ts`, and the three test files, including `required-keys.test.ts`) sit alongside this file in the dependency graph. Their code is not shown here, so this page does not describe how they use it.
 
 ## Notes
-- Fields whose presence rule has no `placeholder` are excluded, for example `NODE_URL` and `NODE_CORS_ORIGIN`. They name no wrong value to replace, only a missing one, so they stay the operator's own call.
-- The module doc says this mirrors how `assertModuleConfig` (`src/kernel/module-config.ts`) folds module-declared and app-level slices together.
+- Fields with no `placeholder` in their presence rule (e.g. `NODE_URL`, `NODE_CORS_ORIGIN`) are left out on purpose. They have no wrong value to replace, only a missing one, so they stay the operator's decision.
+- Because the map is keyed by name, a variable that appears in more than one slice appears once. The later slice's placeholder overwrites the earlier one.

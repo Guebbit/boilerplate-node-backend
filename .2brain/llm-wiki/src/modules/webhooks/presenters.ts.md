@@ -1,32 +1,35 @@
 ---
 source: src/modules/webhooks/presenters.ts
-sha256: 9b8727b272322194d00c367ad32ccc69a63d64a5214924ef03b71159b2339115
-generated_at: 2026-11-14T22:43:51.875588+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c889f590c7c47af3dacad0d862b40c6d72a7331c9e0a59e56d17c066ff7ec628
+context_sha256: bf8506b088ac522577002ed2ec745e38c1d99c67b1e10135295b63487b16807b
+generated_at: 2026-12-14T12:38:10.829545+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/presenters.ts
 
 ## Purpose
-
-Transforms Mongoose documents for the two webhook resources (subscription and delivery) into their wire/API shapes. Each presenter applies the model's `toJSON()` transform (e.g. `_id` → `id`, ring collapse to `secretIds`, derived `enabled` field) and attaches the caller-supplied `actions` object, producing the shape the HTTP layer returns.
+Converts stored webhook documents into their wire shapes. Webhooks has two resources, a subscription and its delivery log, so the file has one presenter for each. The `create` and `secrets` controllers add a one-time plaintext secret on top of the subscription presenter. All other subscription reads and the delivery reads return these outputs unchanged.
 
 ## Key elements
-
-- **`presentWebhookSubscription(document, actions)`** — Spreads the subscription document's `toJSON()` output (typed as `StoredWebhookSubscription`), wraps it with `carryVersion`, and merges in `actions`. Returns a full `WebhookSubscription` wire object.
-- **`presentWebhookDelivery(document, actions)`** — Spreads the delivery document's `toJSON()` output and merges in `actions`. Returns a full `WebhookDelivery` wire object.
+- `presentWebhookSubscription(document, actions)` takes a `WebhookSubscriptionDocument` and the caller's finished `WebhookSubscriptionActions`. It returns a `WebhookSubscription`.
+  - It spreads `document.toJSON()`, cast to `StoredWebhookSubscription`, and adds `actions`.
+  - It wraps the result in `carryVersion(document, …)`.
+- `presentWebhookDelivery(document, actions, readsEvent)` takes a `WebhookDeliveryDocument`, the caller's `WebhookDeliveryActions`, and a `readsEvent` flag. It returns a `WebhookDelivery`.
+  - It spreads `document.toJSON()`, cast to `Omit<WebhookDelivery, 'actions'>`, and adds `actions`.
+  - It adds `subjectId` only when `readsEvent` is true and the document has a `subjectId`.
 
 ## Relationships
-
-- **`src/types/index.ts`** — Imports the wire-shape types (`WebhookSubscription`, `WebhookSubscriptionActions`, `WebhookDelivery`, `WebhookDeliveryActions`) that define each function's return and parameter contracts.
-- **`src/infrastructure/persistence/versioning.ts`** — Imports `carryVersion`, which wraps the subscription spread with version metadata.
-- **`src/modules/webhooks/model.ts`** — Imports `WebhookSubscriptionDocument` and `WebhookDeliveryDocument` (Mongoose schema instances) as the input types.
-- **`src/modules/webhooks/repository.ts`** — Imports `StoredWebhookSubscription` for the type assertion on the subscription `toJSON()` result.
-- **`src/modules/webhooks/services/actions.ts`** — The upstream source of the `actions` argument; presenters receive it already resolved and simply attach it.
-- **`src/modules/webhooks/services/deliveries.ts`** — Likely caller of `presentWebhookDelivery` when reading delivery logs.
+- `src/modules/webhooks/model.ts` provides the `WebhookSubscriptionDocument` and `WebhookDeliveryDocument` types. Its schema `toJSON` transform does the shape conversion:
+  - `_id` becomes `id`.
+  - The secret ring collapses to `secretIds`.
+  - `enabled` is derived.
+- `src/modules/webhooks/repository.ts` provides the `StoredWebhookSubscription` type, which describes what `toJSON` produces.
+- `src/modules/webhooks/services/actions.ts` computes the `actions` that callers pass in. Those arrive finished, and the presenters don't compute them.
+- `src/modules/webhooks/services/deliveries.ts` is listed as a neighbor. The file's code doesn't reference it directly.
+- `src/infrastructure/persistence/versioning.ts` provides `carryVersion`, which the subscription presenter uses. The delivery presenter doesn't use it.
+- `src/types/index.ts` (imported as `@types`) defines the `WebhookSubscription`, `WebhookSubscriptionActions`, `WebhookDelivery` and `WebhookDeliveryActions` types.
 
 ## Notes
-
-- Both presenters cast the `toJSON()` result (`as StoredWebhookSubscription` / `as Omit<WebhookDelivery, 'actions'>`) because Mongoose types the return as a generic object. The cast is a compile-time bridge, not a runtime check.
-- The module doc comment references `create`/`secrets` flows that layer a one-time plaintext secret on top of `presentWebhookSubscription`, but that logic lives outside this file (in the service/controller layer).
-- No logic is conditional on the caller here; all transformation is delegated to the Mongoose schema's `toJSON` hooks. Adding or changing a wire field means editing the model's transform, not the presenter.
+- `toJSON()` is typed loosely, so both presenters rely on casts to assert the wire shape. The code comments say the contract tests check that no date or id objects remain (see `serialize.ts`).
+- `subjectId` is gated on `readsEvent`. Without that permission it is left out of the delivery output.

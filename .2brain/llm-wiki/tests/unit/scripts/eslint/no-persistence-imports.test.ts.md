@@ -1,28 +1,27 @@
 ---
 source: tests/unit/scripts/eslint/no-persistence-imports.test.ts
-sha256: 89e3384dee940d34d3487150ac8f486caa621351bb10209ea76bf19234c5fee9
-generated_at: 2026-11-08T10:37:13.484878+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 766cabb31bb0d8a94af223d767a75d891098018edcb303f514f00b74fdc4ab15
+context_sha256: 40aa82ff2e82790444bc32a1ae25f37694d85d46ffce6152fce295a9fda73efa
+generated_at: 2026-12-14T14:12:32.559926+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/no-persistence-imports.test.ts
 
 ## Purpose
-
-Unit test for the `noPersistenceImports` ESLint rule. It verifies that the rule's **binding-name** detection fires when a persistence object (e.g. `userRepository`) is imported through a non-persistence-specific barrel specifier (`@modules/users`). A single invalid case is used instead of a full case table; the header comment points to `comment-links.test.ts` for the reason behind this minimal shape.
+Unit test for the custom ESLint rule `noPersistenceImports`. It confirms the rule still fires by running a single known-bad import through ESLint's `RuleTester`. The header comment refers to `comment-links.test.ts` for why these rule tests carry one known-bad input each and no case table.
 
 ## Key elements
-
-- **`STRICT`** — Options array (`[{ bindings: ['Repository', 'Model'], paths: true }]`) that enables both halves of the rule so the single bad input exercises the binding match.
-- **`tester.run('no-persistence-imports', …)`** — Runs exactly one valid (empty) and one invalid test case via `eslint`'s `RuleTester`.
-- **Invalid case** — Asserts that `import { userRepository } from '@modules/users'` produces one error with `messageId: 'binding'`, confirming the rule catches the violation by binding name alone, even when the specifier carries no persistence signal.
+- `tester`: a `RuleTester` configured with `ecmaVersion: 'latest'` and `sourceType: 'module'`.
+- `STRICT`: the rule options `[{ bindings: ['Repository', 'Model'], paths: true }]`. It turns on both the binding-name check and the path check.
+- `tester.run('no-persistence-imports', ...)`: runs the rule with an empty `valid` list and one `invalid` case.
+  - The invalid case is `import { userRepository } from '@modules/users';`, with `STRICT` options. It expects exactly one error with `messageId: 'binding'`.
+  - The import goes through a barrel, so the specifier gives nothing away and only the binding name triggers the violation.
 
 ## Relationships
-
-- **`scripts/eslint/no-persistence-imports.ts`** — The module under test. The file imports its exported `noPersistenceImports` rule object and passes it to `RuleTester.run`.
+- Imports `noPersistenceImports` from `scripts/eslint/no-persistence-imports.ts`, the rule under test. It is cast `as never` when passed to `RuleTester`.
+- Relies on the rule's options schema accepting `bindings` and `paths`, and on the rule reporting a `binding` message id.
 
 ## Notes
-
-- The rule is cast `as never` when handed to `RuleTester.run`; this is a workaround for type-mismatch between the rule's actual signature and `RuleTester`'s expected parameter type.
-- `valid` is intentionally empty — no pass-case is asserted here.
-- The header comment (`still fires`) and the cross-reference to `comment-links.test.ts` explain why the suite is a single bad input rather than a parameterized table; treat this as a deliberate, documented choice rather than an incomplete test.
+- There are no `valid` cases, and no case exercises the path half of the rule (`paths: true` is set, but only the `binding` message id is asserted).
+- The `as never` cast bypasses type checking between the rule's type and `RuleTester`'s expected type.

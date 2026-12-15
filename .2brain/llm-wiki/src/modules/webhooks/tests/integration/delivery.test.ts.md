@@ -1,54 +1,51 @@
 ---
 source: src/modules/webhooks/tests/integration/delivery.test.ts
-sha256: a266f0ab148d8da41a5e99c820e721047a2b4de40108495e87ea8202a266706a
-generated_at: 2026-11-14T22:49:40.542210+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cb17071568c142e98ecc35646102e5141848e73f2587381983d8261a59c7de8a
+context_sha256: bd58cd0fc5b0418a8fe68653824ebb52f99f95983a2ab340a412e6b0f24c2ef0
+generated_at: 2026-12-14T12:42:53.408673+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/integration/delivery.test.ts
 
 ## Purpose
-
-End-to-end integration suite for the webhook delivery pipeline, exercising the full path against a **real database** and a **real local HTTPS listener** (started/stopped by the test via `tests/support/https-test-server.ts`). It verifies that a delivery arrives with a valid signature, that a 500 triggers a retry chain, that sustained failure auto-disables the subscription, that replay re-sends, and that the delivery log records every step. The SSRF guard is mocked on purpose because the local test server is inherently on loopback, which the guard correctly always refuses.
+End-to-end integration suite for the webhook delivery pipeline. It runs against a real test database and a real local HTTPS listener that the suite starts and stops itself, not the compose `webhook-tester` service. Per its header, it covers signed delivery, retry on a 500, auto-disable after sustained failure, replay, and the delivery log recording each step. It backs the "seeing it work" section of `docs/modules/webhooks.md`.
 
 ## Key elements
-
-- **`jest.mock('node:https')`** — wraps the real `https.request` to inject `TEST_CA_CERT` into every request's `ca` array (the test server uses a throwaway CA).
-- **`jest.mock('@infrastructure/adapters/ssrf-guard')`** — preserves the real guard's contract (HTTPS-only, pinned `lookup`) but allows loopback addresses; rejects `internal.example.test` with an `SsrfRefusedError` so a refused-delivery path is still testable.
-- **`jest.mock('@infrastructure/observability/audit')`** — fully replaces the audit port with `auditPortMock()` from `@tests/ports` (replaced, not spied, because `jest.spyOn` cannot redefine the non-configurable getter on a CommonJS namespace import).
-- **`createSubscription(url, eventTypes?)`** — mints a ring secret and persists a subscription row via `webhookSubscriptionRepository`.
-- **`createPendingDelivery(subscription, eventType?)`** — inserts a `pending`, attempt-1 delivery row and returns the wire-shape fields needed for body/signature assertions.
-- **`runChainToCompletion(deliveryId)`** — calls `webhooksService.processDeliveryJob({ deliveryId })` up to `WEBHOOK_MAX_ATTEMPTS` rounds until the delivery leaves `pending`.
-- **`backdateFailingStreak(subscriptionId)`** — sets `failingSince` to the past so the time-based auto-disable threshold (`WEBHOOK_MIN_FAILING_MS`) is crossed without waiting in real time.
-- **`repointSubscription(subscriptionId, url)`** — changes a subscription's URL to simulate an endpoint moving or recovering.
-- **`disabledFacts`** / **`onDomainEvent`** listener — collects `WEBHOOK_SUBSCRIPTION_AUTO_DISABLED` domain events emitted during a test.
-- **`total()`** / **`attemptsCounted(outcome)`** — read the Prometheus-style counters (`webhookSubscriptionsAutoDisabledTotal`, `webhookDeliveryAttemptsTotal`) to assert metric increments.
-- **`describe('a successful delivery')`** — asserts the attempt is counted once as success, the request carries the correct signature (verified via `verifyWebhookSignatureForTest`), the body matches the Standard Webhooks envelope (`{ type, timestamp, data }`), and the delivery row shows `succeeded` / 200 / attempt 1.
-- **`describe('a 500 response')`** — exercises the retry path (content truncated in the excerpt).
+- **`jest.mock('node:https')`**: wraps the real `request` to inject the suite's throwaway CA (`TEST_CA_CERT`) into every call. The file notes that `NODE_TLS_REJECT_UNAUTHORIZED` does not work here.
+- **`jest.mock('@infrastructure/adapters/ssrf-guard')`**: replaces `resolveSafeOutboundTarget` so loopback hosts pass. It returns a pinned `lookup` for the real TLS connection. The host `internal.example.test` is rejected with a real `SsrfRefusedError('unsafe-address', …)`, so a refused delivery can be read back.
+- **`jest.mock('@infrastructure/observability/audit')`**: swaps in `auditPortMock()` from `@tests/ports`. A spy can't redefine the CommonJS namespace getter.
+- **`setupTestDb()`**: sets up the test database.
+- **`disabledFacts` with `beforeEach`/`afterEach`**: subscribes to `WEBHOOK_SUBSCRIPTION_AUTO_DISABLED` domain events to collect them, then calls `resetDomainEvents()`.
+- **`context`**: a manager caller from `callerAs('manager')`, with `analyticsConsent: false`.
+- **`createSubscription(url, eventTypes)`**: saves a subscription with one minted ring secret in `TEST_TENANT_ID`.
+- **`createPendingDelivery(subscription, eventType)`**: creates a `pending`, attempt-1 delivery row. It returns a `PendingDeliveryFixture` holding `deliveryId`, `eventId`, `eventType`, `occurredAt` and `data`. Jobs are Claim Check style, so only `{ deliveryId }` is passed to the service.
+- **`repointSubscription(id, url)`**: changes a subscription's URL to simulate an endpoint moving or recovering.
+- **`backdateFailingStreak(id)`**: sets `failingSince` to older than `WEBHOOK_MIN_FAILING_MS`. Auto-disable is time-based, and the suite's chains exhaust in milliseconds.
+- **`runChainToCompletion(deliveryId)`**: calls `webhooksService.processDeliveryJob({ deliveryId })` up to `WEBHOOK_MAX_ATTEMPTS` times, until the delivery leaves `pending`.
+- **`total()` and `attemptsCounted(outcome)`**: read the `webhookSubscriptionsAutoDisabledTotal` and `webhookDeliveryAttemptsTotal` metric counters.
+- **`describe('a successful delivery')`**: starts an HTTPS server answering 200. Visible tests check that:
+  - the attempt is counted as a success only;
+  - the request carries `webhook-id`, `webhook-timestamp` and a `webhook-signature` that verifies with `verifyWebhookSignatureForTest` against `activeRingSecrets`;
+  - the body is the envelope `{ type, timestamp, data }`;
+  - the delivery row ends `succeeded`, with `responseCode` 200 and `attempt` 1.
 
 ## Relationships
-
-- **`tests/support/https-test-server.ts`** — provides `startHttpsTestServer`, `TEST_CA_CERT`, and the `HttpsTestServer` type; the test starts a real TLS listener per `describe` block.
-- **`tests/support/callers.ts`** — supplies `callerAs('manager')` and `TEST_TENANT_ID` for tenant-scoped test data.
-- **`src/modules/webhooks/repository.ts`** — `webhookSubscriptionRepository` and `webhookDeliveryRepository` are the persistence layer the suite reads/writes directly for fixtures and assertions.
-- **`src/modules/webhooks/services/index.ts`** — the webhooks service module under test; the suite drives the delivery executor through its public API for each scenario (success, retry, auto-disable, replay).
-- **`src/modules/webhooks/services/deliveries.ts`** — `replay` (imported as `replayDelivery`) is the entry point for the replay scenario.
-- **`src/modules/webhooks/secrets.ts`** — `mintRingSecret` creates the signing key; `activeRingSecrets` re-derives the plaintext key for signature verification in assertions.
-- **`src/modules/webhooks/domain/index.ts`** — `WEBHOOK_MAX_ATTEMPTS`, `WEBHOOK_MAX_CONSECUTIVE_FAILURES`, `WEBHOOK_MIN_FAILING_MS` drive the retry loop and auto-disable threshold.
-- **`src/modules/webhooks/model.ts`** — `WebhookSubscriptionDocument` type used in fixture helpers.
-- **`src/modules/webhooks/events.ts`** — `WEBHOOK_SUBSCRIPTION_AUTO_DISABLED` domain event the suite listens for.
-- **`src/kernel/events.ts`** — `onDomainEvent` / `resetDomainEvents` manage the in-process event bus for the auto-disable assertion.
-- **`src/modules/webhooks/metrics.ts`** — `webhookDeliveryAttemptsTotal` and `webhookSubscriptionsAutoDisabledTotal` counters read to verify metric side-effects.
-- **`src/modules/webhooks/audit.ts`** — `webhooksAuditActions` (imported; likely used in the truncated portion for audit-log assertions).
-- **`src/infrastructure/observability/audit.ts`** — the audit port that is replaced with a test mock.
-- **`src/modules/webhooks/tests/verify-signature.fixture.ts`** — `verifyWebhookSignatureForTest` re-computes the HMAC signature from the subscription's ring for assertion.
-- **`src/kernel/access/tenant.ts`** — `DEPLOYMENT_TENANT_ID` imported (likely used in the truncated portion for tenant-scoped assertions).
+- **`src/modules/webhooks/services/index.ts`**: exports `webhooksService`, whose `processDeliveryJob` is the main entry point being exercised.
+- **`src/modules/webhooks/services/deliveries.ts`**: supplies `replay`, imported as `replayDelivery`.
+- **`src/modules/webhooks/repository.ts`**: `webhookSubscriptionRepository` and `webhookDeliveryRepository` are used to seed rows and read back state.
+- **`src/modules/webhooks/secrets.ts`**: `mintRingSecret` and `activeRingSecrets` create and re-derive signing secrets.
+- **`src/modules/webhooks/domain/index.ts`**: provides the constants `WEBHOOK_MAX_ATTEMPTS`, `WEBHOOK_MAX_CONSECUTIVE_FAILURES` and `WEBHOOK_MIN_FAILING_MS`.
+- **`src/modules/webhooks/model.ts`**: supplies the `WebhookSubscriptionDocument` type.
+- **`src/modules/webhooks/events.ts`** and **`src/kernel/events.ts`**: supply the auto-disabled event constant and the `onDomainEvent`, `resetDomainEvents` and `DomainEventMap` helpers.
+- **`src/modules/webhooks/metrics.ts`**: the counters read in assertions.
+- **`src/modules/webhooks/audit.ts`** and **`src/infrastructure/observability/audit.ts`**: `webhooksAuditActions` is imported, and the audit port is mocked. `auditPort` and `observePort` are also imported.
+- **`src/modules/webhooks/tests/verify-signature.fixture.ts`**: verifies signatures independently of the production code.
+- **`tests/support/callers.ts`**: supplies `callerAs` and `TEST_TENANT_ID`.
+- **`src/kernel/access/tenant.ts`**: `DEPLOYMENT_TENANT_ID` is imported.
 
 ## Notes
-
-- **SSRF guard is mocked, not removed.** The mock preserves the guard's HTTPS-only and pinned-`lookup` contract; it only relaxes the loopback restriction. A dedicated fuzz suite (`tests/fuzz/webhook-ssrf.fuzz.test.ts`) covers the guard's real refusal logic.
-- **CA injection via `node:https` mock, not `NODE_TLS_REJECT_UNAUTHORIZED`.** The test server uses a throwaway CA; setting the env var would affect the entire Node process. Injecting `ca` per-request is scoped and safe.
-- **Audit is "replaced, not spied on."** `jest.spyOn` cannot redefine the non-configurable getter that a CommonJS `import * as` exposes. The full-module `jest.mock` factory pattern is the established workaround (same pattern used by the `account` module's integration suites).
-- **Auto-disable is time-based, not count-based** (like Stripe/Svix). A real test chain exhausts in well under a second, so `backdateFailingStreak` shifts `failingSince` into the past to cross `WEBHOOK_MIN_FAILING_MS` without sleeping.
-- **The job payload is Claim-Check shape** (`{ deliveryId }` only, per `asyncapi.internal.yaml`). The full delivery data is read from the DB at execution time; test fixtures build the wire-shape object separately for assertions.
-- **`runChainToCompletion` does not track attempt number.** `claimPending` reads the row's *current* `attempt` on each call, so re-sending the same `{ deliveryId }` is sufficient.
+- The SSRF guard is mocked on purpose. The real guard always refuses loopback, and its own cases live in `src/modules/webhooks/tests/fuzz/webhook-ssrf.fuzz.test.ts`.
+- Signing, the TLS request, retry scheduling, auto-disable and replay all run for real.
+- Each `runChainToCompletion` round re-sends the same `{ deliveryId }`. `claimPending` reads the row's current `attempt`, so the test doesn't track it.
+- Several imports (`replayDelivery`, `WEBHOOK_MAX_CONSECUTIVE_FAILURES`, `DEPLOYMENT_TENANT_ID`, `auditPort`, `observePort`, `webhooksAuditActions`, `repointSubscription`, `backdateFailingStreak`) are used by tests beyond the visible portion of the file.

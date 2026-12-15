@@ -1,38 +1,36 @@
 ---
 source: src/modules/users/controllers/post-user-role.ts
-sha256: 2329e54b9cd7b306029b3266dd49c1e03f2625a44a4ac88245834932c89c4ac1
-generated_at: 2026-11-14T22:21:15.485766+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 98fb712e34903fb6148638a68a34a00bc29516eda42cc67aa88c67e2c807d194
+context_sha256: 9ed2fa4f2234be1fb2e735fddb33a4098ce8e1d69f646d723294e4693c13282b
+generated_at: 2026-12-14T12:17:15.729138+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/controllers/post-user-role.ts
 
 ## Purpose
-
-HTTP controllers for the two role-door endpoints (`POST /users/:id/assign-role` and `POST /users/:id/revoke-role`). They extract the target user ID, validate the request body (assign only), delegate the actual permission/audit logic to `userService`, and shape the successful response as a resource with an ETag.
+Express controllers for `POST /users/:id/assign-role` and `POST /users/:id/revoke-role`. The controllers validate input, hand off to `userService`, and write the response. Per the module doc, `userService` owns the 404, 403, 422 (a role name nobody can be given), 409 (repeat) and the audit row.
 
 ## Key elements
-
-- **`postAssignRole`** (exported) — Handler for assigning (i.e. replacing) a user's role. Parses the `AssignUserRoleBody` Zod schema for the role name, then calls `userService.assignUserRole`.
-- **`postRevokeRole`** (exported) — Handler for removing a user's staff role. No body required; calls `userService.revokeUserRole`.
-- **`answer`** (module-private) — Shared post-service-callback: if the service returned a refusal it is forwarded as-is; otherwise the result is converted via `userService.toUserContract`, an ETag is set with `answerAsResource`, and a `200` is sent via `successResponse`.
-- **`callerContextOf(request)`** — Extracts the authenticated caller identity, passed into both service calls and the contract-shaping step.
+- **`postAssignRole`**: handler named `assignUserRole`. It reads the user id with `requireId` (not-found key `users.not-found`) and parses the body with `parseBody(AssignUserRoleBody, ...)`. It then calls `userService.assignUserRole(id, body.role, callerContext)`. The doc comment says the new role replaces the one the account holds.
+- **`postRevokeRole`**: handler named `revokeUserRole`. It reads the id the same way, takes no body, and calls `userService.revokeUserRole(id, callerContext)`. It takes the account's staff role away.
+- **`answer` (private)**: shared response step for both handlers.
+  - If `refused(response, result)` reports the service refused, it stops, because the refusal has already been written.
+  - Otherwise it runs `userService.toUserContract(result.data, caller)` to build the user with the flags this caller sees.
+  - It then calls `answerAsResource(response, user, '/users/<id>')` and `successResponse(response, user, 200)`.
+  - Rejections go to `catchAs(response, name)`.
 
 ## Relationships
-
-- **`src/infrastructure/http/controller.ts`** — Supplies `namedHandler`, `parseBody`, `refused`, and `catchAs`, the four controller-primitive utilities both handlers rely on.
-- **`src/infrastructure/http/ids.ts`** — Provides `requireId`, which extracts and 404s on a missing `:id` param.
-- **`src/infrastructure/http/preconditions.ts`** — Provides `answerAsResource`, which sets the `ETag` / `Link` headers for the returned resource.
-- **`src/infrastructure/http/request.ts`** — Provides `callerContextOf` for pulling the caller identity out of the request.
-- **`src/infrastructure/http/response.ts`** — Provides `successResponse` to emit the final 200 JSON body.
-- **`src/modules/users/role-routes.ts`** — Wires these two exported handlers onto their respective Express routes.
-- **`src/modules/users/services/index.ts`** — Source of `userService`; owns the 404/403/422/409 decisions, audit-row writes, and `toUserContract` shaping.
-- **`tests/contract/etag-on-every-answer.test.ts`** — Contract test asserting that every response from these endpoints carries an ETag (the `answerAsResource` call).
-- **`tests/contract/ownership-shop.contract.test.ts`** — Contract test exercising the assign/revoke flow end-to-end.
+- `src/infrastructure/http/controller.ts` supplies `namedHandler`, `parseBody`, `refused` and `catchAs`.
+- `src/infrastructure/http/ids.ts` supplies `requireId`.
+- `src/infrastructure/http/request.ts` supplies `callerContextOf`, which yields the caller context passed to the service and used for the contract.
+- `src/infrastructure/http/preconditions.ts` supplies `answerAsResource`, which attaches the user's real tag and its resource location.
+- `src/infrastructure/http/response.ts` supplies `successResponse`.
+- `src/modules/users/services/index.ts` supplies `userService`.
+- `src/modules/users/role-routes.ts` is the route wiring neighbor. Its code isn't shown here, so this page doesn't describe how it binds these handlers.
+- `tests/contract/etag-on-every-answer-core.test.ts` is listed as a related neighbor, and the code sets the ETag/resource headers on success. `tests/broker/support/held-smtp.ts` is also a neighbor, but no interaction is visible in this file.
 
 ## Notes
-
-- The assign endpoint **replaces** the current role rather than adding one; the docblock explicitly says "replacing the one it holds."
-- `postRevokeRole` intentionally skips body parsing — there is no payload to validate.
-- The `answer` helper is not exported; both handlers share it via closure within this module.
-- Error semantics (404, 403, 422, 409) are fully owned by `userService`; the controller layer only handles the happy-path shaping and the pass-through of service refusals via `refused()`.
+- Both handlers return `Promise.resolve()` early when `requireId` or `parseBody` fails, because those helpers write the error response themselves.
+- A successful call returns the updated user with status 200, not an empty body.
+- The `done` parameter of `answer` is typed as `ReturnType<typeof userService.revokeUserRole>`, and `assignUserRole` results are passed to it as well.

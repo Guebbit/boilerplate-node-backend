@@ -1,29 +1,26 @@
 ---
 source: tests/integration/cookie-json-forgery.test.ts
-sha256: 43186835efbde198644b98e4c4aa6ff277fa39c727e3aa190a3cdca26433d191
-generated_at: 2026-11-08T09:37:12.299040+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e0d7d86dd330a2053ff05018e1a8b25b732aff2123b0e9f7db5574f20895b4b6
+context_sha256: 427271a094bc6cbe435c518e1f856f7ca9b736610d9b73a6cc2984d2c198513d
+generated_at: 2026-12-14T13:07:09.503723+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/cookie-json-forgery.test.ts
 
 ## Purpose
-
-Integration test that guards against **cookie JSON forgery**: `cookie-parser` automatically parses `j:`-prefixed cookie values into JS objects (e.g. `j:{"$ne":null}` → `{ "$ne": null }`). If downstream code treats the `jwt` cookie as a string, the injected object leaks into a Mongo filter or a string method call and causes a 500. This test ensures the application degrades gracefully to "no session" instead.
+Regression test guarding against NoSQL-style injection through `j:`-prefixed cookies. `cookie-parser` converts a cookie like `j:{"$ne":null}` into a parsed object. The test checks that `readSessionCookie` returns only a string or nothing, so an object never reaches a Mongo filter or a string method (which would answer 500).
 
 ## Key elements
-
-- **`describe('a j: cookie on a credential route')`** — single integration test case.
-- **`setupTestDb()`** — called once before the suite; provisions an isolated database for the test.
-- **`api()`** — test HTTP client; sends `POST /account/logout` with `Cookie: jwt=<encoded j:{"$ne":null}>` and asserts a `204` response.
+- **`app`**: a bare Express app with `cookie-parser` mounted, as in the real app. It has no sign-in module, so only the reader is under test.
+- **`GET /read`**: responds 200 with `{ session: readSessionCookie(request) ?? null }`.
+- **Test: forged `j:` cookie**: sends `SESSION_COOKIE=j:{"$ne":null}` (URL-encoded). It expects status 200 and body `{ session: null }`.
+- **Test: ordinary value**: sends `SESSION_COOKIE=ses_abc`. It expects `{ session: 'ses_abc' }`, so normal cookies still read as strings.
 
 ## Relationships
-
-- **`tests/support/setup-test-db.ts`** — imports `setupTestDb` to reset/seed the database before the test runs.
-- **`tests/support/http.ts`** — imports `api`, the pre-configured HTTP client (base URL, auth helpers, etc.) used to issue the request.
+- Imports `readSessionCookie` and `SESSION_COOKIE` from `src/kernel/cookies.ts` (via the `@kernel/cookies` alias). `readSessionCookie` is the function under test, and `SESSION_COOKIE` supplies the cookie name used in requests.
+- Uses `supertest` to drive the Express app in-process.
 
 ## Notes
-
-- The cookie value is `encodeURIComponent('j:{"$ne":null}')`. The `j:` prefix is what triggers `cookie-parser` to `JSON.parse` the value; the `$ne: null` payload is chosen because it is a valid Mongo operator, making the forgery scenario concrete.
-- Expected status is **204** (not 200 or 500), reflecting the app's contract for a successful logout regardless of session state.
-- The test exercises exactly one route (`/account/logout`). Other credential routes (login, me, etc.) are not covered here.
+- The forged value is sent through `encodeURIComponent`, so `cookie-parser` decodes it before applying its `j:` JSON parsing.
+- The test covers only the reader's behavior. It does not exercise any real controller or database.

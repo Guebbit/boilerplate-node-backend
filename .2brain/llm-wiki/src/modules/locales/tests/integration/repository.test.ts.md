@@ -1,46 +1,48 @@
 ---
 source: src/modules/locales/tests/integration/repository.test.ts
-source_sha256: a7bd66dc058d0bfc4f6ac250363e3d8bbfed892802d2b40bbd4fd28c1b4866b6
+source_sha256: f644ee1e3054a1f02fd1066ccc73700d3919e0dffbd8e12649b709b57a2fc453
 context_sha256: 9870db181cd83382859fc2e7fd6ea6ec8cf5bec068e454113ed14f7fcaad00de
-generated_at: 2026-11-22T05:50:39.076724+00:00
+generated_at: 2026-12-14T11:56:37.426118+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/integration/repository.test.ts
 
 ## Purpose
-Integration tests for the locales module's write paths, run against a real Mongo database (via `setupTestDb`). They cover properties an in-memory fake would satisfy trivially: the revision counter moving with each write, cascades across collections, and an import's effect on rows it wasn't given. No HTTP or auth is involved.
+Runs the locales module's write paths against a real Mongo database. The header calls these unit tests in this repo's sense (no HTTP, no auth). They need a real database because an in-memory fake would satisfy these properties by construction. The properties are: the revision counter moving with a write, a cascade spanning two collections, and an import's effect on rows it was not given.
 
 ## Key elements
-- **`setupTestDb()`**: called at module top level to provision the test database.
-- **`FALLBACK`**: constant `'en'`, the deployment's fallback locale in the test environment.
-- **`givenLanguage(tag, entries?, overrides?)`**: creates a locale via `makeLocale` and optionally seeds frontend entries via `makeLocaleEntry`.
-- **`givenEntry(locale, app, key, value)`**: inserts one entry directly through the repository, bypassing the service so the app is exactly what the test specifies.
-- **`valuesOf(tag)`**: returns a `Map` of key to value for a language's frontend entries.
-- **`revisionOf(tag)`**: reads the stored revision, or `-1` if the language isn't found.
-- **`failNextBump()`**: spies on `localeModel.findOneAndUpdate` to throw once, simulating a failed counter bump.
-- **Test groups**:
-  - *An entry write and its bump are one transaction*: when the bump fails, `createEntry`, `saveEntryValue` and `removeEntry` each leave the data unchanged (no new row, old value kept, row kept).
-  - *The revision counter*: each write path (add, edit, remove, import) is asserted separately. An import bumps once for the whole batch. Repeated identical edits or imports, reads (`readMessages`, `searchEntries`), and writes to other languages don't move it.
-  - *`importEntries`*:
-    - Counts created, updated and removed rows.
-    - `replace: true` deletes keys the body didn't name; `replace: false` keeps them.
-    - An empty replace empties the language.
-    - Only the given language is touched.
-    - The upsert plus removal roll back together if `localeEntryModel.deleteMany` throws.
-  - *Deleting a language*: uses `localeService.removeLanguage`. It checks that an active language and its entries are deleted and that the result is `{ removedEntries, removedTranslations }`. The visible content ends partway through this group.
+- `setupTestDb()` is called at module level to provision the test database.
+- `FALLBACK` is the constant `'en'`, the deployment's fallback locale. The comment says it is set in `.env-example`.
+- Helpers:
+  - `givenLanguage(tag, entries?, overrides?)` creates a locale with `makeLocale`, then creates frontend entries for it with `makeLocaleEntry`.
+  - `givenEntry(locale, app, key, value)` writes one row directly through the repository, bypassing the service, so the app is exactly what the test specifies.
+  - `valuesOf(tag)` returns a `Map` of key to value for a language's frontend entries.
+  - `revisionOf(tag)` returns the stored revision, or `-1` if the locale isn't found.
+  - `failNextBump()` spies on `localeModel.findOneAndUpdate` and makes its next call throw `'bump failed'`.
+- `describe('an entry write and its bump are one transaction')` covers `createEntry`, `saveEntryValue` and `removeEntry`. When the bump fails, each must roll back: no new row, the old value kept, the removed row kept. The comment's reasoning is that a row landing without its bump would let a stale import slip past the `If-Match` fence. `jest.restoreAllMocks()` runs in `afterEach`.
+- `describe('the revision counter')` asserts each write path separately:
+  - The revision moves to 1 when a key is added, a value is edited or a key is removed.
+  - A whole import moves it once, not once per row.
+  - It does not move when an edit repeats the stored value, when an import changes nothing, or on reads (`readMessages` and `searchEntries`).
+  - Other languages' revisions are untouched.
+- `describe('importEntries')` covers:
+  - The `{created, updated, removed}` counts.
+  - `replace: true` deletes keys the body didn't name, and `replace: false` keeps them. The two cases are deliberately asserted as a pair.
+  - A replace with an empty body empties the language.
+  - Only the language it was given is touched.
+  - Transactional rollback (labelled D17e-2): if `localeEntryModel.deleteMany` throws, the upserts are rolled back.
+- `describe('deleting a language')` starts with `localeService.removeLanguage('es')`. It expects `success` to be true and `data` to equal `{ removedEntries: 2, removedTranslations: 0 }`. The language must then be gone from `localeRepository.findByTag`. The visible content ends partway through this block.
 
 ## Relationships
-- `src/modules/locales/repository.ts`: the subject under test (`localeRepository`, `localeEntryRepository`, `translationRepository`).
-- `src/modules/locales/factories.ts`: `makeLocale` and `makeLocaleEntry` build the fixture data.
-- `src/modules/locales/model.ts`: `localeModel` and `localeEntryModel` are spied on to inject failures. `LocaleDocument` is imported as a type.
-- `src/modules/locales/services/index.ts`: `localeService` is used for reads (`readMessages`, `searchEntries`) and for `removeLanguage`, so the service-level behaviour is checked alongside the repository.
-- `src/modules/locales/tests/unit/apps.fixture.ts`: supplies the `BACKEND` and `FRONTEND` app identifiers.
-- `tests/support/setup-test-db.ts` (imported as `@tests/setup-test-db`): provides the Mongo lifecycle.
+- `src/modules/locales/repository.ts` supplies `localeRepository`, `localeEntryRepository` and `translationRepository`, which are the main code under test.
+- `src/modules/locales/factories.ts` supplies `makeLocale` and `makeLocaleEntry`, used to build documents for setup.
+- `src/modules/locales/model.ts` supplies `localeModel` and `localeEntryModel`, which are spied on to inject failures. It also supplies the `LocaleDocument` type.
+- `src/modules/locales/services/index.ts` supplies `localeService`, used for `readMessages`, `searchEntries` and `removeLanguage`.
+- `src/modules/locales/tests/unit/apps.fixture.ts` supplies the `BACKEND` and `FRONTEND` app identifiers. `FRONTEND` is the default app for the helpers.
+- `tests/support/setup-test-db.ts` supplies `setupTestDb`, which sets up the database.
 
 ## Notes
-- Failure injection uses `jest.spyOn(...).mockImplementationOnce`. The transaction describe block restores mocks in `afterEach`; the `importEntries` rollback test spies on `deleteMany` but has no local restore, and the file's visible part shows no global restore for it.
-- Each revision-counter write path is asserted separately on purpose, because a path that forgot to bump would go unnoticed elsewhere.
-- Freshly created languages start at revision 0, so the first write is expected to produce revision 1.
-- The `replace: true` and `replace: false` tests are deliberately a pair, since either alone would pass against an implementation that ignores the flag.
-- An empty replace import wipes a language. The comments say this is why the route is guarded by an admin token and an audit record instead of a confirmation step.
+- The failure-injection tests only work because the repository wraps the entry write and the counter bump in one transaction. They mock `findOneAndUpdate` (the bump) or `deleteMany` (the removal) and then check that nothing persisted.
+- The "does NOT move" cases matter because a repeated PUT or a re-run import must not make clients re-download an unchanged dictionary.
+- A comment says an empty-body replace emptying the language is intended. It is why the route sits behind an admin token and an audit record rather than a confirmation.

@@ -1,38 +1,49 @@
 ---
 source: tests/integration/bad-bodies.test.ts
-sha256: 9d4e6a646f0bb821029c7cb516170d1e7881729abd6899e352daeb3461a5f6b9
-generated_at: 2026-11-14T23:10:31.245821+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6f30b4ff9aacb59687a5973d2503dd84db5a68e0d4e675fb5bc003447303e91e
+context_sha256: f13c68222b63e9055870e75dc0d020c37dfd01d2520904516f2e9aa8062f4914
+generated_at: 2026-12-14T13:06:38.527881+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/bad-bodies.test.ts
 
 ## Purpose
-
-Integration tests that verify every category of malformed request body produces a client error (4xx) — never a 500 — so that no single bad request can inflate the 5xx rate. Covers oversized bodies, malformed JSON, non-object JSON values, unsupported charset/encoding, unsupported content-type, malformed multipart, and the Express 5 edge case where `request.body` is `undefined` (not `{}`) because no parser matched.
+Integration tests pinning what a request with a bad body receives: the right 4xx status and never a 500, so client errors stay distinguishable from server faults in metrics and alerting. It covers body-parser refusals (413, 400, 422, 415), malformed multipart (400), and requests with no content-type, where the route answers for itself. The header comment says the file also holds hostile-content cases (depth, `__proto__`) that need the same harness. Those cases fall in the part of the file not shown here.
 
 ## Key elements
-
-- **`OVERSIZED_BODY`** – a ~200 kb JSON string guaranteed to exceed `NODE_JSON_BODY_LIMIT` (100 kb default) to trigger the 413 path.
-- **`BODY_READING_ROUTES`** – the four routes that destructure `request.body` without a preceding Zod parse; used as the parameter list for the "body express never parsed" tests. Includes both unauthenticated and auth-guarded (user/admin) routes, and both multipart and JSON routes.
-- **`describe('a body the parser refused')`** – 413 (size), 400 (malformed JSON), 422 (valid JSON that is not an object: number, string, boolean, null, array), 415 (unsupported charset *and* unsupported content-encoding as separate cases), a contract check that `415` is declared on `POST /account/login` in `openapi.yaml`, and a message-hygiene test that body-parser's internal error text is not leaked.
-- **`describe('a malformed multipart body')`** – 400 responses for missing-boundary and truncated multipart bodies across `PUT /account` and `POST /products`.
-- **`describe('a body express never parsed')`** – 415 on `text/plain` bodies for every route in `BODY_READING_ROUTES`, a case-insensitive path check (`/Account`), and a "no content-type at all" test asserting `< 500` and not `401` (proving the request reached the controller, not the auth middleware). The truncated tail contains the enumeration property (malformed login answers identically whether or not the account exists).
+- **Status table (header comment)**: the expected answer for each kind of bad input.
+  - Oversized body: 413.
+  - Malformed JSON: 400.
+  - JSON that is not an object: 422.
+  - Unreadable charset or content-encoding, or an undeclared content-type: 415.
+  - Malformed multipart: 400.
+  - No content-type: the route's own answer.
+- **`OVERSIZED_BODY`**: a JSON body of about 200 kB, past `NODE_JSON_BODY_LIMIT` (100 kB by default).
+- **`adminBearer` / `signedIn`**: a lazily created admin session. `signedIn` is reset in `beforeEach` because `setupTestDb` empties the database between tests.
+- **`BODY_READING_ROUTES`**: routes that read `request.body` without parsing it through Zod first. These are where a guard is required, because Express 5 leaves `request.body` undefined when no parser matched. The list covers `POST /notes`, `PUT /notes/{id}/cover`, `POST /account/login`, `POST /account/signup`, `PUT /account` and `POST /users`. Each entry has an optional `authorize` function.
+- **`DOORS`**: a guarded POST (`/notes`) and a public POST (`/account/login`). Refusals are app-level, so each must hold on both.
+- **`credentialOf(authorize?)`**: builds the `Authorization` header for a door, or an empty object.
+- **`describe('a body the parser refused')`**:
+  - 413 on an oversized body, and 400 `BAD_REQUEST` on malformed JSON, both on each door.
+  - 422 `VALIDATION_ERROR` for the bodies `5`, `"x"`, `true`, `null` and `[]`, across `POST /notes`, `POST /notes/search`, login, and merge-patch on notes and users.
+  - 415 for any body sent to `POST /notes/{id}/publish`, which declares none.
+  - 415 `UNSUPPORTED_MEDIA_TYPE` for an unreadable charset and for an unreadable content-encoding. These are two separate body-parser throw sites.
+  - A contract check that the bundled `openapi.yaml` lists a `415` response, referencing `UnsupportedMediaType`, under each door's `post.responses`.
+  - A check that the error body does not leak parser wording such as "JSON" or "position".
+- **`describe('a malformed multipart body')`**: drives `UPLOAD_ROUTES` (note cover, `/account`, `/users/{id}`) with `MALFORMED_BODIES` ("no boundary" and "cut short"), expecting 400. The rest of this block is not shown here.
 
 ## Relationships
-
-- **`tests/support/http.ts`** – `api()` builds the supertest request; `authenticateAs(role)` returns a bearer token for guarded routes.
-- **`tests/support/setup-test-db.ts`** – `setupTestDb()` runs once before the suite to provision a clean database.
-- **`tests/support/ids.ts`** – `MISSING_ID` is a sentinel ID placed in URL paths for routes that require one (`/users/{id}`, `/orders/{id}/cancel`).
-- **`tests/support/problem.ts`** – `withoutInstance` is imported for use in the truncated portion (likely stripping an instance field from a problem+json response).
-- **`tests/support/stub.ts`** – `asStub` is imported for use in the truncated portion.
-- **`src/modules/users/tests/factories.ts`** – `createUser` and `PLAIN_PASSWORD` are imported for the enumeration test in the truncated tail (creating a real user to prove the answer is the same with and without an existing account).
+- `@tests/http` provides `api()` (the HTTP client) and `authenticateAs(role)`, which returns a `bearer`. This is the file's main harness. The listed neighbors `tests/support/api.ts` and `tests/support/http.ts` appear to be the support layer behind it.
+- `@tests/setup-test-db` (`setupTestDb()`) is called at module level and resets the database between tests.
+- `@modules/users/tests/factories` supplies `createUser` and `PLAIN_PASSWORD`, which are used in the part of the file not shown here.
+- `@tests/problem` supplies `withoutInstance`, and `@tests/ids` supplies `MISSING_ID`, a non-existent id used in route paths. `@tests/stub` supplies `asStub`. The visible portion does not use `withoutInstance` or `asStub`.
 
 ## Notes
-
-- **Express 5 vs 4:** when no body parser matches, Express 5 leaves `request.body` as `undefined`, not `{}`. An unguarded destructure throws a synchronous `TypeError` before any `.catch` can intercept it. The fix is a per-route guard, not a blanket 400.
-- **Deliberate non-assertion:** a bodyless login (422) is *not* the same answer as a wrong-password login (401). The split is intentional — `accountService.login` parses `LoginBody` itself — and the file explicitly documents that it must not be collapsed.
-- **Contract test in-line:** the 415 status is asserted against the bundled `openapi.yaml` here (rather than in a separate contract test) because the status and its `x-app-level-responses` declaration were added together and should fail together.
-- **Message hygiene:** the test asserts the response body contains neither the word "JSON" nor "position" to prevent forwarding body-parser's internal error text, which could leak driver details in a regression.
-- **Multipart is not a free pass:** multer calls `next()` untouched when the content-type is not multipart, so `PUT /account` and `POST /account/signup` are explicitly included in `BODY_READING_ROUTES`.
-- **Auth-before-parse ordering:** guarded routes (`PUT /account`, `POST /users`) are tested *with* a valid session so that a body-parsing bug behind the guard cannot be masked by a 401 from the auth middleware.
+- **Express 5 `request.body`**: the missing-content-type case is not answered with a 400. The guard at each read lets the request reach its route, which answers a request with no fields, normally 422. The header says login's answer differs from a wrong-password answer, and that this is intentional.
+- **Auth before body**: routes behind an auth guard need `authorize` so a session exists first. Otherwise a body-parsing test would get a 401.
+- **Multer**: it does not protect the multipart routes, because it calls `next()` untouched when the content-type is not multipart. Those routes are in `BODY_READING_ROUTES` for that reason.
+- **Real headers only**: the 415 tests send real client headers to the real parser. They do not hand-set `.status` on an `Error`.
+- **Charset behavior**: `charset=utf-7` is accepted outright, and `charset=utf-32` returns 400 `entity.parse.failed`, not 415.
+- **Constant error message**: the message must stay a constant of the app's own. Forwarding body-parser's text is discouraged.
+- **Contract check**: the test reads `openapi.yaml` from the repo root (two directories above the test) with the `yaml` package.

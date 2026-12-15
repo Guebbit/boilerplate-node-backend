@@ -1,0 +1,960 @@
+---
+tags:
+  - 2brain
+  - 2brain/arch
+  - project/target-repo
+type: architecture
+component: Drill_Specification_Scenario_Configuration
+---
+
+```mermaid
+graph LR
+    Scenario_Seed_Model_Demo_Runtime["Scenario Seed Model & Demo Runtime"]
+    Drill_Traffic_Engine_Quality_Gate_Scripts["Drill Traffic Engine & Quality-Gate Scripts"]
+    Drill_Check_Schemas_Network_Policy_Probe["Drill Check Schemas & Network-Policy Probe"]
+    Drill_Traffic_Engine_Quality_Gate_Scripts -- "Specification-to-execution: the drill engine consumes the check-type contract and probe primitive to perform its verification steps" --> Drill_Check_Schemas_Network_Policy_Probe
+    click Scenario_Seed_Model_Demo_Runtime href "./Scenario_Seed_Model_Demo_Runtime.md" "Details"
+    click Drill_Traffic_Engine_Quality_Gate_Scripts href "./Drill_Traffic_Engine_Quality_Gate_Scripts.md" "Details"
+    click Drill_Check_Schemas_Network_Policy_Probe href "./Drill_Check_Schemas_Network_Policy_Probe.md" "Details"
+```
+
+## Details
+
+Defines the probe specifications, check definitions, and pod-record schemas that parameterize Kubernetes verification runs, and provides the scenario-level configuration (seed credentials, password variables, personas schema) consumed by the drill execution engine.
+
+### Scenario Seed Model & Demo Runtime [[Expand]](./Scenario_Seed_Model_Demo_Runtime.md)
+Defines the persona account catalogue (IDs, emails, state flags), the SeedLogin credential records, the personasSchema Zod validator over shared/scenarios/personas.generated.yaml, and the seedPasswords config slice that resolves each account's password from NODE_SEED_*_PASSWORD env variables with committed public fallbacks. Also hosts the demo runtime (run-server.ts) that boots the real application against an in-memory MongoDB, seeds it from the default scenario, and exposes the control surface for the paired frontend's dev server and e2e suite. The support doubles (ephemeral Mongo, mail log/outbox, webhook sink, development doubles) complete the self-contained, disposable demo profile.
+
+**Related Classes/Methods**:
+
+- `scenarios.accounts.seedCredentials`:129-135
+- `scenarios.config.seedPasswords`:80-88
+
+**Source Files:**
+
+- `scenarios/accounts.ts`
+  - `scenarios.accounts.SeedLogin` (L100-L109) - Interface
+  - `scenarios.accounts.seedCredentials` (L129-L135) - Class
+  - `scenarios.accounts.seedCredentials.<function>` (L129-L135) - Function
+  - `scenarios.accounts.seedCredentials.<function>.PERSONA_NAMES.map() callback` (L132-L132) - Function
+- `scenarios/config.ts`
+  - `scenarios.config.passwordVariable` (L34-L35) - Class
+  - `scenarios.config.passwordVariable.name.replaceAll() callback` (L35-L35) - Function
+  - `scenarios.config.seedPasswords` (L80-L88) - Class
+  - `scenarios.config.seedPasswords.PERSONA_NAMES.map() callback` (L85-L85) - Function
+- `scenarios/personas-schema.ts`
+  - `scenarios.personas-schema.personasSchema.accounts.PERSONA_NAMES.map() callback` (L50-L50) - Function
+- `scenarios/run-server.ts`
+  - `scenarios.run-server.waitUntilListening.poll` (L156-L164) - Class
+  - `scenarios.run-server.poll.then() callback` (L158-L158) - Function
+  - `scenarios.run-server.waitUntilListening.poll.then() callback` (L159-L163) - Function
+  - `scenarios.run-server.then() callback.process.once() callback` (L178-L190) - Function
+  - `scenarios.run-server.then() callback.process.once() callback.catch() callback` (L182-L188) - Function
+  - `scenarios.run-server.then() callback.process.once() callback.then() callback` (L189-L189) - Function
+  - `scenarios.run-server.then() callback.then() callback` (L268-L270) - Function
+  - `scenarios.run-server.catch() callback` (L272-L275) - Function
+- `scenarios/support/doubles/account/development.ts`
+  - `scenarios.support.doubles.account.development.registerDevelopmentDouble` (L18-L20) - Class
+  - `scenarios.support.doubles.account.development.registerDevelopmentDouble.registerOAuthProvider('fake') callback` (L19-L19) - Function
+- `scenarios/support/doubles/mail-log.ts`
+  - `scenarios.support.doubles.mail-log.logMailTransport` (L20-L37) - Class
+  - `scenarios.support.doubles.mail-log.logMailTransport.delivers` (L21-L21) - Method
+  - `scenarios.support.doubles.mail-log.logMailTransport.send` (L22-L36) - Method
+  - `scenarios.support.doubles.mail-log.logMailTransport.send.then() callback` (L23-L35) - Function
+- `scenarios/support/doubles/mail-outbox.ts`
+  - `scenarios.support.doubles.mail-outbox.DemoOutboxEmail` (L17-L36) - Interface
+  - `scenarios.support.doubles.mail-outbox.recordDemoEmail.lines.filter() callback` (L67-L67) - Function
+  - `scenarios.support.doubles.mail-outbox.recordDemoEmail.lines.map() callback` (L68-L68) - Function
+  - `scenarios.support.doubles.mail-outbox.outboxMailTransport` (L81-L87) - Class
+  - `scenarios.support.doubles.mail-outbox.outboxMailTransport.delivers` (L82-L82) - Method
+  - `scenarios.support.doubles.mail-outbox.outboxMailTransport.send` (L83-L86) - Method
+- `scenarios/support/doubles/webhook-sink.ts`
+  - `scenarios.support.doubles.webhook-sink.trustSinkCertificateAuthority` (L28-L41) - Class
+  - `scenarios.support.doubles.webhook-sink.trustSinkCertificateAuthority.defaults.some() callback` (L35-L35) - Function
+- `scenarios/support/ephemeral-mongo.ts`
+  - `scenarios.support.ephemeral-mongo.EphemeralMongo` (L28-L33) - Interface
+- `scenarios/support/ephemeral-mongod.ts`
+  - `scenarios.support.ephemeral-mongod.toEphemeralMongo` (L34-L37) - Class
+  - `scenarios.support.ephemeral-mongod.toEphemeralMongo.stop` (L36-L36) - Method
+  - `scenarios.support.ephemeral-mongod.toEphemeralMongo.stop.then() callback` (L36-L36) - Function
+  - `scenarios.support.ephemeral-mongod.startInProcessMongod.timeout` (L53-L65) - Class
+  - `scenarios.support.ephemeral-mongod.startInProcessMongod.timeout.<function>` (L53-L65) - Function
+  - `scenarios.support.ephemeral-mongod.startInProcessMongod.timeout.<function>.setTimeout() callback` (L55-L62) - Function
+  - `scenarios.support.ephemeral-mongod.catch() callback` (L93-L96) - Function
+- `scenarios/waves.ts`
+  - `scenarios.waves.WaveEntry` (L11-L16) - Interface
+  - `scenarios.waves.waveOrder.ready.filter() callback` (L36-L37) - Function
+  - `scenarios.waves.waveOrder.ready` (L36-L38) - Class
+  - `scenarios.waves.waveOrder.ready.filter() callback.every() callback` (L37-L37) - Function
+- `src/app/config-routes.ts`
+  - `src.app.config-routes.router.get('/config') callback.then() callback` (L37-L51) - Function
+- `src/infrastructure/adapters/antibot-providers/altcha.ts`
+  - `src.infrastructure.adapters.antibot-providers.altcha.issue` (L48-L62) - Class
+  - `src.infrastructure.adapters.antibot-providers.altcha.issue.then() callback` (L59-L62) - Function
+  - `src.infrastructure.adapters.antibot-providers.altcha.altchaProvider` (L135-L151) - Class
+  - `src.infrastructure.adapters.antibot-providers.altcha.altchaProvider.publicParameters` (L141-L141) - Method
+  - `src.infrastructure.adapters.antibot-providers.altcha.altchaProvider.verify` (L143-L150) - Method
+  - `src.infrastructure.adapters.antibot-providers.altcha.altchaProvider.verify.catch() callback` (L144-L150) - Function
+- `src/infrastructure/adapters/antibot-providers/index.ts`
+  - `src.infrastructure.adapters.antibot-providers.index.IssuedChallenge` (L23-L27) - Interface
+  - `src.infrastructure.adapters.antibot-providers.index.ChallengeParameters` (L30-L44) - Interface
+  - `src.infrastructure.adapters.antibot-providers.index.HumanChallengeProvider` (L55-L87) - Interface
+  - `src.infrastructure.adapters.antibot-providers.index.HumanChallengeProvider.publicParameters` (L68-L68) - Method
+  - `src.infrastructure.adapters.antibot-providers.index.HumanChallengeProvider.issueChallenge` (L77-L77) - Method
+  - `src.infrastructure.adapters.antibot-providers.index.HumanChallengeProvider.verify` (L86-L86) - Method
+- `src/infrastructure/adapters/antibot-providers/none.ts`
+  - `src.infrastructure.adapters.antibot-providers.none.noneProvider` (L11-L15) - Class
+  - `src.infrastructure.adapters.antibot-providers.none.noneProvider.publicParameters` (L13-L13) - Method
+  - `src.infrastructure.adapters.antibot-providers.none.noneProvider.verify` (L14-L14) - Method
+- `src/infrastructure/adapters/antibot-providers/turnstile.ts`
+  - `src.infrastructure.adapters.antibot-providers.turnstile.turnstileProvider` (L112-L126) - Class
+  - `src.infrastructure.adapters.antibot-providers.turnstile.turnstileProvider.publicParameters` (L114-L117) - Method
+  - `src.infrastructure.adapters.antibot-providers.turnstile.turnstileProvider.verify.catch() callback` (L119-L125) - Function
+- `src/infrastructure/adapters/antibot.ts`
+  - `src.infrastructure.adapters.antibot.checkEmailPolicy` (L107-L140) - Class
+  - `src.infrastructure.adapters.antibot.checkEmailPolicy.then() callback` (L108-L140) - Function
+  - `src.infrastructure.adapters.antibot.checkEmailPolicy.then() callback.then() callback` (L139-L139) - Function
+- `src/infrastructure/adapters/config.ts`
+  - `src.infrastructure.adapters.config.mailConfig` (L29-L67) - Class
+  - `src.infrastructure.adapters.config.mailConfig.check` (L53-L66) - Method
+  - `src.infrastructure.adapters.config.mailConfig.check.SMTP_COMPANIONS.filter() callback` (L58-L58) - Function
+  - `src.infrastructure.adapters.config.outboundConfig` (L158-L167) - Class
+  - `src.infrastructure.adapters.config.outboundConfig.check` (L163-L166) - Method
+  - `src.infrastructure.adapters.config.outboundConfig.check.config.NODE_OUTBOUND_ALLOWED_PORTS.filter() callback` (L165-L165) - Function
+  - `src.infrastructure.adapters.config.outboundConfig.check.map() callback` (L166-L166) - Function
+  - `src.infrastructure.adapters.config.antibotConfig` (L173-L203) - Class
+  - `src.infrastructure.adapters.config.antibotConfig.check` (L185-L202) - Method
+- `src/infrastructure/adapters/mail-transports.ts`
+  - `src.infrastructure.adapters.mail-transports.OutgoingMail` (L28-L40) - Interface
+  - `src.infrastructure.adapters.mail-transports.MailTransportAdapter` (L43-L62) - Interface
+  - `src.infrastructure.adapters.mail-transports.smtpTransport` (L67-L70) - Class
+  - `src.infrastructure.adapters.mail-transports.smtpTransport.delivers` (L68-L68) - Method
+  - `src.infrastructure.adapters.mail-transports.smtpTransport.send` (L69-L69) - Method
+  - `src.infrastructure.adapters.mail-transports.smtpTransport.send.then() callback` (L69-L69) - Function
+- `src/infrastructure/adapters/mailer.ts`
+  - `src.infrastructure.adapters.mailer.renderMessage` (L60-L108) - Class
+  - `src.infrastructure.adapters.mailer.renderMessage.then() callback` (L85-L108) - Function
+  - `src.infrastructure.adapters.mailer.sendTemplatedEmail` (L124-L176) - Class
+  - `src.infrastructure.adapters.mailer.sendTemplatedEmail.withSpan('email.send') callback` (L130-L175) - Function
+  - `src.infrastructure.adapters.mailer.withSpan('email.send') callback.then() callback` (L153-L159) - Function
+  - `src.infrastructure.adapters.mailer.sendTemplatedEmail.withSpan('email.send') callback.then() callback.render` (L158-L158) - Method
+  - `src.infrastructure.adapters.mailer.sendTemplatedEmail.withSpan('email.send') callback.then() callback` (L161-L169) - Function
+  - `src.infrastructure.adapters.mailer.EmailContent` (L184-L196) - Interface
+- `src/infrastructure/adapters/smtp-transport.ts`
+  - `src.infrastructure.adapters.smtp-transport.sendBySmtp` (L112-L113) - Class
+  - `src.infrastructure.adapters.smtp-transport.sendBySmtp.then() callback` (L113-L113) - Function
+- `src/infrastructure/adapters/top-app-frame.ts`
+  - `src.infrastructure.adapters.top-app-frame.AppFrame` (L17-L24) - Interface
+- `src/infrastructure/config/define.ts`
+  - `src.infrastructure.config.define.FieldInfo` (L26-L33) - Interface
+  - `src.infrastructure.config.define.SliceProblems` (L36-L43) - Interface
+  - `src.infrastructure.config.define.ConfigSlice` (L46-L58) - Interface
+  - `src.infrastructure.config.define.ConfigSlice.inspect` (L57-L57) - Method
+  - `src.infrastructure.config.define.ConfigError` (L77-L83) - Class
+  - `src.infrastructure.config.define.ConfigError.constructor` (L79-L82) - Constructor
+  - `src.infrastructure.config.define.presenceBroken` (L145-L157) - Class
+  - `src.infrastructure.config.define.presenceBroken.members` (L147-L147) - Class
+  - `src.infrastructure.config.define.presenceBroken.members.filter() callback` (L147-L147) - Function
+  - `src.infrastructure.config.define.presenceBroken.members.some() callback` (L151-L154) - Function
+  - `src.infrastructure.config.define.describeShape` (L160-L165) - Class
+  - `src.infrastructure.config.define.describeShape.map() callback` (L161-L165) - Function
+  - `src.infrastructure.config.define.ConfigDefinition` (L194-L204) - Interface
+  - `src.infrastructure.config.define.ConfigDefinition.check` (L203-L203) - Method
+  - `src.infrastructure.config.define.presenceProblems.presence.info.filter() callback` (L219-L223) - Function
+  - `src.infrastructure.config.define.presenceProblems.presence.map() callback` (L225-L225) - Function
+  - `src.infrastructure.config.define.slice` (L241-L254) - Class
+  - `src.infrastructure.config.define.defineConfig.slice.inspect` (L244-L253) - Method
+  - `src.infrastructure.config.define.configProblems.all` (L295-L295) - Class
+  - `src.infrastructure.config.define.configProblems.all.slices.map() callback` (L295-L295) - Function
+  - `src.infrastructure.config.define.configProblems.merged` (L300-L302) - Class
+  - `src.infrastructure.config.define.configProblems.merged.all.flatMap() callback` (L301-L301) - Function
+  - `src.infrastructure.config.define.configProblems.invalid.merged() callback` (L304-L304) - Function
+  - `src.infrastructure.config.define.configProblems.presence.merged() callback` (L305-L305) - Function
+  - `src.infrastructure.config.define.configProblems.checks.merged() callback` (L306-L306) - Function
+  - `src.infrastructure.config.define.assertConfigIn.clauses` (L319-L325) - Class
+  - `src.infrastructure.config.define.assertConfigIn.clauses.filter() callback` (L325-L325) - Function
+  - `src.infrastructure.config.define.defineProbe` (L369-L370) - Class
+  - `src.infrastructure.config.define.defineProbe.check` (L370-L370) - Method
+- `src/infrastructure/config/fields.ts`
+  - `src.infrastructure.config.fields.Presence` (L59-L80) - Interface
+  - `src.infrastructure.config.fields.Field` (L85-L92) - Interface
+  - `src.infrastructure.config.fields.CommonOptions` (L95-L100) - Interface
+  - `src.infrastructure.config.fields.BuildOptions` (L121-L126) - Interface
+  - `src.infrastructure.config.fields.build` (L138-L151) - Function
+  - `src.infrastructure.config.fields.build.rule` (L144-L144) - Class
+  - `src.infrastructure.config.fields.build.rule.transform() callback` (L144-L144) - Function
+  - `src.infrastructure.config.fields.RangeOptions` (L154-L161) - Interface
+  - `src.infrastructure.config.fields.int` (L200-L211) - Function
+  - `src.infrastructure.config.fields.int.transform() callback` (L207-L207) - Function
+  - `src.infrastructure.config.fields.decimal` (L220-L236) - Function
+  - `src.infrastructure.config.fields.decimal.transform() callback` (L232-L232) - Function
+  - `src.infrastructure.config.fields.flag` (L245-L259) - Function
+  - `src.infrastructure.config.fields.choice` (L276-L300) - Function
+  - `src.infrastructure.config.fields.choice.transform() callback` (L284-L284) - Function
+  - `src.infrastructure.config.fields.choice.z.custom() callback` (L292-L294) - Function
+  - `src.infrastructure.config.fields.choice.error` (L295-L295) - Method
+  - `src.infrastructure.config.fields.TextOptions` (L315-L320) - Interface
+  - `src.infrastructure.config.fields.text` (L329-L335) - Function
+  - `src.infrastructure.config.fields.text.transform() callback` (L332-L332) - Function
+  - `src.infrastructure.config.fields.email` (L344-L349) - Function
+  - `src.infrastructure.config.fields.timeZone` (L384-L396) - Function
+  - `src.infrastructure.config.fields.timeZone.transform() callback` (L388-L393) - Function
+  - `src.infrastructure.config.fields.currency` (L406-L418) - Function
+  - `src.infrastructure.config.fields.currency.transform() callback` (L410-L415) - Function
+  - `src.infrastructure.config.fields.country` (L432-L441) - Class
+  - `src.infrastructure.config.fields.country.transform() callback` (L434-L439) - Function
+  - `src.infrastructure.config.fields.locale` (L454-L465) - Function
+  - `src.infrastructure.config.fields.locale.transform() callback` (L458-L462) - Function
+  - `src.infrastructure.config.fields.locales` (L473-L480) - Class
+  - `src.infrastructure.config.fields.locales.superRefine() callback` (L475-L478) - Function
+  - `src.infrastructure.config.fields.locales.superRefine() callback.members.every() callback` (L476-L476) - Function
+  - `src.infrastructure.config.fields.CsvOptions` (L504-L509) - Interface
+  - `src.infrastructure.config.fields.listRule` (L518-L524) - Class
+  - `src.infrastructure.config.fields.listRule.transform() callback` (L519-L523) - Function
+  - `src.infrastructure.config.fields.listRule.transform() callback.map() callback` (L522-L522) - Function
+  - `src.infrastructure.config.fields.listRule.transform() callback.filter() callback` (L523-L523) - Function
+  - `src.infrastructure.config.fields.csv` (L531-L535) - Class
+  - `src.infrastructure.config.fields.csv.listRule() callback` (L533-L533) - Function
+  - `src.infrastructure.config.fields.countries` (L543-L550) - Class
+  - `src.infrastructure.config.fields.countries.listRule() callback` (L545-L545) - Function
+  - `src.infrastructure.config.fields.countries.superRefine() callback` (L545-L548) - Function
+  - `src.infrastructure.config.fields.countries.superRefine() callback.members.every() callback` (L546-L546) - Function
+  - `src.infrastructure.config.fields.keyRing` (L558-L562) - Class
+  - `src.infrastructure.config.fields.keyRing.listRule() callback` (L560-L560) - Function
+- `src/infrastructure/config/store.ts`
+  - `src.infrastructure.config.store.StoreState` (L24-L37) - Interface
+  - `src.infrastructure.config.store.overrideEnvironment.before` (L118-L120) - Class
+  - `src.infrastructure.config.store.overrideEnvironment.before.map() callback` (L119-L119) - Function
+- `src/infrastructure/http/config.ts`
+  - `src.infrastructure.http.config.rateLimitBudgetConfig.shape.budgets.map() callback` (L117-L120) - Function
+- `src/infrastructure/http/controller.ts`
+  - `src.infrastructure.http.controller.parseBody.flagged` (L129-L129) - Class
+  - `src.infrastructure.http.controller.parseBody.flagged.refusals.map() callback` (L129-L129) - Function
+- `src/infrastructure/http/middlewares/cache.ts`
+  - `src.infrastructure.http.middlewares.cache.CachedResponse` (L43-L50) - Interface
+- `src/infrastructure/http/middlewares/human-challenge.ts`
+  - `src.infrastructure.http.middlewares.human-challenge.humanChallengeGate` (L36-L64) - Class
+  - `src.infrastructure.http.middlewares.human-challenge.humanChallengeGate.then() callback` (L55-L61) - Function
+  - `src.infrastructure.http.middlewares.human-challenge.humanChallengeGate.catch() callback` (L63-L63) - Function
+- `src/infrastructure/http/middlewares/idempotency-model.ts`
+  - `src.infrastructure.http.middlewares.idempotency-model.IdempotencyRecordDocument` (L28-L43) - Interface
+- `src/infrastructure/http/middlewares/idempotency.ts`
+  - `src.infrastructure.http.middlewares.idempotency.DoNotRetrySubject` (L138-L143) - Interface
+  - `src.infrastructure.http.middlewares.idempotency.OutcomeUnknownFacts` (L149-L158) - Interface
+  - `src.infrastructure.http.middlewares.idempotency.replayedHeadersOf` (L226-L232) - Class
+  - `src.infrastructure.http.middlewares.idempotency.replayedHeadersOf.REPLAYED_HEADERS.flatMap() callback` (L228-L231) - Function
+  - `src.infrastructure.http.middlewares.idempotency.armOutcomeCapture.record.write` (L421-L453) - Class
+  - `src.infrastructure.http.middlewares.idempotency.armOutcomeCapture.record.write.then() callback` (L438-L438) - Function
+  - `src.infrastructure.http.middlewares.idempotency.armOutcomeCapture.record.write.catch() callback` (L439-L453) - Function
+- `src/infrastructure/http/middlewares/method-not-allowed.ts`
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.matching` (L38-L40) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.matching.routes.filter() callback` (L39-L39) - Function
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.fewest` (L46-L46) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.fewest.matching.map() callback` (L46-L46) - Function
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.mostParameters` (L47-L47) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.mostParameters.matching.map() callback` (L47-L47) - Function
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.counted` (L49-L51) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.counted.matching.filter() callback` (L50-L50) - Function
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.methods` (L52-L52) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.methods.counted.flatMap() callback` (L52-L52) - Function
+- `src/infrastructure/http/middlewares/upload.ts`
+  - `src.infrastructure.http.middlewares.upload.resolveUploadDestination` (L72-L94) - Class
+  - `src.infrastructure.http.middlewares.upload.resolveUploadDestination.then() callback` (L92-L92) - Function
+  - `src.infrastructure.http.middlewares.upload.resolveUploadDestination.catch() callback` (L93-L93) - Function
+  - `src.infrastructure.http.middlewares.upload.UnsupportedUploadTypeError` (L140-L140) - Class
+  - `src.infrastructure.http.middlewares.upload.validateUploadedImages.then() callback.rejected` (L311-L315) - Class
+  - `src.infrastructure.http.middlewares.upload.validateUploadedImages.then() callback.rejected.paths.filter() callback` (L312-L314) - Function
+  - `src.infrastructure.http.middlewares.upload.validateUploadedImages.then() callback.rejected.map() callback` (L335-L335) - Function
+  - `src.infrastructure.http.middlewares.upload.quarantineUploadedImages.then() callback.failed` (L457-L457) - Class
+  - `src.infrastructure.http.middlewares.upload.quarantineUploadedImages.then() callback.failed.results.find() callback` (L457-L457) - Function
+  - `src.infrastructure.http.middlewares.upload.quarantineUploadedImages.then() callback.keys` (L463-L469) - Class
+  - `src.infrastructure.http.middlewares.upload.quarantineUploadedImages.then() callback.keys.results.map() callback` (L468-L468) - Function
+- `src/infrastructure/http/preconditions.ts`
+  - `src.infrastructure.http.preconditions.tagsOf` (L29-L29) - Class
+  - `src.infrastructure.http.preconditions.tagsOf.map() callback` (L29-L29) - Function
+- `src/infrastructure/http/read-capped-body.ts`
+  - `src.infrastructure.http.read-capped-body.readCappedText` (L51-L57) - Class
+  - `src.infrastructure.http.read-capped-body.readCappedText.then() callback` (L54-L55) - Function
+  - `src.infrastructure.http.read-capped-body.readCappedJson` (L67-L68) - Class
+  - `src.infrastructure.http.read-capped-body.readCappedJson.then() callback` (L68-L68) - Function
+- `src/infrastructure/http/request.ts`
+  - `src.infrastructure.http.request.parseFormCsvList` (L76-L84) - Class
+  - `src.infrastructure.http.request.parseFormCsvList.entries.every() callback` (L78-L78) - Function
+  - `src.infrastructure.http.request.parseFormCsvList.tokens` (L79-L82) - Class
+  - `src.infrastructure.http.request.parseFormCsvList.tokens.entries.flatMap() callback` (L80-L80) - Function
+  - `src.infrastructure.http.request.parseFormCsvList.tokens.map() callback` (L81-L81) - Function
+  - `src.infrastructure.http.request.parseFormCsvList.tokens.filter() callback` (L82-L82) - Function
+  - `src.infrastructure.http.request.readInput.sources.map() callback` (L261-L262) - Function
+  - `src.infrastructure.http.request.readInput.sources` (L261-L263) - Class
+  - `src.infrastructure.http.request.readInput.stated` (L301-L303) - Class
+  - `src.infrastructure.http.request.readInput.stated.sources.map() callback` (L302-L302) - Function
+  - `src.infrastructure.http.request.readInput.stated.filter() callback` (L303-L303) - Function
+  - `src.infrastructure.http.request.readInput.undecoded` (L309-L309) - Class
+  - `src.infrastructure.http.request.readInput.undecoded.stated.find() callback` (L309-L309) - Function
+- `src/infrastructure/http/response.ts`
+  - `src.infrastructure.http.response.ResponseNeutral` (L22-L27) - Interface
+  - `src.infrastructure.http.response.ResponseSuccess` (L33-L40) - Interface
+  - `src.infrastructure.http.response.ResponseReject` (L61-L74) - Interface
+  - `src.infrastructure.http.response.retryAfterOf` (L339-L342) - Class
+  - `src.infrastructure.http.response.retryAfterOf.rejection.errors.map() callback` (L341-L341) - Function
+  - `src.infrastructure.http.response.retryAfterOf.find() callback` (L342-L342) - Function
+- `src/infrastructure/http/schemas.ts`
+  - `src.infrastructure.http.schemas.optionalBooleanSchema` (L136-L139) - Class
+  - `src.infrastructure.http.schemas.optionalBooleanSchema.z.preprocess() callback` (L137-L137) - Function
+- `src/infrastructure/http/sse.ts`
+  - `src.infrastructure.http.sse.openSseStream.reverifyTimer` (L156-L162) - Class
+  - `src.infrastructure.http.sse.openSseStream.reverifyTimer.setInterval() callback` (L156-L162) - Function
+  - `src.infrastructure.http.sse.openSseStream.reverifyTimer.setInterval() callback.then() callback` (L158-L160) - Function
+- `src/infrastructure/observability/tracer.ts`
+  - `src.infrastructure.observability.tracer.withSpan` (L42-L83) - Class
+  - `src.infrastructure.observability.tracer.withSpan.tracer.startActiveSpan() callback` (L49-L82) - Function
+  - `src.infrastructure.observability.tracer.tracer.startActiveSpan() callback.then() callback` (L60-L60) - Function
+  - `src.infrastructure.observability.tracer.withSpan.tracer.startActiveSpan() callback.then() callback` (L71-L80) - Function
+- `src/infrastructure/persistence/factories.ts`
+  - `src.infrastructure.persistence.factories.FactoryIdentity` (L16-L23) - Interface
+- `src/infrastructure/persistence/search.ts`
+  - `src.infrastructure.persistence.search.PaginationInput` (L11-L19) - Interface
+  - `src.infrastructure.persistence.search.PaginationResult` (L22-L26) - Interface
+  - `src.infrastructure.persistence.search.PaginatedMeta` (L29-L34) - Interface
+  - `src.infrastructure.persistence.search.SortSchema` (L220-L223) - Interface
+- `src/infrastructure/runtime/provider-registry.ts`
+  - `src.infrastructure.runtime.provider-registry.ProviderRegistry` (L17-L34) - Interface
+  - `src.infrastructure.runtime.provider-registry.ProviderRegistry.register` (L23-L23) - Method
+  - `src.infrastructure.runtime.provider-registry.ProviderRegistry.names` (L26-L26) - Method
+  - `src.infrastructure.runtime.provider-registry.ProviderRegistry.resolve` (L33-L33) - Method
+  - `src.infrastructure.runtime.provider-registry.registryOver` (L41-L47) - Class
+  - `src.infrastructure.runtime.provider-registry.registryOver.register` (L42-L44) - Method
+  - `src.infrastructure.runtime.provider-registry.registryOver.names` (L45-L45) - Method
+  - `src.infrastructure.runtime.provider-registry.registryOver.resolve` (L46-L46) - Method
+- `src/kernel/registry.ts`
+  - `src.kernel.registry.resolvePersonalDataSections` (L807-L812) - Class
+  - `src.kernel.registry.resolvePersonalDataSections.appModules.flatMap() callback` (L810-L811) - Function
+  - `src.kernel.registry.resolvePersonalDataErasers` (L846-L851) - Class
+  - `src.kernel.registry.resolvePersonalDataErasers.flatMap() callback` (L849-L850) - Function
+  - `src.kernel.registry.resolvePersonalDataMinimisers` (L860-L865) - Class
+  - `src.kernel.registry.resolvePersonalDataMinimisers.flatMap() callback` (L863-L864) - Function
+- `src/modules/account/module.ts`
+  - `src.modules.account.module.onRegistered` (L69-L73) - Class
+  - `src.modules.account.module.onRegistered.modules.flatMap() callback` (L72-L72) - Function
+- `src/modules/account/oauth/providers/client.ts`
+  - `src.modules.account.oauth.providers.client.providerFetch` (L26-L45) - Class
+  - `src.modules.account.oauth.providers.client.providerFetch.signal.filter() callback` (L32-L32) - Function
+  - `src.modules.account.oauth.providers.client.providerFetch.then() callback` (L36-L44) - Function
+  - `src.modules.account.oauth.providers.client.providerFetch.then() callback.then() callback` (L38-L43) - Function
+- `src/modules/account/oauth/providers/github.ts`
+  - `src.modules.account.oauth.providers.github.githubApiGet` (L51-L64) - Class
+  - `src.modules.account.oauth.providers.github.githubApiGet.then() callback` (L61-L64) - Function
+  - `src.modules.account.oauth.providers.github.identityOf.primary` (L83-L83) - Class
+  - `src.modules.account.oauth.providers.github.identityOf.primary.emails.find() callback` (L83-L83) - Function
+- `src/modules/account/oauth/providers/index.ts`
+  - `src.modules.account.oauth.providers.index.registry` (L25-L28) - Class
+  - `src.modules.account.oauth.providers.index.registry.google` (L26-L26) - Method
+  - `src.modules.account.oauth.providers.index.registry.github` (L27-L27) - Method
+  - `src.modules.account.oauth.providers.index.enabledProviders` (L35-L36) - Class
+  - `src.modules.account.oauth.providers.index.enabledProviders.filter() callback` (L36-L36) - Function
+- `src/modules/account/repository.ts`
+  - `src.modules.account.repository.insert` (L54-L56) - Class
+  - `src.modules.account.repository.insert.then() callback` (L56-L56) - Function
+  - `src.modules.account.repository.insertSession` (L159-L160) - Class
+  - `src.modules.account.repository.insertSession.then() callback` (L160-L160) - Function
+  - `src.modules.account.repository.touchSession` (L212-L227) - Class
+  - `src.modules.account.repository.touchSession.then() callback` (L227-L227) - Function
+  - `src.modules.account.repository.removeSessionByHash` (L260-L264) - Class
+  - `src.modules.account.repository.removeSessionByHash.then() callback` (L264-L264) - Function
+  - `src.modules.account.repository.spendVerificationToken` (L565-L573) - Class
+  - `src.modules.account.repository.spendVerificationToken.then() callback` (L573-L573) - Function
+- `src/modules/account/services/breached-passwords/index.ts`
+  - `src.modules.account.services.breached-passwords.index.bundledList` (L31-L35) - Class
+  - `src.modules.account.services.breached-passwords.index.bundledList.filter() callback` (L34-L34) - Function
+  - `src.modules.account.services.breached-passwords.index.checkHibpRange` (L57-L100) - Class
+  - `src.modules.account.services.breached-passwords.index.checkHibpRange.then() callback` (L80-L90) - Function
+  - `src.modules.account.services.breached-passwords.index.checkHibpRange.then() callback.match` (L81-L88) - Class
+  - `src.modules.account.services.breached-passwords.index.checkHibpRange.then() callback.match.map() callback` (L83-L83) - Function
+  - `src.modules.account.services.breached-passwords.index.checkHibpRange.then() callback.match.find() callback` (L88-L88) - Function
+  - `src.modules.account.services.breached-passwords.index.checkHibpRange.catch() callback` (L91-L99) - Function
+- `src/modules/account/services/export.ts`
+  - `src.modules.account.services.export.eraseExports` (L277-L283) - Class
+  - `src.modules.account.services.export.eraseExports.then() callback` (L281-L282) - Function
+  - `src.modules.account.services.export.eraseExports.then() callback.<function>` (L281-L282) - Function
+  - `src.modules.account.services.export.eraseExports.then() callback.<function>.files.map() callback` (L282-L282) - Function
+  - `src.modules.account.services.export.eraseExports.then() callback.<function>.then() callback` (L282-L282) - Function
+- `src/modules/account/services/oauth.ts`
+  - `src.modules.account.services.oauth.listOAuthLinks` (L451-L460) - Class
+  - `src.modules.account.services.oauth.listOAuthLinks.then() callback` (L455-L459) - Function
+  - `src.modules.account.services.oauth.listOAuthLinks.then() callback.map() callback` (L456-L459) - Function
+- `src/modules/account/services/sessions.ts`
+  - `src.modules.account.services.sessions.eraseSessionsAndTokens` (L62-L65) - Class
+  - `src.modules.account.services.sessions.eraseSessionsAndTokens.then() callback` (L65-L65) - Function
+- `src/modules/account/services/two-factor-enrollment.ts`
+  - `src.modules.account.services.two-factor-enrollment.writeRemoval.lostAuthenticator` (L107-L108) - Class
+  - `src.modules.account.services.two-factor-enrollment.writeRemoval.lostAuthenticator.user.twoFactorMethods.every() callback` (L108-L108) - Function
+  - `src.modules.account.services.two-factor-enrollment.twoFactorStatus.withOwnAccount() callback.enrolledNames` (L147-L147) - Class
+  - `src.modules.account.services.two-factor-enrollment.twoFactorStatus.withOwnAccount() callback.enrolledNames.enrolled.map() callback` (L147-L147) - Function
+  - `src.modules.account.services.two-factor-enrollment.confirmTwoFactorMethod.outcome.withOwnAccount() callback.entry` (L342-L342) - Class
+  - `src.modules.account.services.two-factor-enrollment.confirmTwoFactorMethod.outcome.withOwnAccount() callback.entry.user.twoFactorMethods.find() callback` (L342-L342) - Function
+  - `src.modules.account.services.two-factor-enrollment.removeTwoFactorMethod.outcome.withVerifiedCode() callback.hadAuthenticator.user.twoFactorMethods.some() callback` (L504-L505) - Function
+  - `src.modules.account.services.two-factor-enrollment.removeTwoFactorMethod.outcome.withVerifiedCode() callback.hadAuthenticator` (L504-L506) - Class
+  - `src.modules.account.services.two-factor-enrollment.disableTwoFactor.outcome.withVerifiedCode() callback.hadAuthenticator.user.twoFactorMethods.some() callback` (L563-L564) - Function
+  - `src.modules.account.services.two-factor-enrollment.disableTwoFactor.outcome.withVerifiedCode() callback.hadAuthenticator` (L563-L565) - Class
+- `src/modules/account/session/account-view.ts`
+  - `src.modules.account.session.account-view.modelVersion` (L46-L46) - Class
+  - `src.modules.account.session.account-view.modelVersion.PERMISSION_RULES.map() callback` (L46-L46) - Function
+- `src/modules/account/session/config.ts`
+  - `src.modules.account.session.config.sessionConfig.check` (L115-L122) - Method
+- `src/modules/account/session/listing.ts`
+  - `src.modules.account.session.listing.listSessions.then() callback.current` (L82-L84) - Class
+  - `src.modules.account.session.listing.listSessions.then() callback.current.map() callback` (L83-L83) - Function
+  - `src.modules.account.session.listing.listSessions.then() callback.current.rows.filter() callback` (L83-L83) - Function
+- `src/modules/account/two-factor/methods/email.ts`
+  - `src.modules.account.two-factor.methods.email.emailMethod.available` (L99-L99) - Method
+- `src/modules/antibot/service.ts`
+  - `src.modules.antibot.service.antibotService` (L26-L38) - Class
+  - `src.modules.antibot.service.antibotService.config` (L27-L37) - Method
+  - `src.modules.antibot.service.antibotService.config.then() callback` (L30-L37) - Function
+- `src/modules/audit-logs/model.ts`
+  - `src.modules.audit-logs.model.AuditLogDocument` (L60-L62) - Interface
+
+### Drill Traffic Engine & Quality-Gate Scripts [[Expand]](./Drill_Traffic_Engine_Quality_Gate_Scripts.md)
+Contains the drill's execution logic: startTraffic (concurrent request loaders that keep the edge busy during the rolling restart), checkOldPods (verifying forced-exit log lines, drain-gap timing, and late exits), and the retryUntil polling loop that waits for pods to reach terminal states. Alongside the drill execution, this group hosts the project's quality-gate and audit scripts: ESLint custom rules (no-hardcoded-user-text, controller-chain-must-catch, no-persistence-imports), the rate-limit budget generator, tier-parity checks, shallow-candidate detection, environment-file placeholder filling, and stray-generated-file pruning. These scripts enforce the architectural invariants (layering, contract-first, no hardcoded user text) that the drill itself verifies at the infrastructure level.
+
+**Related Classes/Methods**:
+
+- `scripts.docs.generate-rate-limit-budgets.rows`:37-42
+- `scripts.eslint.no-hardcoded-user-text.noHardcodedUserText`:32-84
+- `scripts.setup.environment-file.fillPlaceholders`:31-48
+
+**Source Files:**
+
+- `k8s/drill.ts`
+  - `k8s.drill.startTraffic.loop` (L203-L212) - Class
+  - `k8s.drill.startTraffic.loop.then() callback` (L210-L210) - Function
+  - `k8s.drill.checkOldPods.forced` (L298-L300) - Class
+  - `k8s.drill.checkOldPods.forced.rows.filter() callback` (L299-L299) - Function
+  - `k8s.drill.checkOldPods.forced.map() callback` (L300-L300) - Function
+  - `k8s.drill.checkOldPods.gaps` (L301-L304) - Class
+  - `k8s.drill.checkOldPods.gaps.rows.map() callback` (L301-L304) - Function
+- `scripts/audit/code-shape/scripts/shallow-candidates.ts`
+  - `scripts.audit.code-shape.scripts.shallow-candidates.projectFiles` (L231-L238) - Class
+  - `scripts.audit.code-shape.scripts.shallow-candidates.projectFiles.filter() callback` (L235-L237) - Function
+  - `scripts.audit.code-shape.scripts.shallow-candidates.reExportedBy` (L478-L489) - Class
+  - `scripts.audit.code-shape.scripts.shallow-candidates.reExportedBy.clause.elements.filter() callback` (L485-L485) - Function
+  - `scripts.audit.code-shape.scripts.shallow-candidates.reExportedBy.map() callback` (L487-L487) - Function
+  - `scripts.audit.code-shape.scripts.shallow-candidates.findShallowCandidates.inScope` (L742-L744) - Class
+  - `scripts.audit.code-shape.scripts.shallow-candidates.findShallowCandidates.inScope.scope.some() callback` (L744-L744) - Function
+- `scripts/audit/tier-parity/tier-parity.ts`
+  - `scripts.audit.tier-parity.tier-parity.PairReport` (L35-L48) - Interface
+  - `scripts.audit.tier-parity.tier-parity.map() callback.allowed` (L109-L112) - Class
+  - `scripts.audit.tier-parity.tier-parity.formatReport` (L132-L144) - Class
+  - `scripts.audit.tier-parity.tier-parity.formatReport.reports.map() callback` (L134-L142) - Function
+  - `scripts.audit.tier-parity.tier-parity.formatReport.reports.map() callback.report.unexplained.map() callback` (L138-L138) - Function
+  - `scripts.audit.tier-parity.tier-parity.formatReport.reports.map() callback.report.staleEntries.map() callback` (L141-L141) - Function
+- `scripts/docs/generate-rate-limit-budgets.ts`
+  - `scripts.docs.generate-rate-limit-budgets.rows` (L37-L42) - Class
+  - `scripts.docs.generate-rate-limit-budgets.rows.enabledModules.flatMap() callback` (L38-L39) - Function
+  - `scripts.docs.generate-rate-limit-budgets.rows.enabledModules.flatMap() callback.map() callback` (L39-L39) - Function
+  - `scripts.docs.generate-rate-limit-budgets.rows.INFRASTRUCTURE_RATE_LIMITS.map() callback` (L41-L41) - Function
+- `scripts/eslint/controller-chain-must-catch.ts`
+  - `scripts.eslint.controller-chain-must-catch.controllerChainMustCatch.create.CallExpression.parents` (L146-L148) - Class
+  - `scripts.eslint.controller-chain-must-catch.controllerChainMustCatch.create.CallExpression.parents.map() callback` (L147-L147) - Function
+- `scripts/eslint/no-hardcoded-user-text.ts`
+  - `scripts.eslint.no-hardcoded-user-text.noHardcodedUserText` (L32-L84) - Class
+  - `scripts.eslint.no-hardcoded-user-text.noHardcodedUserText.create` (L44-L83) - Method
+  - `scripts.eslint.no-hardcoded-user-text.noHardcodedUserText.create.CallExpression` (L46-L81) - Method
+  - `scripts.eslint.no-hardcoded-user-text.noHardcodedUserText.create.CallExpression.errors` (L51-L54) - Class
+  - `scripts.eslint.no-hardcoded-user-text.noHardcodedUserText.create.CallExpression.errors.node.arguments.find() callback` (L52-L53) - Function
+- `scripts/eslint/no-persistence-imports.ts`
+  - `scripts.eslint.no-persistence-imports.noPersistenceImports.create.ImportDeclaration.name.find() callback` (L113-L114) - Function
+  - `scripts.eslint.no-persistence-imports.noPersistenceImports.create.ImportDeclaration.name` (L113-L115) - Class
+  - `scripts.eslint.no-persistence-imports.noPersistenceImports.create.ImportDeclaration.name.find() callback.bindings.some() callback` (L114-L114) - Function
+- `scripts/prune-stray-generated.ts`
+  - `scripts.prune-stray-generated.pruneStrayGenerated.candidates` (L26-L44) - Class
+  - `scripts.prune-stray-generated.pruneStrayGenerated.candidates.flatMap() callback` (L30-L36) - Function
+  - `scripts.prune-stray-generated.pruneStrayGenerated.candidates.flatMap() callback.filter() callback` (L35-L35) - Function
+  - `scripts.prune-stray-generated.pruneStrayGenerated.candidates.flatMap() callback.map() callback` (L36-L36) - Function
+  - `scripts.prune-stray-generated.pruneStrayGenerated.candidates.map() callback` (L41-L41) - Function
+  - `scripts.prune-stray-generated.pruneStrayGenerated.candidates.filter() callback` (L42-L42) - Function
+- `scripts/setup/environment-file.ts`
+  - `scripts.setup.environment-file.FillResult` (L16-L21) - Interface
+  - `scripts.setup.environment-file.fillPlaceholders` (L31-L48) - Class
+  - `scripts.setup.environment-file.fillPlaceholders.lines.map() callback` (L43-L43) - Function
+- `scripts/setup/required-keys.ts`
+  - `scripts.setup.required-keys.FillableKey` (L12-L17) - Interface
+  - `scripts.setup.required-keys.fillableKeys` (L24-L31) - Class
+  - `scripts.setup.required-keys.fillableKeys.map() callback` (L30-L30) - Function
+- `scripts/tool.ts`
+  - `scripts.tool.summary` (L40-L44) - Class
+  - `scripts.tool.summary.lines` (L42-L42) - Class
+  - `scripts.tool.summary.lines.map() callback` (L42-L42) - Function
+  - `scripts.tool.summary.lines.find() callback` (L43-L43) - Function
+  - `scripts.tool.listing` (L47-L51) - Class
+  - `scripts.tool.listing.filter() callback` (L49-L49) - Function
+  - `scripts.tool.listing.map() callback` (L50-L50) - Function
+  - `scripts.tool.catch() callback` (L74-L77) - Function
+- `src/app/security.ts`
+  - `src.app.security.RAW_BODY_PATHS.enabledModules.flatMap() callback` (L38-L41) - Function
+  - `src.app.security.RAW_BODY_PATHS` (L38-L42) - Class
+  - `src.app.security.RAW_BODY_PATHS.enabledModules.flatMap() callback.map() callback` (L39-L40) - Function
+  - `src.app.security.app.use() callback` (L307-L310) - Function
+- `src/app/worker-process.ts`
+  - `src.app.worker-process.stop` (L104-L110) - Class
+  - `src.app.worker-process.stop.createStop() callback` (L105-L105) - Function
+- `src/domain-primitives/time.ts`
+  - `src.domain-primitives.time.wallClockAsUtc.field` (L117-L118) - Class
+  - `src.domain-primitives.time.wallClockAsUtc.field.parts.find() callback` (L118-L118) - Function
+  - `src.domain-primitives.time.zonedStartOfDay` (L144-L166) - Class
+  - `src.domain-primitives.time.zonedStartOfDay.toSorted() callback` (L163-L163) - Function
+  - `src.domain-primitives.time.zonedStartOfDay.find() callback` (L164-L164) - Function
+- `src/infrastructure/observability/analytics/index.ts`
+  - `src.infrastructure.observability.analytics.index.AnalyticsProvider` (L87-L123) - Interface
+  - `src.infrastructure.observability.analytics.index.AnalyticsProvider.capture` (L95-L95) - Method
+  - `src.infrastructure.observability.analytics.index.AnalyticsProvider.configured` (L103-L103) - Method
+  - `src.infrastructure.observability.analytics.index.AnalyticsProvider.forget` (L114-L114) - Method
+  - `src.infrastructure.observability.analytics.index.AnalyticsProvider.shutdown` (L122-L122) - Method
+  - `src.infrastructure.observability.analytics.index.shutdownAnalytics` (L238-L247) - Class
+  - `src.infrastructure.observability.analytics.index.shutdownAnalytics.then() callback` (L240-L246) - Function
+- `src/infrastructure/observability/analytics/none.ts`
+  - `src.infrastructure.observability.analytics.none.noneAnalyticsProvider` (L14-L34) - Class
+  - `src.infrastructure.observability.analytics.none.noneAnalyticsProvider.capture` (L17-L19) - Method
+  - `src.infrastructure.observability.analytics.none.noneAnalyticsProvider.forget` (L22-L24) - Method
+  - `src.infrastructure.observability.analytics.none.noneAnalyticsProvider.configured` (L27-L29) - Method
+  - `src.infrastructure.observability.analytics.none.noneAnalyticsProvider.shutdown` (L31-L33) - Method
+- `src/infrastructure/observability/analytics/posthog.ts`
+  - `src.infrastructure.observability.analytics.posthog.BulkDeleteResponse` (L58-L61) - Interface
+  - `src.infrastructure.observability.analytics.posthog.posthogAnalyticsProvider` (L82-L180) - Class
+  - `src.infrastructure.observability.analytics.posthog.posthogAnalyticsProvider.configured` (L85-L87) - Method
+  - `src.infrastructure.observability.analytics.posthog.posthogAnalyticsProvider.capture` (L89-L117) - Method
+  - `src.infrastructure.observability.analytics.posthog.posthogAnalyticsProvider.forget` (L127-L159) - Method
+  - `src.infrastructure.observability.analytics.posthog.posthogAnalyticsProvider.forget.then() callback` (L147-L158) - Function
+  - `src.infrastructure.observability.analytics.posthog.posthogAnalyticsProvider.forget.then() callback.then() callback` (L154-L157) - Function
+  - `src.infrastructure.observability.analytics.posthog.posthogAnalyticsProvider.shutdown` (L165-L179) - Method
+- `src/infrastructure/observability/analytics/umami.ts`
+  - `src.infrastructure.observability.analytics.umami.umamiAnalyticsProvider` (L84-L189) - Class
+  - `src.infrastructure.observability.analytics.umami.umamiAnalyticsProvider.configured` (L91-L93) - Method
+  - `src.infrastructure.observability.analytics.umami.umamiAnalyticsProvider.capture` (L95-L174) - Method
+  - `src.infrastructure.observability.analytics.umami.umamiAnalyticsProvider.capture.then() callback` (L150-L164) - Function
+  - `src.infrastructure.observability.analytics.umami.umamiAnalyticsProvider.capture.catch() callback` (L165-L173) - Function
+  - `src.infrastructure.observability.analytics.umami.umamiAnalyticsProvider.forget` (L177-L179) - Method
+  - `src.infrastructure.observability.analytics.umami.umamiAnalyticsProvider.shutdown` (L186-L188) - Method
+- `src/infrastructure/observability/audit-changes.ts`
+  - `src.infrastructure.observability.audit-changes.auditChanges.changes` (L80-L84) - Class
+  - `src.infrastructure.observability.audit-changes.auditChanges.changes.fields.valued.filter() callback` (L82-L82) - Function
+  - `src.infrastructure.observability.audit-changes.auditChanges.changes.map() callback` (L83-L83) - Function
+  - `src.infrastructure.observability.audit-changes.auditChanges.changedFields` (L85-L85) - Class
+  - `src.infrastructure.observability.audit-changes.auditChanges.changedFields.fields.named.filter() callback` (L85-L85) - Function
+- `src/infrastructure/observability/audit.ts`
+  - `src.infrastructure.observability.audit.AuditEvent` (L74-L128) - Interface
+  - `src.infrastructure.observability.audit.AuditEntry` (L134-L139) - Interface
+- `src/infrastructure/persistence/changes.ts`
+  - `src.infrastructure.persistence.changes.setAndUnset.$set` (L36-L36) - Class
+  - `src.infrastructure.persistence.changes.setAndUnset.$set.entries.filter() callback` (L36-L36) - Function
+  - `src.infrastructure.persistence.changes.setAndUnset.$unset` (L37-L39) - Class
+  - `src.infrastructure.persistence.changes.setAndUnset.$unset.entries.filter() callback` (L38-L38) - Function
+  - `src.infrastructure.persistence.changes.setAndUnset.$unset.map() callback` (L38-L38) - Function
+- `src/infrastructure/persistence/create-repository.ts`
+  - `src.infrastructure.persistence.create-repository.createRepository.normalize.transformed.items.map() callback` (L421-L422) - Function
+  - `src.infrastructure.persistence.create-repository.createRepository.normalize.transformed` (L421-L423) - Class
+- `src/infrastructure/persistence/job-store.ts`
+  - `src.infrastructure.persistence.job-store.JobDocument` (L39-L57) - Interface
+  - `src.infrastructure.persistence.job-store.heldJobsSummary` (L300-L318) - Class
+  - `src.infrastructure.persistence.job-store.heldJobsSummary.then() callback` (L312-L317) - Function
+  - `src.infrastructure.persistence.job-store.heldJobsSummary.then() callback.groups.map() callback` (L313-L317) - Function
+- `src/infrastructure/persistence/money-field.ts`
+  - `src.infrastructure.persistence.money-field.MoneyWalkableSchema` (L160-L162) - Interface
+- `src/infrastructure/persistence/revision-plugin.ts`
+  - `src.infrastructure.persistence.revision-plugin.stampsUpdatedAt` (L65-L70) - Class
+  - `src.infrastructure.persistence.revision-plugin.stampsUpdatedAt.setters.map() callback` (L66-L67) - Function
+  - `src.infrastructure.persistence.revision-plugin.stampsUpdatedAt.setters` (L66-L68) - Class
+  - `src.infrastructure.persistence.revision-plugin.stampsUpdatedAt.setters.some() callback` (L69-L69) - Function
+  - `src.infrastructure.persistence.revision-plugin.incrementOnUpdate` (L81-L99) - Function
+  - `src.infrastructure.persistence.revision-plugin.revisionPlugin` (L109-L126) - Class
+  - `src.infrastructure.persistence.revision-plugin.revisionPlugin.flagEdit` (L116-L122) - Function
+- `src/infrastructure/persistence/serialize.ts`
+  - `src.infrastructure.persistence.serialize.SerializableSchema` (L54-L56) - Interface
+- `src/infrastructure/persistence/translatable-columns.ts`
+  - `src.infrastructure.persistence.translatable-columns.translatableColumnsOf.sourceOf.row` (L65-L73) - Class
+  - `src.infrastructure.persistence.translatable-columns.translatableColumnsOf.sourceOf.row.fields.map() callback` (L69-L69) - Function
+- `src/infrastructure/runtime/busy.ts`
+  - `src.infrastructure.runtime.busy.ServiceBusyError` (L13-L19) - Class
+  - `src.infrastructure.runtime.busy.ServiceBusyError.constructor` (L15-L18) - Constructor
+- `src/infrastructure/runtime/database.ts`
+  - `src.infrastructure.runtime.database.uriSetsServerSelectionTimeout` (L99-L105) - Class
+  - `src.infrastructure.runtime.database.uriSetsServerSelectionTimeout.some() callback` (L103-L103) - Function
+  - `src.infrastructure.runtime.database.attemptConnect.then() callback` (L171-L171) - Function
+- `src/infrastructure/runtime/otel-sdk.ts`
+  - `src.infrastructure.runtime.otel-sdk.redactUrlSecrets.query` (L160-L164) - Class
+  - `src.infrastructure.runtime.otel-sdk.redactUrlSecrets.query.map() callback` (L163-L163) - Function
+  - `src.infrastructure.runtime.otel-sdk.publicEndpointPropagator` (L222-L232) - Class
+  - `src.infrastructure.runtime.otel-sdk.publicEndpointPropagator.inject` (L225-L227) - Method
+  - `src.infrastructure.runtime.otel-sdk.publicEndpointPropagator.extract` (L229-L229) - Method
+  - `src.infrastructure.runtime.otel-sdk.publicEndpointPropagator.fields` (L230-L230) - Method
+- `src/infrastructure/runtime/span-scrub.ts`
+  - `src.infrastructure.runtime.span-scrub.scrubSpan.events` (L30-L36) - Class
+  - `src.infrastructure.runtime.span-scrub.scrubSpan.events.span.events.map() callback` (L30-L36) - Function
+  - `src.infrastructure.runtime.span-scrub.scrubSpan.type` (L37-L39) - Class
+  - `src.infrastructure.runtime.span-scrub.scrubSpan.type.events.find() callback` (L39-L39) - Function
+- `src/infrastructure/security/reencrypt.ts`
+  - `src.infrastructure.security.reencrypt.EncryptedField` (L32-L41) - Interface
+  - `src.infrastructure.security.reencrypt.ReencryptReport` (L47-L54) - Interface
+  - `src.infrastructure.security.reencrypt.tally.version` (L108-L108) - Class
+  - `src.infrastructure.security.reencrypt.tally.version.ring.some() callback` (L108-L108) - Function
+- `src/infrastructure/security/versioned-secret.ts`
+  - `src.infrastructure.security.versioned-secret.VersionedKey` (L20-L25) - Interface
+  - `src.infrastructure.security.versioned-secret.SecretBinding` (L67-L70) - Interface
+  - `src.infrastructure.security.versioned-secret.decryptVersionedSecret.configured` (L129-L129) - Class
+  - `src.infrastructure.security.versioned-secret.decryptVersionedSecret.configured.ring.find() callback` (L129-L129) - Function
+- `src/kernel/ability.ts`
+  - `src.kernel.ability.holdsSet.set` (L193-L193) - Class
+  - `src.kernel.ability.holdsSet.set.PERMISSION_SETS.find() callback` (L193-L193) - Function
+  - `src.kernel.ability.holdsSet.set.rules.every() callback` (L198-L201) - Function
+- `src/kernel/module-config.ts`
+  - `src.kernel.module-config.moduleConfigSlices` (L37-L38) - Class
+  - `src.kernel.module-config.moduleConfigSlices.appModules.flatMap() callback` (L38-L38) - Function
+- `src/kernel/outbox.ts`
+  - `src.kernel.outbox.outboxCounts` (L547-L551) - Class
+  - `src.kernel.outbox.outboxCounts.then() callback` (L551-L551) - Function
+- `src/kernel/permissions.ts`
+  - `src.kernel.permissions.PermissionRule` (L90-L133) - Interface
+  - `src.kernel.permissions.keysDocumentSchema` (L231-L254) - Class
+  - `src.kernel.permissions.keysDocumentSchema.superRefine() callback` (L243-L254) - Function
+  - `src.kernel.permissions.DeclaredRule` (L301-L304) - Interface
+  - `src.kernel.permissions.byId` (L317-L317) - Class
+  - `src.kernel.permissions.byId.PERMISSION_RULES.map() callback` (L317-L317) - Function
+  - `src.kernel.permissions.setsByName` (L329-L329) - Class
+  - `src.kernel.permissions.setsByName.PERMISSION_SETS.map() callback` (L329-L329) - Function
+  - `src.kernel.permissions.expandSets` (L357-L371) - Class
+  - `src.kernel.permissions.expandSets.names.flatMap() callback` (L359-L369) - Function
+  - `src.kernel.permissions.PRESET_ROLES` (L396-L399) - Class
+  - `src.kernel.permissions.PRESET_ROLES.rolesDocument.roles.map() callback` (L396-L399) - Function
+  - `src.kernel.permissions.byRoleName` (L448-L448) - Class
+  - `src.kernel.permissions.byRoleName.PRESET_ROLES.map() callback` (L448-L448) - Function
+  - `src.kernel.permissions.declaredRulesOfScope` (L678-L686) - Class
+  - `src.kernel.permissions.declaredRulesOfScope.AUTHORIZATION_SCOPES.map() callback` (L679-L685) - Function
+  - `src.kernel.permissions.declaredRulesOfScope.AUTHORIZATION_SCOPES.map() callback.PERMISSION_RULES.filter() callback` (L682-L683) - Function
+  - `src.kernel.permissions.declaredRulesOfScope.AUTHORIZATION_SCOPES.map() callback.map() callback` (L684-L684) - Function
+- `src/kernel/registry.ts`
+  - `src.kernel.registry.resolveRateLimits` (L885-L886) - Class
+  - `src.kernel.registry.resolveRateLimits.appModules.flatMap() callback` (L886-L886) - Function
+- `src/modules/access/services/grants.ts`
+  - `src.modules.access.services.grants.grantableRoles` (L150-L153) - Class
+  - `src.modules.access.services.grants.grantableRoles.PRESET_ROLES.filter() callback` (L152-L152) - Function
+  - `src.modules.access.services.grants.grantableRoles.map() callback` (L153-L153) - Function
+- `src/modules/audit-logs/service.ts`
+  - `src.modules.audit-logs.service.Consultation` (L154-L159) - Interface
+  - `src.modules.audit-logs.service.Consultations` (L162-L165) - Interface
+  - `src.modules.audit-logs.service.listConsultationsOf` (L233-L246) - Class
+  - `src.modules.audit-logs.service.listConsultationsOf.then() callback` (L241-L245) - Function
+  - `src.modules.audit-logs.service.listConsultationsOf.then() callback.items.rows.map() callback` (L243-L243) - Function
+- `src/modules/observability/controllers/get-observability-metrics.ts`
+  - `src.modules.observability.controllers.get-observability-metrics.getObservabilityMetrics` (L20-L34) - Class
+  - `src.modules.observability.controllers.get-observability-metrics.getObservabilityMetrics.then() callback` (L25-L27) - Function
+  - `src.modules.observability.controllers.get-observability-metrics.getObservabilityMetrics.catch() callback` (L28-L33) - Function
+- `src/modules/observability/metrics.ts`
+  - `src.modules.observability.metrics._dependencyUp` (L23-L33) - Class
+  - `src.modules.observability.metrics._dependencyUp.collect` (L28-L32) - Method
+- `src/modules/observability/services/dependency-health.ts`
+  - `src.modules.observability.services.dependency-health.overallStatus` (L52-L55) - Class
+  - `src.modules.observability.services.dependency-health.overallStatus.every() callback` (L53-L53) - Function
+- `src/modules/observability/services/health.ts`
+  - `src.modules.observability.services.health.buildObservabilityHealth` (L29-L102) - Class
+  - `src.modules.observability.services.health.buildObservabilityHealth.then() callback` (L30-L102) - Function
+- `src/modules/observability/services/stream.ts`
+  - `src.modules.observability.services.stream.<function>.then() callback` (L109-L112) - Function
+  - `src.modules.observability.services.stream.streamObservabilityMetrics.updatesInterval` (L159-L161) - Class
+  - `src.modules.observability.services.stream.streamObservabilityMetrics.updatesInterval.setInterval() callback` (L159-L161) - Function
+  - `src.modules.observability.services.stream.streamObservabilityMetrics.heartbeatInterval` (L167-L169) - Class
+  - `src.modules.observability.services.stream.streamObservabilityMetrics.heartbeatInterval.setInterval() callback` (L167-L169) - Function
+- `src/modules/site/services/operator-identity.ts`
+  - `src.modules.site.services.operator-identity.requireOperator` (L79-L88) - Class
+  - `src.modules.site.services.operator-identity.requireOperator.<function>` (L81-L88) - Function
+  - `src.modules.site.services.operator-identity.requireOperator.<function>.REQUIRED.filter() callback` (L85-L85) - Function
+  - `src.modules.site.services.operator-identity.requireOperator.<function>.map() callback` (L86-L86) - Function
+- `src/modules/users/services/export-profile.ts`
+  - `src.modules.users.services.export-profile.exportProfile` (L21-L34) - Class
+  - `src.modules.users.services.export-profile.exportProfile.then() callback` (L22-L34) - Function
+- `src/modules/users/services/sign-in-methods.ts`
+  - `src.modules.users.services.sign-in-methods.exportSignInMethods` (L26-L44) - Class
+  - `src.modules.users.services.sign-in-methods.exportSignInMethods.then() callback` (L27-L43) - Function
+  - `src.modules.users.services.sign-in-methods.exportSignInMethods.then() callback.providers.user.oauthAccounts.map() callback` (L30-L34) - Function
+  - `src.modules.users.services.sign-in-methods.exportSignInMethods.then() callback.twoFactor.user.twoFactorMethods.flatMap() callback` (L39-L40) - Function
+
+### Drill Check Schemas & Network-Policy Probe [[Expand]](./Drill_Check_Schemas_Network_Policy_Probe.md)
+Defines the specification layer of the Kubernetes drill: the Check verdict interface (name, ok, detail), the PodRecord accumulator (exitCode, exitAt, droppedAt, log), and the ProbeSpec / ProbeTiming types that parameterize the throwaway-pod TCP probes used for NetworkPolicy verification. The probeFrom function in probe.ts creates a detached pod with a node -e TCP-connect script, polls its phase, reads its log, and returns OPEN / TIMEOUT / ERROR <code> — the verdict the drill's checkNetworkPolicy step consumes. Also includes the drill's checkOldPods verdict logic (badExit, late), the cleanups registry, and the retryUntil callback that drives pod-phase polling. Supporting scripts (stale-generated-files, max-depth-through-closures, shallow-candidates) enforce the generated-artifact and dependency-depth invariants that the drill's infrastructure assumes.
+
+**Related Classes/Methods**: _None_
+
+**Source Files:**
+
+- `k8s/drill.ts`
+  - `k8s.drill.Check` (L63-L70) - Interface
+  - `k8s.drill.PodRecord` (L73-L82) - Interface
+  - `k8s.drill.loop.then() callback` (L207-L207) - Function
+  - `k8s.drill.sample.then() callback` (L269-L276) - Function
+  - `k8s.drill.checkOldPods.badExit` (L297-L297) - Class
+  - `k8s.drill.checkOldPods.badExit.map() callback` (L297-L297) - Function
+  - `k8s.drill.checkOldPods.badExit.rows.filter() callback` (L297-L297) - Function
+  - `k8s.drill.checkOldPods.late` (L305-L305) - Class
+  - `k8s.drill.checkOldPods.late.gaps.filter() callback` (L305-L305) - Function
+  - `k8s.drill.checkOldPods.detail.gaps.map() callback` (L323-L323) - Function
+  - `k8s.drill.checkNetworkPolicy.image` (L335-L340) - Class
+  - `k8s.drill.checkNetworkPolicy.image.then() callback` (L340-L340) - Function
+  - `k8s.drill.cases.map() callback.then() callback` (L356-L360) - Function
+  - `k8s.drill.finally() callback` (L401-L401) - Function
+  - `k8s.drill.cleanups.push() callback` (L407-L410) - Function
+  - `k8s.drill.retryUntil() callback` (L425-L432) - Function
+  - `k8s.drill.catch() callback` (L485-L490) - Function
+- `k8s/probe.ts`
+  - `k8s.probe.ProbeTiming` (L20-L25) - Interface
+  - `k8s.probe.ProbeSpec` (L31-L40) - Interface
+  - `k8s.probe.probeFrom.ended` (L66-L71) - Class
+  - `k8s.probe.probeFrom.ended.then() callback` (L67-L70) - Function
+- `scripts/audit/code-shape/scripts/shallow-candidates.ts`
+  - `scripts.audit.code-shape.scripts.shallow-candidates.optionalNeverPassed` (L431-L442) - Class
+  - `scripts.audit.code-shape.scripts.shallow-candidates.optionalNeverPassed.declared.parameters.filter() callback` (L436-L439) - Function
+  - `scripts.audit.code-shape.scripts.shallow-candidates.optionalNeverPassed.map() callback` (L441-L441) - Function
+- `scripts/eslint/max-depth-through-closures.ts`
+  - `scripts.eslint.max-depth-through-closures.RuleOptions` (L24-L27) - Interface
+  - `scripts.eslint.max-depth-through-closures.maxDepthThroughClosures` (L131-L164) - Class
+  - `scripts.eslint.max-depth-through-closures.maxDepthThroughClosures.create` (L149-L163) - Method
+  - `scripts.eslint.max-depth-through-closures.maxDepthThroughClosures.create.map() callback` (L162-L162) - Function
+- `scripts/eslint/no-persistence-imports.ts`
+  - `scripts.eslint.no-persistence-imports.RuleOptions` (L20-L25) - Interface
+  - `scripts.eslint.no-persistence-imports.noPersistenceImports` (L59-L122) - Class
+  - `scripts.eslint.no-persistence-imports.noPersistenceImports.create` (L91-L121) - Method
+  - `scripts.eslint.no-persistence-imports.noPersistenceImports.create.ImportDeclaration` (L97-L119) - Method
+- `scripts/hooks/stale-generated-files.ts`
+  - `scripts.hooks.stale-generated-files.paths` (L58-L58) - Class
+  - `scripts.hooks.stale-generated-files.paths.filter() callback` (L58-L58) - Function
+- `scripts/setup/environment-file.ts`
+  - `scripts.setup.environment-file.readEnvironmentValue` (L51-L55) - Class
+  - `scripts.setup.environment-file.readEnvironmentValue.find() callback` (L54-L54) - Function
+- `src/app/config.ts`
+  - `src.app.config.APP_CONFIG_SLICES` (L93-L123) - Class
+  - `src.app.config.APP_CONFIG_SLICES.map() callback` (L123-L123) - Function
+- `src/app/security-txt.ts`
+  - `src.app.security-txt.SecurityTxtSettings` (L13-L22) - Interface
+  - `src.app.security-txt.buildSecurityTxt` (L47-L73) - Class
+  - `src.app.security-txt.buildSecurityTxt.filter() callback` (L70-L70) - Function
+- `src/app/system-routes.ts`
+  - `src.app.system-routes.router.get('/livez') callback` (L32-L34) - Function
+  - `src.app.system-routes.router.get('/readyz') callback` (L41-L43) - Function
+  - `src.app.system-routes.router.get('/.well-known/security.txt') callback` (L51-L59) - Function
+- `src/domain-primitives/money.ts`
+  - `src.domain-primitives.money.ISO_4217_EXPONENTS` (L45-L63) - Class
+  - `src.domain-primitives.money.ISO_4217_EXPONENTS.flatMap() callback` (L62-L62) - Function
+  - `src.domain-primitives.money.ISO_4217_EXPONENTS.flatMap() callback.map() callback` (L62-L62) - Function
+- `src/domain-primitives/time.ts`
+  - `src.domain-primitives.time.dayInZone.field` (L80-L81) - Class
+  - `src.domain-primitives.time.dayInZone.field.parts.find() callback` (L81-L81) - Function
+- `src/infrastructure/adapters/filesystem.ts`
+  - `src.infrastructure.adapters.filesystem.ReapResult` (L138-L141) - Interface
+  - `src.infrastructure.adapters.filesystem.pruneUnreferenced.then() callback.orphaned` (L217-L217) - Class
+  - `src.infrastructure.adapters.filesystem.pruneUnreferenced.then() callback.orphaned.entries.filter() callback` (L217-L217) - Function
+  - `src.infrastructure.adapters.filesystem.pruneUnreferenced.then() callback.orphaned.map() callback` (L220-L245) - Function
+  - `src.infrastructure.adapters.filesystem.then() callback.orphaned.map() callback.then() callback` (L223-L232) - Function
+  - `src.infrastructure.adapters.filesystem.pruneUnreferenced.then() callback.orphaned.map() callback.then() callback` (L233-L243) - Function
+- `src/infrastructure/adapters/image-signatures.ts`
+  - `src.infrastructure.adapters.image-signatures.ImageFormat` (L21-L34) - Interface
+  - `src.infrastructure.adapters.image-signatures.ACCEPTED_UPLOAD_MIMETYPES` (L57-L60) - Class
+  - `src.infrastructure.adapters.image-signatures.ACCEPTED_UPLOAD_MIMETYPES.SUPPORTED_IMAGE_FORMATS.flatMap() callback` (L59-L59) - Function
+  - `src.infrastructure.adapters.image-signatures.CANONICAL_MIME_BY_ALIAS` (L63-L67) - Class
+  - `src.infrastructure.adapters.image-signatures.CANONICAL_MIME_BY_ALIAS.SUPPORTED_IMAGE_FORMATS.flatMap() callback` (L64-L65) - Function
+  - `src.infrastructure.adapters.image-signatures.CANONICAL_MIME_BY_ALIAS.SUPPORTED_IMAGE_FORMATS.flatMap() callback.map() callback` (L65-L65) - Function
+  - `src.infrastructure.adapters.image-signatures.HEADER_LENGTH` (L70-L76) - Class
+  - `src.infrastructure.adapters.image-signatures.HEADER_LENGTH.SUPPORTED_IMAGE_FORMATS.flatMap() callback` (L71-L74) - Function
+  - `src.infrastructure.adapters.image-signatures.HEADER_LENGTH.SUPPORTED_IMAGE_FORMATS.flatMap() callback.map() callback` (L73-L73) - Function
+- `src/infrastructure/adapters/image-store.ts`
+  - `src.infrastructure.adapters.image-store.EXTENSION_OF` (L178-L180) - Class
+  - `src.infrastructure.adapters.image-store.EXTENSION_OF.imageRuleData.formats.map() callback` (L179-L179) - Function
+  - `src.infrastructure.adapters.image-store.createS3ImageStore.sweep.then() callback.objects` (L412-L414) - Class
+  - `src.infrastructure.adapters.image-store.createS3ImageStore.sweep.then() callback.objects.filter() callback` (L413-L413) - Function
+  - `src.infrastructure.adapters.image-store.createS3ImageStore.sweep.then() callback.doomed` (L417-L423) - Class
+  - `src.infrastructure.adapters.image-store.createS3ImageStore.sweep.then() callback.doomed.objects.filter() callback` (L418-L422) - Function
+- `src/infrastructure/adapters/image.worker.ts`
+  - `src.infrastructure.adapters.image.worker.REENCODABLE_MIMES` (L29-L34) - Class
+  - `src.infrastructure.adapters.image.worker.REENCODABLE_MIMES.filter() callback` (L32-L32) - Function
+  - `src.infrastructure.adapters.image.worker.REENCODABLE_MIMES.map() callback` (L33-L33) - Function
+  - `src.infrastructure.adapters.image.worker.DigestedImageUrls` (L89-L94) - Interface
+  - `src.infrastructure.adapters.image.worker.then() callback.then() callback` (L172-L173) - Function
+  - `src.infrastructure.adapters.image.worker.then() callback.clearQuarantine.then() callback` (L243-L243) - Function
+- `src/infrastructure/adapters/job-drain.ts`
+  - `src.infrastructure.adapters.job-drain.loop.turn.running.then() callback.timer` (L192-L198) - Class
+  - `src.infrastructure.adapters.job-drain.loop.turn.running.then() callback.timer.setTimeout() callback` (L193-L196) - Function
+  - `src.infrastructure.adapters.job-drain.startJobDrain.byChannel` (L221-L221) - Class
+  - `src.infrastructure.adapters.job-drain.startJobDrain.byChannel.served.map() callback` (L221-L221) - Function
+  - `src.infrastructure.adapters.job-drain.startJobDrain.urgent` (L222-L222) - Class
+  - `src.infrastructure.adapters.job-drain.startJobDrain.urgent.served.filter() callback` (L222-L222) - Function
+  - `src.infrastructure.adapters.job-drain.startJobDrain.rest` (L223-L223) - Class
+  - `src.infrastructure.adapters.job-drain.startJobDrain.rest.served.filter() callback` (L223-L223) - Function
+  - `src.infrastructure.adapters.job-drain.startJobDrain.urgent.map() callback` (L227-L227) - Function
+  - `src.infrastructure.adapters.job-drain.startJobDrain.rest.map() callback` (L233-L233) - Function
+  - `src.infrastructure.adapters.job-drain.startJobDrain.rest.flatMap() callback` (L235-L235) - Function
+- `src/infrastructure/adapters/log-scrub.ts`
+  - `src.infrastructure.adapters.log-scrub.SENSITIVE_FIELDS` (L41-L47) - Class
+  - `src.infrastructure.adapters.log-scrub.SENSITIVE_FIELDS.filter() callback` (L45-L45) - Function
+  - `src.infrastructure.adapters.log-scrub.SENSITIVE_FIELDS.map() callback` (L46-L46) - Function
+  - `src.infrastructure.adapters.log-scrub.SENSITIVE_KEYS` (L71-L71) - Class
+  - `src.infrastructure.adapters.log-scrub.SENSITIVE_KEYS.map() callback` (L71-L71) - Function
+  - `src.infrastructure.adapters.log-scrub.isSensitiveKey` (L78-L80) - Class
+  - `src.infrastructure.adapters.log-scrub.isSensitiveKey.SENSITIVE_KEY_FRAGMENTS.some() callback` (L80-L80) - Function
+  - `src.infrastructure.adapters.log-scrub.scrubError.frames` (L127-L130) - Class
+  - `src.infrastructure.adapters.log-scrub.scrubError.frames.filter() callback` (L129-L129) - Function
+  - `src.infrastructure.adapters.log-scrub.ADDRESS` (L155-L164) - Class
+  - `src.infrastructure.adapters.log-scrub.ADDRESS.<function>` (L155-L164) - Function
+  - `src.infrastructure.adapters.log-scrub.maskMessage` (L176-L177) - Class
+  - `src.infrastructure.adapters.log-scrub.maskMessage.text.replaceAll() callback` (L177-L177) - Function
+  - `src.infrastructure.adapters.log-scrub.maskCredentialShapes` (L199-L200) - Class
+  - `src.infrastructure.adapters.log-scrub.maskCredentialShapes.text.replaceAll() callback` (L200-L200) - Function
+- `src/infrastructure/adapters/logger.ts`
+  - `src.infrastructure.adapters.logger.redactWalk.result` (L174-L176) - Class
+  - `src.infrastructure.adapters.logger.redactWalk.result.input.map() callback` (L175-L175) - Function
+  - `src.infrastructure.adapters.logger.traceContextFormat` (L296-L301) - Class
+  - `src.infrastructure.adapters.logger.traceContextFormat.winston.format() callback` (L296-L301) - Function
+  - `src.infrastructure.adapters.logger.redactFormat` (L341-L379) - Class
+  - `src.infrastructure.adapters.logger.redactFormat.winston.format() callback` (L341-L379) - Function
+  - `src.infrastructure.adapters.logger.semanticNamesFormat` (L389-L393) - Class
+  - `src.infrastructure.adapters.logger.semanticNamesFormat.winston.format() callback` (L389-L393) - Function
+  - `src.infrastructure.adapters.logger.prettyFormat` (L429-L446) - Class
+  - `src.infrastructure.adapters.logger.prettyFormat.winston.format.printf() callback` (L437-L445) - Function
+- `src/infrastructure/adapters/orphaned-images.ts`
+  - `src.infrastructure.adapters.orphaned-images.referencedFilenames.rows` (L39-L46) - Class
+  - `src.infrastructure.adapters.orphaned-images.referencedFilenames.rows.collections.map() callback` (L40-L44) - Function
+  - `src.infrastructure.adapters.orphaned-images.OrphanSweep` (L57-L62) - Interface
+- `src/infrastructure/adapters/pinned-https.ts`
+  - `src.infrastructure.adapters.pinned-https.PinnedHttpsRequestOptions` (L17-L26) - Interface
+  - `src.infrastructure.adapters.pinned-https.pinnedHttpsRequest` (L41-L72) - Class
+  - `src.infrastructure.adapters.pinned-https.pinnedHttpsRequest.then() callback` (L46-L71) - Function
+  - `src.infrastructure.adapters.pinned-https.pinnedHttpsRequest.then() callback.<function>` (L47-L71) - Function
+- `src/infrastructure/adapters/queue.ts`
+  - `src.infrastructure.adapters.queue.then() callback` (L630-L630) - Function
+  - `src.infrastructure.adapters.queue.PublishOptions` (L667-L672) - Interface
+  - `src.infrastructure.adapters.queue.publishToQueue.then() callback.<function>.timer` (L719-L723) - Class
+  - `src.infrastructure.adapters.queue.publishToQueue.then() callback.<function>.timer.setTimeout() callback` (L719-L723) - Function
+  - `src.infrastructure.adapters.queue.handleDelivery.issues.verdict.error.issues.map() callback` (L958-L958) - Function
+  - `src.infrastructure.adapters.queue.settled.then() callback` (L975-L975) - Function
+- `src/infrastructure/adapters/remote-image.ts`
+  - `src.infrastructure.adapters.remote-image.download` (L37-L47) - Class
+  - `src.infrastructure.adapters.remote-image.download.then() callback` (L41-L47) - Function
+- `src/infrastructure/adapters/ssrf-guard.ts`
+  - `src.infrastructure.adapters.ssrf-guard.SsrfRefusedError` (L30-L43) - Class
+  - `src.infrastructure.adapters.ssrf-guard.SsrfRefusedError.constructor` (L38-L42) - Constructor
+  - `src.infrastructure.adapters.ssrf-guard.SafeOutboundTarget` (L49-L62) - Interface
+  - `src.infrastructure.adapters.ssrf-guard.resolveAllAddresses.lookup` (L172-L182) - Class
+  - `src.infrastructure.adapters.ssrf-guard.resolveAllAddresses.lookup.then() callback` (L172-L182) - Function
+  - `src.infrastructure.adapters.ssrf-guard.resolveAllAddresses.lookup.then() callback.addresses.results.flatMap() callback` (L173-L174) - Function
+  - `src.infrastructure.adapters.ssrf-guard.resolveAllAddresses.lookup.then() callback.addresses` (L173-L175) - Class
+  - `src.infrastructure.adapters.ssrf-guard.rejectOnAbort` (L217-L225) - Class
+  - `src.infrastructure.adapters.ssrf-guard.rejectOnAbort.<function>` (L218-L225) - Function
+  - `src.infrastructure.adapters.ssrf-guard.rejectOnAbort.<function>.signal.addEventListener('abort') callback` (L224-L224) - Function
+  - `src.infrastructure.adapters.ssrf-guard.buildPinnedLookup` (L238-L251) - Class
+  - `src.infrastructure.adapters.ssrf-guard.buildPinnedLookup.<function>` (L240-L250) - Function
+  - `src.infrastructure.adapters.ssrf-guard.resolveSafeOutboundTarget` (L272-L315) - Class
+  - `src.infrastructure.adapters.ssrf-guard.resolveSafeOutboundTarget.then() callback` (L291-L314) - Function
+  - `src.infrastructure.adapters.ssrf-guard.resolveSafeOutboundTarget.then() callback.then() callback` (L292-L314) - Function
+  - `src.infrastructure.adapters.ssrf-guard.resolveSafeOutboundTarget.then() callback.then() callback.unsafe` (L298-L300) - Class
+  - `src.infrastructure.adapters.ssrf-guard.resolveSafeOutboundTarget.then() callback.then() callback.unsafe.addresses.find() callback` (L300-L300) - Function
+- `src/infrastructure/runtime/otel-sdk.ts`
+  - `src.infrastructure.runtime.otel-sdk.redactQueryPair.masked.maskMessage() callback` (L141-L142) - Function
+  - `src.infrastructure.runtime.otel-sdk.redactQueryPair.masked` (L141-L143) - Class
+- `src/infrastructure/runtime/span-scrub.ts`
+  - `src.infrastructure.runtime.span-scrub.scrubSpan` (L27-L58) - Class
+  - `src.infrastructure.runtime.span-scrub.scrubSpan.get` (L48-L56) - Method
+  - `src.infrastructure.runtime.span-scrub.scrubbingExporter` (L65-L74) - Class
+  - `src.infrastructure.runtime.span-scrub.scrubbingExporter.export` (L66-L71) - Method
+  - `src.infrastructure.runtime.span-scrub.scrubbingExporter.export.spans.map() callback` (L68-L68) - Function
+  - `src.infrastructure.runtime.span-scrub.scrubbingExporter.shutdown` (L72-L72) - Method
+  - `src.infrastructure.runtime.span-scrub.scrubbingExporter.forceFlush` (L73-L73) - Method
+- `src/modules.ts`
+  - `src.modules.servedModuleNames` (L24-L26) - Class
+  - `src.modules.servedModuleNames.enabledModules.map() callback` (L25-L25) - Function
+- `src/modules/audit-logs/repository.ts`
+  - `src.modules.audit-logs.repository.cursorAfter.atEdge` (L153-L153) - Class
+  - `src.modules.audit-logs.repository.cursorAfter.atEdge.rows.filter() callback` (L153-L153) - Function
+  - `src.modules.audit-logs.repository.ownEntriesPage` (L169-L190) - Class
+  - `src.modules.audit-logs.repository.ownEntriesPage.then() callback` (L183-L190) - Function
+- `src/modules/audit-logs/service.ts`
+  - `src.modules.audit-logs.service.searchIncidents` (L117-L128) - Class
+  - `src.modules.audit-logs.service.searchIncidents.then() callback` (L128-L128) - Function
+  - `src.modules.audit-logs.service.searchIncidents.then() callback.items.page.items.map() callback` (L128-L128) - Function
+  - `src.modules.audit-logs.service.findOwnAuditEntries.readFrom` (L144-L148) - Class
+  - `src.modules.audit-logs.service.findOwnAuditEntries.readFrom.then() callback` (L145-L148) - Function
+  - `src.modules.audit-logs.service.findConsultationsOf` (L219-L225) - Class
+  - `src.modules.audit-logs.service.findConsultationsOf.then() callback` (L224-L224) - Function
+  - `src.modules.audit-logs.service.findConsultationsOf.then() callback.entries.rows.map() callback` (L224-L224) - Function
+- `src/modules/site/services/operator-identity.ts`
+  - `src.modules.site.services.operator-identity.operatorIdentityIfSet` (L69-L72) - Class
+  - `src.modules.site.services.operator-identity.operatorIdentityIfSet.REQUIRED.every() callback` (L71-L71) - Function
+- `src/modules/users/model.ts`
+  - `src.modules.users.model.UserRecord` (L26-L184) - Interface
+  - `src.modules.users.model.PendingAuthenticator` (L249-L258) - Interface
+  - `src.modules.users.model.MfaReservation` (L264-L270) - Interface
+  - `src.modules.users.model.OAuthAccount` (L277-L284) - Interface
+  - `src.modules.users.model.UserDocument` (L289-L299) - Interface
+  - `src.modules.users.model.userSchema.pre('save') callback` (L729-L740) - Function
+  - `src.modules.users.model.userSchema.pre('save') callback.then() callback` (L737-L739) - Function
+- `src/modules/users/password-hash.ts`
+  - `src.modules.users.password-hash.Derivation` (L37-L46) - Interface
+  - `src.modules.users.password-hash.hashPassword` (L73-L84) - Class
+  - `src.modules.users.password-hash.hashPassword.then() callback` (L81-L82) - Function
+  - `src.modules.users.password-hash.verifyPassword` (L109-L124) - Class
+  - `src.modules.users.password-hash.verifyPassword.then() callback` (L123-L123) - Function
+- `src/modules/users/services/credentials.ts`
+  - `src.modules.users.services.credentials.setPassword.isEdit` (L57-L57) - Class
+  - `src.modules.users.services.credentials.setPassword.isEdit.some() callback` (L57-L57) - Function
+- `src/modules/users/services/read.ts`
+  - `src.modules.users.services.read.toUserListItems.ids` (L101-L101) - Class
+  - `src.modules.users.services.read.toUserListItems.ids.rows.map() callback` (L101-L101) - Function
+- `src/modules/users/services/reaper.ts`
+  - `src.modules.users.services.reaper.customersOnly` (L19-L22) - Class
+  - `src.modules.users.services.reaper.customersOnly.accounts.map() callback` (L21-L21) - Function
+  - `src.modules.users.services.reaper.customersOnly.then() callback` (L22-L22) - Function
+  - `src.modules.users.services.reaper.customersOnly.then() callback.accounts.filter() callback` (L22-L22) - Function
+- `src/modules/users/two-factor-write.ts`
+  - `src.modules.users.two-factor-write.accountChanges.paths` (L173-L178) - Class
+  - `src.modules.users.two-factor-write.accountChanges.paths.filter() callback` (L176-L177) - Function
+  - `src.modules.users.two-factor-write.patched.entry.$mergeObjects.map() callback` (L266-L266) - Function
+  - `src.modules.users.two-factor-write.methodsAfter.patchedKept.$map.in.$switch.branches.write.changed.map() callback` (L301-L305) - Function
+- `src/modules/webhooks/repository.ts`
+  - `src.modules.webhooks.repository.forgetOwner` (L146-L150) - Class
+  - `src.modules.webhooks.repository.forgetOwner.then() callback` (L150-L150) - Function
+- `src/modules/webhooks/services/attempt.ts`
+  - `src.modules.webhooks.services.attempt.recordSuccess` (L94-L116) - Class
+  - `src.modules.webhooks.services.attempt.recordSuccess.then() callback` (L109-L114) - Function
+  - `src.modules.webhooks.services.attempt.recordSuccess.then() callback.then() callback` (L113-L113) - Function
+  - `src.modules.webhooks.services.attempt.recordExhaustion` (L124-L159) - Class
+  - `src.modules.webhooks.services.attempt.recordExhaustion.then() callback` (L141-L158) - Function
+  - `src.modules.webhooks.services.attempt.recordExhaustion.then() callback.then() callback` (L145-L157) - Function
+  - `src.modules.webhooks.services.attempt.recordExhaustion.then() callback.then() callback.then() callback` (L152-L155) - Function
+  - `src.modules.webhooks.services.attempt.recordExhaustion.then() callback.then() callback.then() callback.then() callback` (L154-L154) - Function
+  - `src.modules.webhooks.services.attempt.attemptDelivery` (L207-L244) - Class
+  - `src.modules.webhooks.services.attempt.attemptDelivery.then() callback` (L239-L242) - Function
+  - `src.modules.webhooks.services.attempt.processDeliveryJob` (L265-L273) - Class
+  - `src.modules.webhooks.services.attempt.processDeliveryJob.then() callback` (L266-L273) - Function
+  - `src.modules.webhooks.services.attempt.processDeliveryJob.then() callback.then() callback` (L272-L272) - Function
+- `src/modules/webhooks/services/catalog.ts`
+  - `src.modules.webhooks.services.catalog.eventsOf` (L65-L79) - Class
+  - `src.modules.webhooks.services.catalog.eventsOf.map() callback` (L70-L78) - Function
+  - `src.modules.webhooks.services.catalog.registerWebhookCatalog` (L87-L89) - Class
+  - `src.modules.webhooks.services.catalog.registerWebhookCatalog.moduleNames.flatMap() callback` (L88-L88) - Function
+  - `src.modules.webhooks.services.catalog.unknownEventTypes` (L119-L122) - Class
+  - `src.modules.webhooks.services.catalog.unknownEventTypes.filter() callback` (L121-L121) - Function
+- `src/modules/webhooks/services/publish.ts`
+  - `src.modules.webhooks.services.publish.fanOut.then() callback.matches.subscriptions.filter() callback` (L95-L96) - Function
+  - `src.modules.webhooks.services.publish.fanOut.then() callback.matches` (L95-L97) - Class
+  - `src.modules.webhooks.services.publish.fanOut.then() callback.matches.map() callback` (L99-L109) - Function
+  - `src.modules.webhooks.services.publish.fanOut.then() callback.matches.map() callback.catch() callback` (L100-L109) - Function
+- `src/modules/webhooks/services/sweep.ts`
+  - `src.modules.webhooks.services.sweep.send` (L47-L48) - Class
+  - `src.modules.webhooks.services.sweep.send.then() callback` (L48-L48) - Function
+  - `src.modules.webhooks.services.sweep.then() callback.failed` (L77-L77) - Class
+- `src/modules/webhooks/transport/webhook-delivery.ts`
+  - `src.modules.webhooks.transport.webhook-delivery.WebhookDeliveryAttempt` (L29-L40) - Interface
+  - `src.modules.webhooks.transport.webhook-delivery.WebhookDeliveryResult` (L43-L52) - Interface
+  - `src.modules.webhooks.transport.webhook-delivery.deliverWebhook` (L109-L163) - Class
+  - `src.modules.webhooks.transport.webhook-delivery.then() callback` (L119-L136) - Function
+  - `src.modules.webhooks.transport.webhook-delivery.deliverWebhook.then() callback` (L137-L157) - Function
+  - `src.modules.webhooks.transport.webhook-delivery.deliverWebhook.catch() callback` (L158-L162) - Function
+- `src/modules/webhooks/transport/webhook-signing.ts`
+  - `src.modules.webhooks.transport.webhook-signing.WebhookSignatureHeaders` (L30-L37) - Interface
+  - `src.modules.webhooks.transport.webhook-signing.SignWebhookPayloadInput` (L40-L52) - Interface
+  - `src.modules.webhooks.transport.webhook-signing.signWebhookPayload.signatures` (L118-L122) - Class
+  - `src.modules.webhooks.transport.webhook-signing.signWebhookPayload.signatures.input.secrets.map() callback` (L119-L120) - Function

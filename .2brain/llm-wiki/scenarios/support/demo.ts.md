@@ -1,50 +1,72 @@
 ---
 source: scenarios/support/demo.ts
-source_sha256: b62d835f1de8f3cfd0dc52b8cec913007673f3d8cb07545a013e90b15844700f
-context_sha256: ba738203d5d210afc7a9f24a812a05d4801b691436d4fa4c3cef997aa48939a3
-generated_at: 2026-11-22T01:46:49.234595+00:00
+source_sha256: ca4d6391a4ae18d7b3f2c657c6d0b7460e8a5f158fa9a1adbafb0a155c8e5fed
+context_sha256: 66b454547b7680a7b91b7d9603eaf46604e2caca754035ca88c0c868dc8df1dd
+generated_at: 2026-12-14T09:53:22.726839+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scenarios/support/demo.ts
 
 ## Purpose
-Control surface for the demo profile (`npm run demo`). It mounts test-only HTTP routes under `/__test/*` that let the paired frontend's e2e suite restore named scenarios, inspect emails and the clock, advance time, and run jobs. It is mounted only by `scenarios/run-server.ts`, which passes `installDemo` and `restoreScenario` to `createApp`. Nothing under `src/` knows about it, so production has no such routes. There is no auth, because the profile only binds next to a database that `npm run demo` just created.
+
+Defines the `/__test/*` control surface used by the paired frontend's e2e suite. It serves two `scenarios/` entries: `run-server.ts` (`npm run demo`, in-memory) and `run-live.ts` (`npm run e2e:live`, real Mongo, Redis and RabbitMQ). Both pass `installDemo` and `restoreScenario` to `createApp`. Nothing under `src/` knows about it, so a deployed backend has no such routes. There is no auth, because both entries bind loopback only and refuse a deployment.
 
 ## Key elements
-- `installDemo(app, jobs)`: mounts the routes. It keeps `app` in a module-level `demoApp` for the flow runner and builds a job lever map from `jobs`. The routes it registers (in the visible part of the file):
-  - `POST /__test/restore`: validates the body with zod (`scenario` optional). Returns 204 on success, 400 for bad input or an unknown scenario, and 500 (logged) otherwise.
-  - `GET /__test/scenario`: returns `{ scenario, accounts, subjects }`.
-  - `GET /__test/clock`: returns `{ now, offsetMs }`, or 501 if there is no demo clock.
-  - `POST /__test/clock`: validates `advanceMs` (a non-negative number) and moves the clock forward only.
-- The header docblock also documents `GET /__test/emails`, `POST /__test/jobs/:name` and `GET /__test/jobs`. It says per-module levers come from `./doubles/<module>/levers.ts`, with `installModuleLevers` imported from `levers.generated`.
-- `restoreScenario(scenario?)`: the public, queued restore. Each call chains onto `restoreQueue`, so restores never overlap. The queue never rejects, so a failed restore doesn't block later ones, and each caller still sees its own outcome.
-- `UnknownScenarioError`: thrown for an unknown scenario name or a non-string `scenario` field.
-- `buildOnce(name)`: builds a scenario once per process. It empties the database, calls `buildScenario(name, demoApp)`, captures the database, and caches the result in `copies`. Later calls return the cached copy. It throws if flows need an app and `installDemo` never supplied one.
-- `runRestore(scenario)`: replays the copy with `restoreDatabaseCopy`, then sets `currentScenario`. After that it clears the mail outbox, resets the demo clock, resets the in-memory rate-limit counters, refreshes locale overrides and clears the cache.
-- `describeScenario()`: builds the `GET /__test/scenario` payload from `seedCredentials` and the stored `subjects`.
-- `requireClock(response)`: returns the clock, or sends a 501 and returns `undefined`.
-- `jobLevers(jobs)`: a `Map` from the URL segment to the job declaration, with `:` replaced by `-` (`reap:orders` → `reap-orders`).
-- `RESTORE_BODY` / `CLOCK_BODY`: zod schemas for the request bodies.
+
+- `installDemo(app, jobs, broker?)`: mounts the control routes on the Express app. It stores the optional `BrokerGate` and builds the job lever lookup from the declared jobs. Routes documented in the header:
+  - `POST /__test/restore`
+  - `GET /__test/scenario`
+  - `GET /__test/emails` (only mounted when the mail transport is the in-memory outbox)
+  - `GET /__test/clock` and `POST /__test/clock` (forward only, via `advanceMs`)
+  - `POST /__test/jobs/:name`
+  - `GET /__test/jobs`
+  
+  It also installs each module's own levers through `installModuleLevers`.
+- `restoreScenario(scenario?)`: the exported restore entry point. It queues `runRestore` behind any restore already running. A failed restore does not block later ones, and each caller still sees its own outcome.
+- `runRestore` (internal): the restore sequence:
+  1. Get the scenario from `buildOnce`.
+  2. Purge broker queues (if a gate exists).
+  3. Restore the database copy.
+  4. Clear the mail outbox.
+  5. Reset the demo clock.
+  6. Reset in-memory rate-limit counters.
+  7. Clear Redis rate-limit counters.
+  8. Refresh locale overrides.
+  9. Clear the cache.
+- `buildOnce` (internal): builds a scenario once per process and caches the result in `copies`. It empties the database, runs `buildScenario`, quiesces the broker, then captures the database. A repeat restore replays the captured rows instead of rebuilding.
+- `UnknownScenarioError`: thrown for a scenario name that the `SCENARIOS` registry does not carry, or for a non-string `scenario` field.
+- `BrokerUnavailableError`: thrown when the broker, or the API that counts its in-flight jobs, cannot be reached. The restore answers 503 and the boot refuses.
+- `BrokerGate`: an interface with `quiesce()` and `purge()`. The live entry supplies it, and the in-memory demo passes none.
+- `describeScenario` (internal): backs `GET /__test/scenario`. It calls `describeSeed` with the current scenario name and its guarantee-name-to-id map.
+- `requireClock` (internal): returns the demo clock, or answers 501 "this profile has no demo clock".
+- `RESTORE_BODY` and `CLOCK_BODY`: zod schemas for the restore and clock POST bodies. `CLOCK_BODY` requires a non-negative `advanceMs`.
+- `jobLevers`: maps each declared job to a URL segment, with `:` replaced by `-` (`reap:orders` becomes `reap-orders`).
 
 ## Relationships
+
 - `scenarios/index.ts`: supplies `DEFAULT_SCENARIO`, `isScenarioName` and `buildScenario`.
-- `scenarios/accounts.ts`: supplies `seedCredentials`, exposed as `accounts` in the scenario description.
-- `scenarios/support/database-snapshot.ts`: supplies `captureDatabase`, `emptyDatabase`, `restoreDatabaseCopy` and the `DatabaseCopy` type.
-- `scenarios/support/demo-clock.ts`: supplies `getDemoClock` and the `DemoClock` type, used for reset and the clock routes.
-- `scenarios/support/doubles/mail-outbox.ts`: supplies `clearDemoOutbox` and `readDemoOutbox`.
-- `src/infrastructure/adapters/cache.ts`: `clearCache` runs on every restore.
-- `src/infrastructure/adapters/logger.ts`: logs restore failures.
-- `src/infrastructure/http/middlewares/rate-limit-store.ts`: `resetMemoryRateLimitCounters` runs on restore.
-- `src/infrastructure/http/response.ts`: `rejectResponse` builds the 400, 500 and 501 responses.
-- `src/infrastructure/i18n/index.ts`: `refreshLocaleOverrides` runs on restore. `overrides.ts` is a graph neighbour, but no direct use is visible in the shown code.
-- `src/kernel/registry.ts`: provides the `JobDeclaration` type for job levers.
-- `tests/integration/scenarios/demo-restore.test.ts` and `demo-routes.test.ts`: integration tests for this file (by name; their contents are not visible).
-- `package.json`: the `npm run demo` script that starts this profile.
+- `scenarios/accounts.ts`: `describeSeed` renders the logins and row ids, so the frontend keeps no second copy of a password.
+- `scenarios/support/database-snapshot.ts`: `emptyDatabase`, `captureDatabase`, `restoreDatabaseCopy` and the `DatabaseCopy` type.
+- `scenarios/support/demo-clock.ts`: `getDemoClock` and the `DemoClock` type. The restore resets the clock.
+- `scenarios/support/doubles/mail-outbox.ts`: `readDemoOutbox` and `clearDemoOutbox` for the emails route and the restore.
+- `scenarios/support/live-broker.ts`: the live entry's broker gate, which matches the `BrokerGate` shape.
+- `src/infrastructure/adapters/cache.ts`: `clearCache` on restore.
+- `src/infrastructure/adapters/config.ts`: `mailConfig`.
+- `src/infrastructure/adapters/limits-redis.ts`: `limitsRedisUrl`, used to clear Redis rate-limit counters.
+- `src/infrastructure/adapters/logger.ts`: `logger`.
+- `src/infrastructure/http/middlewares/rate-limit-store.ts`: `resetMemoryRateLimitCounters` and `clearRateLimitCounters`.
+- `src/infrastructure/http/response.ts`: `rejectResponse` for 400 and 501 answers.
+- `src/infrastructure/i18n/index.ts`: `refreshLocaleOverrides` after a restore.
+- `src/infrastructure/i18n/overrides.ts`: a neighbor in the dependency graph.
+- `package.json`: holds the `demo` and `e2e:live` scripts named in the header.
 
 ## Notes
-- Never use `dropDatabase()` for emptying. It would discard each model's index build, so a racing write could succeed where a unique index should refuse it.
-- Replaying a copy, rather than rebuilding, matters because building `shop` is expensive: fourteen password hashes plus several hundred HTTP requests through the real flows. It is also not idempotent, since checking out twice makes two orders.
-- A restore must follow a successful `installDemo` call for scenarios that have flows to drive, because `demoApp` is set there.
-- Restores are serialised on purpose. Concurrent restores would interleave writes, and concurrent replays of one copy would collide on `_id`.
-- The `requireClock` 501 path exists for profiles with no demo clock.
+
+- Restore never uses `dropDatabase()`. That would clear each model's index build, so a write racing an unbuilt unique index could succeed when it should be refused. `emptyDatabase` is used instead.
+- Restores are serialised through `restoreQueue`. Concurrent restores would interleave their writes, and two replays of the same copy would collide on `_id`.
+- The database is emptied once per restore. On the build path `buildOnce` empties it, and on a replay `restoreDatabaseCopy` does.
+- The broker is quiesced before the snapshot, so a row a worker is about to rewrite is not captured. It is purged before the rows go back, so a job queued by the previous spec cannot run against the restored database.
+- The clock only moves forward. A restore returns it to real time.
+- Module state (`brokerGate`, `copies`, `currentScenario`, `restoreQueue`) lives at file level, so it is per process.
+- Job lookup uses a `Map` so an arbitrary URL segment can never match an inherited property such as `constructor`.

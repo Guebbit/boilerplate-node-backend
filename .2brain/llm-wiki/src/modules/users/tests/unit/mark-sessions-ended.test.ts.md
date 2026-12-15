@@ -1,30 +1,28 @@
 ---
 source: src/modules/users/tests/unit/mark-sessions-ended.test.ts
-sha256: 1898c90579805c090719d91dd9d6ac7a2b51db5b4b59577fb897035a3acdabfe
-generated_at: 2026-11-08T08:58:35.676547+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1898c90579805c090719d91dd9d6ac7a2b51db5b4b59577fb897035a3acdabfe
+context_sha256: 0d3938f1e4d581bce638b13a1740f3b0057111932aff0efedeb3ec3c006ce89c
+generated_at: 2026-12-14T12:31:03.581190+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/unit/mark-sessions-ended.test.ts
 
 ## Purpose
-
-Unit tests for `markSessionsEnded`, verifying the core invariant that the `tokensValidAfter` epoch on a user document advances forward but is never set backwards.
+Unit tests for `markSessionsEnded` from the credentials service. They verify that the `tokensValidAfter` epoch on a user document is set or advanced to the given time, and is never moved backwards.
 
 ## Key elements
-
-- **`holder(tokensValidAfter?)`** — local factory that builds a minimal `UserDocument` stub with only the `tokensValidAfter` field set (the sole field `markSessionsEnded` reads). Uses `asStub` for type-safe partial construction.
-- **Test: "sets the epoch on an account that has none"** — asserts `tokensValidAfter` is assigned when it was `undefined`.
-- **Test: "moves an older epoch forward"** — asserts a newer date overwrites an older one.
-- **Test: "leaves a later epoch alone"** — asserts an older date does *not* overwrite a newer one (the monotonicity guarantee).
+- `holder(tokensValidAfter?)`: test helper. It builds a stub `UserDocument` with only `tokensValidAfter` set, since that is the only field the function reads.
+- `describe('markSessionsEnded')` with three cases:
+  - **No epoch yet:** the epoch is set to the supplied date.
+  - **Older epoch:** the epoch moves forward to the supplied date.
+  - **Later epoch:** the epoch is left unchanged when the supplied date is earlier.
 
 ## Relationships
-
-- **`src/modules/users/services/credentials.ts`** — source of `markSessionsEnded`, the function under test.
-- **`src/modules/users/model.ts`** — source of the `UserDocument` type imported for the stub.
-- **`tests/support/stub.ts`** — provides `asStub`, the typed-partial-object helper used to construct the minimal test fixture.
+- `src/modules/users/services/credentials.ts`: provides `markSessionsEnded`, the function under test. It is called as `markSessionsEnded(user, at)` and mutates the passed document.
+- `src/modules/users/model.ts`: provides the `UserDocument` type, imported as a type only. The stub is cast to it.
+- `tests/support/stub.ts`: provides `asStub`, imported through the `@tests/stub` alias. It casts the partial object to `UserDocument`.
 
 ## Notes
-
-- The function is deliberately tested against a document with *only* `tokensValidAfter` populated, confirming it reads no other fields. This keeps the test tightly scoped to the epoch logic and avoids coupling to unrelated document shape changes.
-- All three cases are pure assertions on a single property after a synchronous call — no mocks, spies, or async setup needed.
+- The tests use plain stubs rather than real Mongoose documents, so there is no database and no persistence. The assertions only check the in-memory property.
+- The function is called synchronously and its return value is not checked. The tests only observe the mutation on the passed document.

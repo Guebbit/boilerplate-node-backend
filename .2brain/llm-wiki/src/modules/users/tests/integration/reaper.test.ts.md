@@ -1,42 +1,44 @@
 ---
 source: src/modules/users/tests/integration/reaper.test.ts
-sha256: 6340f7d58af5d78a08d6e5570ace859d5e48afeb1030e7cca31011e6d34b5fe6
-generated_at: 2026-11-14T22:37:19.005801+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4aededb08d156bf4fb23b2bc5ecdce75c370462caa3f89c7cc4383f62b5cd022
+context_sha256: 6dd46e3ffabdb3e806518456abf2e34f587c4f57ba9cb297f7e0990667192330
+generated_at: 2026-12-14T12:28:28.103720+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/integration/reaper.test.ts
 
 ## Purpose
-Integration tests for the inactivity reaper's three-stage lifecycle (warn → soft-delete → hard-delete), verifying that only customer-level accounts are ever targeted while staff, admin, and platform-operator accounts are excluded at every stage. Also covers the `deletedBy` marker semantics, refusal paths, and the "proof of life" signals (`lastActiveAt`, `lastApiKeyUseAt`).
+Integration tests for the inactivity reaper's account-selection and deletion logic in `accountUserService`. The central rule is that the reaper only takes customers offline (customers, unverified accounts and people with no role). Anyone at staff or admin level, or holding a platform role, is never listed in any of the three stages (warn, soft-delete, hard-delete), whatever their activity.
 
 ## Key elements
-- **`makeInactive(id, extra)`** — Direct Mongoose update that backdates `createdAt` (the activity proxy) to `LONG_AGO` and optionally sets extra fields (`inactivityWarnedAt`, `deletedBy`, `deletedAt`, `lastActiveAt`, `lastApiKeyUseAt`, `active`). Uses `overwriteImmutable: true` to bypass Mongoose's `createdAt` immutability.
-- **`inactiveAccount(name, role?, platformRole?)`** — Creates a user, optionally seeds a platform membership, then marks them inactive. Returns the created user.
-- **`warnedUser(overrides, role?)`** — Creates a user and sets `inactivityWarnedAt` to "now", then re-fetches the full document (needed so the warning is visible to `softDeleteInactive`).
-- **`markerOf(id)`** — Reads the raw `deletedBy` field from the DB.
-- **`emailsOf(accounts)`** — Extracts and sorts emails for stable assertions.
-- **`daysAgo(days)`** — Returns a Date `days` days before now.
-- **Test suites (`describe` blocks):**
-  - *Candidates* — `findInactiveUnwarned`, `findWarnedStillInactive`, `findReaperSoftDeletedPastGrace` return only eligible customer accounts; staff/admin/manager/support/none-role are excluded; grace period measured from warning, not from inactivity start.
-  - *Who soft-deleted* — Reaper sets `deletedBy: 'reaper'`; staff deletion via `userService.removeById` leaves it undefined; `restoreById` clears it.
-  - *Soft-delete refusals* — Rejects unwarned accounts (throws `'warned'`) and any staff-role account (returns `false`).
-  - *Hard delete* — `eraseInactive` erases only reaper-marked soft-deletes; rejects staff soft-deletes (throws `'soft-deleted'`).
-  - *API-key use* — A recent `lastApiKeyUseAt` (≤ 30 days) keeps an account out of the warning stage; an old one does not.
+- **`setupTestDb()`**: sets up the test database for the suite.
+- **`makeInactive(id, extra)`**: backdates `createdAt` to `LONG_AGO` and applies extra fields. It uses `timestamps: false` and `overwriteImmutable: true`, because Mongoose otherwise strips updates to the immutable `createdAt`.
+- **`inactiveAccount(name, role?, platformRole?)`**: creates a user, optionally seeds a platform-scope membership, and backdates it.
+- **`warnedUser(overrides, role?)`**: creates a user with `inactivityWarnedAt` set and returns the stored document.
+- **`daysAgo`, `emailsOf`, `markerOf`**: helpers for building dates, getting sorted emails from a result, and reading the raw stored `deletedBy` value.
+- **Test groups**:
+  - *Candidates*: covers `findInactiveUnwarned`, `findWarnedStillInactive` and `findReaperSoftDeletedPastGrace`.
+    - Role filtering: only customer, unverified and role-less accounts qualify.
+    - Activity: `lastActiveAt` counts as activity. An account that returns after a warning and goes idle again can be warned a second time.
+    - Grace period: it is measured from the warning, so a freshly warned account is never soft-deleted.
+    - Exclusions: disabled accounts (`active: false`) never appear. Hard-delete candidates must have `deletedBy: 'reaper'`, so staff soft deletes are excluded.
+  - *Who soft-deleted the account*: `softDeleteInactive` sets `deletedBy` to `'reaper'`. A soft delete through `userService.removeById` leaves it unset, and `restoreById` clears it.
+  - *Soft delete refusals*: an unwarned account makes `softDeleteInactive` reject with an error containing "warned". An account with a staff role returns `false`.
+  - *Hard delete*: `eraseInactive` removes an account the reaper soft-deleted and returns `true`. It rejects, with an error containing "soft-deleted", a soft delete made by someone else, and the row stays.
+  - *API-key use counts as activity*: `lastApiKeyUseAt` keeps an account out of the warning stage (the content shown ends partway through this group).
 
 ## Relationships
-- **`src/modules/users/friends/account.ts`** — Primary subject under test. The suite calls its `findInactiveUnwarned`, `findWarnedStillInactive`, `findReaperSoftDeletedPastGrace`, `softDeleteInactive`, and `eraseInactive` methods to drive each reaper stage.
-- **`src/modules/users/model.ts`** — `userModel` used directly for backdating `createdAt` and asserting the `deletedBy` marker.
-- **`src/modules/users/services/index.ts`** — `userService.removeById` and `userService.restoreById` simulate staff-level soft-delete and restore to verify that the reaper's marker is isolated from manual deletions.
-- **`src/kernel/permissions.ts`** — `systemCallerContext('User')` provides the reaper's caller context for its service calls.
-- **`tests/support/callers.ts`** — `callerContextAs('admin')` provides the admin context for staff-side actions.
-- **`src/modules/users/tests/factories.ts`** — `createUser` factory for building test accounts with a given role.
-- **`src/modules/access/tests/factories.ts`** — `seedMembership` grants a platform-level role (e.g. `'operator'`) independent of the shop role.
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` boots the test database before the suite runs.
+- `accountUserService` (`src/modules/users/friends/account.ts`): the unit under test, through its `findInactiveUnwarned`, `findWarnedStillInactive`, `findReaperSoftDeletedPastGrace`, `softDeleteInactive` and `eraseInactive` methods.
+- `userService` (`src/modules/users/services/index.ts`): `removeById` and `restoreById` provide the non-reaper soft delete and restore paths.
+- `userModel` (`src/modules/users/model.ts`): the tests use it to backdate fields directly and to read stored documents.
+- `createUser` (`src/modules/users/tests/factories.ts`): creates the users, optionally with a role.
+- `seedMembership` (`src/modules/access/tests/factories.ts`): seeds platform-scope memberships, such as `operator`.
+- `systemCallerContext('User')` (`src/kernel/permissions.ts`): the caller context for the reaper's own actions.
+- `callerContextAs('admin')` (`tests/support/callers.ts`): the caller context for staff-initiated deletes and restores.
+- `setupTestDb` (`tests/support/setup-test-db.ts`): the database lifecycle.
 
 ## Notes
-- `createdAt` doubles as the "last activity" timestamp in these tests because the reaper treats it that way when no session has been refreshed; there is no separate `lastActiveAt` by default.
-- The reaper is always invoked with `systemCallerContext('User')`; staff actions use `callerContextAs('admin')`. Confusing these two contexts would change the permission outcome.
-- `overwriteImmutable: true` is required in `makeInactive` because Mongoose marks `createdAt` immutable by default; without it the `$set` is silently dropped.
-- `softDeleteInactive` returns `false` (not throws) when rejecting a staff account, but **throws** (message contains `'warned'`) when the account was never warned — two distinct failure modes tested separately.
-- The "boomerang" scenario (warned → returned → idle again) is the key regression guard: a return resets the warning stage but must **not** reset the soft-delete grace period.
+- `NOW` is the cutoff for most stages, so backdated accounts always qualify. Tests that check recency pass `daysAgo(30)` instead.
+- A platform-only operator and an account with both a customer role and a platform role are both expected to be excluded from warning.
+- The "lists nothing, and queries nothing more" test only asserts an empty result. It does not check query counts in the visible content.

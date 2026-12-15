@@ -1,29 +1,28 @@
 ---
 source: tests/unit/scripts/cli.test.ts
-sha256: 9eb09702bb8661250a665279a2dfd610e2e86d812dd10c8811e094086e2c59d9
-generated_at: 2026-11-08T10:31:49.166545+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:05:21.277594+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/cli.test.ts
 
 ## Purpose
-
-Unit tests for the `hasFlag` and `flagValue` helpers in `scripts/cli.ts`, verifying that the lenient CLI argument parser correctly detects boolean switches and reads valued flags from a simulated `process.argv` without throwing on unknown arguments.
+Unit tests for the script command-line helpers in `scripts/cli.ts`, which read switches and values from `process.argv`. The tests pin down the helpers' lenient behavior: unknown flags (such as ones npm adds or sibling scripts use) must never cause an error.
 
 ## Key elements
-
-- **`startedWith(...rest)`** – Test helper that sets `process.argv` to `['node', 'script.ts', ...rest]`, simulating a script invocation with the given arguments.
-- **`afterEach` block** – Restores `process.argv` to its original value so no other test in the suite sees a mutated global.
-- **`describe('hasFlag')`** – Four cases covering: flag present, flag absent, flag found among positionals/unknown flags, and a valued flag (`--only=shard-03`) not being mistaken for an unrelated boolean (`--force`).
-- **`describe('flagValue')`** – Two cases covering: both `--flag value` (space-separated) and `--flag=value` (equals) syntaxes, and `undefined` return when the flag is absent.
+- `originalArguments`: saved `process.argv`, restored in `afterEach` so cases don't leak into each other.
+- `startedWith(...rest)`: test helper that sets `process.argv` to `['node', 'script.ts', ...rest]`, simulating a script launched with those arguments.
+- `describe('hasFlag')`: checks that `hasFlag`:
+  - returns true when the switch is present and false when it is absent;
+  - finds the switch among positionals and unknown flags (a positional argument, `--unknown=1` and `--dry-run`);
+  - does not treat a valued flag with a different name (`--only=shard-03`) as the switch `force`.
+- `describe('flagValue')`: checks that `flagValue`:
+  - reads both `--flag value` and `--flag=value` forms (`--limit 2`, `--limit=3`);
+  - returns `undefined` when the flag is absent.
 
 ## Relationships
-
-- **`scripts/cli.ts`** – The module under test. This file imports `flagValue` and `hasFlag` from it and exercises them exclusively through a mocked `process.argv`.
+- Imports `hasFlag` and `flagValue` from `scripts/cli.ts`, the only module under test. Flag names are passed without the leading `--`, as in `hasFlag('check')`.
 
 ## Notes
-
-- The tests intentionally include "unknown" flags (e.g. `--unknown=1`) and positional arguments (`report.json`) in the simulated argv. This reflects the design contract documented in `cli.ts`: unknown tokens are silently ignored, never throw.
-- Because the tests mutate the global `process.argv` directly, the `afterEach` restoration is load-bearing—removing it would leak fake arguments into any subsequent test running in the same process.
-- `flagValue` tests confirm it returns a **string** (`'2'`, `'3'`), not a number, even for numeric-looking values.
+- The tests mutate global `process.argv` directly, with no mocking. They rely on the `afterEach` restore to stay isolated.
+- `describe`, `it`, `expect` and `afterEach` are used without imports, so they come from the test runner's globals.

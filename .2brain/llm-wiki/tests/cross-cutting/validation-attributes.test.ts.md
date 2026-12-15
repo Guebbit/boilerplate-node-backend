@@ -1,35 +1,33 @@
 ---
 source: tests/cross-cutting/validation-attributes.test.ts
-sha256: 910cf94ae42335b7fd0158240c4c53793ee5f997e62eada070651f03351c61b8
-generated_at: 2026-11-08T09:33:40.972090+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c9f68af37dd99e30dbd710954d4efa6ed34bb37c29994e0db2f33ec729a2bc27
+context_sha256: 69b6d78e65624b5c2d542bc8c861ae955e28064814a96c54dba2217a1bcf252e
+generated_at: 2026-12-14T13:03:32.233602+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/validation-attributes.test.ts
 
 ## Purpose
-
-Guarantees that every field a request body can carry has a human-readable label in every supported locale. It walks the generated `*Body` Zod schemas (not a hand-maintained list) so a contract change cannot outrun the i18n dictionary, then asserts each locale's `validation.attributes` covers all discovered fields.
+Guards the i18n validation copy: every property a request body can carry must have a field label ("attribute") in every supported locale. A missing label would make validation messages fall back to a neutral phrase. The test derives the field list from the generated `*Body` Zod schemas instead of a hand-kept list, so contract changes cannot outrun the dictionary.
 
 ## Key elements
-
-- **`SHARED_QUERY_FIELDS`** — `['page', 'pageSize', 'text', 'since']`; query parameters that appear across routes but are not `*Body` properties, included in the expected-label set.
-- **`SchemaNode`** — minimal structural type for a JSON-Schema node (handles `properties`, `items`, `additionalProperties`, and composition keywords).
-- **`collectNames(node, into)`** — recursively walks a `SchemaNode` and adds every property name at any depth into a `Set`.
-- **`bodyFields()`** — iterates all exports from `@api/schemas.zod` ending in `Body`, converts each via `z.toJSONSchema` (with `io: 'input'`, `unrepresentable: 'any'`), and returns the union of all property names.
-- **`expected`** — sorted array of the union of `bodyFields()` and `SHARED_QUERY_FIELDS`; the ground-truth set of fields that must be labelled.
-- **Test: "finds body fields to label…"** — asserts the set is non-vacuous (threshold is 100 when `orders` is deployed, 40 otherwise).
-- **Test: `it.each(listSupportedLocales())`** — for each locale, loads `dictionary.validation.attributes` and asserts no expected field is missing.
+- `SHARED_QUERY_FIELDS` — `page`, `pageSize`, `text`, `since`, `until`. These are query fields shared by many routes. They must be labelled even though they are not `*Body` properties.
+- `SchemaNode` — a minimal type for JSON-Schema nodes (`properties`, `items`, `additionalProperties`, `anyOf`/`oneOf`/`allOf`).
+- `collectNames(node, into)` — recursively collects every property name at any depth. It follows properties, array items, `additionalProperties` and the union/intersection branches.
+- `bodyFields()` — iterates the exports of `@api/schemas.zod` whose names end in `Body`. It converts each with `z.toJSONSchema(..., { unrepresentable: 'any', io: 'input' })`, then gathers the property names. `io: 'input'` gives the request shape. `unrepresentable: 'any'` lets dates and transforms through without throwing.
+- `expected` — the sorted union of body fields and `SHARED_QUERY_FIELDS`.
+- Tests:
+  - A sanity check that `expected.length > 40`, so the per-locale checks are not vacuous.
+  - A per-locale `it.each(listSupportedLocales())` check. It reads `validation.attributes` from the locale dictionary and expects no `expected` field to be missing from it.
 
 ## Relationships
-
-- **`src/infrastructure/i18n/index.ts`** — provides `listSupportedLocales` and `readLocaleDictionary`, the two i18n functions the test calls to enumerate locales and read each dictionary.
-- **`src/infrastructure/i18n/catalog.ts`** — underlying catalog data behind the re-exports in `index.ts`; the actual source of the per-locale attribute strings.
-- **`tests/support/paths.ts`** — provides `isDeployed('orders')`, used to pick the correct lower-bound threshold for the non-vacuous count assertion.
-- **`tests/cross-cutting/replace-patch-parity.test.ts`** — sibling in the same cross-cutting suite; no direct import, but both guard i18n/schema consistency from different angles.
+- `src/infrastructure/i18n/index.ts` — supplies `listSupportedLocales()` and `readLocaleDictionary(locale)`, imported through the `@infrastructure/i18n` alias.
+- `src/infrastructure/i18n/catalog.ts` — it is a graph neighbor of the i18n index. The test does not import it directly. The dictionaries it checks are read through `readLocaleDictionary`.
 
 ## Notes
-
-- Path parameters are **deliberately excluded**: a bad ID returns 404 before validation, so they use the neutral fallback phrase (see `docs/tools/i18n.md#validation-messages`).
-- `z.toJSONSchema` is called with `unrepresentable: 'any'` specifically so Zod date/transform types don't throw during schema extraction; without it the walk would crash on non-trivial fields.
-- The test imports schemas from the generated `@api/schemas.zod` module, meaning it depends on the codegen step having run. Running this test in isolation without generated schemas will fail at import time.
+- Path params are deliberately not checked. A bad id returns 404 before validation runs, so those fields use the fallback phrase.
+- Names are collected flat, without regard to which schema or nesting level they come from. A label is therefore required for any property name that appears anywhere in a body.
+- The failure output is the list of unlabelled field names, because the assertion compares the missing fields with `[]`.
+- The test reaches into `dictionary.validation.attributes` through a type cast, so it assumes that dictionary shape.
+- The field list comes from the generated schemas in `@api/schemas.zod`. The module header points to `docs/understand/i18n.md#validation-messages` for background.

@@ -1,35 +1,38 @@
 ---
 source: scripts/ops/reencrypt.ts
-source_sha256: 0a5f8e7626269ccf99b389e80942a839b44d165c370fac3411085820bfcd58c4
-context_sha256: 921731f897c8bfd28836f6f1d07255c1d86c566e040644d9b36b5118de20c24e
-generated_at: 2026-11-22T02:11:45.843726+00:00
+source_sha256: eb582d51c7b8736f823191c7a5f70cdf19fe4b2d1a69cfb3436073442fda74c4
+context_sha256: 0fba0a4c533e581e5c8c5dc7b9b3add51d5e5cea4640cfeefc5c3917dab65d20
+generated_at: 2026-12-14T10:11:33.763007+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/ops/reencrypt.ts
 
 ## Purpose
-Manual ops script (`npm run reencrypt`) that re-encrypts every stored secret onto the newest key of its ring. A key rotation prepends a new key and keeps the old one so existing rows still decrypt. Nothing else migrates those rows, so the old key cannot be dropped until this runs. Run it after the rotation deploy, then remove the old key entry.
+A manually run ops script (`npm run tool -- reencrypt`) that re-encrypts every stored secret onto the newest key of its ring. A key rotation prepends a new key and keeps the old one so existing rows still decrypt. Nothing else migrates those rows, so this script must run after the rotation deploy before the old key entry can be dropped.
 
 ## Key elements
-- `dryRun` — true when `--dry-run` is passed. Nothing is written; per-field counts of values on each key version are reported.
-- `walks` — the `reencrypt` function of each enabled module that defines one, in registration order.
-- `runAll(remaining, total)` — runs the walks sequentially (so two never contend for the same collection), merging each report into the running total.
-- `main` — calls `startJob()`, runs all walks, then logs `Re-encryption finished.` with `dryRun` and the merged report.
-- Entry point: `void runScript(undefined, main, stopDatabase)`. The job name is `undefined` because the script is run by hand, not scheduled.
+- `dryRun` — true when `--dry-run` is passed (via `hasFlag`). Dry-run writes nothing but decrypts every value.
+- `walks` — the `reencrypt` function of each enabled module that defines one, in registration order. The file names no module itself.
+- `runAll(remaining, total)` — runs the walks sequentially, so two never contend for the same collection. It folds their results together with `mergeReports`, starting from `emptyReport()`.
+- `main()` — calls `startJob()`, runs all walks, then logs `'Re-encryption finished.'` with `dryRun`, `rewritten`, `found` and `unreadable`. It sets `process.exitCode = 1` if any value was unreadable.
+- Entry point — `void runScript(undefined, main, stopDatabase)`.
 
 ## Relationships
-- `src/modules.ts` — supplies `enabledModules`; each enabled module's optional `reencrypt` walk is collected into `walks`. The script names no module, so a removed module takes its walk with it.
-- `src/infrastructure/security/reencrypt.ts` — provides `emptyReport`, `mergeReports` and the `ReencryptReport` type.
-- `scripts/run-script.ts` — `runScript` wraps `main` and `stopDatabase`. It never rejects.
-- `scripts/cli.ts` — `hasFlag` parses `--dry-run`.
-- `src/infrastructure/runtime/database.ts` — `startJob` connects; `stopDatabase` is the cleanup passed to `runScript`.
-- `src/infrastructure/runtime/mongoose-boot.ts` — imported for its side effects before any model loads.
-- `src/infrastructure/config/dotenv.ts` — imported for its side effects to load environment config.
-- `src/infrastructure/adapters/logger.ts` — exports `logger`, used to emit the final report.
+- `src/modules.ts` — supplies `enabledModules`; each module's optional `reencrypt` walk is collected into `walks`.
+- `src/infrastructure/security/reencrypt.ts` — supplies `emptyReport`, `mergeReports` and the `ReencryptReport` type.
+- `src/infrastructure/runtime/database.ts` — supplies `startJob` (connect) and `stopDatabase` (cleanup passed to `runScript`).
+- `src/infrastructure/runtime/mongoose-boot.ts` and `src/infrastructure/config/dotenv.ts` — imported for side effects before anything else.
+- `src/infrastructure/adapters/logger.ts` — logs the final report.
+- `scripts/run-script.ts` — `runScript` wraps `main`. It is passed no job name because this is never scheduled.
+- `scripts/cli.ts` — supplies `hasFlag`.
+- `tests/unit/scripts/ops/reencrypt.test.ts` — unit test for this script.
 
 ## Notes
-- Import order matters: `dotenv`, then `mongoose-boot`, must come first. Mongoose defaults are read at schema build time, so `mongoose-boot` has to run before any model loads.
-- Idempotent: a value already on the newest key is not touched, so a second run writes nothing.
-- Intentionally not scheduled, so there is no `docker/crontab` entry. A rotation is an event, not a cadence.
-- The `no-floating-promises` ESLint rule is disabled on the entry line because `runScript` never rejects.
+- The script is idempotent: a value already on the newest key is not touched, so a second run writes nothing.
+- `--dry-run` prints per-field counts for each key label. It then lists the fields and document ids (never the values) that no ring key opens, and exits 1. Run it after a database restore to detect data that came back without the key it was written under.
+- Failures are reported through `process.exitCode` rather than a rejected promise (`runScript` never rejects).
+- The report's `found` is flattened into `{ field, label, count }` rows. A field label like `users.twoFactorMethods.secret` would otherwise be treated as a sensitive key by the log redactor and print as `[REDACTED]`.
+- `mongoose-boot` must be imported before any model loads, because Mongoose defaults are read at schema build.
+- There is no `docker/crontab` entry, since a rotation is an event rather than a cadence.
+- Background: `docs/understand/security.md#database-credential-and-key-rotation`.

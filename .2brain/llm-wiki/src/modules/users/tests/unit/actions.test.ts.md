@@ -1,33 +1,39 @@
 ---
 source: src/modules/users/tests/unit/actions.test.ts
-sha256: 81494b53c167c04afb188fe5d042f865ff91b3158e64fcc77e8204f697f7eb09
-generated_at: 2026-11-14T22:39:52.355943+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a702f8af639cb5958b0fdfab182f65e7b172611b8cd229be98a84b631527160a
+context_sha256: b615451e25e0157fd06124275208ef6a56704ccc44c281c1128f211ab72f2c4b
+generated_at: 2026-12-14T12:30:44.030644+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/unit/actions.test.ts
 
 ## Purpose
-
-Unit-test table for `userActionsFor`: every combination of caller role and account state is pinned to the exact set of permission flags it must return. The file's header positions it as the pure, in-process counterpart to the users contract suite (which exercises the same matrix over real routes).
+Unit tests for `userActionsFor`, treated as a pure table: caller role × account state → a set of action flags. The module doc says the same checks run over real routes in the users contract suite. Here each case names the permission key or account state that drives the result.
 
 ## Key elements
-
-- **`liveAccount`** – minimal `ActionsSubject` fixture (`{ id: 'owner' }`) representing a live, active, unheld account.
-- **`holdInForce`** – a `purchaseHold` object with a far-future `until`, a `'staff'` reason, and a `setAt` timestamp; used to exercise hold-related flags.
-- **`callerOf(role, id?)`** – wraps `callerContextAs` to produce a `request.caller`-shaped object for the named role.
-- **`describe` "the keys"** – verifies which flags each role (moderator, support, admin) unlocks on a live account, including the `assign:Role` / `revoke:Role` gating and the tenant-vs-platform role distinction.
-- **`describe` "the protection of staff accounts"** – asserts all-flags-false when the target is staff and the caller lacks manage rights; confirms no self-privilege shortcut.
-- **`describe` "the account's state"** – covers `restore` (bounded by `purgeAt`), soft-delete vs. hard-delete, `activate`/`deactivate` toggling, default-when-`active`-missing, and `liftPurchaseHold` triggered by either a hold or a review flag (`it.each`).
+- `liveAccount` — an `ActionsSubject` (`{ id: 'owner' }`) with no `deletedAt` or `active` set. It's the default row for most cases.
+- `callerOf(role, id = 'caller')` — returns `callerContextAs(role, id).caller`, the staff caller as it appears on `request.caller`.
+- `describe('userActionsFor — the keys')` — checks flags against the caller's permissions:
+  - A moderator gets `update`, `delete`, `hardDelete` and `deactivate`, but not the role moves, `restore` or `activate`.
+  - Support gets only `update`.
+  - `assignRole` needs `assign:Role` (tested with admin). It also applies on the caller's own account.
+  - `revokeRole` is true only when the account has a role and that role is a tenant role. A platform role gives false.
+  - On a deleted account, neither role move is offered.
+  - A caller without `assign:Role` gets neither role move, even on itself.
+- `describe('userActionsFor — the protection of staff accounts')`:
+  - A staff account the caller can't manage gets every flag false.
+  - The caller's own account is judged like any other. A moderator acting on their own staff account gets `update: false`.
+- `describe('userActionsFor — the account's state')`:
+  - `restore` is offered on a deleted account only until `purgeAt`. A `now` argument is passed to make this deterministic.
+  - A deleted account gets `delete: false`, `restore: true` and `hardDelete: true`.
+  - A deactivated account (`active: false`) offers `activate` and not `deactivate`.
+  - A missing `active` is read as active.
 
 ## Relationships
-
-- **`src/modules/users/services/actions.ts`** – the system under test. The file imports `userActionsFor` and the `ActionsSubject` type from here.
-- **`tests/support/callers.ts`** – provides `callerContextAs`, used by the local `callerOf` helper to build role-scoped caller fixtures.
+- Imports `userActionsFor` and the `ActionsSubject` type from `src/modules/users/services/actions.ts`, which is the unit under test.
+- Imports `callerContextAs` from `tests/support/callers.ts` (via the `@tests/callers` alias) to build role-specific callers.
 
 ## Notes
-
-- The fifth argument to `userActionsFor` (a `now` date) is optional; the restore-window test passes it explicitly to control the `purgeAt` comparison without mocking the clock.
-- A missing `active` property on the subject is treated as *active* — the "reads a missing `active` as active" test locks this in.
-- `revokeRole` is gated on `hasTenantRole` (second boolean arg), not merely `hasAnyRole`; the test explicitly asserts a platform-only role (`true, false`) does **not** enable revoke.
-- `placePurchaseHold` remains `true` even when a hold already exists (intended to allow extension); this is non-obvious and pinned by a dedicated test.
+- The tests show the argument order of `userActionsFor`: `(subject, <boolean>, <boolean>, caller, now?)`. From the tests, the two booleans appear to mean "the account has a role" and "that role is a tenant role". The names are not visible in this file, so check the service before relying on this.
+- The `now` argument is only used in the `purgeAt` test. A `purgeAt` equal to `now` counts as past, so `restore` is false.

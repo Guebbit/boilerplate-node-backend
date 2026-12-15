@@ -1,35 +1,37 @@
 ---
 source: tests/unit/scripts/contracts/us-english-names-rule.test.ts
-sha256: 10f74f76ded89d7be0fd14e94a878dd9516c9f97248fc5734532b40a92c3f185
-generated_at: 2026-11-08T10:35:30.219734+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e308393b522e89d935551263b5552a54f44814a6cd68dbfec4f2f58cd42db311
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:09:51.420221+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/us-english-names-rule.test.ts
 
 ## Purpose
-
-Integration-style tests that verify the `names-in-us-english-*` Spectral rules correctly reject British spellings in machine-read identifiers (operation IDs, schema names, properties, enum values, error-code keys, channels, messages) while leaving free-form prose untouched. Covers both OpenAPI and AsyncAPI rulesets.
+Tests the `names-in-us-english-*` Spectral rules. These rules reject British spellings in machine-read names: operationIds, schema names, properties, enum values, error-code keys, channels and messages. Free-form prose such as descriptions and summaries is not checked. The tests run the real local Spectral CLI against small scratch YAML documents and assert which rules fire.
 
 ## Key elements
-
-- **`run`** — promisified `execFile`; wraps the Spectral CLI so the event loop isn't blocked.
-- **`scratch`** / **`afterEach`** — tracks temp directories created per test case and removes them after each `it`.
-- **`SPECTRAL`** — resolved path to the repo's local `node_modules/.bin/spectral` binary (the same one `lint:*` scripts use).
-- **`spellingFindings(ruleset, document)`** — writes a YAML document to a temp file, invokes Spectral with the given ruleset, parses the JSON findings from stdout, and returns an array of `"code path"` strings filtered to `names-in-us-english-*` codes.
-- **`openapi(names)`** — template helper that produces a minimal OpenAPI 3.1 YAML fragment with the supplied machine-read names injected at the relevant positions.
-- **`describe('names-in-us-english (OpenAPI)')`** — two cases: one asserting all five British-spelled names are flagged, one asserting US spellings (and a benign `-is`-suffixed stem) produce zero findings.
-- **`describe('names-in-us-english (AsyncAPI)')`** — two cases against `spectral.asyncapi.names.yaml`: one asserting channel/message/schema flags, one asserting clean output for US spellings.
+- `run`: `execFile` wrapped with `promisify`, so the CLI runs without blocking the event loop.
+- `scratch` and the `afterEach` hook: track the temp folders each case creates and delete them afterwards.
+- `ROOT` / `SPECTRAL`: the repo root, and the local `spectral` binary, the same one the `lint:*` scripts use.
+- `spellingFindings(ruleset, document)`: writes the YAML to a temp folder and runs `spectral lint --format json` with a ruleset from `shared/contracts`. It returns `"code path"` strings for findings whose code starts with `names-in-us-english`.
+  - It ignores the exit code. A non-zero exit still carries `stdout`, which is used.
+  - If the output starts with `[]`, it parses just `[]`, because the CLI appends a plain-text summary line after an empty result.
+- `openapi(names)`: builds an OpenAPI 3.1 fragment from the given `operationId`, schema name, property name, enum value and `x-error-codes` key. Its prose (the `summary` and the error `description`) contains "cancelled" or "cancelled thing".
+- Test suites:
+  - **OpenAPI**, using `spectral.modules.yaml`:
+    - British names in every position produce exactly these five rules: `enum-values`, `error-codes`, `operation-ids`, `properties`, `schema-names`. The British prose in the fragment does not trigger anything.
+    - US spellings, plus `promisedAt`, produce no findings.
+  - **AsyncAPI**, using `spectral.asyncapi.names.yaml`:
+    - British names in a channel, a message and a schema trigger the `channels`, `messages` and `schemas` rules.
+    - US spellings produce no findings.
 
 ## Relationships
-
-- Invokes the local **Spectral CLI** (`node_modules/.bin/spectral`) as a child process.
-- Reads ruleset files from `shared/contracts/`: `spectral.modules.yaml` (OpenAPI) and `spectral.asyncapi.names.yaml` (AsyncAPI).
-- No other files in the dependency graph.
+No graph neighbors. The file is self-contained and does not import other project modules. It passes ruleset file names under `shared/contracts` to the Spectral CLI at runtime.
 
 ## Notes
-
-- Spectral exits non-zero on error-severity findings; the test catches the rejection and still reads `stdout`, because the scratch document is designed to produce only the findings under test.
-- When Spectral has zero findings it prints `[]` followed by a plain-text summary line; the helper guards for that case before calling `JSON.parse`.
-- Temp directories are created under `os.tmpdir()` with a `us-names-rule-` prefix and are cleaned up in `afterEach` via `scratch.splice(0)` — new dirs added during a test are cleaned at the *next* `afterEach`, not the current one (acceptable because `splice` removes them from tracking).
-- The OpenAPI "accepts" test uses `promisedAt` as the property name to confirm that stems ending in letters resembling `-is`/`-ise` are not false-positives.
+- The tests spawn the Spectral CLI, which the file's comment says takes about a second to start. Each case is therefore slower than a typical unit test.
+- Only findings with the `names-in-us-english` prefix are considered. Other findings on the scratch documents are ignored.
+- The `promisedAt` case checks that a stem merely ending in "is"-like letters is not flagged.
+- The AsyncAPI refusal test uses `arrayContaining`, so extra `names-in-us-english-*` findings would not fail it. The OpenAPI refusal test compares the exact sorted list.

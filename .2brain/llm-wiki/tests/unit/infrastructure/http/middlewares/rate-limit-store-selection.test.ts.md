@@ -1,33 +1,46 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/rate-limit-store-selection.test.ts
-sha256: 6c8f2e680769d65812b3029e4794c2837e590df5ea009d05238571eaf9befaf8
-generated_at: 2026-11-08T10:15:59.079680+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d5bd99327f832244c0f230ce4faf4295162b03a2831bf5735d19a96e97bbec63
+context_sha256: bbe8c74dba047a0a22fcc064ae653193acd15c51ddc2dc2e085de69cf6aaf928
+generated_at: 2026-12-14T13:49:21.771045+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/rate-limit-store-selection.test.ts
 
 ## Purpose
-
-Verifies the store-selection logic of the `rateLimitStore` middleware: which store (in-process `MemoryStore` vs. `RedisStore`) gets built, URL-resolution priority, lazy Redis construction, the missing-config alert, and the init-failure fail-open regression. It is deliberately a sibling of `rate-limit-store.test.ts` (which drives a real `RedisStore` against a fake low-level `redis` client for the `connecting`-promise race) because this file mocks `RedisStore` itself to control `init`/`increment` directly. The two cannot coexist in one file due to the one-`jest.mock('rate-limit-redis')`-per-file constraint.
+Unit tests for `rateLimitStore`, covering which store a limiter counts in (in-process `MemoryStore` vs. a Redis-backed store), which URL the limits connection dials, lazy construction, and fail-open behavior when Redis initialisation fails. It mocks `RedisStore` itself, which is why it lives apart from the sibling `rate-limit-store.test.ts` (that file runs the real `RedisStore` against a fake low-level client to guard the `connecting`-promise handshake race).
 
 ## Key elements
-
-- **`MockRedisStore`** – Stand-in for `rate-limit-redis`'s `RedisStore`. Its constructor records the `prefix` option; `increment` calls `this.sendCommand('INCR', key)` to exercise the same `createClient` → `sendCommand` chain production uses.
-- **`freshStore()` / `freshLimits()` / `freshLogger()` / `freshMemoryStore()`** – Helpers that call `jest.resetModules()` then `require()` the target module so that module-scope state (`client`, `connecting`, `degraded`) is discarded and `instanceof` comparisons see the same class copy the module under test actually used.
-- **`urlUsedFor()`** – Helper that triggers a count and returns the `url` passed to `createClient`, used to assert which Redis endpoint the limiter dials.
-- **Test suites** – "which store gets built" (MemoryStore fallback, lazy construction, memoisation, per-limiter prefix), "the missing-config alert" (logger error when multi-worker with no limits URL), "which URL the limits connection dials" (`NODE_RATE_LIMIT_REDIS_URL` priority, empty-string-as-unset), "an init failure fails open" (unhandled-rejection regression), "a failed init does not disable the limiter for good" (fresh store on next count).
+- **Mocks for `redis`**: `mockCreateClient` returns `mockSelectionClient`, a fake client with `on`, `connect`, `sendCommand`, `destroy` and `close` (backed by `mockSelectionQuit`), plus `isReady: false`.
+- **`MockRedisStore`** (replaces `rate-limit-redis`'s `RedisStore`): records constructor options via `mockConstruct`, exposes `init` (`mockInit`), and implements `increment`, which calls `mockIncrement` and then `this.sendCommand('INCR', key)`. This keeps the `send()`/`build()`/`createClient` chain exercised as in production.
+- **`freshStore()`**: calls `jest.resetModules()` and re-requires `rate-limit-store`, discarding the module-scope `client`, `connecting` and `degraded` state.
+- **`freshLimits()`, `freshLogger()`, `freshMemoryStore()`**: re-require the limits adapter, the logger and `express-rate-limit`'s `MemoryStore` from the same module epoch. This keeps the `instanceof` check and logger assertions on the same copy of each module that `rateLimitStore()` used.
+- **`urlUsedFor()`**: increments once on a `'global'` limiter and returns the `url` passed to the last `createClient` call.
+- **`beforeEach`**: makes `connect`, `init` and `sendCommand` resolve by default (`sendCommand` resolves `1`).
+- **Test groups**:
+  - *Which store gets built*:
+    - Returns a `MemoryStore` when only the cache Redis (`NODE_REDIS_*`) is configured, or when nothing is.
+    - Builds no client or `RedisStore` until the first increment.
+    - Builds once on the first increment and memoises the result.
+    - Uses the prefix `rate-limit:<limiter>:`.
+  - *Which URL gets dialled*:
+    - Uses `NODE_RATE_LIMIT_REDIS_URL`.
+    - Never inherits `NODE_REDIS_URL`.
+    - Treats an empty value as unset.
+  - *Init failure fails open (regression)*: when `RedisStore.init` rejects, `increment` still resolves and the failure is logged through `logger.error` with a message containing "failed to initialise". Further cases may follow in the file.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/rate-limit-store.ts`** – The module under test. Re-required via `freshStore()` after each `jest.resetModules()` to get a clean copy of its module-scope connection state.
-- **`src/infrastructure/adapters/limits-redis.ts`** – Re-required via `freshLimits()` so assertions on connection state see the same module instance the store just built.
-- **`src/infrastructure/adapters/logger.ts`** – Mocked at the top level; re-required via `freshLogger()` in each case to assert on `error`/`warn` calls from the correct module copy.
-- **`tests/support/environment.ts`** – Provides `setEnvironment`, used to set or clear `NODE_RATE_LIMIT_REDIS_URL`, `NODE_REDIS_URL`, and `NODE_CLUSTER_WORKERS` before each case (the global setup blanks the limits URL, so tests must set it explicitly).
+- **`src/infrastructure/http/middlewares/rate-limit-store.ts`**: the module under test, re-imported fresh for every case.
+- **`src/infrastructure/adapters/limits-redis.ts`**: re-required via `freshLimits()` so it shares the connection state of the freshly built store module.
+- **`src/infrastructure/adapters/logger.ts`**: mocked with stubbed `info`, `warn`, `error` and `debug` methods. `freshLogger()` retrieves the mocked logger to assert on `error` calls.
+- **`src/infrastructure/observability/metrics-rate-limit.ts`**: no direct use is visible in the shown portion of the file.
+- **`tests/support/environment.ts`**: `setEnvironment` (imported as `@tests/environment`) sets env vars such as `NODE_RATE_LIMIT_REDIS_URL`.
+- **`tests/support/stub.ts`**: `asStub` (imported as `@tests/stub`) builds a partial `Options` object that is passed when the regression test initialises the store.
 
 ## Notes
-
-- `jest.resetModules()` + synchronous `require()` is mandatory here because `rate-limit-store.ts` holds `client`, `connecting`, and `degraded` at module scope; a simple import would share stale state across cases. The same pattern is used in `cache.test.ts`, and the top-level `const` declarations in this file are type-scoped via `import type` to avoid a name collision with that sibling.
-- `express-rate-limit` is **not** mocked. After `jest.resetModules()` it is a fresh copy, so `instanceof MemoryStore` checks must use `freshMemoryStore()` (re-required) rather than a top-level import, or the comparison silently fails across two class identities.
-- The init-failure regression test calls `store.init(options)` explicitly before `increment`. This mirrors what `express-rate-limit` does on the real `Store` before any request increments it; skipping it would exercise a code path the middleware never leaves untaken.
-- `NODE_RATE_LIMIT_REDIS_URL` set to an empty string `''` is treated the same as `undefined` (falls back to `MemoryStore`), matching how `.env` files write unset values.
+- `NODE_RATE_LIMIT_REDIS_URL` is unset under tests because no `.env` is loaded (`jest.config.js`), so Redis-path cases must set it explicitly.
+- Only one `jest.mock('rate-limit-redis')` is possible per file, which is the reason for the split from `rate-limit-store.test.ts`.
+- The top-level `import type` lines also make the file a module. Without them, its top-level `const`s would collide at type-check time with those in `cache.test.ts`, which uses the same pattern.
+- The regression test initialises the store first, because `express-rate-limit` does so before any increment and that call is what makes the store invoke `inner.init(options)`. Without a `.catch()` on that call, a rejection would be an unhandled rejection, which is fatal by default since Node 15.
+- Mock `close` is wired to `mockSelectionQuit`, whose comment calls it the client's `Quit`.

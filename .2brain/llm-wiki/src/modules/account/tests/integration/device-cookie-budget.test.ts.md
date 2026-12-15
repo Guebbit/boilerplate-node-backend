@@ -1,41 +1,41 @@
 ---
 source: src/modules/account/tests/integration/device-cookie-budget.test.ts
-source_sha256: 811ea5efc7f8bec84ed87a522280c4bb4c3daf6f81e709fa3058689ae5b8aa35
-context_sha256: af89a2d4534cc83a6bf054b61e4547179ff19941acd0b028dbd5409030ad7e85
-generated_at: 2026-11-22T03:54:03.858335+00:00
+source_sha256: f90450d703fa17820004c2d5e8a48ff35df4a59e01ca004fd9a36cc1a842b9cc
+context_sha256: 680b3f9874d0f14e9fa5cb8370ed2552fc2459575f06a4ff7cdd9fa7a073b308
+generated_at: 2026-12-14T11:29:53.456716+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/device-cookie-budget.test.ts
 
 ## Purpose
-Integration tests for the per-account login budget and the familiar-device cookie (`__Host-device`). They check that a browser which previously signed in to an account keeps working after an attacker has exhausted that account's budget, so the limiter can't be used to lock the owner out. They also check that a forged cookie gets its own small budget. Most tests run against trivial handlers wrapped in the real limiters. One test group calls the real `/account/login` route to check when the cookie is issued.
+Integration tests for the per-account login rate limit and the familiar-device cookie (`__Host-device`). A browser that has signed in to an account before skips the budget an attacker has used up, so the budget can't be used to lock the owner out. A forged cookie gets its own small budget. The limiter tests use trivial handlers, because the behaviour belongs to the limiter. One test goes through the real `/account/login` route to check when the cookie is issued. The module header also mentions a longer lockout after a repeated lockout, but no test in the visible content covers it.
 
 ## Key elements
-- `withAccountRateLimits(overrides, pick)` — wraps `withReloadedRateLimits` to re-import `@modules/account/rate-limits` with env overrides, then returns whatever `pick` selects (here `credentialLimiters`).
-- `SMALL_ACCOUNT_BUDGET` — env overrides that set the per-account cap (`NODE_AUTH_RATE_LIMIT_MAX`) to 2. The address, block and device caps are set to 500 so they stay out of the way.
-- `guess(app, email, cookie?)` — POSTs `{ email }` to `/route` on a test app, optionally with a `Cookie` header.
-- `deviceCookieAfterLogin(email)` — logs in through the real `/account/login` with `PLAIN_PASSWORD`, reads the `__Host-device` Set-Cookie header, and returns it as a `name=value` string. It throws if no cookie was set.
+- `withAccountRateLimits(overrides, pick)`: calls `withReloadedRateLimits` with `@modules/account/rate-limits` loaded under the given env overrides, then returns whatever `pick` selects.
+- `SMALL_ACCOUNT_BUDGET`: env overrides that set the per-account cap (`NODE_AUTH_RATE_LIMIT_MAX`) to 2 and set the address, block and device caps to 500.
+- `guess(app, email, cookie?)`: sends a wrong-password `POST /route` with `{ email }`, adding a `Cookie` header if one is given.
+- `deviceCookieAfterLogin(email)`: logs in through `/account/login`, reads the `__Host-device` Set-Cookie header, and returns it as a `name=value` string for a `Cookie` header. It throws if the cookie is missing.
 - Test groups:
-  - **"the device cookie, as issued"** — a successful login sets an `HttpOnly` device cookie. A failed login sets none.
-  - **"the per-account credential budget"** — covers these cases:
-    - A stranger gets 401, 401, then 429 at the cap of 2.
-    - The owner's cookie still gets 401 while the budget is exhausted.
-    - One account's cookie doesn't help against another account (`victim@example.com` still gets 429).
-    - A signed-in owner, simulated by a middleware that sets an `AuthContext` stub, gets no exemption when guessing at someone else's account.
-    - A forged cookie is limited by its own device budget (cap 2). A request with no cookie isn't counted in that budget.
+  - **"the device cookie, as issued"**: a successful login sets an HttpOnly `__Host-device` cookie, and a failed login doesn't set it.
+  - **"the per-account credential budget"**:
+    - A stranger gets 401, 401, then 429.
+    - The owner's browser (with the cookie) still gets 401 after the budget is exhausted.
+    - One account's cookie doesn't help against another account (`victim@example.com`).
+    - A signed-in owner's `authContext` doesn't excuse their guesses at another account.
+    - A forged cookie gets its own device budget (cap 2), while a request with no cookie isn't in that budget.
 
 ## Relationships
-- `src/modules/account/rate-limits.ts` — the module under test. It is dynamically re-imported per test to pick up env overrides, and its `credentialLimiters` are mounted on the test app.
-- `tests/support/rate-limit-harness.ts` — provides `appAnswering`, `statusOf` and `withReloadedRateLimits`.
-- `tests/support/http.ts` (`api`) — the real app client, used for login.
-- `tests/support/cookies.ts` (`setCookie`) — extracts a named Set-Cookie header from a response.
-- `tests/support/setup-test-db.ts` — `setupTestDb()` sets up the test database.
-- `src/modules/users/tests/factories.ts` — `createUser` and `PLAIN_PASSWORD`.
-- `tests/support/stub.ts` (`asStub`) and `src/types` (`AuthContext`) — build the fake auth context in the signed-in-attacker test.
+- `@modules/account/rate-limits` is the module under test. It's loaded dynamically, and the tests use its `credentialLimiters` export.
+- `@tests/rate-limit-harness` supplies `appAnswering`, `statusOf` and `withReloadedRateLimits`.
+- `@tests/http` supplies `api()`, used for the real login calls.
+- `@tests/setup-test-db` provides the database via `setupTestDb()`.
+- `@modules/users/tests/factories` supplies `createUser` and `PLAIN_PASSWORD`.
+- `@tests/cookies` supplies `setCookie`, which reads a response's Set-Cookie header.
+- `@tests/stub` supplies `asStub`, used to fake an `AuthContext`.
+- `AuthContext` comes from `@types`.
 
 ## Notes
-- `afterEach(() => jest.resetModules())` is needed because the limiters are reloaded with different env settings in each test.
-- Tests that need a device cookie call `createUser` and log in first, then build the limiters. The limiters are reloaded after the login. This keeps the login from being limited under the small budgets.
-- `appAnswering(401, true, ...)` builds the test app. The file doesn't show what its arguments mean.
-- `src/types/auth-context.ts` is a graph neighbor, but this file imports only from `@types`.
+- The limiter's env-driven caps are read when the module loads, so each test reloads the limiters with its own overrides.
+- The "owner's browser" and "cross-account" tests need a real user and a real login to get a valid cookie, so they run against the test DB.
+- In the forged-cookie test, the account cap is raised to 500 so that a 429 can only come from the device budget.

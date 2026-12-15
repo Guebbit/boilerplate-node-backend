@@ -1,33 +1,30 @@
 ---
 source: tests/unit/app/server-timeouts.test.ts
-sha256: c5e88726246fd2cf3219c6b0390b9ed7fdf8855e6d108f08aa5c523bf36cfb61
-generated_at: 2026-11-08T10:03:09.736238+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1bf9193da0710bea1be2943964d86a9a64832d2e18eda44cc994971d27cdf514
+context_sha256: 66354d437a00e9b879b87bead43d17cb912d5ef95605f654fa189442e49b8caf
+generated_at: 2026-12-14T13:35:47.476208+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/server-timeouts.test.ts
 
 ## Purpose
-
-Verifies that `applyServerTimeouts` (from `src/app/security.ts`) pins the HTTP server's header, request, and keep-alive timeouts to values that defend against Slowloris and slow-POST attacks—attacks the rate limiter cannot see because they send fewer than one request per connection. Also confirms that environment-variable overrides work and that invalid values are rejected at the gate rather than silently falling back to Node's permissive defaults.
+Unit tests for `applyServerTimeouts` in `src/app/security.ts`, which sets socket timeouts on the listening HTTP server. The timeouts are the defence against slowloris and slow-POST attacks, which a request-counting rate limiter cannot see. Node's defaults (60s for headers, 300s for the whole request) barely bound those attacks, so this suite pins the chosen values. Without it, a regression to the defaults would go unnoticed by every other suite.
 
 ## Key elements
-
-- **`serverStub()`** — Returns a minimal object shaped like `http.Server` with Node's stock defaults (`headersTimeout: 60_000`, `requestTimeout: 300_000`, `keepAliveTimeout: 5000`). Each test seeds this stub so assertions measure only what `applyServerTimeouts` writes.
-- **`describe('applyServerTimeouts')`** — Five tests:
-  - Header timeout is capped at **15 s** (vs. Node's 60 s).
-  - Request timeout is capped at **120 s** (vs. Node's 300 s).
-  - Request timeout remains **strictly greater than** header timeout, preserving headroom for slow uploads.
-  - `NODE_HTTP_HEADERS_TIMEOUT_MS`, `NODE_HTTP_REQUEST_TIMEOUT_MS`, and `NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS` override the built-in bounds when set.
-  - `it.each` over invalid values (`'0'`, non-numeric strings) asserts `applyServerTimeouts` **throws** an error naming the offending variable instead of accepting the value.
+- `serverStub()` returns a stub `Server` with only `headersTimeout`, `requestTimeout` and `keepAliveTimeout`, seeded with Node's defaults (60_000, 300_000, 5000).
+- `describe('applyServerTimeouts')` has these cases:
+  - **Header bound:** `headersTimeout` becomes `15_000`.
+  - **Request bound:** `requestTimeout` becomes `120_000`.
+  - **Upload headroom:** `requestTimeout` stays greater than `headersTimeout`. A slow upload of up to `NODE_MAX_UPLOAD_BYTES` needs most of the request window, and a mid-upload 408 is worse than the cost of the connection.
+  - **Environment overrides:** `NODE_HTTP_HEADERS_TIMEOUT_MS`, `NODE_HTTP_REQUEST_TIMEOUT_MS` and `NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS` set each bound (3000, 9000, 72_000). Keep-alive is configurable so it can be raised above a proxy's idle timeout.
+  - **Invalid values:** `it.each` passes `'0'` for the headers variable and `'soon'` for the request variable. `applyServerTimeouts` must throw an error whose message matches the variable name.
 
 ## Relationships
-
-- **`src/app/security.ts`** — Provides `applyServerTimeouts`, the single unit under test. This file imports it and asserts every observable effect it has on a `Server` instance.
-- **`tests/support/environment.ts`** — Provides `setEnvironment`, used to inject `NODE_HTTP_*` variables per test case without mutating the real process environment.
+- `@app/security` (`src/app/security.ts`): supplies `applyServerTimeouts`, the function under test.
+- `@tests/environment` (`tests/support/environment.ts`): supplies `setEnvironment`, which sets the environment variables for the override and invalid-value cases.
+- `@tests/stub` (`tests/support/stub.ts`): supplies `asStub`, which casts the partial object to `Server`.
 
 ## Notes
-
-- `'0'` is the only value that must never be accepted: in Node it means "no timeout." The test asserts a throw, not a fallback to the default.
-- `keepAliveTimeout` is the one bound explicitly designed to be raised **above** a reverse-proxy idle timeout; that is the stated reason it is configurable.
-- The stub is cast `as Server` rather than constructing a real server—no socket is opened, so tests are fast and hermetic.
+- A value of `0` is the one that must not pass. If honoured, it would mean "no timeout". The test expects it to be refused outright (at boot, by the gate) rather than quietly replaced by the default.
+- The stub is seeded with Node's defaults, so the assertions show that the function overwrites them. They do not just read back the values the stub started with.

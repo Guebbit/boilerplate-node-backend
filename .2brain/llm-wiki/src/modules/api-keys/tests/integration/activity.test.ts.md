@@ -1,38 +1,35 @@
 ---
 source: src/modules/api-keys/tests/integration/activity.test.ts
-source_sha256: 371adaedc7bd61881d555cb22ad5d173a013c402313ec45ded0a5c67f21ddbe7
-context_sha256: 8aca78bf0741393875d81463d830586508e693cc0798245b1784953c1e68d83a
-generated_at: 2026-11-22T04:24:07.515750+00:00
+source_sha256: 04c57f32da0a18ccdc643e1a24502a69947f9b6445c3ca8bcafa2e3f95a7900a
+context_sha256: 99c06bdc25cb75496771c72a97c09c5fde95ea690c02d67ee09210d7d1e4653e
+generated_at: 2026-12-14T11:47:15.636935+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/integration/activity.test.ts
 
 ## Purpose
-Integration test verifying that using an API key marks the account that minted it as active. The inactivity reaper reads `lastApiKeyUseAt`, so an account that only authenticates via API keys must not be treated as idle. The test checks that resolving a key's credential stamps that field on the minter.
+Integration test verifying that using an API key counts as activity for the account that minted it. The inactivity reaper reads `lastApiKeyUseAt`, so a key-only account must not look idle. The test also checks that both stamps are throttled: the key's `lastUsedAt` to one minute, and the minter's `lastApiKeyUseAt` to one day.
 
 ## Key elements
-- `setupTestDb()` — sets up the test database for the suite.
-- `apiKeysModule.onRegistered?.()` — called at load time to install the credential resolver, mimicking a real boot once the module is enabled.
-- `stampOf(id)` — helper that reads `lastApiKeyUseAt` directly from the user repository (`userRepository.findById`).
-- `describe('an api key in use')` / `it('stamps its minter as active')` — the single test:
-  1. Creates a verified `admin` user with `createUser`.
-  2. Builds a `TenantCallerContext` (tenant scope, `DEPLOYMENT_TENANT_ID`, admin permissions via `permissionsOfRole('admin')`, not unrestricted, not system).
-  3. Mints a key via `mint` named `ci`, with permission `read:WebhookSubscription` and a 7-day expiry.
-  4. Asserts the stamp is initially `undefined`.
-  5. Calls `resolveCredential` with the minted secret and expects an `ok` property on the result.
-  6. Polls with `eventually` until the stamp is defined, then asserts it is a `Date`.
+- `setupTestDb()` and `apiKeysModule.onRegistered?.()`: set up the test database, then install the credential resolver the way a real boot does.
+- `stampOf(id)`: reads the user's `lastApiKeyUseAt` through `userRepository.findById`.
+- `keyStampOf(id)`: reads the key's `lastUsedAt` straight from `apiKeyModel` (`.lean()`).
+- `mintedKey()`: creates a verified admin user with `createUser`, builds a tenant-scoped `TenantCallerContext` using `permissionsOfRole('admin')` and `DEPLOYMENT_TENANT_ID`, and calls `mint` for a key named `ci`. The key has `read:WebhookSubscription` and expires in 7 days. It returns `{ user, keyId, secret }`.
+- Test `stamps its minter as active`: asserts the minter's stamp is initially undefined. After `resolveCredential(secret)` returns an `ok` result, it uses `eventually` to wait for the stamp to appear as a `Date`.
+- Test `writes each stamp at most once inside its throttle...`: freezes time, then spies on `apiKeyRepository.touchLastUsed` and `userRepository.touchApiKeyUse`. It checks the write counts at three points:
+  - Two resolves at the same instant give `[1, 1]`.
+  - After 61 s, the key is stamped again and the minter is not, giving `[2, 1]`.
+  - After a further `DAY_MS`, both are stamped again, giving `[3, 2]`.
 
 ## Relationships
-- `@modules/api-keys/module` — its `onRegistered` hook wires the credential resolver that `resolveCredential` uses.
-- `@modules/api-keys/services/api-keys` — `mint` creates the key under test.
-- `@kernel/authentication` — `resolveCredential` is the action being exercised.
-- `@kernel/permissions` — `permissionsOfRole` supplies the caller's permissions.
-- `@kernel/access/tenant` — `DEPLOYMENT_TENANT_ID` is the tenant for the caller context.
-- `@modules/users/tests/factories` — `createUser` and `userRepository` (the repository from `src/modules/users/repository.ts`) create the minter and read back the stamp.
-- `@types` — provides the `TenantCallerContext` type (auth-context types).
-- `@tests/eventually` and `@tests/setup-test-db` — shared test helpers for polling and DB setup.
+- Calls `resolveCredential` (`@kernel/authentication`), which is the code under test. The module's `onRegistered` hook registers it.
+- Uses `mint` (`services/api-keys`), `apiKeyModel` (`model`) and `apiKeyRepository` (`repository`) from the api-keys module.
+- Uses `createUser` and `userRepository` from `users/tests/factories`. The `touchApiKeyUse` spy targets that repository.
+- Uses `DEPLOYMENT_TENANT_ID` (`kernel/access/tenant`), `permissionsOfRole` (`kernel/permissions`), `DAY_MS` (`domain-primitives/time`) and the `TenantCallerContext` type (`@types`).
+- Uses `freezeDate` and `advanceDate` (`tests/support/clock`), `eventually` (`tests/support/eventually`) and `setupTestDb` (`tests/support/setup-test-db`).
 
 ## Notes
-- The stamp write is fire-and-forget, so the test polls with `eventually` instead of asserting immediately.
-- The test only asserts that the resolution has an `ok` property, not that it succeeded; the focus is the side effect on the user.
+- The stamps are fire-and-forget. The tests poll with `eventually` instead of asserting right after `resolveCredential`.
+- In the throttle test, `stampsLandedAt` waits for both detached writes of each resolve to land. This stops a late write from leaking into the next step or the spy counts.
+- `afterEach` calls `jest.restoreAllMocks()` and `jest.useRealTimers()` to undo the spies and the frozen clock.

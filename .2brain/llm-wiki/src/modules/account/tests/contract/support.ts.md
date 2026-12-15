@@ -1,34 +1,40 @@
 ---
 source: src/modules/account/tests/contract/support.ts
 source_sha256: 119c90a35bd528783deae250b52123a368bc5b87d87817630c1f9290b7d3848d
-context_sha256: 65b3188881f85596415cde4df73eaf063d321a9de75de447e62dbeac5ba1b8d6
-generated_at: 2026-11-22T03:51:28.736560+00:00
+context_sha256: df0fdc533646f2e003b615e9ebbf439d2bb05e6785f125e02b20c1a5026b8b77
+generated_at: 2026-12-14T11:28:07.235648+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/contract/support.ts
 
 ## Purpose
-Shared setup helpers for the account contract test suites. They hide the difference between the `jwt` and `cookie` session modes, so the suites can log in, build bearer headers and read the `amr` claim without branching on the mode.
+Shared setup helpers for the account contract test suites. They log users in while keeping both the bearer and the session cookie. They also hide the differences between `jwt` and `cookie` session modes, so the suites don't branch on mode themselves.
 
 ## Key elements
-- **`loginWithCookie(overrides?)`**: Creates a user with `createUser`, then POSTs `/account/login` with the user's email and `PLAIN_PASSWORD`.
-  - It throws if the status isn't 200 or no `__Host-session` cookie is set.
-  - It returns `{ user, bearer, jwtCookie }`. `bearer` is `Bearer <body.token>` in `jwt` mode. Otherwise it falls back to the cookie's value, which is the `ses_…` session id.
-  - It keeps both the bearer and the cookie, because `current`, logout and refresh depend on the cookie, and `authenticateAs` drops it.
-- **`bearerIn(response)`**: Builds `Bearer …` from `body.token`, falling back to `body.sessionToken`, then to an empty string. It is meant for login, re-proof and password-change responses.
-- **`claimedAmr(response, userId)`**: Returns the `amr` (what the holder proved) of the session a response opened.
+- **`loginWithCookie(overrides?)`**
+  - Creates a user with `createUser(overrides)`.
+  - Posts to `/account/login` with the user's email and `PLAIN_PASSWORD`.
+  - Throws if the status isn't 200, or if no `__Host-session` cookie is set.
+  - Returns `{ user, bearer, jwtCookie }`.
+  - `bearer` is `Bearer <body.token>` in `jwt` mode. Otherwise it falls back to the cookie's value, which is the `ses_…` session id.
+  - The doc comment says this keeps the cookie that `authenticateAs` drops. `current`, logout and refresh depend on that cookie.
+- **`bearerIn(response)`**
+  - Builds `Bearer …` from `body.token`, then `body.sessionToken`, then an empty string.
+  - Meant for login, re-proof and password-change responses.
+- **`claimedAmr(response, userId)`**
+  - Returns the `amr` claim of the session a response opened.
   - In `jwt` mode it decodes `body.token` with `jose`'s `decodeJwt`.
-  - Otherwise it reads the newest row from `sessionRowsOf(userId)` and returns its `amr`, or `[]` if there is none.
+  - In `cookie` mode it reads the `amr` of the newest session row from `sessionRowsOf(userId)`, or `[]` if there is none.
 
 ## Relationships
-- `../../session/config`: `getSessionMode()` decides which branch `claimedAmr` takes.
-- `../factories` (account tests): `sessionRowsOf` supplies the session rows for `claimedAmr` in cookie mode.
-- `@modules/users/tests/factories`: supplies `createUser` and `PLAIN_PASSWORD`.
-- `@tests/http` (`tests/support/http.ts`): supplies `api()`, the HTTP client used for the login request.
-- `@tests/cookies` (`tests/support/cookies.ts`): supplies `setCookie` and `cookieValue` for reading the session cookie.
-- The `api`, `oauth`, `reauth` and `shop` contract test files in this folder are the suites this setup is shared with.
+- Reads `getSessionMode()` from `src/modules/account/session/config.ts` to choose between the JWT and database paths in `claimedAmr`.
+- Uses `api()` from `@tests/http` (`tests/support/http.ts`) to issue the login request.
+- Uses `setCookie` and `cookieValue` from `@tests/cookies` (`tests/support/cookies.ts`) to read the session cookie.
+- Uses `createUser` and `PLAIN_PASSWORD` from `src/modules/users/tests/factories.ts`.
+- Uses `sessionRowsOf` from `src/modules/account/tests/factories.ts`.
+- The module header says the contract suites share it. The `api.contract.test.ts`, `oauth.contract.test.ts` and `reauth.contract.test.ts` tests sit next to it as neighbors.
 
 ## Notes
-- In cookie mode the credential is an opaque id and the `amr` claim exists only in the database, which is why `claimedAmr` queries session rows. It assumes the newest row (`.at(-1)`) is the session that response opened.
-- `loginWithCookie` falls back to the cookie value for the bearer only when the response body has no `token`. `Authorization: Bearer ses_…` is accepted as well as the cookie.
+- `bearerIn` and `claimedAmr` both rely on the login-shaped response body. Under `jwt` mode that body contains `token`. Under `cookie` mode a `bearer`-transport caller gets `sessionToken` instead.
+- `claimedAmr` assumes the newest session row, taken with `rows.at(-1)`, belongs to the response being checked. This presumably relies on `sessionRowsOf` returning rows in creation order.

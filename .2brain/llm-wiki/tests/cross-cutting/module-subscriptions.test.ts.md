@@ -1,34 +1,35 @@
 ---
 source: tests/cross-cutting/module-subscriptions.test.ts
-sha256: f189dc90715ad2692b2335a1acd58aa7a17cc73375191491635f0d500e7bf814
-generated_at: 2026-11-08T09:28:20.854983+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d48e1b3fcf99f598187b841c57dd4a26cc03424f4ba5b2b31a18e54f0302c11f
+context_sha256: 958fdb9d408462cd760c6b05b724b3d96c325360294416cdb55b85df9628183b
+generated_at: 2026-12-14T12:57:58.431726+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/module-subscriptions.test.ts
 
 ## Purpose
-
-Cross-cutting test that verifies every module's `subscribe()` hook actually registers event handlers and does so correctly. It exists because `subscribe` is the only manifest field that is pure behaviour (a side-effectful function call at boot) rather than a declarative value; an emptied or duplicated subscription is invisible to every other test in the suite.
+A cross-cutting Jest suite that checks every enabled module's `subscribe()` hook. Subscriptions exist only as side effects of calling the hook at boot, so an emptied hook leaves the module otherwise healthy (it still registers and serves routes) but silently stops reacting to domain events. This suite catches that.
 
 ## Key elements
+- **`jest.mock('@kernel/events', ...)`**: keeps the real module but replaces `onDomainEvent` with a `jest.fn()`. This lets the test read what each hook registers without running handlers or leaking subscriptions into other suites.
+- **`subscribers()`**: returns the `enabledModules` that declare a `subscribe` hook.
+- **`subscriptionsOf(appModule)`**: clears the mock, calls `appModule.subscribe!()`, and returns the event names passed to `onDomainEvent`.
+- **`beforeEach`**: clears the `onDomainEvent` mock.
+- **Tests**, in `describe('module subscriptions')`:
+  - *finds modules that subscribe at all*: a canary asserting at least one subscriber exists, so a broken sweep can't pass the other tests vacuously.
+  - *registers at least one handler per declared hook*: Rule 1. A hook that registers nothing is reported as `<name> declares subscribe() but registers nothing`.
+  - *registers a handler for every event it names*: every registered handler must be a function. A missing handler would register `undefined`, and `emitDomainEvent` would fail at emit time inside a try/catch, so the failure is silent.
+  - *names each event at most once per module*: Rule 2. Duplicate event names within one module are reported.
 
-- **`jest.mock('@kernel/events', …)`** – REPLACES `onDomainEvent` with a spy so calling each hook records its registrations without invoking any real handler.
-- **`subscribers()`** – Filters `enabledModules` to those whose manifest declares a `subscribe` property.
-- **`subscriptionsOf(appModule)`** – Clears the spy, calls the module's `subscribe()`, and returns the array of event names it registered for.
-- **`'finds modules that subscribe at all'`** – Canary assertion: at least one module must declare a hook, preventing the remaining tests from passing vacuously.
-- **`'registers at least one handler per declared hook'`** – Rejects hooks whose body is empty (registers zero events).
-- **`'registers a handler for every event it names'`** – Rejects calls to `onDomainEvent(name)` where the second argument is missing or not a function (would cause a silent no-op at emit time).
-- **`'names each event at most once per module'`** – Rejects duplicate registrations of the same event within a single module (copy-paste or two handlers that should be one).
+Each test collects violation messages into an array and asserts it equals `[]`, so a failure lists every offender.
 
 ## Relationships
-
-- **`src/kernel/events.ts`** – The module under test's dependency. It is fully mocked here (`onDomainEvent` replaced with `jest.fn()`); the real `emitDomainEvent` path is never exercised.
-- **`src/kernel/registry.ts`** – Supplies the `AppModule` type that defines the `subscribe` property (alongside `routes`, `locales`, `seeds`) this test validates.
-- **`src/modules.ts`** – Source of the `enabledModules` array; the test iterates over that list to discover which modules declare hooks.
+- **`src/modules.ts`**: supplies `enabledModules`, the set of modules swept.
+- **`src/kernel/registry.ts`**: supplies the `AppModule` type, including the optional `subscribe` hook.
+- **`src/kernel/events.ts`** (imported as `@kernel/events`): provides `onDomainEvent`, which is mocked here. The real `emitDomainEvent` is described in the comments as calling registered handlers.
 
 ## Notes
-
-- The mock uses `jest.requireActual` spread so other exports from `@kernel/events` remain available, but only `onDomainEvent` is stubbed.
-- `subscriptionsOf` clears the spy before *and* after each call; the `beforeEach` at suite level adds a safety net. Do not rely on call history persisting across test cases.
-- The "non-function handler" check exists because `emitDomainEvent` wraps handler invocation in a try/catch that logs and continues—so the production symptom of a malformed registration is a silent no-op, not an exception.
+- The mock spreads `jest.requireActual('@kernel/events')`, so only `onDomainEvent` is replaced.
+- The test calls each `subscribe()` directly, whereas in production `app.ts` calls it once at boot.
+- The rules apply per module. The duplicate check does not look across modules.

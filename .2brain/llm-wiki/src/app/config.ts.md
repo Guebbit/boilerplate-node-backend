@@ -1,40 +1,36 @@
 ---
 source: src/app/config.ts
-source_sha256: d5c3800da8bb47e868182b9ad87e6361aed9632bb122e087a68786bb80854fa8
-context_sha256: 0c7dc4aebda5a1292570e9bcc8c6e1e8d99fa03f971e5ba48268c8315c34b10a
-generated_at: 2026-11-22T02:29:53.302372+00:00
+generated_at: 2026-12-14T10:26:01.089809+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/config.ts
 
 ## Purpose
-Defines the app tier's own environment configuration and assembles the single list of every config slice a process validates at boot. Infrastructure, kernel, app and per-module slices are all judged in one pass, so a bad environment is refused at startup rather than on first use.
+Defines the app tier's own configuration and assembles the single list of every config slice a boot validates. It lets a deployment's whole environment be judged in one pass, so a bad or mistyped value is refused at startup rather than on the first request.
 
 ## Key elements
-- `appConfig` — `defineConfig` slice named `app`. Variables:
-  - `NODE_JSON_BODY_LIMIT` (default `100kb`)
-  - `NODE_HTTP_HEADERS_TIMEOUT_MS` (default 15000)
-  - `NODE_HTTP_REQUEST_TIMEOUT_MS` (default 2 minutes)
-  - `NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS` (default 5000)
-  - `NODE_TRUST_PROXY_HOPS` (default 0)
-  - `NODE_SECURITY_CONTACT`, `NODE_SECURITY_EXPIRES`, `NODE_SECURITY_POLICY_URL` (plain text, no default)
-- `infrastructureRateLimits` (not exported) — a `rateLimitBudgetConfig` slice named `infrastructure-rate-limits`, built from `INFRASTRUCTURE_RATE_LIMITS`.
-- `securityTxtSettings()` — returns the parsed `appConfig()` merged with `NODE_URL` from `siteConfig()`, for the security.txt builders.
-- `APP_CONFIG_SLICES` — every infrastructure, kernel and app slice (runtime, security, mail, queue, redis, image, pdf, export store, outbound, antibot, site, rate limits, upload, response cache, idempotency, SSE, locale, persistence, analytics, reauth, outbox, app). Each accessor is mapped to its `.slice`.
-- `allConfigSlices(appModules)` — `APP_CONFIG_SLICES` followed by `moduleConfigSlices(appModules)`.
-- `assertProcessConfig()` — runs `assertConfig` over `allConfigSlices(enabledModules)` and throws `ConfigError` if anything is wrong.
+- `appConfig`: a config slice named `app`. It holds the JSON body limit (`NODE_JSON_BODY_LIMIT`, default `100kb`) and the HTTP headers, request and keep-alive timeouts (defaults 15s, 2 minutes and 5s). It also holds `NODE_TRUST_PROXY_HOPS` (default 0) and the `/.well-known/security.txt` fields `NODE_SECURITY_CONTACT`, `NODE_SECURITY_EXPIRES` and `NODE_SECURITY_POLICY_URL`.
+- `infrastructureRateLimits` (not exported): a rate-limit budget slice named `infrastructure-rate-limits`, built from `INFRASTRUCTURE_RATE_LIMITS`.
+- `securityTxtSettings()`: returns the parsed `appConfig()` values plus `NODE_URL` from `siteConfig()`, as `SecurityTxtSettings`.
+- `APP_CONFIG_SLICES`: every infrastructure, kernel and app slice that no module owns. Each accessor is mapped to its `.slice`. It includes the provider probes for mail transport, human-challenge antibot and analytics.
+- `allConfigSlices(appModules)`: `APP_CONFIG_SLICES` followed by `moduleConfigSlices(appModules)`.
+- `assertProcessConfig()`: calls `assertConfig` on `allConfigSlices(enabledModules)`. It throws `ConfigError` on any problem.
 
 ## Relationships
-- Imports slice definitions from `src/infrastructure/config/define.ts` (`defineConfig`, `assertConfig`) and `src/infrastructure/config/fields.ts` (`int`, `text`).
-- Pulls in slices from `src/infrastructure/adapters/config.ts` and `src/infrastructure/http/config.ts`. It also uses `INFRASTRUCTURE_RATE_LIMITS` from `src/infrastructure/http/middlewares/rate-limit.ts`.
-- Includes the provider probes `humanChallengeProviderProbe` (`src/infrastructure/adapters/antibot-providers/index.ts`) and `mailTransportProbe` (`src/infrastructure/adapters/mail-transports.ts`).
-- Uses `MINUTE_MS` from `src/domain-primitives/time.ts`.
-- `src/app/security-txt.ts` supplies the `SecurityTxtSettings` type, and `securityTxtSettings()` feeds its builders. `src/app/security.ts` and `src/app/system-routes.ts` are neighbors in the graph. Per the doc comments, `registerModules` and `runScript` read `APP_CONFIG_SLICES`.
-- `scripts/run-script.ts` is the entry point `assertProcessConfig` is written for. `scripts/setup/required-keys.ts`, `src/app.ts` and `src/app/worker-process.ts` are also graph neighbors.
+- **Config framework:** uses `defineConfig`/`assertConfig` from `src/infrastructure/config/define.ts` and the `int`/`text` field builders from `src/infrastructure/config/fields.ts`.
+- **Slice sources:**
+  - `src/infrastructure/adapters/config.ts` supplies the mail, queue, redis, image, outbound and antibot slices.
+  - `src/infrastructure/http/config.ts` supplies the site, rate-limit, upload, cache, idempotency and SSE slices.
+  - `src/infrastructure/http/middlewares/rate-limit.ts` supplies `INFRASTRUCTURE_RATE_LIMITS`.
+  - The runtime, security, persistence, i18n and observability config modules, and the kernel config modules, supply the remaining slices.
+- **Probes:** `src/infrastructure/adapters/antibot-providers/index.ts` and `src/infrastructure/adapters/mail-transports.ts` supply the provider probes. They are listed here because their registries import their own config.
+- **Time:** `src/domain-primitives/time.ts` provides `MINUTE_MS` for the request-timeout default.
+- **security.txt:** `src/app/security-txt.ts` defines the `SecurityTxtSettings` type that `securityTxtSettings()` returns. The security.txt builders consume it, and `src/app/security.ts` and `src/app/system-routes.ts` sit in the same app layer.
+- **Boot paths:** the `registerModules` flow in `src/app.ts` reads `APP_CONFIG_SLICES` and adds each manifest's own slices. `scripts/run-script.ts` calls `assertProcessConfig` via `runScript`. `scripts/setup/required-keys.ts` and `src/app/worker-process.ts` are related through the dependency graph.
+- **Modules:** `enabledModules` (from `../modules`) and `moduleConfigSlices` (from `@kernel/module-config`) supply the per-module slices.
 
 ## Notes
-- Provider selectors are validated through "probe" slices (`mailTransportProbe`, `humanChallengeProviderProbe`, `analyticsProviderProbe`). Their valid names live in registries that import their own config, so a typo fails at boot.
-- `assertProcessConfig` is for entry points that bypass `createApp()`. App boot validates through `registerModules`, which adds each manifest's slices.
-- `enabledModules` is imported from `../modules`, so the module list is fixed at import time.
-- Slices are listed in a fixed order.
+- `assertProcessConfig` is meant for entry points that never go through `createApp()`, such as ops scripts. App boot validates through `registerModules` instead.
+- The probe slices are in the list to catch invalid provider names at boot, because the valid names live in registries that import their own config.
+- Slice order in `APP_CONFIG_SLICES` is fixed, and `allConfigSlices` appends module slices after it.

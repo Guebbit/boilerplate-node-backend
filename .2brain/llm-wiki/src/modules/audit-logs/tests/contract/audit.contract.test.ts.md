@@ -1,33 +1,44 @@
 ---
 source: src/modules/audit-logs/tests/contract/audit.contract.test.ts
-source_sha256: 3b9c2542041a1359bd78cd4264ad11f9a4ed8dfcb858b710b6ae264f1e23a2e1
-context_sha256: 83b7a1dd8a342fbe36e6e2615b262444346a13fd140cb4bf0a30c4f3dc525c55
-generated_at: 2026-11-22T04:28:19.855348+00:00
+source_sha256: 9cb5101367bbf78bdd43bcf2f7bfca08376db5d28c15ab62952e32e548fb4a73
+context_sha256: 2d24f479fe44b3ca7e3e807a1248fe2458072c1c028372004bcc3ab1760315cb
+generated_at: 2026-12-14T11:51:09.214755+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/audit-logs/tests/contract/audit.contract.test.ts
 
 ## Purpose
-Contract tests for `GET /audit`, the only route owned by the audit-logs module. They check the endpoint's success shape and its input validation (422 responses) against the real HTTP API and a test database.
+Contract tests for the two routes the audit-logs module owns: `GET /audit` (staff-facing audit log query) and `GET /account/consultations` (a customer-facing view of who consulted their data). It exercises the real HTTP API against a test database and checks response shapes, filter semantics, and validation (422) behavior.
 
 ## Key elements
-- `setupTestDb()` is called at module level to prepare the test database.
-- `authenticateInRole(role)` creates a verified user in a preset role with `createUser`, then logs in via the real `POST /account/login` through `loginBearer`. It returns `{ user, bearer }`. It exists because `authenticateAs` only handles `owner` and `user`.
-- `describe('GET /audit')` has five cases, all run as an `admin`:
-  - **Happy path:** seeds one audit log through `auditLogRepository.create` and requests `/audit?actor=<id>&target=target-9`. It expects a 200, one item in `items`, and `actorRoleName` equal to `'admin'`.
-  - **Repeated scalar filter:** two `since` params return 422 rather than silently using one.
-  - **Invalid timestamp:** `since=not-a-date` returns 422.
-  - **Date-only timestamp:** `since=2026-01-01` returns 422 because the time part is required.
-  - **Bad outcome:** `outcome=bogus` returns 422 instead of matching every row. A log is seeded first.
+- `authenticateInRole(role)`: local helper. It creates a verified user in the given preset role with `createUser`, then logs in through the real login route via `loginBearer`. It exists because `authenticateAs` only spells `owner`/`user`.
+- `describe('GET /audit')`: seeds rows with `auditLogRepository.create` and covers:
+  - Filtering by actor and target, with `actorRoleName` returned.
+  - `subject` matched case-insensitively, checking that both the page and `meta.totalItems` find the row.
+  - `action` compared exactly as written (uppercase gives 0 items and 0 total).
+  - `credential` filter by the API key's public name (`sk_a1b2c3d4`).
+  - `until` returns only the older row.
+  - 422 cases:
+    - a full API key passed as `credential`;
+    - repeated `credential`, `since` or `until`;
+    - `since` or `until` that is not a timestamp or is date-only;
+    - `outcome` outside success/failure.
+- `describe('GET /account/consultations')`:
+  - A customer sees only `purpose`, `targetId`, `targetType` and `timestamp` per item, plus a positive `windowDays`.
+  - The response must not contain the staff user id, credential id, IP or user agent.
+  - `pageSize=0` returns 422.
+  - An API key holding `read:AuditLog` gets 401, because the list belongs to a person, not a machine.
 
 ## Relationships
-- `@modules/audit-logs/repository` (`auditLogRepository`): seeds audit entries directly into storage before the requests.
-- `@modules/users/tests/factories` (`createUser`): creates the test users in a given role.
-- `@tests/http` (`api`, `loginBearer`): `api()` makes the HTTP requests, and `loginBearer` produces the `Authorization` bearer token.
-- `@tests/setup-test-db` (`setupTestDb`): sets up the test database.
-- `@tests/contract`: imported for its side effects only, and presumably sets up the contract-test environment.
+- `@modules/audit-logs/repository` (`auditLogRepository`): used directly to insert audit rows as test fixtures.
+- `@modules/users/tests/factories` (`createUser`): creates users for the logins.
+- `@tests/http` (`api`, `authenticateAs`, `loginBearer`): HTTP client and login helpers.
+- `@tests/credentials` (`credentialHolding`): produces an API-key secret with given permissions for the 401 test.
+- `@tests/setup-test-db` (`setupTestDb`): sets up the test database, called at module load.
+- `@tests/contract`: imported for side effects only, which enable the contract-test setup.
 
 ## Notes
-- The header comment describes two roles the endpoint distinguishes: a holder of `read:AuditLog` and a user who never gets past the guard. All tests here use `admin`, and no test covers the unauthorized case.
-- The seeded records set `actorRole: 'user'` and `actorScope: 'tenant'` alongside `actorRoleName: 'admin'`.
+- Timestamps in the `until` test are computed relative to now, not fixed dates, because the TTL index drops rows older than the retention period.
+- The case-insensitivity test asserts that the uppercased id differs from the original, since a letterless id would prove nothing.
+- Repeated scalar query params are rejected with 422 rather than silently picking one value.

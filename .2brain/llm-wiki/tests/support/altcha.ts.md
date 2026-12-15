@@ -1,33 +1,28 @@
 ---
 source: tests/support/altcha.ts
-sha256: d283b463bd2c3bfe6f3e6e52bd4a3bd71d65d8bb963ecb3adb81be2efde36c39
-generated_at: 2026-11-08T09:51:08.323977+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d283b463bd2c3bfe6f3e6e52bd4a3bd71d65d8bb963ecb3adb81be2efde36c39
+context_sha256: 67aff0447430897fa9abf47ab3aeccc3dd96e49680929b71b0cf7845069829fa
+generated_at: 2026-12-14T13:22:45.868477+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/altcha.ts
 
 ## Purpose
-
-Test helper that lets integration tests exercise ALTCHA human-check (anti-bot) flows. It enables the ALTCHA provider in the test environment and solves a challenge the same way a browser widget would—fetch, compute, return the header a guarded endpoint reads—so tests can call protected routes without a real browser.
+Test helper that enables the self-hosted ALTCHA human check and solves its challenge the way a browser widget would: fetch a challenge, do the proof-of-work, and return the answer as the header a guarded call reads. It lets integration tests pass antibot-protected endpoints.
 
 ## Key elements
-
-- **`CHALLENGE_HEADER`** — constant `'antibot-challenge-token'`; the header name a guarded call carries its solved challenge in.
-- **`useAltcha()`** — sets three environment variables (`NODE_ANTIBOT_PROVIDER`, `NODE_ANTIBOT_ALTCHA_SECRET`, `NODE_ANTIBOT_ALTCHA_COST`) so the app under test uses ALTCHA with a known secret and a low work-factor (500).
-- **`solvedChallenge()`** — issues `GET /antibot/challenge` via the test `api()`, decodes the body with `bodyOf`, solves it with `altcha-lib` (`solveChallenge` + `deriveKey`), and returns `{ [CHALLENGE_HEADER]: base64JSON }` ready to spread into request headers.
+- `useAltcha()`: Sets environment overrides `NODE_ANTIBOT_PROVIDER=altcha`, a fixed test signing secret (`NODE_ANTIBOT_ALTCHA_SECRET`), and `NODE_ANTIBOT_ALTCHA_COST=500`, a cost low enough to solve in milliseconds.
+- `solvedChallenge()`: Async. Calls `GET /antibot/challenge` through `api()`, parses the body with `GetAntibotChallenge200Response`, and solves it with `solveChallenge` from `altcha-lib` using the PBKDF2 `deriveKey`. It returns `{ 'antibot-challenge-token': btoa(JSON.stringify({ challenge, solution })) }`.
+- `CHALLENGE_HEADER` (private): The header name, `antibot-challenge-token`.
 
 ## Relationships
-
-- **`tests/support/http.ts`** — provides the `api()` transport used to fetch the challenge.
-- **`tests/support/body-of.ts`** — provides `bodyOf` to decode the challenge response into the Zod-validated shape.
-- **`tests/support/environment.ts`** — provides `setEnvironment` so `useAltcha` can flip the provider config for the current case.
-- **`tests/integration/journeys/an-accounts-whole-security-life.test.ts`** — consumer; calls `useAltcha` / `solvedChallenge` to pass anti-bot checks on guarded account routes.
-- **`tests/integration/stale-bearer-public-routes.test.ts`** — consumer; same pattern for routes that expose stale bearer tokens.
+- `./http`: Supplies `api()`, used to request the challenge.
+- `./body-of`: `bodyOf` validates the challenge response against the generated `GetAntibotChallenge200Response` Zod schema.
+- `./environment`: `setEnvironment` applies the antibot overrides.
+- `tests/integration/journeys/an-accounts-whole-security-life.test.ts` is a graph neighbor. It is presumably a consumer of these helpers, but the file content doesn't show it.
+- `tests/support/api.ts` and `scripts/contracts/shared-rules-render.ts` are graph neighbors with no direct interaction visible in this file.
 
 ## Notes
-
-- `useAltcha()` is designed for `beforeEach`; environment overrides reset per test case, so calling it once at the describe level is insufficient.
-- Each call to `solvedChallenge()` yields a **one-use** solution—every guarded request in a test must call it separately.
-- The signing secret is a hard-coded test string (`'journey-altcha-signing-secret'`); it is never the production secret.
-- The solution payload is `btoa(JSON.stringify({ challenge, solution }))`—not just the raw solution string.
+- Call `useAltcha()` in `beforeEach`, because environment overrides reset per test case.
+- A solution is good for one call. Call `solvedChallenge()` again for each guarded request.

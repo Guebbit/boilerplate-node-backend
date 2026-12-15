@@ -1,44 +1,44 @@
 ---
 source: src/modules/observability/services/stream.ts
-source_sha256: ee9478909ca87b4dea2ed5fa4bcb03738c15c5e30c81e6494283bce3479dd3e9
-context_sha256: 80a86ff3ee8d15c88088bc638928b1f7d2e37f6c583cd947e942439dec8a4499
-generated_at: 2026-11-22T06:03:58.624928+00:00
+generated_at: 2026-12-14T12:11:07.249992+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/services/stream.ts
 
 ## Purpose
-Streams live process and HTTP metrics to dashboards over Server-Sent Events (SSE). SSE was chosen over WebSockets because the data flows one way (server to dashboard) over plain HTTP, needs no protocol upgrade or extra dependency, and the browser's `EventSource` reconnects automatically.
+Pushes live process and HTTP metrics to dashboards over Server-Sent Events (SSE). SSE is used instead of WebSockets because the data flows one way, it is plain HTTP, and browsers reconnect automatically through `EventSource`. The file builds the metrics payload and manages the timers for each open stream.
 
 ## Key elements
-- `buildObservabilityPayload()` (exported): returns a `Promise<ObservabilityMetricsPayload>` for one frame. The payload contains:
-  - an ISO timestamp;
-  - `uptimeSeconds` and `memory` (in bytes) from `processSnapshot()`;
-  - `http.totalRequests` and `http.totalErrors` from `getHttpRequestCounters()`;
-  - `realtime.sseClients`, the current client count.
-- `streamObservabilityMetrics(response, userId, reverify)` (exported): opens the stream via `openSseStream`. It returns silently if `openSseStream` returns a falsy value, meaning a cap refused the open and already answered. Otherwise it:
-  - registers the response in `sseClients`;
-  - immediately sends a `METRICS_SNAPSHOT` event;
-  - sends `METRICS_UPDATED` every 5 s (`UPDATE_INTERVAL_MS`);
-  - sends `HEARTBEAT` every 15 s (`HEARTBEAT_INTERVAL_MS`);
-  - on `stream.onClose`, clears both intervals and removes the response from `sseClients`.
-- `writeEvent`: writes one SSE frame as `event: <channel>\ndata: <json>\n\n`. The trailing blank line is required, or the client buffers indefinitely.
-- `writeMetricsEvent`: fire-and-forget wrapper that builds a payload and writes it. It swallows errors from a failed metrics read or a write to an already-dropped socket, so an interval callback never causes an unhandled rejection.
-- `sseClients` (module-private `Set<Response>`): the active connections. It is per-process, so with several copies each tracks only its own clients.
+- `buildObservabilityPayload()` (exported): returns a `Promise<ObservabilityMetricsPayload>`. The payload contains:
+  - `timestamp` (ISO-8601).
+  - `uptimeSeconds` and `memory` (bytes), taken from `processSnapshot()`.
+  - `http.totalRequests` and `http.totalErrors`, from `getHttpRequestCounters()`.
+  - `realtime.sseClients`, the current size of the client set.
+- `streamObservabilityMetrics(response, userId, reverify)` (exported): opens the stream with `openSseStream`.
+  - If `openSseStream` returns nothing (a cap refused the open and already answered), it returns without registering.
+  - Otherwise it adds the response to `sseClients` and sends an immediate `METRICS_SNAPSHOT` frame.
+  - It then starts two timers: `METRICS_UPDATED` every 5 s and `HEARTBEAT` every 15 s.
+  - On close it clears both timers and removes the response from `sseClients`.
+- `metricsPusher(response)` (internal): returns a fire-and-forget push function for one stream.
+  - A failed metrics read skips that frame and logs a `warn`, once per stream until a read succeeds again.
+  - Write errors on an already-dropped socket are swallowed.
+- `writeEvent` (internal): writes `event: <channel>\ndata: <json>\n\n`. The trailing blank line ends the frame.
+- `sseClients` (internal): a per-process `Set<Response>` of connected clients.
 
 ## Relationships
-- `src/infrastructure/http/sse.ts`: `openSseStream` handles headers, the per-account stream cap, re-verification via the `reverify` callback, and the `onClose` hook.
-- `src/modules/observability/http-readback.ts`: supplies `getHttpRequestCounters()`, whose counters are cumulative since boot.
-- `src/modules/observability/services/process-snapshot.ts`: supplies `processSnapshot()` for uptime and memory.
-- `src/types/index.ts`: provides `OBSERVABILITY_CHANNELS`, `ObservabilityChannel` and `ObservabilityMetricsPayload`. The channel names are shared with an AsyncAPI spec, so event names are contractual.
-- `src/modules/observability/services/index.ts`: a graph neighbor; this file's content shows no direct interaction with it.
-- `src/modules/observability/tests/unit/stream.test.ts` and `tests/integration/kernel/outbox.test.ts`: test neighbors. The file content shows no direct interaction with the outbox.
+- `src/infrastructure/http/sse.ts` (`openSseStream`): sets up the stream and enforces the per-account cap. It polls the `reverify` callback and provides `onClose`.
+- `src/infrastructure/adapters/logger.ts`: used for the `warn` when a metrics read fails.
+- `src/types/index.ts`: supplies `OBSERVABILITY_CHANNELS`, `ObservabilityChannel` and `ObservabilityMetricsPayload`.
+- `src/modules/observability/http-readback.ts` (`getHttpRequestCounters`): supplies the cumulative HTTP counters.
+- `src/modules/observability/services/process-snapshot.ts` (`processSnapshot`): supplies uptime and memory figures.
+- The caller supplies `reverify`, so this module stays agnostic of how a caller is authenticated.
+- `src/modules/observability/tests/unit/stream.test.ts` covers this file. The remaining neighbors (`services/index.ts`, `scripts/docs/generate-module-graph.ts`, `tests/integration/kernel/outbox.test.ts`) are graph-related. The file itself doesn't show how they interact with it.
 
 ## Notes
-- The snapshot is read synchronously before the async counter read, so all values in a frame describe roughly the same instant.
-- Counters are cumulative and memory values are raw bytes. Clients derive rates by differencing consecutive frames.
-- The heartbeat carries a real metrics payload rather than an SSE comment, so clients can use it as a liveness signal. 15 s stays under typical proxy idle timeouts of 30–60 s.
-- `realtime.sseClients` is self-referential on purpose. A leak in `sseClients` appears as a climbing number on the dashboard it feeds.
-- `reverify` is a plain callback so this module stays independent of how callers authenticate. The route wires it to `src/kernel/middlewares/authorizations.ts#stillHoldsRuleViaCookie`.
-- Cleanup in `onClose` is essential. Uncleared intervals would keep writing to a dead socket, and a leftover `Set` entry would pin the `Response` in memory.
+- State is per process. With several instances, each reports only its own `sseClients` count.
+- HTTP counters are cumulative since boot, and memory is in raw bytes. Clients derive rates by differencing consecutive frames.
+- The `sseClients` count is self-referential on purpose. A leak of connections shows up as a climbing number on the dashboard those connections feed.
+- The heartbeat is a real payload frame, not an SSE comment. Clients can use it as a liveness signal, and it keeps proxies from closing idle streams.
+- Errors must never escape the interval callbacks. An unhandled rejection there would take the process down.
+- Cleanup in `onClose` matters. Without it, intervals would keep writing to a dead socket and the `Set` entry would pin the `Response` in memory.

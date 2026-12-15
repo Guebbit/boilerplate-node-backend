@@ -1,35 +1,42 @@
 ---
 source: tests/unit/scripts/docs/code-citations.test.ts
-sha256: 98d77327f12bfbc059446bde8ae80be8b524433ffb2dc46fb6874869d7686979
-generated_at: 2026-11-15T00:26:02.013754+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bea1f404e25929eac2648820238d0f8d3b44b2baf15fc63dd04db0709b04a72d
+context_sha256: 79b5cad38463d1cc9ac1859fbf253d09839ec8da64ea8680b210abed58c365ee
+generated_at: 2026-12-14T14:10:29.013647+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/docs/code-citations.test.ts
 
 ## Purpose
-
-Unit tests for `deadCodeCitations` — the function that flags `docs/…` links (including anchors) cited from files outside `docs/` but pointing to pages or headings that don't exist. Each test builds a scratch git repository in a temp directory so the tracked-file set is fully controlled, then asserts which citations are reported as dead.
+Unit tests for `scripts/docs/code-citations.ts`, which checks that `docs/…` links cited outside `docs/` (in source, tests, README, YAML, etc.) point at real pages and headings. The tests call the same functions `check-references.ts` uses, against throwaway scratch repos created in the OS temp dir.
 
 ## Key elements
-
-- **`track(files)`** — local helper that writes the given `file → text` map into the scratch repo, runs `git add .`, and returns the list of tracked paths via `git ls-files`. All git subprocesses receive the env from `gitEnvironment()`.
-- **`beforeEach` / `afterEach`** — create a fresh `mkdtemp` directory, `git init` it, and clean up with `rm -rf` after each test.
-- **`run`** — `promisify(execFile)` alias so git commands don't block the event loop.
-- **Test cases** (all under `describe('deadCodeCitations', …)`):
-  - *Valid page + anchor* — citation resolves; expect no dead citations.
-  - *Dead anchor* — heading renamed; expect the citing file + anchor reported.
-  - *Dead page in contract YAML* — target `.md` absent; reported even when the citing file is an OpenAPI YAML.
-  - *URL / peer-repo exclusion* — `https://…` links and `peer-repo/…` paths are not checked.
-  - *Template-literal terminator* — anchors ending in `${`, `{`, or `}` are truncated before validation.
+- **`describe('deadCodeCitations')`** — runs `deadCodeCitations(root, files)` against a scratch git repo. Cases covered:
+  - A cited page, or a cited anchor matching one of its headings, is accepted.
+  - An anchor that matches no heading is reported.
+  - A page named by the `ALLOWED` list is accepted even if the tree lacks it.
+  - An untracked page is reported, including when cited from contract YAML.
+  - A tracked file deleted from disk is skipped, while a citation of a deleted page is reported.
+  - URLs and peer-repo pages (`peer-repo/docs/...`) are ignored.
+  - An anchor ends at a template-literal `$`, `{` or `}`.
+  - Test files and `./docs/…` README links are swept, with results sorted by file path.
+  - A `citation-fixture:` marker exempts a file only when it is on the first line.
+- **`track(files)`** — local helper that writes files into the scratch repo, runs `git add .`, and returns the `git ls-files` list. It stages files because `ls-files` reads the index.
+- **`describe('anchorlessSeeTags')`** — runs `anchorlessSeeTags(root, files)` against a plain temp directory (no git). Cases covered:
+  - Docblock `@see docs/….md` tags with no `#anchor` are reported as `file:line: page`.
+  - Anchored tags are left alone.
+  - Tags in a `.yaml` file are ignored, purely because of the extension filter.
+  - The `./docs/…` form, one-line `/** @see … */` blocks, and tags ending in trailing punctuation (`.`, `,`) are handled, with the punctuation stripped.
+  - Files with the `citation-fixture` marker are skipped.
+- **`run`** — `promisify(execFile)`, used to run git without blocking.
 
 ## Relationships
-
-- **`scripts/docs/code-citations.ts`** — provides `deadCodeCitations(root, trackedFiles)`, the function under test.
-- **`scripts/docs/repo-references.ts`** — provides `gitEnvironment()`, used as the env for every `git` subprocess call in this file.
+- `scripts/docs/code-citations.ts` — the module under test (`deadCodeCitations`, `anchorlessSeeTags`).
+- `scripts/docs/repo-references.ts` — supplies `gitEnvironment()`, passed as `env` to every git call in the scratch repos.
+- `scripts/git-base.ts` — not imported or referenced directly in this file.
 
 ## Notes
-
-- `git ls-files` reads the index, not the working tree, so files must be staged (`git add .`) before they count as "tracked" for the SUT.
-- The scratch repo is disposable; no `.gitignore` or branch config is set. `gitEnvironment()` (likely supplying `HOME`/`GIT_*` vars) is the only env manipulation, keeping the sandbox hermetic.
-- The "template-literal" test documents a parsing edge-case: a `$`, `{`, or `}` immediately after the anchor slug terminates it, so `#cancel${suffix}` is treated as anchor `cancel`, not `cancel${suffix`.
+- The first line, `// citation-fixture: …`, marks this file as a checker input. It is needed because the file is full of `docs/…` strings that would otherwise be flagged as dead citations. The tests confirm the marker only works on the first line.
+- The `deadCodeCitations` scratch repo is created with `git init` in `beforeEach` and removed in `afterEach`.
+- Because the strings in the test bodies are fixtures, edits to them change what the checker sees. Keep the marker on line one.

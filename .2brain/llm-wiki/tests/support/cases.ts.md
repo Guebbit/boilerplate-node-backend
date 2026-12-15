@@ -1,49 +1,30 @@
 ---
 source: tests/support/cases.ts
-sha256: e42b4ba2b64a0cc6d8179c7714cca0f5aea9bacf449d3255a611465fae5ead1f
-generated_at: 2026-11-08T09:52:05.853108+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:23:45.007444+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/cases.ts
 
 ## Purpose
-
-Test harness for the "shared cases" contract: it reads a YAML file from `shared/cases/<name>.cases.yaml`, validates each entry with a caller-supplied Zod schema, and registers one `it` per case. The same YAML is executed by the PHP backend's twin harness, ensuring both backends agree on pure-logic behavior defined in `docs/theory/shared-rules.md`.
+A test harness that runs language-neutral "cases" YAML files (input -> expected output) against this backend. The same files are run by the PHP twin against its own implementation, so logic that must stay as code still gives the same answers in both backends. A test supplies a schema and a `run` function. The harness loads the YAML, validates it, and registers one test per case.
 
 ## Key elements
-
-- **`CASES_DIRECTORY`** (module-private) — Resolves to `<repo-root>/shared/cases` via `path.join(__dirname, '..', '..', 'shared', 'cases')`.
-- **`caseBase`** (exported) — Minimal Zod schema (`{ name: z.string().min(1) }`) that every concrete case schema must extend. Guarantees each case carries a human-readable label.
-- **`describeCases<T>`** (exported) — The single public API. Accepts:
-  - `file`: basename under `shared/cases/` (without `.cases.yaml`)
-  - `caseSchema`: a Zod type for one case row
-  - `run`: sync or async callback that asserts one case
-  
-  Reads + parses the YAML, validates the whole document as `{ cases: T[] }`, then calls `describe` → `it.each(cases)` → `run(one)` for every entry.
+- `caseBase`: a strict Zod object, `{ name: string (min 1) }`. Every case schema should extend it. Because it is strict, a typo'd or unknown key in a cases file is rejected instead of dropped. A dropped key would silently disable that check in both backends.
+- `describeCases(file, caseSchema, run)`: the only function it exports for running cases.
+  - `file` is `<topic>` for `shared/cases/<topic>.cases.yaml`. It is `<module>/<topic>` for `src/modules/<module>/cases/<topic>.cases.yaml`. The `<topic>` argument is passed without its cases-file suffix (`.cases.yaml` is appended by the harness).
+  - It reads and parses the YAML. It then validates the document against `{ cases: z.array(caseSchema) }`, also strict.
+  - Inside `describe("shared cases: <file>")`, it registers one `it` per case through `it.each`, titled with the case's `name`. Each test awaits `run(one)`, which may be sync or async. `run` fails the test by throwing or by a failed `expect`.
+- `CASES_DIRECTORY` and `MODULES_DIRECTORY` (module-private): repo-root `shared/cases/` and `src/modules/`, resolved relative to `__dirname`.
 
 ## Relationships
-
-Every graph neighbor is a **consumer**: each test file imports `describeCases` (and often `caseBase`) to wire a specific shared-cases YAML into its suite.
-
-- `tests/contract/ownership-shop.contract.test.ts` — ownership/shop contract cases
-- `tests/cross-cutting/crypto-conformance.test.ts` — crypto helpers
-- `tests/cross-cutting/env-booleans-conformance.test.ts` — env boolean parsing
-- `tests/cross-cutting/log-redaction-conformance.test.ts` — log redaction rules
-- `tests/cross-cutting/money-conformance.test.ts` — monetary arithmetic
-- `tests/cross-cutting/normalize-email-conformance.test.ts` — email normalization
-- `tests/cross-cutting/outbox-backoff-conformance.test.ts` — outbox retry/backoff logic
-- `tests/cross-cutting/permission-model-version-conformance.test.ts` — permission-model versioning
-- `tests/cross-cutting/rate-limit-keys-conformance.test.ts` — rate-limit key derivation
-- `tests/cross-cutting/request-headers-conformance.test.ts` — request header normalization
-- `tests/cross-cutting/security-headers-conformance.test.ts` — security header assembly
-- `tests/cross-cutting/ssrf-conformance.test.ts` — SSRF guard logic
-
-No other production code imports this module; it is test-support only.
+- Imported by the conformance tests in `tests/cross-cutting/` (crypto, env-booleans, log-redaction, money, normalize-email, outbox-backoff, permission-model-version, rate-limit-keys, request-headers, security-headers, ssrf). Each one pairs a cases file with its own case schema and assertion.
+- Also used by the module-level tests `src/modules/account/tests/unit/code-normalization-conformance.test.ts` and `src/modules/users/tests/unit/password-hash-conformance.test.ts`. These use the `<module>/<topic>` form to read each module's own `cases/` folder.
+- `tests/unit/support/cases.test.ts` tests the harness itself.
+- The YAML files it reads are shared with the PHP backend.
 
 ## Notes
-
-- **Empty or missing file fails fast.** A zero-case array trips `z.array(caseSchema)` (Zod rejects empty by default in this context) *and* `it.each` throws on an empty table, so a forgotten or stripped YAML file is never a silent pass.
-- **`__dirname`-relative path.** The harness assumes it lives at `tests/support/`, so the two `..` segments in `CASES_DIRECTORY` are load-bearing; moving the file without updating the path breaks every shared-cases test.
-- **Strict per-case validation.** Each row is checked against the caller's `caseSchema` at load time, not at assertion time — a typo in a YAML field surfaces as a parse error before any test runs.
-- **`run` may be async.** The `it.each` callback is `async` and awaits `run`, so cases can perform I/O (e.g., calling an HTTP client) without extra wrapping.
+- An empty or missing `cases` list fails loudly. Zod parses each case strictly, and `it.each` throws on an empty table.
+- Parse and validation errors are thrown when `describeCases` is called, while the test file is being collected. They are not reported as per-case failures.
+- It uses the global `describe` and `it`, so it must run under a test runner that provides them. It does not import them.
+- Path resolution assumes the file stays two levels below the repo root (`tests/support/`).

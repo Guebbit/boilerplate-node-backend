@@ -1,31 +1,29 @@
 ---
 source: tests/contract/unknown-query-params.test.ts
-sha256: 573ac6c4f5bf04b7a45f15a417f15167fe6c04bb6586efdc6d718152f71b4f8f
-generated_at: 2026-11-08T09:21:42.864801+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c32d91f7b9955af11e613cad04ca7685d9f376e5069e5430811e6349e105c98e
+context_sha256: 9b402de1c039e647f20747f3a8db7445b6e3cb5632806c74abcde2699532ad79
+generated_at: 2026-12-14T12:51:49.210838+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/unknown-query-params.test.ts
 
 ## Purpose
-
-Contract test that enforces a **422 response** (not a silent no-op) when an undeclared query parameter is sent to any list-read route. It exists because a dropped filter can return the full result set as though the filter were honoured — a data-leak class of bug that is invisible to happy-path tests.
+A contract test asserting that an unknown query parameter on a list read is rejected with HTTP 422 rather than silently ignored. A dropped typo or stale filter name would return everything the caller may read, as if the filter had been applied. The motivating case is `?actorUserId=` on the audit read: it was documented but ignored until someone tried it.
 
 ## Key elements
-
-- **`LIST_ROUTES`** — `as const` array of eight staff-facing list endpoints (`/products`, `/orders`, `/users`, `/audit`, `/returns`, `/tasks`, `/webhooks/subscriptions`, `/api-keys`).
-- **Parameterised 422/200 test** — `it.each(LIST_ROUTES)` sends the same `GET` twice per route: once clean (expects 200) and once with `?bogus=1` (expects 422). The control request proves the 422 is earned by the parameter, not by a broken route.
-- **`actorUserId` regression test** — asserts `/audit?actorUserId=abc` returns 422. Guards against the documented-but-undeclared filter being silently ignored again.
-- **Route-count guard** — `expect(LIST_ROUTES).toHaveLength(8)` prevents the suite from passing vacuously if routes are accidentally removed.
+- `describe('a stray query parameter on a list read')`: the single suite in the file.
+- Test `refuses the documented-but-undeclared actorUserId filter on the audit read`:
+  - Authenticates as `admin` with `authenticateAsRole('admin')`.
+  - Sends `GET /audit?actorUserId=abc` with the bearer token in the `Authorization` header.
+  - Expects status `422`.
+- `setupTestDb()`: called at module level to prepare the test database.
 
 ## Relationships
-
-- **`tests/support/contract.ts`** — side-effect import (`import '@tests/contract'`); registers contract-test conventions/globals used by the suite.
-- **`tests/support/http.ts`** — supplies `api()` (request builder) and `authenticateAsRole('admin')` (bearer-token helper) used in every test case.
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` initialises the test database before the suite runs.
+- `@tests/contract`: imported for its side effects only. This is presumably the `tests/support/contract.ts` setup.
+- `@tests/setup-test-db`: provides `setupTestDb()` (likely `tests/support/setup-test-db.ts`).
+- `@tests/http`: provides `api()`, the HTTP test client, and `authenticateAsRole()`, which returns a `bearer` token. The `tests/support/http.ts` and `tests/support/api.ts` neighbors are presumably behind this alias.
 
 ## Notes
-
-- The `import '@tests/contract'` line has **no named bindings**; it is purely a side-effect import. Removing it (or misconfiguring the alias) will break the suite silently.
-- The control-vs-stray pattern in each test is intentional: it isolates the 422 to the query parameter rather than to authentication or route availability.
-- Adding a new list route requires appending it to `LIST_ROUTES` **and** updating the `toHaveLength(8)` assertion, or the guard test will fail.
+- This is a targeted regression test for one known case. The header comment says the sweep over every route with a query fixture lives in a separate `request-contract.test.ts`, so general coverage of unknown parameters on other routes is not here.
+- The test checks only the status code, not the response body.

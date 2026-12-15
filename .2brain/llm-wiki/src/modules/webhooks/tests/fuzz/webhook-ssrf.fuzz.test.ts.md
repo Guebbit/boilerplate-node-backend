@@ -1,35 +1,35 @@
 ---
 source: src/modules/webhooks/tests/fuzz/webhook-ssrf.fuzz.test.ts
-sha256: c5e0a062b5ce8e77d6c8f78272239f4657dc59bc3982def3db1bc46e67ed242d
-generated_at: 2026-11-08T09:08:09.891868+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5b9f4c14687205c5d64c8bb24346c516bf110e3e349eb509b264692b47d8733d
+context_sha256: aa2cc84568efdc2bcfe8abf1ac5fd79c2cab38a2ea274ffee3c5e43eaeabd7b2
+generated_at: 2026-12-14T12:42:18.348776+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/fuzz/webhook-ssrf.fuzz.test.ts
 
 ## Purpose
-
-Fuzz-style tests for `deliverWebhook`'s own SSRF-adjacent behaviours: that the total timeout budget covers DNS resolution, that 3xx redirects are refused rather than followed, that the exempted demo host is still https-only, that non-443 ports are blocked before any connection, and that `durationMs` uses a monotonic clock. It deliberately does **not** re-test the generic SSRF guard (covered by `ssrf-guard.fuzz.test.ts`) because the guard is infrastructure, not webhook-owned.
+Jest suite covering the SSRF-adjacent behaviour that belongs to `deliverWebhook` itself: the shared timeout budget, refusal to follow redirects, the https-only handling of exempted demo hosts, and port restrictions. It also checks that `durationMs` stays non-negative. The generic guard's hostile-URL table is deliberately kept in `tests/fuzz/ssrf-guard.fuzz.test.ts`, so deleting the `webhooks` module doesn't delete the guard's only tests.
 
 ## Key elements
-
-- **`mockDns(v4, v6)`** — configures the mocked `resolve4`/`resolve6` to either resolve to address arrays or reject with an `Error`, making DNS deterministic.
-- **`jest.mock('node:dns/promises', …)`** — replaces the real resolver so no test depends on a live DNS server.
-- **`jest.mock('node:https', …)`** — replaces the real HTTP client so simulated 3xx / 200 responses never need a real server.
-- **`describe("total timeout covers DNS resolution too")`** — feeds a never-settling DNS promise and asserts the 50 ms budget is exhausted before `httpsRequest` is ever called.
-- **`describe("a redirect is a failed delivery, never followed")`** — simulates a 302 via an `EventEmitter`-based mock and asserts exactly one `httpsRequest` call, `success: false`, and a `/redirect/i` error.
-- **`describe("the exempted demo host is still https-only")`** — registers `https://127.0.0.1:8443` and `http://127.0.0.1:8080` via `registerSsrfExemptOrigin`; verifies the https URL delivers and the http URL is refused with no connection.
-- **`describe("a port other than 443 is refused")`** — `it.each([22, 5432, 6379])` confirms no `httpsRequest` call for common service ports.
-- **`describe("durationMs is measured on a monotonic clock")`** — steps `Date.now` backwards on each read and asserts `durationMs >= 0` and is an integer.
+- **Module mocks**
+  - `node:dns/promises` is mocked (`resolve4`/`resolve6`) so DNS results are deterministic.
+  - `node:https` is mocked (`request`), so no real socket is opened.
+- **`mockDns(v4, v6?)`** makes `resolve4`/`resolve6` resolve with the given addresses or reject with the given `Error`. The v6 default is a rejected `ENODATA`.
+- **`beforeEach`** resets both DNS mocks.
+- **Timeout test** has both resolvers never settle and uses `timeoutMs: 50`. It expects a failure matching `/timed out/i` and no `httpsRequest` call. This shows DNS resolution and the POST share one budget.
+- **Redirect test** has a fake `EventEmitter`-based response with status 302. It expects exactly one request, `success: false`, `statusCode: 302` and an error matching `/redirect/i`.
+- **Exempted demo host tests** register `https://127.0.0.1:8443` and `http://127.0.0.1:8080` through `registerSsrfExemptOrigin`, and call `clearSsrfExemptOrigins` in `afterEach`.
+  - The https URL is delivered via `node:https` and succeeds.
+  - The http URL fails with `'This URL cannot receive webhooks.'` and no connection is opened.
+- **Port test** uses `it.each([22, 5432, 6379])` against `https://port-probe.example.test:<port>`. It expects no request and `success: false`.
+- **Monotonic clock test** makes `Date.now` step backwards by an hour on every read. It expects `durationMs` to be a non-negative integer. `jest.restoreAllMocks()` runs in `afterEach`.
 
 ## Relationships
-
-- **`src/modules/webhooks/transport/webhook-delivery.ts`** — the system under test; this file imports `deliverWebhook` and drives it end-to-end (minus the real socket) to exercise its timeout, redirect, and port logic.
-- **`src/infrastructure/adapters/ssrf-exemptions.ts`** — imported for `registerSsrfExemptOrigin` (to whitelist the demo origin before a test) and `clearSsrfExemptOrigins` (to reset between tests); the exemption mechanism is what allows the private-address delivery test to pass.
+- Tests `deliverWebhook` from `src/modules/webhooks/transport/webhook-delivery.ts`. It calls it with `url`, `secrets`, `eventId`, `payload` and an optional `timeoutMs`. It asserts on `success`, `error`, `statusCode` and `durationMs`.
+- Uses `registerSsrfExemptOrigin` and `clearSsrfExemptOrigins` from `src/infrastructure/adapters/ssrf-exemptions.ts` to set up and tear down the origin exemptions for the demo-host tests. The origins registered include the port.
 
 ## Notes
-
-- `EventEmitter` (not `EventTarget`) is used to mock `IncomingMessage`/`ClientRequest` because `webhook-delivery.ts` calls Node's EventEmitter-based HTTP API; an `EventTarget` double would not match.
-- The redirect and exempt-host tests cast `httpsRequest` to `jest.Mock` to configure per-test behaviour while preserving the real export's type signature.
-- `beforeEach` resets the DNS mocks; the exemption tests use `afterEach` to call `clearSsrfExemptOrigins`, preventing cross-test contamination.
-- The timeout test's "slow DNS" is a promise that never settles (`new Promise(() => undefined)`), not a timed delay, so the test is fast and deterministic.
+- The fake `response` and `outgoing` objects are `EventEmitter`s, not `EventTarget`s, because they stand in for Node's HTTP `IncomingMessage` and `ClientRequest`. The lint rule `unicorn/prefer-event-target` is disabled on those lines.
+- `httpsRequest` mock implementations are not reset between tests. The tests that assert "not called" use `mockClear()` (and the timeout test does not), so the assertions depend on test order and on those clears.
+- The port test sets no assertion on the error text. It checks only that nothing is requested and `success` is false.

@@ -1,42 +1,51 @@
 ---
 source: src/modules/account/services/two-factor-enrollment.ts
-source_sha256: 6fd53479bf651246275a1d13ef55b980ab0ee675b048cdf0016cada100839745
-context_sha256: 40880f005f8b74f95c75518545bbf782f3857341f85ce36551669179bd508fab
-generated_at: 2026-11-22T03:43:19.288209+00:00
+source_sha256: f3b2efea5b463e2a651e815fec1ce4d8a1c8088f0853ce2750a8d09f57f21747
+context_sha256: bf5cffd79ccc212afe45885a9c6b5d5c07934c6f2866b4d084cd70c64f11e693
+generated_at: 2026-12-14T11:24:42.336191+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/two-factor-enrollment.ts
 
 ## Purpose
-Account-level service for managing second factors: reporting status, starting (or restarting) enrollment of a method, delivering codes for armed methods, confirming/arming a method, and minting backup codes. It decides which method entry to load and when the account's 2FA flag flips; the per-method rules live in `../two-factor` (registry). The module doc also lists removing one or all methods, though that part is beyond what is shown here.
+Service functions for managing an account's second factors: reporting status, enrolling a method, arming it, removing one or all, and minting backup codes. It decides which method entry to load and when the account-level 2FA flag flips. Each method's own rules live in `../two-factor/registry`.
 
 ## Key elements
-- `entryFor(user, method)` — finds the user's entry for a method, or pushes an empty one and reads it back (so the handler gets the Mongoose subdocument, not the plain literal).
-- `isArmedAuthenticator(entry)` — true for a `totp` entry with `enrolledAt` set; the factor a staff role is gated on.
-- `announceAuthenticatorLoss(user, hadAuthenticator)` — when the last armed authenticator app of an account holding a tenant or platform role (looked up via the access service against `DEPLOYMENT_TENANT_ID`) is gone, writes an `ACCOUNT_AUTHENTICATOR_REMOVED` outbox event through `announceInTransaction`, so `api-keys` can revoke keys that user minted. Otherwise it does nothing.
-- `twoFactorStatus(userId)` — `GET /account/2fa`. Returns `enabled`, armed `methods` (with `enrolledAt`), `available` methods not yet armed (with eligibility), and `backupCodesRemaining`.
-- `setupTwoFactorMethod(userId, method, code, context)` — `POST /account/2fa/methods/{method}/setup`. Returns 404 for an unknown method and 422 if not enrollable. With no armed factor it begins setup directly. Otherwise it requires a `code` (422 if missing), verifies it through `verifyArmedFactor`, and settles the verdict via `settleVerdict` before starting.
-- `beginSetup(user, handler, context)` — honours the delivery cooldown (`tooSoon`), disarms the entry (`enrolledAt = undefined`, clears any delivered code), calls `handler.setup`, then persists via `accountUserService.persistTwoFactorMethods`.
-- `sendMethodCode(userId, method, context)` — `POST .../send`. Delivers a code for an armed delivered method through `deliverArmedCode`, wrapped in `audited` with `AUTH_2FA_CODE_SENT`.
-- `confirmTwoFactorMethod(userId, method, code, context)` — `POST .../confirm`. Requires a pending, not-yet-armed entry (422 `setup-not-started` otherwise), verifies the code with `handler.verify`, and on a match calls `armMethod` and `notifyChange(..., 'enrolled', ...)`. A wrong code goes to `rejectWrongCode`. Audited as `AUTH_2FA_ENROLLED`.
-- `armMethod(user, entry)` — marks the verified entry armed and builds the response. It generates backup codes only when the account has none left; the rest of this function is not shown.
+- `entryFor(user, method)`: returns the user's `twoFactorMethods` entry for a method, pushing an empty one if none exists. It reads the entry back from the array so the caller gets the hydrated Mongoose subdocument.
+- `isArmedAuthenticator(entry)`: true for a `totp` entry with `enrolledAt` set.
+- `PENDING_AUTHENTICATOR_TTL_MS`: 10 minutes, the time a replacement authenticator secret may wait for its confirm.
+- `writeRemoval(user, options, hadAuthenticator)`: writes a factor removal through `accountUserService.writeTwoFactorOutcome` inside `announceInTransaction`.
+  - If the account lost its last armed authenticator app and holds a tenant or platform role, it emits `ACCOUNT_AUTHENTICATOR_REMOVED` in the same transaction.
+  - It adopts the outcome onto the loaded user only after the commit.
+- `twoFactorStatus(userId)`: handles `GET /account/2fa`.
+  - It returns whether 2FA is enabled and the armed methods with `enrolledAt`.
+  - It also returns the methods still available with their eligibility, `backupCodesRemaining`, and `factorsOff: true` once `mfaTotalFailures` reaches `MFA_MAX_TOTAL_FAILURES`.
+- `setupTwoFactorMethod(userId, method, code, context)`: handles `POST /account/2fa/methods/{method}/setup`.
+  - It rejects an unknown method with 404 and an ineligible one with 422.
+  - It rejects a re-setup of an already armed delivered method with 422.
+  - The first factor needs no code. Once any factor is armed, a factor code or backup code is required, and it is verified via `verifyArmedFactor`/`settleVerdict`.
+  - The outcome is audited as `AUTH_2FA_SETUP`.
+- `beginReplace`: restarts an armed authenticator app by minting a new secret into a scratch entry. It parks that secret as `pendingAuthenticator` beside the armed entry, which stays untouched. A lost race returns 422 `not-enabled`.
+- `beginSetup`: the enrollment step after authorization. It routes an armed method to `beginReplace`. Otherwise it applies the delivery cooldown (`tooSoon`) and has the handler mint its pending secret or code.
+- The file continues beyond what is shown here, and it imports further functionality for arming, removal and backup codes. See the file for those.
 
 ## Relationships
-- `./caller` — `withOwnAccount` loads the caller's own account for every handler here.
-- `./two-factor-lockout` — `verifyArmedFactor`, `settleVerdict` and `withVerifiedCode` (the last is imported, but its use is not visible here) gate changes once a factor is armed.
-- `./two-factor-outcomes` — helpers for armed entries, auditing, code delivery, change notifications, cooldown and wrong-code rejections, and method summaries.
-- `./revocation` — `revokeFor` is imported, but its use is not visible in the shown portion.
-- `../audit` and `../events` — supply `accountAuditActions` and `ACCOUNT_AUTHENTICATOR_REMOVED`.
-- `@kernel/outbox` and `@kernel/access/tenant` — `announceInTransaction` and `DEPLOYMENT_TENANT_ID`.
-- `@modules/access` — the access service is used to look up an account's tenant and platform roles to detect staff roles.
-- `@infrastructure/http/response` and `@infrastructure/http/errors` — `generateSuccess`/`generateReject` build responses; `rejectDatabaseEnvelope('auth', error)` turns thrown errors into rejects.
-- `@infrastructure/i18n` — `t(...)` supplies the localized error messages.
-- `@modules/users` and its `friends/account` — `accountUserService` persists the method entries and clears delivered codes.
+- `@modules/access` (`accessService`) and `@kernel/access/tenant` (`DEPLOYMENT_TENANT_ID`): decide whether a removal concerns a staff account.
+- `@kernel/outbox` (`announceInTransaction`) and `../events`: carry the authenticator-removed event atomically with the write. The `api-keys` module consumes it to revoke keys minted under the app.
+- `../audit` (`accountAuditActions`): audit action names, applied via `audited`.
+- `./caller` (`withOwnAccount`): loads the caller's own account for each operation.
+- `./two-factor-outcomes` and `./two-factor-lockout`: helpers for armed entries, summaries, cooldown rejections, auditing, and code verification with lockout handling.
+- `../two-factor`: the handler registry and primitives (backup codes, TOTP, cooldown, `MFA_MAX_TOTAL_FAILURES`).
+- `@infrastructure/http/response` and `@infrastructure/http/errors`: build responses (`generateSuccess`/`generateReject`) and map database errors (`rejectDatabaseEnvelope('auth', …)`).
+- `@infrastructure/persistence/versioning` (`isLostRace`): detects concurrent modification.
+- `@infrastructure/i18n` (`t`): localized rejection messages.
+- `@domain-primitives/time` (`MINUTE_MS`): the TTL constant.
+- `@modules/users` and `accountUserService`: the user document type and the writes to it.
 
 ## Notes
-- Restarting setup disarms an already-confirmed method before the handler runs. Hence the route requires fresh critical auth, and a failed restart cannot leave the old secret armed beside a new pending one.
-- Once any factor is armed, changing factors requires a valid factor or backup code, so a stolen but fresh session cannot swap them.
-- The "armed" account flag is derived by `persistTwoFactorMethods` from the stored entries. A disarmed factor mid-re-enrollment leaves existing backup codes alone.
-- Backup codes are returned in clear text only once. They are minted when the account has none left, not strictly on the first factor.
-- `twoFactorStatus` lists only armed entries, so pending enrollments never appear as active factors.
+- Removal ordering: roles are read before the update inside the transaction callback, and the loaded user is adopted only after commit, so a retried callback plans the same write again. A failed outbox insert aborts the removal, so the factor stays armed and no event is emitted.
+- `setupTwoFactorMethod` rejects an armed delivered method before checking any code, so the refusal costs no wrong-code attempt.
+- Restarting an armed authenticator never disarms it. An abandoned replace leaves the working app in place.
+- The setup route is documented as requiring fresh critical auth, enforced by the route guard.
+- `factorsOff` appears only at the failure stop. The app and emailed codes are skipped, not removed.

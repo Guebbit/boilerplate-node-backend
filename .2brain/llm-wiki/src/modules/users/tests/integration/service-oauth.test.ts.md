@@ -1,34 +1,31 @@
 ---
 source: src/modules/users/tests/integration/service-oauth.test.ts
-sha256: 3683ce90eff069693d77deb672d599950c4807b3cf101db6ff463c1a866315bc
-generated_at: 2026-11-14T22:38:12.241363+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3683ce90eff069693d77deb672d599950c4807b3cf101db6ff463c1a866315bc
+context_sha256: 34b280af39efe2638d8bbe4a0f41f0ec1a3207efc7e1d42406f0120e5d12bfe1
+generated_at: 2026-12-14T12:29:22.911132+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/integration/service-oauth.test.ts
 
 ## Purpose
-
-Integration test for `accountUserService.findByOAuthIdentity` — the first lookup `account/services/oauth.ts` runs on every OAuth callback. It verifies that the identity lookup applies the same liveness filter as `findForLogin`: a deactivated or soft-deleted account must **not** resolve, even if an OAuth identity is linked to it, because resolving would let a stale identity walk straight into a session.
+Integration tests for `accountUserService.findByOAuthIdentity`, the first lookup the account OAuth callback service (`src/modules/account/services/oauth.ts`) runs on every callback. The tests check that the lookup applies the same filtering as `findForLogin`. An account that was deactivated or soft-deleted after linking a provider must not resolve, because matching on `oauthAccounts` alone would let it into a session.
 
 ## Key elements
-
-- **`linkIdentity(userId)`** — local helper that writes a fixed OAuth link (`provider: 'google'`, `providerId: 'subject-1'`) onto the given user via `userRepository.linkOAuthAccount`, mimicking the shape a real callback's `linkOAuthAccount` call produces.
-- **`describe('accountUserService.findByOAuthIdentity')`** — four integration cases:
-  - Resolves the correct account when a linked identity matches an active user.
-  - Returns falsy for a deactivated (`active: false`) account that still has the identity linked.
-  - Returns falsy for a soft-deleted (`deletedAt` set) account that still has the identity linked.
-  - Returns falsy when no account holds the queried identity at all.
+- `setupTestDb()`: called at module level to prepare the test database.
+- `linkIdentity(userId)`: helper that calls `userRepository.linkOAuthAccount` with a fixed identity (`provider: 'google'`, `providerId: 'subject-1'`, `connectedAt: new Date()`). This is the same shape a real callback writes.
+- Test cases in the `accountUserService.findByOAuthIdentity` describe block:
+  - Finds an active account by provider and providerId.
+  - Resolves falsy for a deactivated account (`active: false`) with a linked identity.
+  - Resolves falsy for a soft-deleted account (`deletedAt` set) with a linked identity.
+  - Resolves falsy for an identity that no user holds.
 
 ## Relationships
-
-- **`src/modules/users/friends/account.ts`** — provides `accountUserService`, the service under test.
-- **`src/modules/users/tests/factories.ts`** — provides `createUser` (seeds test users with configurable `active`/`deletedAt`) and `userRepository` (used to call `linkOAuthAccount`).
-- **`src/modules/users/repository.ts`** — the underlying repository whose `linkOAuthAccount` method is exercised through the factory's `userRepository`.
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` is called at module top level to create a fresh integration-test database before any test runs.
+- `../../friends/account` (`src/modules/users/friends/account.ts`): provides `accountUserService`, the unit under test.
+- `@modules/users/tests/factories` (`src/modules/users/tests/factories.ts`): provides `createUser` for seeding users and `userRepository`, whose `linkOAuthAccount` is used to link identities.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): provides `setupTestDb`, which sets up the DB used by these tests.
+- `src/modules/users/repository.ts` is not imported here. It is reached through `userRepository`, which the factories module exposes.
 
 ## Notes
-
-- `setupTestDb()` is invoked **at module scope**, not inside a `beforeAll` hook. This is the codebase convention for integration tests that need a per-file clean DB.
-- All four tests reuse the same `providerId: 'subject-1'`; this is safe because each test creates its own user in an isolated test DB, but it means the tests cannot be parallelised against a shared database.
-- The file's leading docblock explicitly ties the filter expectation to `findForLogin`. If `findForLogin`'s liveness rules change, these tests are the guard that the OAuth identity lookup stays in sync.
+- The inactive and deleted cases deliberately link the identity first, so a falsy result shows that the account filter is what excludes the user. A missing link would not explain it.
+- The tests assert `toBeFalsy()` rather than `null` or `undefined`, so either empty value passes.

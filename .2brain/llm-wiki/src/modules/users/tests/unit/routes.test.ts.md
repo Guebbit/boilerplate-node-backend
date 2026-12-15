@@ -1,31 +1,39 @@
 ---
 source: src/modules/users/tests/unit/routes.test.ts
-sha256: 9bcf5da88001289078579f884f3a138024661294be4f1b1e79ef42e6d97527f6
-generated_at: 2026-11-14T22:40:51.542668+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 22f7160599bf13e240009ed15267e42369045a6cd74634e69b96768612511533
+context_sha256: 467c63ba44b6662bc7c0541fccc9387611cffd487d663c99aaac4b0688e369b0
+generated_at: 2026-12-14T12:32:06.205900+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/unit/routes.test.ts
 
 ## Purpose
-
-Unit test for the user-administration router. Asserts, per endpoint, that the full route table matches the documented set and order, that every route carries the correct guard chain (`getAuth` → identity guard → `requirePermissionGuard`), that no endpoint is publicly accessible, that reads are never Redis-cached, and that mutating routes handle uploads and feature-flag gating correctly.
+Unit tests for the user-administration router. They check the route table and guard chains without running any handlers. They assert which endpoints are mounted, that each one has an identity guard followed by a permission guard, and that caching and upload middleware are wired correctly. The header comment explains why the checks run per endpoint. A route added later inherits the identity guard but not a permission rule, so without a per-endpoint check the directory could be readable by any logged-in customer.
 
 ## Key elements
-
-- **`ALL`** – Array of the 14 documented endpoint signatures in mount order; drives every `it.each` loop so adding or removing a route breaks all suites at once.
-- **`describe('user routes — what is mounted')`** – Verifies the router exposes exactly `ALL` in order, and that `/search` is declared before `/:id` (Express matches greedily; the literal path must come first).
-- **`describe('user routes — authorization')`** – Per-endpoint check that `getAuth` precedes the identity guard (`isAuthOrCredential`) which precedes `requirePermissionGuard`; also asserts zero routes lack the permission guard (i.e. no public endpoint exists).
-- **`describe('user routes — caching and uploads')`** – Confirms `GET` routes use `privateNoCache` (never `setCache*`), `POST /search` is `noStore`, write routes chain `upload.image` → `validateUploadedImages` → `quarantineUploadedImages`, and `DELETE /:id/hard` is gated by `routeFlag(hardDelete)` while `DELETE /:id` is not.
-- **Three `jest.mock` calls** – Stub the `cache`, `route-flag`, and `upload` middleware modules by delegating to factory functions imported from the shared test-support module, isolating the router under test from real infrastructure.
+- **`ALL`**: the 11 documented endpoints in mount order: `POST /search`, `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `PATCH /:id`, `DELETE /:id`, `POST /:id/activate`, `POST /:id/deactivate`, `POST /:id/restore`, `DELETE /:id/hard`.
+- **"what is mounted"**:
+  - The router's signatures must equal `ALL` exactly, in order.
+  - `/search` must be declared before `/:id`, so it can be reached.
+- **"authorization"**:
+  - For each endpoint in `ALL`, the guards must include `getAuth`, an identity guard and `requirePermissionGuard`.
+  - They must appear in that order: `getAuth` before the identity guard, and the identity guard before `requirePermissionGuard`.
+  - A separate test asserts that no endpoint lacks `requirePermissionGuard`, so there are no public routes.
+- **"caching and uploads"**:
+  - `GET /` and `GET /:id` use `privateNoCache` and no `setCache*` entry, so nothing goes in the shared Redis cache.
+  - `POST /search` uses `noStore` and no `setCache*` entry.
+  - `POST /`, `PUT /:id` and `PATCH /:id` include `upload.image`, `validateUploadedImages` and `quarantineUploadedImages`.
+  - `DELETE /:id/hard` includes `routeFlag(hardDelete)`, and `DELETE /:id` does not.
 
 ## Relationships
-
-- **`src/modules/users/routes.ts`** – System under test. The test imports `{ router }` from this module and inspects its mounted layers via the helper functions below.
-- **`tests/support/routes.ts`** – Provides the inspection helpers (`routeTable`, `routeSignatures`, `guardsOn`, `identityGuardIndex`, `chainOf`) used throughout the assertions, as well as the mock-factory functions (`cacheMock`, `routeFlagMock`, `storageMock`) that this file's `jest.mock` setup calls to replace the three middleware modules with test doubles.
+- **`src/modules/users/routes.ts`**: the module under test. The test imports its `router` and inspects it.
+- **`tests/support/routes.ts`** (imported as `@tests/routes`):
+  - Supplies the inspection helpers `routeTable`, `routeSignatures`, `guardsOn`, `identityGuardIndex` and `chainOf`.
+  - Supplies the mock factories `cacheMock`, `routeFlagMock` and `storageMock`. These stand in for the `cache`, `route-flag` and `upload` middlewares under `@infrastructure/http/middlewares/`.
 
 ## Notes
-
-- Assertions are deliberately **per endpoint** (`it.each`) rather than a single bulk check. A route accidentally mounted *above* the shared `router.use(getAuth, isAuthOrCredential, requirePermissionGuard(...))` line will still fail the individual guard-order assertion, which a "at least one guard exists" check would miss.
-- The identity guard is specifically `isAuthOrCredential` (not bare `isAuth`): the user directory doubles as a tenant-surface API-key sync target, so credential-based callers are a first-class identity here.
-- The `/search`-before-`/:id` ordering test is a regression guard against a future refactor that reorders route declarations and silently shadows the literal path with the parameterised one.
+- The `jest.mock` calls come before the `router` import. Each factory uses `jest.requireActual` to load `@tests/routes`.
+- The identity guard is `isAuthOrCredential`, because the directory is a tenant surface that an API key may sync against. The test finds it through `identityGuardIndex` instead of naming it.
+- The header comment says the `User` permission rule differs by mount, because `manager` and `support` do not hold the same one. The test only checks that `requirePermissionGuard` is present, not which rule it enforces.
+- The cache assertions cite RFC 9111 §3.5 for the admin-only responses. `privateNoCache` lets the browser keep its own copy and revalidate it, while Redis caching is forbidden.

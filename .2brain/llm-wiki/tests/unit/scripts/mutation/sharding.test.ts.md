@@ -1,34 +1,32 @@
 ---
 source: tests/unit/scripts/mutation/sharding.test.ts
-sha256: 90c4edeabd62d2f7c49d2cefaea2f3ce4fecd0d48e9aa1e9be26b67be10ab16c
-generated_at: 2026-11-08T10:39:22.522604+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 13d908f9a2ab2e24bf46d918174145b2b17c22c51b85028e3f5d6a559dbb51c8
+context_sha256: 3e2ba21ba01615a136d2a51a5e3228a99e40a01ab94774413131ca4f951b13b8
+generated_at: 2026-12-14T14:15:12.035632+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/sharding.test.ts
 
 ## Purpose
-
-Unit tests for `packIntoShards` in `scripts/mutation/sharding.ts`. It verifies that the local full-sweep sharding logic distributes synthetic `{file, lines}` lists into balanced, deterministic shards, using only in-memory fixtures and never a real directory walk (that half lives in `mutate-scope.ts` and is tested separately).
+Unit tests for `packIntoShards` in `scripts/mutation/sharding.ts`, which splits the local full mutation sweep into shards balanced by line count. The tests run against synthetic `{file, lines}` lists and never walk a real directory. That half lives in `scripts/mutation/mutate-scope.ts` and has its own test, following the same split as `check-baseline.ts` over `baseline.ts`.
 
 ## Key elements
-
-- **`files(...entries)`** — local helper that maps `[name, lines]` tuples into the `{ file, lines }` shape expected by `packIntoShards`, keeping fixtures readable.
-- **`describe('packIntoShards')`** — six test cases:
-  - *Completeness:* every input file lands in exactly one shard; total line count is preserved.
-  - *Explicit target:* passing `2500` overrides the default and yields fewer shards than the default would.
-  - *Target-driven count:* shard count is `Math.ceil(totalLines / TARGET_LINES_PER_SHARD)`, independent of file count.
-  - *Lopsided balance:* one 6 000-line file plus 20 × 50-line files — asserts max/min shard ratio ≤ 6000/50, the ceiling set by the un-splittable huge file.
-  - *No empty shards:* a single-file input still produces a non-empty `mutate` list.
-  - *Determinism:* identical input yields structurally equal output (same shard names and file lists).
+- `files(...entries)`: local helper that turns `[name, lines]` pairs into `{file, lines}` objects.
+- `describe('packIntoShards')` cases:
+  - **Every file in exactly one shard**: the files named in the shards' comma-separated `mutate` strings include all inputs, and the shard `lines` sum to the input total.
+  - **Explicit target**: `packIntoShards(input, 2500)` on 10×500 lines gives 2 shards, where the default would give more.
+  - **Shard count from the target**: the count equals `Math.ceil(totalLines / TARGET_LINES_PER_SHARD)`, not a function of the file count.
+  - **Lopsided input**: one 6000-line file plus twenty 50-line files. The max/min shard-lines ratio must be at most `6000 / 50`. This is the ceiling set by the unsplittable huge file, so it holds whatever `TARGET_LINES_PER_SHARD` is.
+  - **No empty shard**: a single 10-line file gives shards whose `mutate` string is non-empty.
+  - **Deterministic**: the same input produces an equal plan on repeated calls.
 
 ## Relationships
-
-- **`scripts/mutation/sharding.ts`** — the module under test. This file imports `packIntoShards` (the function under test) and `TARGET_LINES_PER_SHARD` (used to compute the expected shard count in the "target-driven count" test).
-- **`tests/unit/scripts/mutation/ci/waves.test.ts`** — sibling test file noted in the header comment as following the same test-split convention: the pure-function half is tested here, while the directory-walk half (`mutate-scope.ts`) gets its own test, mirroring the `check-baseline.ts` / `baseline.ts` split in the same directory.
+- Imports `TARGET_LINES_PER_SHARD` and `packIntoShards` from `scripts/mutation/sharding.ts`, the only code under test.
+- `tests/unit/scripts/mutation/ci/waves.test.ts` is not imported here. It is a sibling mutation-script test.
 
 ## Notes
-
-- Fixtures are always synthetic arrays; no `fs` or `glob` calls appear. This is intentional — the header comment flags the split from `mutate-scope.ts`.
-- The lopsided-balance assertion uses the ratio `6000 / 50` (i.e. the huge file's lines ÷ one tiny file's lines) rather than a hardcoded number, so it stays correct if `TARGET_LINES_PER_SHARD` changes.
-- The comment references a real incident: a single module (`account`) previously dominated the mutation matrix wall clock. The balance test exists specifically to guard against that regression.
+- The shard shape consumed by the tests is `{ mutate: string (comma-joined files), lines: number }`.
+- The tests derive expected counts from `TARGET_LINES_PER_SHARD` rather than hard-coding it, so they survive a change to that default.
+- The "explicit target" test's comment mentions a 600 default giving 9 shards. That is a comment only, and the assertion does not depend on the constant.
+- The lopsided-input test guards against one module (`account`) alone setting the wall clock for the whole matrix.

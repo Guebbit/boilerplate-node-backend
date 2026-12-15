@@ -1,43 +1,43 @@
 ---
 source: src/modules/account/rate-limits.ts
-source_sha256: ab780e4e6c90ab4822b6be293bf8f203f93db40e1a076b51de0660f46c5f76c5
+source_sha256: 974b2850a1e71c65184787d41034de48fe5e389d308b2cfc17bee655650d9e02
 context_sha256: bfaa53e32cca7835d647539c776a4c0fd64ff67991c052aad9b0e5ce02945f36
-generated_at: 2026-11-22T03:34:10.410152+00:00
+generated_at: 2026-12-14T11:17:07.426942+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/rate-limits.ts
 
 ## Purpose
-Declares the account module's rate-limit budgets and turns them into Express middleware arrays. It covers credential-guessing (login, token confirms, second-factor login, OAuth), signup, password-reset requests, the password-strength check, and the MFA challenge budgets. Each budget is a `RateLimitBudget` data object, built into middleware by the shared `buildRateLimiter` factory. Numeric limits come from `./rate-limits.generated` (`accountRateLimitData`); this file adds the keying, skip and success rules.
+Defines the account module's rate-limit budgets as data (`RateLimitBudget`) and turns them into Express middleware arrays through the shared `buildRateLimiter` factory. It covers credential-guessing defence, Sybil-shaped budgets spent by success (signup, reset requests), the password-strength check, and MFA challenge budgets. The numeric limits come from `./rate-limits.generated` (`accountRateLimitData`). This file adds keying, skip rules and success semantics on top of them.
 
 ## Key elements
-- **`credentialLimiters`**: limiter array for public credential routes. It holds the per-account identity budget (counts only when the body names an `email` or `username`, and is skipped when the caller holds a device cookie), plus the shared device, address and address-block limiters.
-- **`signedInCredentialLimiters`**: the same shape for routes that run `isAuth` first (`POST /account/password`, `/reauth`). The per-account bucket is keyed on the authenticated account id (`accountIdOf`), never a body field, and a device cookie never excuses it.
-- **`SHARED_CREDENTIAL_LIMITERS`** (internal): device-cookie, address and address-block limiters, built once so each address or block spends one counter across all credential routes.
-  - The device budget counts only requests that present a failing (forged or stale) device cookie.
-  - The address and block budgets use `credentialAttemptSucceeded`, so an OAuth failure that redirects is still counted via `request.credentialAttemptFailed`.
-- **`loginChallengeGate`**: middleware placed between `credentialLimiters` and the login handler. It calls `humanChallengeGate` once the identity budget or the address-block budget is at least half spent (`CHALLENGE_AFTER_BUDGET_SPENT = 0.5`). Otherwise it calls `next()`.
-- **`passwordCheckLimiters`**: per-address and per-block budgets for `POST /account/password/check`. Every request counts, because the endpoint may trigger an outbound HIBP lookup.
-- **`signupLimiters`**: identity (submitted email), address and block budgets. None skip success, so successful signups (Sybil accounts) spend the budget.
-- **Reset-request budgets**: `RESET_IDENTITY_BUDGET` and following definitions (identity keyed on the submitted email; the rest of the file is not shown here). The module doc also names `resetRequestLimiters`, `mfaChallengeLimiter` and `mfaSendLimiter`.
-- **Separate property names**: `IDENTITY_RATE_LIMIT_PROPERTY` (`credentialIdentityRateLimit`) and `BLOCK_RATE_LIMIT_PROPERTY` (`credentialBlockRateLimit`). Each stores its limiter's info on the request so the limiters don't overwrite each other.
+- `credentialLimiters` — middleware array for public credential routes (login, token confirms, second-factor login, OAuth). It holds a per-account identity limiter followed by the shared device, address and address-block limiters. Only failures count (`skipSuccessfulRequests`).
+- `signedInCredentialLimiters` — the same shape for routes that run `isAuth` first (e.g. `POST /account/password`, `/reauth`). The per-account bucket is keyed by `ACCOUNT_KEYING` (the signed-in account), never by a body field.
+- `loginChallengeGate` — middleware that calls `humanChallengeGate` once the identity budget or the address-block budget is at least 50% spent (`CHALLENGE_AFTER_BUDGET_SPENT`). Otherwise it calls `next()`.
+- `passwordCheckLimiters` — per-address and per-block budgets for `POST /account/password/check`. Every request counts, because the route can trigger outbound HIBP lookups.
+- `signupLimiters` — identity (submitted email), address and block budgets. Success counts too, so Sybil signups spend them.
+- Reset-request budgets (`RESET_IDENTITY_BUDGET`, `RESET_ADDRESS_BUDGET`, …) are keyed the same way as signup. The module doc names them `resetRequestLimiters`, but the shown part of the file stops before that export.
+- `mfaChallengeLimiter` and `mfaSendLimiter` — named in the module doc. Their definitions are not in the portion shown.
+- Private budget constants (`CREDENTIAL_IDENTITY_BUDGET`, `CREDENTIAL_DEVICE_BUDGET`, `CREDENTIAL_ADDRESS_BUDGET`, `CREDENTIAL_BLOCK_BUDGET`, `SIGNED_IN_CREDENTIAL_BUDGET`, and others) spread the generated data and add `keyedBy`, `keyGenerator`, `skip` and related options.
+- `namesAnAccount` and `credentialAttemptSucceeded` — helpers for the identity `skip` rule and the address and block `requestWasSuccessful` rule.
 
 ## Relationships
-- **`src/infrastructure/http/middlewares/rate-limit.ts`**: supplies `buildRateLimiter`, the key generators (`identityOf`, `addressBlockOf`, `accountIdOf`), `KEYED_BY_*` labels, and helpers (`readBodyField`, `rateLimitInfoOf`, `priorHits`).
-- **`src/infrastructure/http/middlewares/human-challenge.ts`**: `loginChallengeGate` delegates to `humanChallengeGate`.
-- **`src/modules/account/session/device-cookie.ts`**: `holdsDeviceCookie` and `presentsFailingDeviceCookie` drive the skip rules.
-- **`src/modules/account/oauth/mfa-redirect.ts`**: imports `readMfaChallengeCookie`, used by the MFA budgets in the part of the file not shown here.
-- **`src/modules/account/mail-budget.ts`**: imports `MAIL_RECIPIENT_BUDGET`. The signup doc also refers to this canonical-mailbox budget as a backstop for `+tag` variants.
-- **`src/infrastructure/security/pseudonymise.ts`**: imported for `pseudonymise`, used in the part of the file not shown here.
-- **`src/types/index.ts`** and **`src/types/rate-limit-budget.ts`**: provide the `RateLimitBudget` type (imported from `@types`).
-- **Tests**: `src/modules/account/tests/unit/rate-limits.test.ts`, `src/modules/account/tests/integration/auth-hardening.test.ts`, `src/modules/account/tests/integration/device-cookie-budget.test.ts` and `src/modules/account/tests/integration/identity-rate-limit.test.ts` cover the budgets.
+- `src/infrastructure/http/middlewares/rate-limit.ts` supplies `buildRateLimiter`, the keying helpers and labels (`identityOf`, `addressBlockOf`, `KEYED_BY_*`, `ACCOUNT_KEYING`), and the readers `rateLimitInfoOf` and `priorHits`.
+- `src/infrastructure/http/middlewares/human-challenge.ts` supplies `humanChallengeGate`, which `loginChallengeGate` delegates to.
+- `src/modules/account/session/device-cookie.ts` supplies `holdsDeviceCookie` and `presentsFailingDeviceCookie`. A valid device cookie excuses the identity budget. A failing cookie spends the device budget.
+- `src/modules/account/oauth/mfa-redirect.ts` supplies `readMfaChallengeCookie`, which the MFA limiters use.
+- `src/modules/account/mail-budget.ts` supplies `MAIL_RECIPIENT_BUDGET`. The signup doc notes that the canonical-mailbox budget in `mail-budget.ts` bounds `+tag` variants.
+- `src/infrastructure/security/pseudonymise.ts` supplies `pseudonymise`, used for the submitted-account keys.
+- `src/types/rate-limit-budget.ts` (exported via `src/types/index.ts`) defines `RateLimitBudget`.
+- Tests: `src/modules/account/tests/unit/rate-limits.test.ts`, `src/modules/account/tests/integration/auth-hardening.test.ts`, `src/modules/account/tests/integration/identity-rate-limit.test.ts` and `src/modules/account/tests/integration/device-cookie-budget.test.ts`.
 
 ## Notes
-- Limiters are exported as arrays because Express flattens them, so a route can't apply only part of a set.
-- Credential budgets use `skipSuccessfulRequests`, so only failures spend them and shared addresses (offices, CI) aren't locked out. Signup and password-check budgets count every request.
-- Trade-off: the signed-in budget is per account across all sessions, so a stolen session that exhausts it also blocks the owner's other sessions. A fresh login, which isn't counted, is enough for `DELETE /account/sessions`.
-- The identity budget is not applied when the body names no account (such as token-only confirms). Keying those would put every neighbour in a /24 into one bucket.
-- The identity budget has `escalation: { doublings: 3 }`.
-- During a Redis outage the budgets count in memory (`failoverStore`), and `loginChallengeGate` reads those fallback numbers.
-- If a limiter hasn't run, its rate-limit info is missing and reads as "not yet spent".
+- The identity and block limiters use their own `requestPropertyName` (`credentialIdentityRateLimit`, `credentialBlockRateLimit`). Chained limiters would otherwise overwrite each other's info, and `loginChallengeGate` needs to read both.
+- The device, address and block limiters are built once and shared (`SHARED_CREDENTIAL_LIMITERS`). An address or block therefore spends one counter whichever route it fails on.
+- The identity budget is skipped when the body names no email or username, so token-only confirms don't share a bucket per /24. It is also skipped when the request holds a device cookie.
+- Redirected OAuth failures count through `request.credentialAttemptFailed`. Without that flag they would be refunded as 302s.
+- The limiters are exported as arrays so a route cannot apply only part of the set.
+- Signup keys on the submitted string, so a `+tag` gets a fresh identity bucket. The address, block and canonical-mailbox budgets still bound it.
+- A stolen session that exhausts the signed-in budget also locks out the owner's other sessions. The workaround is a fresh login.
+- During a Redis outage, `budgetMostlySpent` reads the in-memory fallback's counts (`failoverStore`). Missing rate-limit info reads as "not yet spent".

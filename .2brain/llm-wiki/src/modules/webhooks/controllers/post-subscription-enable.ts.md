@@ -1,41 +1,38 @@
 ---
 source: src/modules/webhooks/controllers/post-subscription-enable.ts
-sha256: b2a48e12ff38491ab958fafab7c53c5a11157d9838e37c6a2e54f4dbe9de6a26
-generated_at: 2026-11-14T22:41:48.158682+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b2a48e12ff38491ab958fafab7c53c5a11157d9838e37c6a2e54f4dbe9de6a26
+context_sha256: aaeab0c4137b8ceb2a98e80f0c6c464a116d5542e75de704f74ba26d30afd602
+generated_at: 2026-12-14T12:35:30.976128+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/controllers/post-subscription-enable.ts
 
 ## Purpose
-
-Controller handler for `POST /webhooks/subscriptions/:id/enable`. Re-enables a previously disabled webhook subscription (from either "off" state). Returns **409** if the subscription is already active.
+Express controller for `POST /webhooks/subscriptions/:id/enable`. It turns a webhook subscription back on, from either kind of "off" state, and returns the updated subscription. The route answers 409 when the subscription is already enabled.
 
 ## Key elements
-
-- **`enableWebhookSubscription`** (sole export) — Express handler that:
-  1. Extracts and validates the `:id` param via `requireId`.
-  2. Derives the tenant/caller context from the request.
-  3. Delegates to `webhooksService.enableSubscription(id, context)`.
-  4. Maps the returned record through `viewSubscription` to the API view model.
-  5. Responds with `successResponse`, setting the resource representation per RFC 9110 §8.8.3.
-  6. Catches and maps unexpected errors via `catchAs`.
+- `enableWebhookSubscription(request, response)` is the only export. It handles the flow below.
+  1. Validate the `:id` param with `requireId`. If the id is invalid, the response uses the `generic.error-item-gone` not-found message and the handler stops.
+  2. Build the tenant/caller context with `tenantCallerContextOf(request)`.
+  3. Call `webhooksService.enableSubscription(id, context)`.
+  4. If `refused(response, result)` is true, stop. A refusal has already been written to the response.
+  5. Otherwise, turn `result.data` into a caller-facing view with `viewSubscription(result.data, context.caller)`.
+  6. Call `answerAsResource` with the view and `/webhooks/subscriptions/${id}`. This sets the new tag and the resource location (RFC 9110 §8.8.3).
+  7. Send the view with `successResponse<WebhookSubscription>`.
+  8. Unexpected errors go through `catchAs(response, 'enableWebhookSubscription')`.
 
 ## Relationships
-
-- **`src/modules/webhooks/services/index.ts`** — imports `webhooksService`; calls its `enableSubscription` method.
-- **`src/modules/webhooks/services/actions.ts`** — imports `viewSubscription` to shape the raw data into the public `WebhookSubscription` view.
-- **`src/infrastructure/http/controller.ts`** — imports `refused` (detects the 409 "already enabled" result) and `catchAs` (wraps the `.catch` handler).
-- **`src/infrastructure/http/ids.ts`** — imports `requireId` to pull and validate the `:id` route parameter.
-- **`src/infrastructure/http/request.ts`** — imports `tenantCallerContextOf` to build the scoped execution context.
-- **`src/infrastructure/http/preconditions.ts`** — imports `answerAsResource` to set the ETag / resource link on the response.
-- **`src/infrastructure/http/response.ts`** — imports `successResponse` for the final 200 body.
-- **`src/types/index.ts`** — imports the `WebhookSubscription` type used in the response generic.
-- **`src/modules/webhooks/routes.ts`** — registers this handler on the `POST /webhooks/subscriptions/:id/enable` route.
+- `src/infrastructure/http/ids.ts` supplies `requireId`.
+- `src/infrastructure/http/request.ts` supplies `tenantCallerContextOf`.
+- `src/infrastructure/http/controller.ts` supplies `refused`, which handles service refusals, and `catchAs`, which handles errors.
+- `src/infrastructure/http/preconditions.ts` supplies `answerAsResource`.
+- `src/infrastructure/http/response.ts` supplies `successResponse`.
+- `src/modules/webhooks/services/index.ts` exports `webhooksService`, whose `enableSubscription` does the actual work.
+- `src/modules/webhooks/services/actions.ts` supplies `viewSubscription`.
+- `@types` (`src/types/index.ts`) supplies the `WebhookSubscription` type.
+- `src/modules/webhooks/routes.ts` is the neighbor that mounts this handler on the route. The handler file itself doesn't reference it.
 
 ## Notes
-
-- "Either kind of off" (per the doc comment) implies two distinct disabled states (e.g. paused vs. hard-disabled); the endpoint treats both identically for re-enablement.
-- `refused(response, result)` is called **before** any further work; it both inspects the service result and writes the 409 response, short-circuiting the `.then` chain.
-- The `notFound` token passed to `requireId` is the string `'generic.error-item-gone'`, a project-wide error-code convention rather than a raw message.
-- File is a `@module` (no default export); only the single named function is public.
+- The handler is not `async`. It returns the promise chain, or `undefined` when id validation fails.
+- The 409 for an already-enabled subscription comes from the service result, and the controller doesn't set it directly. The controller only forwards refusals via `refused`.

@@ -1,31 +1,28 @@
 ---
 source: src/modules/webhooks/rules.schema.ts
-sha256: 5608f366110c31e8be119ffbc206cbaf4753d1427a35ddd246381bfb59cb83f6
-generated_at: 2026-11-08T09:04:51.595895+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:38:50.611446+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/rules.schema.ts
 
 ## Purpose
-
-Defines the Zod schema for the `rules.yaml` webhook configuration file (retry delays and auto-disable thresholds) and declares the `GenerateSpec` that drives `npm run regenerate` to produce `rules.generated.ts`. It is the single source of truth for both validation and codegen of the shared rules data that the PHP twin consumes.
+Defines the Zod schema for `rules.yaml` in the webhooks module. It also declares what `npm run regenerate` writes from that file. The rules are numbers and lists that the PHP twin also uses, kept here as data. This file covers the retry ladder and the auto-disable thresholds.
 
 ## Key elements
-
-- **`rulesSchema`** – `z.strictObject` describing the full shape of `rules.yaml`:
-  - `retry.delaysMs` – non-empty array of positive integers (the retry ladder, in ms).
-  - `autoDisable.maxConsecutiveFailures` – positive integer; chain-exhaustion count before a subscription auto-disables.
-  - `autoDisable.minFailingMs` – positive integer; minimum streak duration (ms) required to trigger auto-disable.
-- **`rulesGenerate`** – A `GenerateSpec` object (typed via the imported interface) that tells the generator to emit `src/modules/webhooks/domain/rules.generated.ts` with two verbatim exports: `retryRules` (from the `retry` field) and `autoDisableRules` (from the `autoDisable` field).
-- **`count`** – Module-private helper: `z.int().positive()`, reused for every numeric field.
+- `count` (private): a positive integer, `z.int().positive()`. Every numeric field uses it.
+- `rulesSchema`: a strict object (`z.strictObject`, so unknown keys are rejected) with two sections:
+  - `retry.delaysMs`: a non-empty array of counts. Each entry is the wait in milliseconds after a failed attempt, and the last entry ends the ladder.
+  - `autoDisable.maxConsecutiveFailures`: how many exhausted chains in a row it takes before a subscription auto-disables.
+  - `autoDisable.minFailingMs`: how long the failure streak must have run, in milliseconds.
+- `rulesGenerate`: a `GenerateSpec` that sets the generation output path to `src/modules/webhooks/domain/rules.generated.ts`. It has two exports, both with shape `verbatim`:
+  - `retryRules`, taken from the `retry` field ("The retry ladder.").
+  - `autoDisableRules`, taken from the `autoDisable` field ("When a failing subscription is switched off.").
 
 ## Relationships
-
-- **Imports `GenerateSpec` (type-only) from `src/infrastructure/config/shared-rules/generate-spec.ts`.** This type defines the contract (`out`, `exports[]`) that the shared codegen tooling expects, ensuring `rulesGenerate` is structurally compatible with the generator in that directory.
+- It imports the `GenerateSpec` type from `src/infrastructure/config/shared-rules/generate-spec.ts` (type-only import). `rulesGenerate` is typed against it.
 
 ## Notes
-
-- The file is annotated `@module` and is not meant to be imported directly for runtime logic—its exports are consumed by the schema validator and the `regenerate` script, not by application code at runtime.
-- `z.strictObject` is used at every level, so any unexpected key in `rules.yaml` will fail validation; adding a new field requires a schema change here *and* an entry in `rulesGenerate.exports` if it should appear in the generated file.
-- The generated output path is hard-coded to `src/modules/webhooks/domain/rules.generated.ts`; moving the domain directory requires updating this string.
+- The output file is written by `npm run regenerate`, so change `rules.yaml` and regenerate instead of editing the output.
+- The schema is strict at every level, so any extra key in `rules.yaml` fails validation.
+- Both generated exports copy their YAML sections as-is (`verbatim`), so the YAML field names become the exported object's property names.

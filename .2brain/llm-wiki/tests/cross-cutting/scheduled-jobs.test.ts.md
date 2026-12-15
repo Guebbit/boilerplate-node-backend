@@ -1,36 +1,35 @@
 ---
 source: tests/cross-cutting/scheduled-jobs.test.ts
-sha256: 2c59727cf6fa9b8b08bf0f3e191a3957f7503f4f5ec54c05e14da45b5eb08cf8
-generated_at: 2026-11-08T09:31:37.739904+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:00:52.071087+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/scheduled-jobs.test.ts
 
 ## Purpose
-
-Cross-cutting guard that validates every scheduled job in the codebase is well-formed and consistently declared. It enforces naming conventions, schedule shape, lease constraints, and that the production image's job runner is wired correctly—replacing the old "two files must agree" checks now that `docker/crontab` and the ops jobs table are generated from a single set of declarations.
+A guard test that checks every scheduled job is declared exactly once (on a module manifest or in `src/app/jobs.ts`) and is well-formed. `docker/crontab` and the ops jobs table are generated from those declarations (`npm run regenerate`, enforced by `npm run check`). The test therefore checks that the declarations obey the rules the generators assume, not that two files agree. See `docs/reference/ops.md#scheduled-jobs`.
 
 ## Key elements
-
-- **`JOBS`** — concatenated list of `appJobs` (foundation jobs) and `resolveJobs(enabledModules)` (module-declared jobs), in crontab order. All assertions run against this single array.
-- **`describe('the declared jobs')`** — suite of invariant checks:
-  - Canary: `JOBS.length >= 8` (catches a moved/empty registry rather than passing silently).
-  - Name uniqueness: no two jobs share a `name`.
-  - Per-job shape: name matches `^(?:reap|sweep):[\w-]+$`, `schedule` passes `looksLikeCron`, `summary` is > 10 chars.
-  - Lease: any job with a `lease` field must have `ttlMs > 0`.
-- **`describe('every scheduled job ships in the production image')`** — verifies `package.json` script `job` points to `tsx scripts/ops/run-job.ts`, and that every non-comment line in `docker/crontab` invokes `node --import tsx scripts/ops/run-job.ts` without referencing `npm`.
+- `JOBS`: the combined list `[...appJobs, ...resolveJobs(enabledModules)]`, in crontab order.
+- `describe('the declared jobs')`:
+  - **Canary:** expects at least 8 jobs, so an empty registry fails instead of passing vacuously.
+  - **Unique names:** job names must not repeat.
+  - **Per-job shape (`it.each`):** each name matches `^(?:reap|sweep):[\w-]+$`, `looksLikeCron(schedule)` is true, and `summary` is longer than 10 characters.
+  - **Non-daily jobs:** any job whose schedule is not `<minute> <hour> * * *` must define `staleAfter`.
+  - **Leases:** any job with a `lease` must have `ttlMs > 0`.
+- `describe('every scheduled job ships in the production image')`:
+  - Reads the repo's `package.json` and expects `scripts.job` to be `tsx scripts/ops/run-job.ts`.
+  - Reads `docker/crontab`, ignoring blank and `#` lines. It requires at least one entry, no entry mentioning `npm`, and the crontab to contain `node --import tsx scripts/ops/run-job.ts`.
 
 ## Relationships
-
-- **`src/app/jobs.ts`** — source of foundation-level job definitions (`appJobs`).
-- **`src/kernel/registry.ts`** — provides `resolveJobs()`, which pulls job declarations out of each module's manifest.
-- **`src/modules.ts`** — provides the `enabledModules` list passed into `resolveJobs`.
-- **`scripts/docs/jobs-render.ts`** — provides `looksLikeCron()`, the shared schedule-shape predicate also used by the docs generator.
-- **`tests/support/paths.ts`** — provides `REPO_ROOT` so the test can resolve `package.json` and `docker/crontab` by absolute path regardless of CWD.
+- `src/app/jobs.ts`: provides `appJobs`, the jobs no module owns.
+- `src/kernel/registry.ts`: provides `resolveJobs`, which collects module-declared jobs.
+- `src/modules.ts`: provides `enabledModules`, passed to `resolveJobs`.
+- `scripts/docs/jobs-render.ts`: provides `looksLikeCron`, the cron-shape validator, which this test reuses from the docs generator.
+- `tests/support/paths.ts`: provides `REPO_ROOT` (imported as `@tests/paths`), used to locate `package.json` and `docker/crontab`.
 
 ## Notes
-
-- The canary threshold (8) is an *exact floor* for foundation + known module jobs; if the registry is restructured, update the number intentionally rather than letting the test pass vacuously.
-- The production-image assertions encode a real deployment constraint: the Docker image copies only `scripts/ops/` and `scripts/db/`, and does not install `npm`. Any future change to the runner path or invocation method will break this suite before it reaches CI.
-- `looksLikeCron` is imported from the *docs* generator script, not from a shared utility. If that script's heuristics change, this test's expectations change with it.
+- The daily-shape regex is only a shape check, not a cron parser. The `staleAfter` rule exists because the default 48 h `ScheduledJobStale` threshold would alert days late for non-daily jobs, or never in time for frequent sweeps.
+- The production image copies `scripts/ops/` whole, and of the other script folders only `scripts/db/`, so the job runner has to live under `scripts/ops/`.
+- The image has no npm, so cron entries must call `node --import tsx` directly.
+- The `>= 8` canary floor is documented in a comment as the core-only count: the jobs no module owns, plus those from `account`, `users`, `tasks` (overdue sweep) and `webhooks`.

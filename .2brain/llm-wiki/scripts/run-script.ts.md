@@ -1,34 +1,33 @@
 ---
 source: scripts/run-script.ts
 source_sha256: 74e75d37fb8d497f831e9fe23fc92b334aaea1f23b64466d88383a93b6e75d7a
-context_sha256: 25fbca935e6c8ee41ba29f762204ed3cd1a02d8588d64bb9b53c8b6d70f0bdb6
-generated_at: 2026-11-22T02:13:28.423751+00:00
+context_sha256: 4921583c93479cdc7d5d7d698fb907db3176bdcd18c496ad92085e036023e831
+generated_at: 2026-12-14T10:12:52.398139+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/run-script.ts
 
 ## Purpose
-Entry-point wrapper for the one-shot scripts under `db/` and `ops/` (and the cron jobs in `docker/crontab`). It gives them a non-zero exit code on failure, cleanup on the failure path, a readable logged error, and a recorded job outcome that the health endpoint and `job_last_success_timestamp_seconds` can read.
+Entry-point wrapper for the one-shot scripts under `db/` and `ops/` (including the cron jobs listed in `docker/crontab`). It gives each script a non-zero exit code on failure, guaranteed cleanup on both success and failure paths, a readable logged error, and a recorded job outcome that the health endpoint and the `job_last_success_timestamp_seconds` metric can see.
 
 ## Key elements
-- `runScript(name, main, cleanup)` — the only export. It loads development doubles, lazily imports `../src/app/config` and runs `assertProcessConfig()`, then runs the script. The returned promise never rejects; failure is signalled through `process.exitCode`.
-  - `name`: the npm script name (e.g. `reap:orders`), used as the job identity. `undefined` skips outcome recording.
+- `runScript(name, main, cleanup)` — the only export. Returns a promise that never rejects; failure is reported through `process.exitCode`, so callers need no `.catch`.
+  - `name`: the npm script name (e.g. `reap:orders`), used as the job identity. Pass `undefined` for one-off setup scripts (`db:*`, `access:*`) that have no schedule to alert on. `db:cache:clear` never opens Mongo, so a lease row would fail.
   - `main`: the script's work. Throwing marks the run as failed.
-  - `cleanup`: required. It runs on both the success and failure paths.
-- `runChecked` (internal) — runs `main`, then records `{ failed: false }` on success. On a throw it logs the message and stack, sets `exitCode = 1`, and records `{ failed: true, error }`. `cleanup` runs in `finally`. A cleanup error is logged as a warning and does not change the exit code.
-- `refuseToRun` (internal) — used when config validation fails. It logs the error, sets `exitCode = 1`, and still calls `cleanup`. It records no job outcome, because the job never ran and recording needs the database.
+  - `cleanup`: required, with no default. It runs on both paths.
+- `runChecked` (internal) — runs `main`, then calls `recordJobOutcome(name, { failed: false })` on success. On a throw it logs the error and stack, sets `exitCode = 1`, and records `{ failed: true, error }`. `cleanup` runs in `finally`.
+- `refuseToRun` (internal) — used when config validation fails. It logs "Script refused to run: invalid configuration.", sets `exitCode = 1`, and still runs `cleanup`. It records no job outcome.
 
 ## Relationships
-- Imports `logger` from `@infrastructure/adapters/logger` for all error and warning output.
-- Imports `recordJobOutcome` from `@infrastructure/persistence/lease` to write the job outcome.
-- Imports `loadDevelopmentDoubles` from `src/app/development-doubles`.
-- Lazily imports `assertProcessConfig` from `src/app/config`.
-- Consumers among the graph neighbors are the scripts in `scripts/db/` (`bootstrap-access`, `cache-clear`, `sync-indexes`), `scripts/ops/` (`check-config`, `reapply-erasures`, `reencrypt`, `run-job`), `scripts/security/refresh-breached-passwords.ts` and `scenarios/apply.ts`. They are listed as graph neighbors, and the file header says it wraps the `db/` and `ops/` scripts. `tests/unit/scripts/run-script.test.ts` covers it, and `tests/replicas/support/write-notification.ts` is also a neighbor.
+- `src/app/development-doubles.ts`: `loadDevelopmentDoubles()` runs first. It is a no-op outside `NODE_ENV=development`.
+- `src/app/config.ts`: imported lazily, then `assertProcessConfig()` validates the environment before `main` runs.
+- `src/infrastructure/adapters/logger.ts`: all error and warning output goes through `logger`.
+- `src/infrastructure/persistence/lease.ts`: `recordJobOutcome` stores the job outcome.
+- Callers (the neighbor scripts in `scripts/db/`, `scripts/ops/`, `scenarios/apply.ts`, `src/modules/*/scripts/*`, and `tests/replicas/support/grant-role.ts`) wrap their work in `runScript`.
 
 ## Notes
-- It uses `process.exitCode` rather than `process.exit()`, so Node can drain stdout and pending handles instead of truncating in-flight log writes.
-- The development doubles load first (a no-op outside `NODE_ENV=development`), so config validation judges the environment the process will actually run with. For example, a `log` mail transport is valid only there.
-- Pass `name = undefined` for one-off `db:*`/`access:*` setup scripts. `db:cache:clear` never opens Mongo, so writing a lease row for it would fail.
-- `reap:inactive-accounts` also passes `undefined`, because it records its outcome through its own `withLease` document.
-- The config module is imported lazily, so a script that fails validation never loads what it would have run.
+- It sets `process.exitCode` rather than calling `process.exit()`, so Node can drain stdout and pending handles and in-flight log writes are not truncated.
+- Config validation runs before `main`. A script that fails validation never loads the config module's later work, and no outcome is recorded, because recording needs the database the bad configuration may describe.
+- A cleanup failure is logged as a warning and does not change `exitCode`. A failed `quit()` on a dead socket cannot turn a successful run into a failure.
+- `reap:inactive-accounts` passes `undefined` as `name` and records its outcome through its own `withLease` document, which already enforces "exactly one runner".

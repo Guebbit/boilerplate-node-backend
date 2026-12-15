@@ -1,36 +1,41 @@
 ---
 source: src/modules/users/tests/integration/repository.test.ts
-sha256: bf425e159b2ebd9ee43bfb97a0296159299b7f936ff86bc8f737fe36f3fa3695
-generated_at: 2026-11-14T22:37:40.020104+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 09315b2f8b8c1d921bc0f147a130c0ab63ee173e449de59a78745b9f17552b2c
+context_sha256: af8f647db465ad24b8454a4eab0b6808cb282ad45b8b0c42a79cb0baa57eb7fc
+generated_at: 2026-12-14T12:28:54.033174+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/integration/repository.test.ts
 
 ## Purpose
-
-Integration test suite for `userRepository`, executed against an in-memory MongoDB instance. It validates the full CRUD surface (`create`, `findById`, `findOne`, `findAll`, `save`, `deleteOne`, `updateMany`, `count`) plus the module-specific `search` and `writebackImage` methods, confirming correct filtering, pagination, soft-delete semantics, and lean-object return types.
+Integration tests for `userRepository`, run against the in-memory Mongo that `setupTestDb()` wires up. They cover the CRUD surface inherited from the repository factory and the token-facing methods the users module adds on top of it.
 
 ## Key elements
-
-- **`setupTestDb()`** — called at module scope (top-level, outside any `describe`/`it`) to start and configure the in-memory Mongo before any test runs.
-- **`liveAndDeleted()`** — local helper that seeds one active user (`live@example.com`) and one soft-deleted user (`gone@example.com`, with `deletedAt` set) for the `search` tests.
-- **`describe('userRepository')`** — the root suite; each nested `describe` block maps to one repository method.
-- **`it.each` in `search`** — parameterized cases covering `deleted: true`, `deleted: false`, and omitted (returns both).
-- **`writebackImage` block** — uses `Users.updateOne` (direct model access) to plant a `pendingImageKey`, then asserts the repository method resolves `true` (match), `true` (duplicate), or `false` (stale key).
-- **`asStub`** — imported from the test-support layer solely to cast a lean object so the spec can assert the absence of a `save` method.
+- `setupTestDb()` is called at module level to provide the test database.
+- `liveAndDeleted()` is a helper that seeds one live user (`live@example.com`) and one soft-deleted user (`gone@example.com`).
+- `lockMinutes(id)` is a helper that reads the stored `mfaLockedUntil` through the model and returns the remaining lock in minutes.
+- `describe` blocks, in the part of the file shown:
+  - `create` checks that the new document has an `_id` and that the password is hashed by the pre-save hook, not stored as `PLAIN_PASSWORD`.
+  - `findById` and `findOne` check that a match returns the document and a miss returns `null`.
+  - `findAll` checks the no-filter case, the `limit` and `skip` options, query filtering, and that results are lean objects with no `save()`.
+  - `search` is a parameterised test of the `deleted` option (`only`, `exclude`, `include`, and unset). It calls `search(..., UNSCOPED)` and compares the sorted emails.
+  - `count` checks counting with no filter, with a filter, and on an empty collection.
+  - `save` checks that in-memory mutations are persisted.
+  - `deleteOne` checks that the document is removed permanently.
+  - `updateMany` checks that matching documents are updated and non-matching ones are left alone.
+  - `writebackImage` checks three cases. It writes the digested URLs and clears `pendingImageKey` when the key matches. It returns `true` for a duplicate run of the same job. It returns `false` for a stale job whose document now holds a different key.
+  - `reserveMfaAttempt` is a table-driven test with `POLICY = { maxFailures: 10, lockMs: 15 min, lockMaxMs: 120 min }`. Running totals of 0, 9, 19, 29, 39 and 500 give lock durations of 15, 15, 30, 60, 120 and 120 minutes. Each case expects `{ reserved: true, lockedNow: true }`.
 
 ## Relationships
-
-- **`src/modules/users/repository.ts`** — the system under test; every assertion targets `userRepository` methods.
-- **`src/modules/users/model.ts`** — imported directly as `userModel` (aliased `Users`) to set `pendingImageKey` behind the repository in `writebackImage` tests, and to understand the Mongoose document shape.
-- **`src/modules/users/tests/factories.ts`** — provides `makeUser` (factory for a user spec object), `createUser` (persists one into the test DB), and `PLAIN_PASSWORD` (to assert the pre-save hook replaced it).
-- **`tests/support/setup-test-db.ts`** — wires up the in-memory MongoDB that all tests in this file run against.
-- **`tests/support/stub.ts`** — exports `asStub`, used for a single type-level cast in the lean-object assertion.
+- `src/modules/users/repository.ts` provides `userRepository`, the unit under test.
+- `src/modules/users/model.ts` provides `userModel`, imported as `Users`. Tests use it to set up state directly (`pendingImageKey`, `mfaFailures`, `mfaTotalFailures`) and to read stored documents back.
+- `src/modules/users/tests/factories.ts` provides `makeUser`, `createUser` and `PLAIN_PASSWORD`.
+- `src/infrastructure/persistence/create-repository.ts` provides the `UNSCOPED` constant passed to `search`. The generic CRUD methods under test come from this repository factory.
+- `tests/support/setup-test-db.ts` provides `setupTestDb`, imported through the `@tests/setup-test-db` alias.
+- `tests/support/stub.ts` provides `asStub`, imported as `@tests/stub`. It is used in the lean-object assertion.
 
 ## Notes
-
-- `setupTestDb()` runs at **module load time** (top-level call), not inside any Jest lifecycle hook. This means the DB is created once for the whole file and shared across all `it` blocks; each test is expected to operate on the collection state left by prior tests (e.g., `count` tests run after `createUser` calls in other suites).
-- The direct import of `userModel` from `model.ts` (bypassing the barrel) is intentional and explicitly sanctioned by `eslint-plugin-boundaries` for a spec reaching into its own module's internals.
-- `findAll` is contractually a **lean** query (plain JS objects). The test pins this by asserting the returned object has no `save` method — a regression to Mongoose Documents would break callers that spread or serialize the result.
-- `writebackImage` tests deliberately set `pendingImageKey` via the model layer rather than the repository, isolating the repository's key-matching logic from any write-path it might own.
+- The model is imported directly from `@modules/users/model`, not from the module barrel. A comment says this is deliberate: no sibling module needs the model, and `eslint-plugin-boundaries` permits a spec to reach into its own module.
+- The `reserveMfaAttempt` cases seed `mfaFailures: 9`, so every case is at the edge of `maxFailures`.
+- The `writebackImage` duplicate-run test returns `true` so that a job's twin files are not deleted.

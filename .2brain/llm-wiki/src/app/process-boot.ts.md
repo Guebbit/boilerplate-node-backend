@@ -1,45 +1,52 @@
 ---
 source: src/app/process-boot.ts
-source_sha256: 27efc6308ba3433e8dbe117a076a5799a168834552a2f3e3d43d6d8a33ee2cb3
-context_sha256: 56c149809e05989e35de16fb7c04f34a97495731df5eb847d1e2463e694dc915
-generated_at: 2026-11-22T02:30:55.181875+00:00
+source_sha256: 1fb05994340f073eff72f1aca5abba684daa07f0ba0c2f8c5463167a8807accf
+context_sha256: c51dc7a0f8d8902fa25a0af523ab0df2934a68d01264d5d7e7f72eb237a16091
+generated_at: 2026-12-14T10:27:05.640572+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/process-boot.ts
 
 ## Purpose
-Holds the boot and teardown sequence shared by the web process and the worker process, so the two cannot drift: a step added for one is a step the other gets. It connects the stores and queue, sets up rendering and validation messages, and provides the graceful stop. It does not bind queue consumers (the worker's last step) or open a listener (each process does that itself).
+Holds the startup and shutdown sequences that the web process and the worker process share, so the two can't drift apart: a step added for one is automatically a step for the other. It connects the stores and queue, sets up rendering and validation messages, and provides the graceful stop. It does not bind queue consumers (the worker's own last step) or open a listener (each process does that itself).
 
 ## Key elements
-- **`bootProcess(): Promise<void>`**: runs a sequential promise chain:
-  1. `startDatabase()`
-  2. `startCache()`
-  3. `startQueue()` (publishing only; consuming is the worker's job)
-  4. `registerImageWriteback()`
-  5. `bootRendering()` (files, templates, then admin edits)
-  6. `startLocaleOverrideRefresh()`, only if `isLocaleOverrideAvailable()`
-  7. `registerValidationMessages()`
+- **`bootProcess(serverSelectionTimeoutMs?)`** — returns a `Promise<void>` that runs these steps in order:
+  1. Start the database. The optional timeout is passed through as the server-selection timeout; undefined keeps the driver default.
+  2. Start the cache.
+  3. Start the queue (publishing only).
+  4. Call `registerImageWriteback()`, for both roles, with or without a broker.
+  5. Call `setJobStaleThresholds([...appJobs, ...resolveJobs(enabledModules)])`.
+  6. Run `bootRendering()`.
+  7. Call `startLocaleOverrideRefresh()`, only if `isLocaleOverrideAvailable()`.
+  8. Call `registerValidationMessages()`.
 
   It rejects if a store cannot connect.
-- **`createStop(currentServer, afterStop): () => Promise<void>`**: returns the `stop` function the process hands to its signal handlers.
-  - It calls `shutdownInfra` with the server from `currentServer()`. The listener drains first, then stores close in reverse of startup.
-  - Before closing, it waits (via `settleWithin`) for in-flight outbox relay nudges (`settleOutboxNudges()`).
-  - `afterStop` runs when teardown settles, so the caller can forget the listener.
+- **`createStop(currentServer, modules, afterStop)`** — returns the `stop()` function that a process hands to its signal handlers. It calls `shutdownInfra` with:
+  - the listener from `currentServer()`;
+  - a step that settles pending outbox nudges (`settleOutboxNudges`) via `settleWithin`;
+  - a step that runs every module's optional `settle(timeoutMs)` hook in parallel.
+
+  When teardown finishes, it calls `afterStop()` and clears its in-flight state. A second call while a stop is running returns the same promise instead of closing twice.
 
 ## Relationships
-- **`./boot-rendering`**: `bootRendering()` is called as the rendering step. Per the comments, it is the same step every scheduled job runs.
-- **`./workers`**: provides `registerImageWriteback()`. It is registered for both roles, since the web process runs the digest job inline when the broker is unconfigured or down.
-- **`@infrastructure/runtime/database`, `adapters/cache`, `adapters/queue`**: the stores and queue started in order.
-- **`@infrastructure/i18n`**: `isLocaleOverrideAvailable` and `startLocaleOverrideRefresh` handle locale overrides.
-- **`@infrastructure/http/validation-messages`**: `registerValidationMessages` runs last, after i18n.
-- **`@infrastructure/runtime/server-lifecycle`**: `shutdownInfra` does the actual teardown in `createStop`.
-- **`@infrastructure/runtime/settle`**: `settleWithin` bounds the wait for outbox nudges.
-- **`@kernel/outbox`**: `settleOutboxNudges` supplies the in-flight relay passes to wait on.
-- **`src/app/worker-process.ts` and `src/app.ts`**: the two processes this module is shared between. The file itself does not import them.
-- **`tests/unit/app/process-boot.test.ts`**: unit tests for this module.
+- **`src/infrastructure/runtime/database.ts`, `src/infrastructure/adapters/cache.ts`, `src/infrastructure/adapters/queue.ts`** — started in that order by `bootProcess`.
+- **`src/app/boot-rendering.ts`** — provides `bootRendering()`, which loads files, templates, then the admin's edits. The file's comments say every scheduled job runs the same step.
+- **`src/infrastructure/i18n/index.ts`** — supplies `isLocaleOverrideAvailable` and `startLocaleOverrideRefresh`.
+- **`src/infrastructure/http/validation-messages.ts`** — `registerValidationMessages` runs after i18n, because the messages resolve their copy through `t`.
+- **`src/app/jobs.ts` and `@kernel/registry`** — `appJobs` plus `resolveJobs(enabledModules)` (modules from `../modules`) feed `setJobStaleThresholds` in `src/infrastructure/observability/metrics-registry.ts`.
+- **`src/app/workers.ts`** — `registerImageWriteback` is called during boot.
+- **`src/infrastructure/runtime/server-lifecycle.ts`** — `shutdownInfra` does the actual drain and reverse-order close.
+- **`src/infrastructure/runtime/settle.ts`** — `settleWithin` bounds the outbox settle step.
+- **`src/kernel/outbox.ts`** — `settleOutboxNudges` waits for relay passes already started.
+- **`src/app.ts` and `src/app/worker-process.ts`** — the web and worker entry points that use these exports (the neighbor graph links them). Each opens its own listener, and the worker binds its consumers last.
 
 ## Notes
-- **Order matters.** Validation messages must register after i18n, because the message map resolves its copy through `t`. The locale refresh timer is skipped when no provider exists (`locales` uninstalled), since it would poll nothing.
-- **Stop is idempotent.** A second call while shutdown is in progress returns the same promise. The in-flight promise is cleared in `finally`, after `afterStop()`.
-- **Why wait for nudges.** A relay pass that is lost is only published a minute later by the sweep, but one cut mid-write logs errors at every deploy.
+- **Ordering matters.** Validation messages must register after i18n. Rendering runs before the locale-override refresh and the messages that read it. Queue start only publishes; consuming belongs to the worker.
+- **Stale thresholds.** Every process exports the job stale thresholds. A process that skipped this would leave its jobs on the 48 h fallback in the alerts.
+- **Locale refresh is conditional.** It starts only when an override provider exists (the `locales` module is installed). Otherwise the timer would poll nothing.
+- **Image writeback is registered in both roles.** The worker runs the digest job. The web process runs it inline when the broker is unconfigured or down.
+- **Shutdown ordering.** Outbox relay passes already started finish first. A lost pass is only republished a minute later by the sweep, but one cut mid-write logs errors at every deploy. Module `settle` hooks each get the whole timeout share, side by side, since each is already bounded by it.
+- **Idempotent stop.** `shutdownPromise` is reset in `finally`, so a stop called after one completes will run again.
+- **Docs.** The file's header points to `docs/understand/scaling.md#graceful-shutdown`.

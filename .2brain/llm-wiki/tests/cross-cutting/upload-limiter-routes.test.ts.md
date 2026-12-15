@@ -1,30 +1,27 @@
 ---
 source: tests/cross-cutting/upload-limiter-routes.test.ts
-sha256: da0891da9121e1dec294a8c5ba54f1ad1a94d60ea1d7f477957857b5569ffca3
-generated_at: 2026-11-14T23:08:32.461836+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cffbf6f0ea5186148c4cf1801ca88abfed3cedd4a414d237569fba6c2590c81d
+context_sha256: 65266b83fc7a7ad654d351b80911830ccf1e83cd72aee0a1d9ce41d5c6f72d3a
+generated_at: 2026-12-14T13:03:19.920072+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/upload-limiter-routes.test.ts
 
 ## Purpose
-
-Cross-cutting integration test that sweeps every mounted route across all routed modules and asserts the upload limiter (`uploads`) is mounted **before** the upload reader (`upload.image`). Because the check reads the live route table rather than re-implementing a per-module assertion, it automatically covers any new upload route the moment its module is enabled.
+A cross-cutting Jest test that enforces one app-wide rule: every route using `upload.image` must mount the shared `uploads` rate-limiter guard before it. The limiter has to run before multer buffers the body, so a refused client never costs the disk or image pipeline work. It sweeps the mounted route table instead of checking each module, so new upload routes are covered once their module is enabled. The header says a per-module check was avoided because the limiter is a route argument (wiring Stryker cannot mutate), and because per-module copies of the template would reseed with every copy.
 
 ## Key elements
-
-- **`uploadRoutes(): [string, string[]][]`** — Iterates `ROUTED_MODULES`, pulls the effective route table via `effectiveRouteTable`, filters to routes whose guard chain includes `upload.image`, and returns `[module METHOD path, guards-in-mount-order]` pairs.
-- **`it('finds upload routes to check')`** — Non-vacuity guard: fails if the sweep would check zero routes (prevents a silent green when the walker breaks).
-- **`it.each(uploadRoutes())('%s mounts uploads before upload.image')`** — For every upload route, asserts `guards.indexOf('uploads') >= 0` and that it is strictly before `guards.indexOf('upload.image')`.
-- **`jest.mock` blocks** — Stub out `cache`, `route-flag`, `upload` (storage), and `rate-limit` middlewares using mock factories exported from `@tests/routes`, so importing routers does not pull real infrastructure.
+- `uploadRoutes()`: walks `ROUTED_MODULES`. It calls `effectiveRouteTable(router)` and `guardsOn(router, "METHOD path")` for each route. It keeps only routes whose guards include `upload.image`, and returns `[`${module} ${METHOD} ${path}`, guards]` pairs with guards in mount order.
+- Module mocks: the file mocks the `cache`, `route-flag`, `upload` and `rate-limit` middleware modules. It uses `cacheMock()`, `routeFlagMock()`, `storageMock()` and `securityMock()` from `@tests/routes`, loaded through `jest.requireActual`.
+- `finds upload routes to check`: a non-vacuity guard that asserts at least one upload route is found.
+- `it.each(uploadRoutes())`: for each upload route, asserts that `uploads` is present in the guards and that its index is lower than `upload.image`'s.
 
 ## Relationships
-
-- **`tests/support/routes.ts`** — Source of `effectiveRouteTable`, `guardsOn`, and the four mock factories (`cacheMock`, `routeFlagMock`, `storageMock`, `securityMock`). The `jest.mock` factories call into this module to obtain the stub implementations.
-- **`tests/support/routed-modules.ts`** — Provides `ROUTED_MODULES`, the canonical map of module name → router that this test walks to discover all mounted routes.
+- `tests/support/routes.ts` (imported as `@tests/routes`): supplies `effectiveRouteTable`, `guardsOn`, and the four middleware mock factories used for the module mocks.
+- `tests/support/routed-modules.ts` (imported as `@tests/routed-modules`): supplies `ROUTED_MODULES`, the map of module name to router that the test sweeps.
 
 ## Notes
-
-- The limiter is identified by the guard name `'uploads'` (the middleware's route-argument name), not the file name `upload-limiter`.
-- This is deliberately a single sweep test rather than per-module checks: the limiter is a wiring argument that Stryker cannot mutate, and a per-module copy would need re-adding on every new upload route.
-- Mount-order semantics: `indexOf('uploads') < indexOf('upload.image')` is the contract — if a future refactor reorders guards, this test is the tripwire.
+- The mocks must be in place because the guard names the test checks (`uploads`, `upload.image`) come from the mocked middleware. The file does not show how the mocks produce those names.
+- `it.each` rows are built at collection time, so the sanity test is needed to catch a walker that silently returns nothing.
+- Because `indexOf` returns -1 for a missing `uploads`, the `>= 0` assertion is what makes a missing guard fail clearly.

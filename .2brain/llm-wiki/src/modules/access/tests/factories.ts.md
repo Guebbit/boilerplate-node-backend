@@ -1,29 +1,33 @@
 ---
 source: src/modules/access/tests/factories.ts
-source_sha256: 272e60ec6cdbd7f574a52285a06e6bc7eef706bed6387e2937b6e1b7edbc280f
-context_sha256: effc4e3a987d9b4c1f2d1ee261634188cddc5c2c61b3928d537267cf118a930d
-generated_at: 2026-11-22T03:18:16.565435+00:00
+source_sha256: eb58f1ad9b99c4fb9edbf2a4d079eba6a50d990afb94a6b241ee1f6f0b3a2141
+context_sha256: 2717296051e007b5dd9f0d448daa341f881c2b0258c962543bd1c45ab3833083
+generated_at: 2026-12-14T11:08:27.112008+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/access/tests/factories.ts
 
 ## Purpose
-The test-side entry point into the `access` module's storage, meant for other modules' tests. Sibling modules have an import boundary that forbids reaching `../model` or `../audit` directly, so this file re-exports what they need and provides a helper to seed memberships.
+The test-side entry point into the `access` module's storage, for use by sibling modules' tests. Siblings can't import `../model` or `../audit` directly because of an import boundary, so they get the membership model, the audit action names, and a seeding helper through this file instead.
 
 ## Key elements
-- `membershipModel` (re-export from `../model`): the membership rows. A sibling test can spy on a write here to force a role grant to fail.
-- `accessAuditActions` (re-export from `../audit`): the audit action names `access` records, so tests can assert on the real names.
-- `seedMembership(userId, tenantId, scope, role)`: places a user in a tenant, or on the platform when `tenantId` is `null`, with a role. It returns a `Promise<MembershipDocument>`. It validates the role with `validateGrant(scope, role, [ASSIGN_RULE])` and then calls `membershipRepository.upsertRole` with the validated role.
+- **`membershipModel`** (re-export from `../model`): the membership rows. A sibling's test can spy on a write here to force a role grant to fail.
+- **`accessAuditActions`** (re-export from `../audit`): the audit actions `access` records, so tests assert on the real action names.
+- **`seedMembership(userId, tenantId, scope, role)`**: places a user in a tenant with a role and returns a `Promise<MembershipDocument>`.
+  - `tenantId` is `null` for a platform role.
+  - `scope` is an `AuthorizationScope`.
+  - It checks the role with `validateGrant(scope, role, [ASSIGN_RULE])`, then persists it through `membershipRepository.upsertRole`.
 
 ## Relationships
-- `src/modules/access/model.ts`: source of the `membershipModel` re-export and the `MembershipDocument` type.
-- `src/modules/access/audit.ts`: source of the `accessAuditActions` re-export.
-- `src/modules/access/repository.ts`: exports `membershipRepository`, whose `upsertRole` does the write in `seedMembership`.
-- `src/modules/access/services/grants.ts`: supplies `validateGrant` and `ASSIGN_RULE`.
-- The listed integration tests (access, account idle-timeout, api-keys, payments, returns, users) and `src/modules/users/tests/factories.ts` are neighbors in the dependency graph. They are the sibling-module test consumers this file is written for.
+- `src/modules/access/repository.ts`: `seedMembership` persists through its `membershipRepository`.
+- `src/modules/access/services/grants.ts`: supplies `validateGrant` and `ASSIGN_RULE`, so the role is checked against the model.
+- `src/modules/access/model.ts`: source of `membershipModel` and the `MembershipDocument` type.
+- `src/modules/access/audit.ts`: source of `accessAuditActions`.
+- `src/types/index.ts` (`@types`): provides `AuthorizationScope`.
+- Neighbors such as `src/modules/users/tests/factories.ts` and the access, users, account and api-keys test suites listed in the graph sit on the consuming side of this file's exports.
 
 ## Notes
-- `seedMembership` takes no granter, unlike `assignRole`, which requires one. The source comment says an optional granter would have made "no granter" mean "no check". It is intended for seeders, migrations and fixtures, which have nobody to escalate from.
-- The role is still validated against the model, so a typo in a fixture throws instead of seeding a member with no permissions.
-- Validation runs inside a `Promise.resolve().then(...)` chain, so a validation failure shows up as a rejected promise, not a synchronous throw.
+- `seedMembership` takes no granter. It is meant for seeders, migrations and fixtures, which have nobody to escalate from. `assignRole` takes a required granter, because an optional one made "no granter" mean "no check".
+- It still validates the role. A typo in a fixture throws instead of seeding a member who can do nothing.
+- The validated (lowered) role returned by `validateGrant` is what gets stored.

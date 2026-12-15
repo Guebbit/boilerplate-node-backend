@@ -1,31 +1,41 @@
 ---
 source: src/modules/locales/tests/integration/update-audit.test.ts
-generated_at: 2026-11-22T05:51:10.818885+00:00
+source_sha256: 0e2f6fd726e79fba5c4fef53d81576ae31c411e02a51a84cf296dcd0fb6c5ff3
+context_sha256: ab4f4bc00ea22ca1480da9350b38a0eba37de5a17f13535aa9a84283d74ce955
+generated_at: 2026-12-14T11:56:55.629525+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/integration/update-audit.test.ts
 
 ## Purpose
-Integration test that pins down what the locale update operations write into their audit rows. A language's display fields are recorded by value (old and new). A locale entry's text is never recorded; only the key and the fact that `value` changed. The audit trail is deliberately not a second copy of the dictionary.
+Integration tests that pin down what the locale module writes to the audit trail. A language's display fields are recorded by value (old and new). An entry's text is never recorded. For entries, the key and the fact that `value` changed are enough, because the trail is not meant to be a second copy of the dictionary.
 
 ## Key elements
-- **`jest.mock('@infrastructure/observability/audit', ...)`**: replaces the audit port with `auditPortMock()` from `@tests/ports` (a replacement, not a spy).
-- **`setupTestDb()`** and **`afterEach(() => jest.restoreAllMocks())`**: real test database per suite, mocks restored after each test.
-- **`metadataOf(spy, action)`**: finds the `emitAuditEvent` call with the given `action` and returns its `metadata`.
-- **`localeService.updateLanguage`** test: updating `name` (`' Spanish '` becomes `'Spanish'`) and `direction` (`ltr` to `rtl`) yields `metadata.changes` with `{from, to}` for each moved field.
-- **`localeService.deactivateLanguage`** test: metadata is `changes: { active: { from: true, to: false } }`.
-- **`localeService.updateEntry`** test: metadata is `{ locale, app, entryKey, changedFields: ['value'] }`, with neither the old nor the new text (`Carrito`, `Cesta`).
+- **`jest.mock('@infrastructure/observability/audit', ...)`** replaces the audit port with `auditPortMock()` from `@tests/ports`. It is a replacement, not a spy.
+- **`setupTestDb()`** and **`afterEach(jest.restoreAllMocks)`** handle the DB and mock lifecycle.
+- **`metadataOf(spy, action)`** returns the `metadata` of the first emitted audit entry whose `action` matches.
+- **`updateLanguage` test:** metadata is `changes: { name: {from, to}, direction: {from, to} }`. The new name is trimmed (`' Spanish '` becomes `'Spanish'`).
+- **`deactivateLanguage` test:** metadata is `changes: { active: { from: true, to: false } }`.
+- **`updateEntry` test:** metadata is `{ locale, app, entryKey, changedFields: ['value'] }`, with no text.
+- **Language lifecycle tests:**
+  - `createLanguage` records `{ active: true }`.
+  - `activateLanguage` records `changes.active` as `false` to `true`.
+  - `removeLanguage` records `{ removedEntries, removedTranslations }` for what the cascade took (`1` and `0` in the test).
+- **Entry lifecycle tests:**
+  - `createEntry` and `removeEntry` record `{ locale, app, entryKey }` only.
+  - `importEntries` in `merge` mode records `{ mode, app, created, updated, removed, revision }`. The test expects `created: 1`, `updated: 1`, `removed: 0` and `revision: expect.any(Number)`.
 
 ## Relationships
-- `@infrastructure/observability/audit`: its `emitAuditEvent` is mocked and observed via `observePort`.
-- `@modules/locales/audit`: provides `localeAuditActions` (`ADMIN_LOCALE_UPDATED`, `ADMIN_LOCALE_DEACTIVATED`, `ADMIN_LOCALE_ENTRY_UPDATED`) used to select rows.
-- `@modules/locales/factories`: `makeLocale` and `makeLocaleEntry` build the seed data.
-- `@modules/locales/repository`: `localeRepository` and `localeEntryRepository` persist the seed data.
-- `@modules/locales/services`: `localeService` is the code under test.
-- `@modules/locales/tests/unit/apps.fixture` (imported as `../unit/apps.fixture`): supplies the `FRONTEND` app constant.
-- `@tests/setup-test-db`, `@tests/ports`, `@tests/callers`: DB setup, the audit port mock with `observePort`, and `testCallerContext`.
+- `@infrastructure/observability/audit` (`src/infrastructure/observability/audit.ts`): its `emitAuditEvent` is the port that is mocked and observed.
+- `src/modules/locales/audit.ts`: `localeAuditActions` supplies the action names that select which emitted row to inspect.
+- `src/modules/locales/services/index.ts`: `localeService` is the code under test. Its methods are `createLanguage`, `updateLanguage`, `activateLanguage`, `deactivateLanguage`, `removeLanguage`, `createEntry`, `updateEntry`, `removeEntry` and `importEntries`.
+- `src/modules/locales/repository.ts` and `src/modules/locales/factories.ts`: `localeRepository`, `localeEntryRepository`, `makeLocale` and `makeLocaleEntry` seed the database.
+- `src/modules/locales/tests/unit/apps.fixture.ts`: provides the `FRONTEND` app constant.
+- `tests/support/ports.ts`: provides `auditPortMock` and `observePort`.
+- `tests/support/callers.ts`: provides `testCallerContext`.
+- `tests/support/setup-test-db.ts`: provides `setupTestDb`.
 
 ## Notes
-- The expected `toEqual` objects are exact, so any extra metadata (such as entry text) would fail the tests.
-- The `updateLanguage` test shows that values are trimmed before being recorded (`'Spanish'`).
+- Each test calls `observePort(auditPort.emitAuditEvent)` before acting, then reads the row through `metadataOf`.
+- The `updateEntry` and `removeEntry` tests pass the entry id as `String(entry._id)`.

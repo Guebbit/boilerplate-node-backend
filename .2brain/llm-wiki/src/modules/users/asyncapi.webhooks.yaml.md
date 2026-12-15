@@ -1,36 +1,36 @@
 ---
 source: src/modules/users/asyncapi.webhooks.yaml
-sha256: 84837071cac16e09e041b8dbafd8b30901fc2fccd5380459481ef0f7e5ae42af
-generated_at: 2026-11-14T22:18:52.106459+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3eac6909d6184794fda1dd2dc7dfbceef5140693ee966cd987134128e89d3e50
+context_sha256: 810dadbf670d7440a6bc0f46157ee328893deb32dd5e840bfd7b724da0035cb8
+generated_at: 2026-12-14T12:15:20.075533+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/asyncapi.webhooks.yaml
 
 ## Purpose
-
-Declares the two webhook events that the users module emits (`user.erased`, `user.updated`). It is a **fragment**—not a standalone AsyncAPI document—that gets merged into the `webhooks` section of `src/modules/webhooks/asyncapi.yaml` by the contract bundler. Its existence lets the users module describe its outgoing events without duplicating shared servers or schemas.
+AsyncAPI fragment describing the users module's outbound webhook events (`user.erased` and `user.updated`). It is not a standalone document: it refs `#/servers/subscriberEndpoint` and `#/components/schemas/WebhookHeaders`, which `src/modules/webhooks/asyncapi.yaml` declares. The bundler (`scripts/contracts/asyncapi-section-fragments.ts`) merges it into the `webhooks` section only while that module exists. Events use the Standard Webhooks envelope `{ type, timestamp, data }` and carry ids only, per the header comment's GDPR Art. 19 rationale. The module's `publicEvents` in `module.ts` is what fires them.
 
 ## Key elements
-
-- **`channels.user.erased`** / **`channels.user.updated`** — Channel definitions with `x-read-rule: read:User`, bound to the shared `subscriberEndpoint` server.
-- **`operations.webhookUserErased`** / **`operations.webhookUserUpdated`** — `send` actions that pair each channel with its message.
-- **`components.schemas.UserErasedEnvelope`** — Standard Webhooks envelope (`type`, `timestamp`, `data`); `data` is `UserIdPayload` (a single `userId`, `additionalProperties: false`).
-- **`components.schemas.UserUpdatedEnvelope`** — Same envelope shape; `data` is `UserUpdatedPayload` carrying `userId` plus a `changed` array (field names only, min 1 item, enum of `username | email | phone | website | imageUrl`).
-- **`components.messages.UserErasedEvent`** / **`UserUpdatedEvent`** — Message wrappers that reference `#/components/schemas/WebhookHeaders` (declared in the parent document) and the respective envelope schema.
+- **Channels**
+  - `user.erased` and `user.updated`.
+  - Both use `x-read-rule: read:User`, are served by `subscriberEndpoint`, and each carries one message.
+- **Operations** (both `action: send`)
+  - `webhookUserErased`: fires once per erasure, in the erasure's own transaction. Erasures are an admin hard delete, the purge after the self-deletion grace, and the inactivity erase. It never fires at the lock, at the start of the grace, or on a soft delete.
+  - `webhookUserUpdated`: fires once per committed change to username, email, phone, website or picture. Triggers are an admin edit, the owner's profile edit, an email-change confirmation and its undo. It does not fire for unchanged resends, unconfirmed email-change requests, or preference changes (locale, consent).
+- **Messages**: `UserErasedEvent` and `UserUpdatedEvent`. Each uses `WebhookHeaders` for headers and its envelope schema for the payload.
+- **Schemas**
+  - `UserIdPayload`: `{ userId }`.
+  - `UserErasedEnvelope`: `type` is `user.erased`, `timestamp` is a date-time, and `data` is `UserIdPayload`.
+  - `UserUpdatedPayload`: `userId` plus `changed`. `changed` is a non-empty array of `username | email | phone | website | imageUrl`.
+  - `UserUpdatedEnvelope`: `type` is `user.updated`, `timestamp` is a date-time, and `data` is `UserUpdatedPayload`.
+  - All schemas set `additionalProperties: false`.
 
 ## Relationships
-
-- **`src/modules/webhooks/asyncapi.yaml`** — Parent document. This fragment `$ref`s its `#/servers/subscriberEndpoint` and `#/components/schemas/WebhookHeaders`. The bundler inlines this file's channels, operations, and components into that parent.
-- **`scripts/contracts/asyncapi-section-fragments.ts`** — The build-time script that discovers module fragments like this one and merges them into the parent AsyncAPI document only while the users module is present.
-- **`src/modules/users/module.ts`** — Its `publicEvents` export is the runtime surface that fires the events documented here; this YAML describes that contract.
-- **`src/modules/users/openapi.yaml`** — Sibling REST spec. Recipients use the API described there to refetch full account data after receiving an id-only webhook payload.
-- **`docs/theory/data-protection.md`** — Cited as the rationale (GDPR Art. 19) for why payloads carry only `userId` and never a copy of personal data.
+- **`src/modules/webhooks/asyncapi.yaml`**: the host document. It declares the `subscriberEndpoint` server and the `WebhookHeaders` schema that this fragment refs. Both are resolved only after bundling. The `Id` schema is also referenced via `#/components/schemas/Id` and is not defined here.
+- **`src/modules/users/asyncapi.domain-events.yaml`**: the sibling users-module AsyncAPI file. This file contains no references to it. The two are linked through the dependency graph only.
 
 ## Notes
-
-- **Id-only payloads by design.** The erasure event carries nothing but `userId` so the delivery log never retains a fresh copy of an erased person's address. Recipients are expected to drop local copies on receipt.
-- **`changed` is a name list, not a value list.** `UserUpdatedPayload.changed` enumerates *which* fields moved; it never includes the new values. Recipients must refetch via the REST API.
-- **Not every mutation fires the update event.** Per the operation description, preference changes (locale, consent), the address book, and unconfirmed email-change requests do **not** trigger it.
-- **`additionalProperties: false`** on every payload schema. Do not add fields to the payload without updating this fragment and the parent spec.
-- **Fragment, not a document.** The `$ref` paths (`#/servers/…`, `#/components/schemas/WebhookHeaders`) resolve only after the bundler merges this file into `src/modules/webhooks/asyncapi.yaml`. Linting this file in isolation will report unresolved references.
+- `changed` lists field names only and never values. Recipients refetch the account through the API.
+- `user.erased` carries only the id, so the delivery log never holds a fresh copy of an erased person's address. Recipients should drop whatever they hold under that `userId`.
+- Unresolved `$ref`s are expected when the file is read on its own.

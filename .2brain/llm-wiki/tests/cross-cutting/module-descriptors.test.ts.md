@@ -1,29 +1,24 @@
 ---
 source: tests/cross-cutting/module-descriptors.test.ts
-sha256: f1cc549d03e08543d7f177b2974ea1183f8f1ba5613417883557105133ff3d45
-generated_at: 2026-11-14T23:04:47.391869+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:57:50.143677+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/module-descriptors.test.ts
 
 ## Purpose
-
-Cross-cutting test that verifies every `dependsOn` entry in each module's descriptor references a directory that actually exists on disk. It is the "dangling reference" guard for module descriptors; other hygiene checks (presence, schema strictness) are handled by the `module-graph` step of `npm run check`.
+A cross-cutting test that checks every module's `module.yaml` descriptor only lists real modules in its `dependsOn`. Other descriptor checks, such as presence and strict schema, are not done here. They fail `npm run check` through the module-graph step.
 
 ## Key elements
-
-- **`moduleNames`** — Derived from `readdirSync(MODULES_ROOT)`, filtered to directory entries and sorted alphabetically. This is the source-of-truth list of real modules (read from the filesystem, not from any registry).
-- **`describe.each(moduleNames)`** — Parametrises one suite per module folder.
-- **`'names only real modules'`** — Reads the descriptor via `readModuleDescriptor`, then asserts every entry in `dependsOn` is present in `moduleNames`.
+- `moduleNames`: a sorted list of every directory directly under `MODULES_ROOT`, read from disk with `readdirSync`. It does not come from the module registry, because a descriptor is required whether or not the module is enabled.
+- `describe.each(moduleNames)`: generates one suite per module, titled with the module name followed by `/module.yaml`.
+- `'names only real modules'`: the single test per suite. It reads the module's `module.yaml` under `MODULES_ROOT` with `readModuleDescriptor` and expects each `dependsOn` entry to be in `moduleNames`.
 
 ## Relationships
-
-- **`scripts/docs/module-descriptor.ts`** — Supplies `readModuleDescriptor`, the shared descriptor parser used by both the docs tooling and this test.
-- **`tests/support/paths.ts`** — Supplies the `MODULES_ROOT` constant (imported as `@tests/paths`) so the test resolves the modules directory the same way the rest of the codebase does.
+- `scripts/docs/module-descriptor.ts`: provides `readModuleDescriptor`, which parses each descriptor file and returns the `dependsOn` list.
+- `tests/support/paths.ts`: provides `MODULES_ROOT` (imported through the `@tests/paths` alias), the directory scanned for modules and used to build descriptor paths.
 
 ## Notes
-
-- The test deliberately reads module names from disk rather than from a registry/enablement list, so a descriptor is validated even when the module is disabled.
-- Only `dependsOn` is checked here; the file does **not** assert that the descriptor exists or that its shape is valid — those concerns are owned by the `npm run check` module-graph step (as stated in the header comment).
-- Uses `Array.prototype.toSorted` (non-mutating), available in Node ≥ 20.
+- Every directory under `MODULES_ROOT` counts as a module, so a stray non-module directory would become a suite and a valid `dependsOn` target.
+- Sibling names are matched against folder names, not registry entries.
+- `describe`, `it`, and `expect` are used as globals, with no import.

@@ -1,34 +1,49 @@
 ---
 source: tests/support/container-engine.ts
-sha256: 26f971e95618b209ea5a3ec7b963cc1c5ce502917a960dc31ffd0c4bdc0d7754
-generated_at: 2026-11-08T09:52:43.496555+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ec6f94b8f5ae114dda5cb40ec6a1823ab62d588f64b488d3851892a7dc264b62
+context_sha256: b424f37666b4c1cec1ebf0f125b779ab43f341106722b0c42591643091a82da5
+generated_at: 2026-12-14T13:24:16.635946+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/container-engine.ts
 
 ## Purpose
-
-Thin wrapper around the repo's container engine (podman by default) for starting and tearing down throwaway containers inside test suites. Exists because the repo is podman-first (`CONTAINER_ENGINE` env, defaulting to `podman`) and using testcontainers would force a Docker-socket workaround on every dev machine and CI runner.
+Starts throwaway containers from tests using the CLI of the container engine the repo already names (`CONTAINER_ENGINE`, defaulting to podman). It exists instead of testcontainers, which needs a Docker socket and would force every machine and CI to export a podman socket as `DOCKER_HOST`. It serves the suites that need a real service, `tests/replicas` (Redis) and `tests/broker` (RabbitMQ), and it also reaps containers that killed runs left behind.
 
 ## Key elements
-
-- **`containerEngine`** – `const` string; the binary to invoke (`process.env.CONTAINER_ENGINE ?? 'podman'`).
-- **`ContainerSpec`** – input interface: `image`, `namePrefix`, `ports` (container-side), optional `env`.
-- **`RunningContainer`** – output interface: `hostPorts` (in the same order as `spec.ports`) and a `stop()` that never rejects.
-- **`freePort()`** – returns a promise for a free TCP port by binding to port 0 and reading back the OS-assigned value.
-- **`containerEngineAvailable()`** – synchronous check that the engine binary is on PATH and responds to `info`.
-- **`startContainer(spec)`** – runs `<engine> run -d --rm --name <prefix>-<uuid8> -p h:c … image`; resolves with the mapped host ports and a `stop` closure that issues `rm -f`.
+- `containerEngine`: the engine binary, `process.env.CONTAINER_ENGINE ?? 'podman'`.
+- `ContainerSpec`: the input to `startContainer`.
+  - `image`, `namePrefix` and `ports` are required.
+  - `env`, `labels`, `mounts` (in `-v` form) and `args` (which replace the image's command) are optional.
+- `RunningContainer`: the result, with these fields:
+  - `name`: the generated container name, for `exec`.
+  - `hostPorts`: the host ports, in `ports` order.
+  - `stop()`: runs `rm -f` and never rejects, so it is safe in an `afterAll`.
+- `containerEngineAvailable()`: runs `<engine> info` synchronously and returns whether it succeeded.
+- `OWNER_LABEL` (`node-backend.owner-pid`): the label holding the pid of the process that started the container. It is exported.
+- `orphanedContainerIds(rows, alive?)`: a pure function.
+  - It parses `ps` rows of `<id> <labels>` and returns the ids whose owner pid is dead.
+  - Rows it cannot parse are skipped.
+  - The liveness check defaults to `isProcessAlive` and can be injected for tests.
+- `startContainer(spec)`: the main entry point.
+  1. It generates the name `<namePrefix>-<8 chars of a UUID>`.
+  2. It reaps orphaned containers.
+  3. It allocates one free host port per requested port.
+  4. It runs `run -d --rm --name … --label …`, publishing the ports and passing the mounts and env.
+  5. It resolves to a `RunningContainer`, or rejects if the engine errors.
+- `reapOrphanedContainers` (internal): lists containers with the test label via `ps -a --filter`, then removes the orphans with `rm -f`. It is best effort, and a failure only logs a `console.warn`.
 
 ## Relationships
-
-- **`tests/cluster/support/redis.ts`** – consumes `startContainer` / `ContainerSpec` to launch a Redis container for the cluster test suite.
-- **`tests/broker/support/rabbitmq.ts`** – same pattern for a RabbitMQ container in the broker suite.
-- **`tests/cluster/rate-limit.test.ts`** – transitively benefits; the rate-limit tests depend on the Redis instance that `redis.ts` starts via this module.
+- `process-alive.ts`: provides `isProcessAlive`, the default owner check for orphan detection.
+- `spawned-app.ts`: provides `freePort`, used to pick the host ports.
+- `tests/broker/support/rabbitmq.ts`, `tests/replicas/support/redis.ts` and `tests/storage/support/garage.ts`: per-service helpers in the same support layout. They presumably call `startContainer`, but the file's own docs name only the Redis and RabbitMQ suites.
+- `tests/replicas/shared-state.test.ts`: lives in the Redis suite that uses this file. The file does not show how.
+- `tests/unit/support/container-engine.test.ts`: the unit test. `orphanedContainerIds` is pure so it can be tested without an engine.
+- `src/infrastructure/adapters/logger.ts`: the file shows no direct interaction with it.
 
 ## Notes
-
-- `stop()` is intentionally catch-all (swallows errors) so it is safe to call unconditionally in `afterAll`.
-- `--rm` is passed to the engine so a crashed or interrupted run leaves no dangling container for the next invocation to collide with.
-- Port allocation binds to `0` rather than picking a number, avoiding races between parallel test workers.
-- The engine binary name is read once at module-load time; changing `CONTAINER_ENGINE` at runtime (e.g. via a helper) will not take effect.
+- `--rm` only fires when a container exits, and Redis never does. A killed jest run skips its `afterAll`, so cleanup depends on the next `startContainer` call reaping containers whose owner pid is dead.
+- A live owner's containers, such as a parallel lane's, are never touched.
+- Every container carries the `node-backend.test=1` label plus the owner-pid label.
+- The reaper's `console.warn` carries an eslint-disable comment because the failure is deliberately reported, not thrown.

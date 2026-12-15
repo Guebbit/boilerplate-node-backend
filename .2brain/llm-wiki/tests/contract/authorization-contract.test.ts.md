@@ -1,41 +1,43 @@
 ---
 source: tests/contract/authorization-contract.test.ts
-sha256: bc4bc5bce4a7a27e7455959f30bc9a9e672942f195bfdfcd4af08aed1b15b05d
-generated_at: 2026-11-14T22:57:00.990478+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d43d60b4b5240b2d143aa6f2fad38916ba9f7d40c6703f76c4235e7370f4a023
+context_sha256: c692a9281c3dc626d5468635b31adcb656791cc3e353fc8f986423b3383893c1
+generated_at: 2026-12-14T12:49:22.653169+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/authorization-contract.test.ts
 
 ## Purpose
-
-A contract-derived authorization sweep that asserts, for **every** mounted route, that (a) an unauthenticated request receives a 401, and (b) each tenant persona's response (403 vs. not-403) agrees with the `holds` predicate from the ability model for the route's declared permissions. It centralises the "does this guard fire correctly" question in one table-driven place rather than repeating 401/403 assertions across ~40 per-module contract files.
+A table-driven, contract-derived authorization sweep over every mounted route. It checks that routes behind an identity guard return 401 to unauthenticated requests. It also checks that routes behind `requirePermission` return 403 to exactly the tenant personas the generated role file (`authorization-roles.generated.yaml`) says lack the required permission. It replaces per-module 401/403 cases with one case per route. It also catches routes guarded by the wrong permission key, which would 403 a role that should be allowed.
 
 ## Key elements
-
-- **`PLACEHOLDER_ID` / `fillParams`** — Replaces `:param` segments with a syntactically valid but nonexistent 24-char hex id. Safe because the identity/permission guard runs before per-field validation.
-- **`request(method, path)`** — Type-safe supertest dispatcher (switch over `HttpMethod`) that avoids an unsafe indexed call on the API object.
-- **`TENANT_PERSONAS`** — `['unverified', 'customer', …preset tenant roles minus `system`]`. Derived from `PRESET_ROLES` so a new YAML role is automatically included.
-- **`describe` "every route requiring a caller"** — Filters routes via `identityGuardIndex` (covers both `isAuth` and `isAuthOrCredential`), asserts 401 with no bearer.
-- **`describe` "every guarded route agrees with the role file"** — Filters routes with `permissions.length > 0`; for each persona computes `allowed = route.permissions.every(ask => holds(caller, …))`, issues the request with a real bearer, and asserts `response.status === 403 ⟺ !allowed`. Stacked permission guards (e.g. product + translation) require **all** to be held.
+- `PLACEHOLDER_ID` / `fillParams(path)`: replaces `:param` segments with a well-formed 24-character zero id, so the route is reached without a real resource.
+- `request(method, path)`: switches on the HTTP method and calls the matching `api()` supertest verb. This avoids an unsafe indexed/`any` call.
+- `routes`: the result of `everyMountedRoute()`.
+- `signature(route)`: builds the `METHOD path` string used as the test title.
+- First `describe` (unauthenticated 401): selects routes where `identityGuardIndex(route.guards) >= 0`. This covers both `isAuth` and `isAuthOrCredential`. It sends a callerless request and expects 401.
+- `TENANT_PERSONAS`: `unverified`, `customer`, and every `PRESET_ROLES` entry with `scope === 'tenant'`, except `system`. The `system` role is excluded because nobody logs in as it.
+- Second `describe` (per-persona 403): selects routes with a non-empty `route.permissions`. For each persona it does the following:
+  - It builds a caller with `callerAs(role)`.
+  - It computes `allowed` as `route.permissions.every(ask => holds(caller, ask.action, ask.subject))`.
+  - It authenticates with `authenticateAsRole(role)` and sends the request with the bearer token.
+  - It asserts `(status === 403) === !allowed`.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `src/kernel/ability.ts` | Imports `holds` to derive the expected allow/deny per role+permission. |
-| `src/kernel/permissions.ts` | Imports `PRESET_ROLES` to build `TENANT_PERSONAS`. |
-| `tests/support/callers.ts` | Imports `callerAs` to construct the caller object passed to `holds`. |
-| `tests/support/contract-routes.ts` | Imports `everyMountedRoute` — the single source of the route list under test. |
-| `tests/support/contract.ts` | Side-effect import (`import '@tests/contract'`); registers shared contract helpers. |
-| `tests/support/http.ts` | Imports `api` (supertest agent) and `authenticateAsRole` (obtains a real bearer token). |
-| `tests/support/routes.ts` | Imports `identityGuardIndex` to identify which routes carry an identity guard. |
-| `tests/support/setup-test-db.ts` | Imports `setupTestDb`; called once at module top to prepare the test database. |
+- `src/kernel/ability.ts`: provides `holds`, the same question the permission guard asks. Expectations are derived from the model rather than hand-maintained.
+- `src/kernel/permissions.ts`: provides `PRESET_ROLES`, which feeds `TENANT_PERSONAS`.
+- `tests/support/contract-routes.ts`: provides `everyMountedRoute()`, the route list with guards and permissions.
+- `tests/support/routes.ts`: provides `identityGuardIndex`. The `applies`-then-`chain` order it implements is why the guard runs before per-field validation.
+- `tests/support/callers.ts`: provides `callerAs(role)`.
+- `tests/support/http.ts` / `tests/support/api.ts`: provide `api()` and `authenticateAsRole`. `api()` is the supertest entry point, and `authenticateAsRole` supplies the bearer token.
+- `tests/support/setup-test-db.ts`: `setupTestDb()` sets up the test database.
+- `tests/support/contract.ts`: imported for side effects (`import '@tests/contract'`).
+- `tests/cross-cutting/step-up-auth-routes.test.ts`: not imported by this file. It is a related neighbor in the graph.
 
 ## Notes
-
-- **Complementary coverage, not redundant.** This file selects routes by the guard that is *present* (via `identityGuardIndex` / `permissions`). `tests/cross-cutting/identity-guards-follow-the-spec.test.ts` selects routes by the *spec* and would catch a route that lost its guard entirely (it would drop out of this file's list silently). A module's own contract file re-asserts 401/403 only when it also checks an error `code` or a side-effect on a row.
-- **Allowed ≠ 200.** The second `describe` block asserts `status === 403 ⟺ !allowed`; an "allowed" request may still return 404 (placeholder id) or 422 (empty body). The test's invariant is purely about the 403 boundary.
-- **`system` role excluded.** It is the actor a background job runs as and is never assigned to an account, so it is filtered out of `TENANT_PERSONAS`.
-- **Platform routes.** A tenant-scope role never holds a `platform.` key, so for any platform route every persona in `TENANT_PERSONAS` is expected to 403 — the loop handles this without special-casing.
-- **Sibling sweeps.** `ownership-contract.test.ts` covers the "correct role, wrong tenant row" axis; `request-contract.test.ts` is the mirror image covering request *bodies* rather than authorization.
+- Routes are picked by their actual guard. A route that loses its guard drops out of the sweep instead of failing. The check that no route is missing its guard lives in `tests/cross-cutting/identity-guards-follow-the-spec.test.ts`, which picks routes by the spec.
+- "Allowed" does not mean 200. An allowed role may still get 404 or 422 from the placeholder id or an empty body. The assertion only requires that the response is not 403.
+- Stacked guards (for example, translated content needs both the record and the translation permission) are open only to roles holding every one of them.
+- Platform-scope rules are never held by tenant roles, so platform routes must 403 for every persona. The administrator holds no platform key either.
+- Sibling files cover related ground. `ownership-contract.test.ts` aims an allowed role at another customer's row, and `request-contract.test.ts` sweeps request bodies.

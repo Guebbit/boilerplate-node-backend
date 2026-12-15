@@ -1,40 +1,38 @@
 ---
 source: src/modules/account/controllers/post-2fa-confirm.ts
-source_sha256: bd34495f7810afb2959bce9bf775d389c0e640e85809ff53878f74ca7707e7d7
-context_sha256: b0b1519e57054fe56d1dad1a707554bbcfa884845ef420f4ed083222cf7b3e4a
-generated_at: 2026-11-22T03:23:02.934257+00:00
+generated_at: 2026-12-14T11:11:07.442532+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/controllers/post-2fa-confirm.ts
 
 ## Purpose
-Express controller for `POST /account/2fa/methods/{method}/confirm`. It is a thin HTTP adapter over the two-factor service's `confirmTwoFactorMethod`. It arms a pending 2FA method against a code the caller has received. It returns backup codes if this was the account's first factor. Because arming a factor revokes all sessions, it also re-issues a session for the caller.
+HTTP controller for `POST /account/2fa/methods/{method}/confirm`. It is a thin adapter over `twoFactorService.confirmTwoFactorMethod`. It validates input, confirms a pending two-factor method against a code the caller supplies, then re-issues the caller's session, because arming a factor revokes all sessions. The response includes backup codes if the account had none when the method was armed.
 
 ## Key elements
-- `post2faConfirm(request, response)` — the only export. Flow:
-  1. Reads `id` and `amr` from `request.authContext!`.
-  2. Validates `request.params` with `ConfirmTwoFactorMethodParams` and `request.body` with `ConfirmTwoFactorMethodBody`, both via `parseBody`. It returns early if validation fails.
-  3. Captures a session snapshot with `sessionSnapshotOf(request, id)` before the service call.
-  4. Calls `twoFactorService.confirmTwoFactorMethod(id, method, body.code, callerContextOf(request))`.
-  5. If `refused(response, result)` is true, it increments the failure metric and stops.
-  6. Otherwise it increments the success metric and calls `remintSession(request, response, id, withProofs(amr, AMR.otp), snapshot)`.
-  7. Finally it responds 200 via `successResponse<TwoFactorConfirmed>` with `{ ...result.data, ...issued }`.
-  8. Any rejection goes to `catchAs(response, 'post2faConfirm')`.
+- `post2faConfirm(request, response)`: the only export, an Express handler.
+  - Reads `id` and `amr` from `request.authContext`.
+  - Validates path params with `ConfirmTwoFactorMethodParams` and the body with `ConfirmTwoFactorMethodBody`, both via `parseBody`.
+  - Takes a session snapshot (`sessionSnapshotOf`) before calling the service.
+  - Calls `twoFactorService.confirmTwoFactorMethod(id, method, body.code, callerContextOf(request))`.
+  - If `refused(response, result)` is true, it increments the failure metric and returns.
+  - Otherwise it increments the success metric, calls `remintSession` with `withProofs(amr, AMR.otp)`, and responds 200 with `successResponse<TwoFactorConfirmed>` containing `{ ...result.data, ...issued }`.
+  - Wraps the chain in `.catch(catchAs(response, 'post2faConfirm'))`.
 
 ## Relationships
-- `infrastructure/http/controller` — supplies `parseBody`, `refused` and `catchAs` for validation, refusal handling and error handling.
-- `infrastructure/http/request` — `callerContextOf` builds the caller context passed to the service.
-- `infrastructure/http/response` — `successResponse` writes the 200 response.
-- `account/services` — exports `twoFactorService`, which this controller calls; the business logic lives there.
-- `account/session/session` — `sessionSnapshotOf` and `remintSession` preserve and re-issue the caller's session.
-- `account/domain/session-proof` — exports `AMR` and `withProofs`, used to add the OTP proof to the existing `amr` for the new session.
-- `account/metrics` — `authTwoFactorEnrollTotal` counter, labelled by `method` and `status`.
-- `src/types` — `TwoFactorConfirmed` and `TwoFactorConfirmRequest` types.
-- `account/routes` — the route table that wires this handler to the endpoint.
+- `src/infrastructure/http/controller.ts`: supplies `parseBody` (validation), `refused` (writes the refusal response for a failed service result) and `catchAs` (error handling).
+- `src/infrastructure/http/request.ts`: `callerContextOf` builds the caller context passed to the service.
+- `src/infrastructure/http/response.ts`: `successResponse` writes the 200 response.
+- `src/modules/account/services/index.ts`: provides `twoFactorService`, which holds the actual confirmation logic.
+- `src/modules/account/session/session.ts`: `sessionSnapshotOf` captures the session state beforehand, and `remintSession` issues a new session afterwards.
+- `src/modules/account/domain/session-proof.ts`: `withProofs` and the `AMR` constant (used as `AMR.otp`) add the OTP proof to the caller's existing `amr`.
+- `src/modules/account/metrics.ts`: `authTwoFactorEnrollTotal` counter, labelled by `method` and `status`.
+- `src/types/index.ts`: `TwoFactorConfirmed` and `TwoFactorConfirmRequest` types.
+- `src/modules/account/routes.ts`: the route file is a graph neighbour. This file doesn't import it, and the content doesn't show how it is wired.
+- `src/modules/account/session/strategy.ts`: also a graph neighbour, with no direct use visible in this file.
 
 ## Notes
-- The snapshot must be taken before the service call, because confirming deletes the session the request is signed in on.
-- A body validation failure increments the `failure` metric. A path-parameter validation failure does not.
-- Refusals, such as a bad code, count as `failure`. Success is counted before the session is re-minted, so a re-mint error still leaves a `success` count.
-- It relies on upstream auth middleware having populated `request.authContext` (non-null assertion).
+- Ordering matters: the session snapshot must be taken before the service call, because confirming deletes the session the request is signed in on.
+- The failure metric is incremented on body-validation failure and on service refusal. Path-parameter validation failure returns without incrementing it.
+- If body validation fails, `method` comes from the already-validated path params.
+- The handler returns early without a value on validation or refusal, and the response has already been written by then.

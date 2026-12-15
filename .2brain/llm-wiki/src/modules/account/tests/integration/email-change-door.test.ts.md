@@ -1,46 +1,48 @@
 ---
 source: src/modules/account/tests/integration/email-change-door.test.ts
 source_sha256: 810733b365cc264582ec18eb4b73a3e070eb13c1582e87cc9ca8e1ea35bc1820
-context_sha256: c1d65024c1ad156bda2196b15a1e48b0037a44b7b8e02d767279a86314c92827
-generated_at: 2026-11-22T03:54:22.991820+00:00
+context_sha256: 6a75e610a4e167f97bfa875130e92882613c54d1716a5c076c0a5b6777cfed5d
+generated_at: 2026-12-14T11:30:10.988601+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/email-change-door.test.ts
 
 ## Purpose
-Integration test for `POST /account/email-change`, the single entry point for starting an email address change. It pins the unconditional step-up (fresh login) requirement, the repeat-request rules (current, pending, replaced, taken addresses), the two mails sent, and the audit event. It also checks that `PUT`/`PATCH /account` now reject an `email` field. The proof for accounts armed with an `otp` second factor lives in `step-up-otp.test.ts`.
+Integration tests for `POST /account/email-change`, the single entry point for starting an email address change. They pin the unconditional step-up (fresh login required), the repeat-request rules (current, pending, replaced, taken), the two mails sent, the audit row written, and that `PUT`/`PATCH /account` no longer accept an `email`. The armed-account `otp` proof is covered elsewhere, in `step-up-otp.test.ts`.
 
 ## Key elements
-- **`jest.mock` of `@infrastructure/observability/audit`**: replaces the audit port with `auditPortMock()` from `@tests/ports`, rather than spying on it.
-- **`mockOutbox` and the mocked `enqueueEmail`**: the mailer module is mocked so `enqueueEmail` records `{ to, template }` into an in-memory array. The rest of the real mailer module is kept.
-- **`mailsTo(to, template)`**: counts queued mails of one template sent to one address.
+- **Audit port mock**: `jest.mock` of `@infrastructure/observability/audit` using `auditPortMock()` from `tests/support/ports.ts`. The port is replaced, not spied on.
+- **Mailer mock and `mockOutbox`**: `enqueueEmail` is mocked to push `{ to, template }` into an array. The rest of the mailer module stays real. The outbox is cleared in `beforeEach`.
+- **`mailsTo(to, template)`**: counts queued mails of a template sent to an address.
 - **`requestChange(bearer, email)`**: sends `POST /account/email-change` with a bearer token.
-- **`pendingOf(userId)`**: reads `pendingEmail` from the stored user via `userRepository.findByIdWithCredentials`.
+- **`pendingOf(userId)`**: reads the stored `pendingEmail` through `userRepository.findByIdWithCredentials`.
 - **`describe('POST /account/email-change')`** covers:
-  - Success: returns 200 with `email` and `pendingEmail`, sends `account.email-change-notice` to the old address and `account.verify-request` to the new one, and emits an audit event with outcome `success`.
-  - A stale session returns 401 `REAUTH_REQUIRED` even without a second factor, saving nothing and sending no mail.
-  - No session returns 401.
-  - The current address, compared case-insensitively, returns 409 `EMAIL_ALREADY_CURRENT`.
-  - The pending address returns 409 `EMAIL_CHANGE_ALREADY_PENDING`, with no further mail.
-  - A different address after 61 seconds replaces the pending one (200).
-  - A different address inside the minute returns 429 `EMAIL_CHANGE_TOO_SOON`, and the first pending address is kept.
-  - An address held by another account returns 409 `EMAIL_ALREADY_USED`.
-  - Invalid bodies (empty, malformed address, extra key) return 422.
-- **`describe('PUT and PATCH /account no longer take an email')`**: both methods return 422 when given an `email`. The PATCH case also checks that nothing was changed.
+  - Success: 200, the address is parked as `pendingEmail`, `account.email-change-notice` goes to the old address, `account.verify-request` goes to the new one, and an audit event with outcome `success` is emitted.
+  - A stale "sensitive" session gets 401 `REAUTH_REQUIRED` even without a second factor. Nothing is saved or mailed.
+  - No session gets 401.
+  - The current address, matched case-insensitively, gets 409 `EMAIL_ALREADY_CURRENT`.
+  - The pending address gets 409 `EMAIL_CHANGE_ALREADY_PENDING` and no mail.
+  - A different address after 61 s (frozen clock) replaces the pending one and sends both mails again.
+  - A different address within the minute gets 429 `EMAIL_CHANGE_TOO_SOON`, and the original pending address is kept.
+  - An address held by another account gets 409 `EMAIL_ALREADY_USED`.
+  - Bodies `{}`, an invalid address, and an extra key each get 422 (`it.each`).
+- **`describe('PUT and PATCH /account no longer take an email')`**: both methods return 422 when an `email` is sent. The PATCH case also checks that no pending email was stored.
 
 ## Relationships
-- `tests/support/http.ts`: `api`, `loginBearer` and `staleBearerFor(user, 'sensitive')` drive requests and build fresh or stale sessions.
-- `tests/support/setup-test-db.ts`: `setupTestDb()` provides the database lifecycle.
-- `tests/support/environment.ts`: `setEnvironment` sets `NODE_MAIL_TRANSPORT: 'outbox'` before each test.
-- `tests/support/clock.ts`: `freezeDate` and `advanceDate` control time for the replace-after-a-minute case.
-- `tests/support/ports.ts`: `auditPortMock` replaces the audit port, and `observePort` watches `emitAuditEvent`.
-- `src/infrastructure/observability/audit.ts`: the audit port that is mocked, and whose `emitAuditEvent` is asserted on.
-- `src/modules/account/audit.ts`: supplies `accountAuditActions`, whose `AUTH_EMAIL_CHANGE_REQUESTED` action the audit assertion expects.
-- `src/modules/users/tests/factories.ts`: supplies `createUser` and `userRepository`.
-- `src/modules/users/repository.ts`: not imported directly. It is reached through the factories' `userRepository`.
+- `src/modules/account/audit.ts`: supplies the account audit actions constant used for the audit assertion on the requested-change event.
+- `src/infrastructure/observability/audit.ts`: the audit port, replaced by a mock. Its emit function is watched through `observePort` to check the emitted events.
+- `src/modules/users/tests/factories.ts`: provides `createUser` and `userRepository`.
+- `src/modules/users/repository.ts`: the repository behind `userRepository`, used to read `pendingEmail`.
+- `tests/support/http.ts`: provides `api`, `loginBearer` and `staleBearerFor`.
+- `tests/support/setup-test-db.ts`: `setupTestDb()` sets up the test database.
+- `tests/support/environment.ts`: `setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' })` runs before each test.
+- `tests/support/clock.ts`: `freezeDate` and `advanceDate` drive the one-minute rule.
+- `tests/support/ports.ts`: provides `observePort` and `auditPortMock`.
+- `tests/support/api.ts` is listed as a graph neighbor. This file does not import it directly, and the `@tests/http` import may reach it.
 
 ## Notes
-- `afterEach` restores real timers with `jest.useRealTimers()`, so the `freezeDate()` call in one test does not leak into the next.
-- The outbox is cleared in `beforeEach`. Tests also clear it mid-test (`mockOutbox.length = 0`) to isolate the mails from the second request.
-- Error assertions read the code from `response.body.errors[0].code`.
+- Imports use the `@tests/...`, `@infrastructure/...` and `@modules/...` aliases, except `../../audit`, which is relative.
+- The 61 s advance in the replace test shows the repeat window is one minute.
+- Real timers are restored after each test.
+- Both mail assertions check the mock outbox, so the real transport is not exercised.

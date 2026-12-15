@@ -1,50 +1,47 @@
 ---
 source: src/modules/users/services/credentials.ts
-sha256: 5ba7ab6585776d1fa1dc2ed537205e67925b9ebf275d15b26d9ad862cc26145c
-generated_at: 2026-11-14T22:27:53.475286+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8342e800f71b4166fab3a41a2171c5d725757ccf8f58dc3068bb1b0b1a3e7075
+context_sha256: 8d8b860e700a6501456bc8308850205578b65e06ff95ae2f1d98781e0243decb
+generated_at: 2026-12-14T12:22:28.171555+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/services/credentials.ts
 
 ## Purpose
-
-Write-side service for user account credentials. Provides one narrow, single-purpose mutation per operation (set password, verify email, swap email, persist 2FA, end sessions, etc.). Each function takes an already-loaded `UserDocument` and performs exactly one save or update, deliberately leaving validation, orchestration, and follow-up side-effects (role promotion, link purging, session-row deletion) to the caller.
+The write side of the "account" end of the users shared kernel. It holds narrow, single-purpose mutations on a loaded `UserDocument`: password, email change and verification, inactivity warning, and two-factor persistence. Callers own the surrounding flow, such as role promotion, link purging and session-row cleanup. This file only changes the document.
 
 ## Key elements
-
-- **`clearDeliveredCode(entry)`** — Undefines all `DELIVERED_CODE_FIELDS` on an in-memory `DeliveredCodeState` (post-spend or pre-re-arm reset). No save.
-- **`setPassword(user, password, session?)`** — Assigns `password` and saves. Detects via `NOT_AN_EDIT_PATHS` whether the write is a profile edit (re-stamps `verifiedAt`, on the wire) or a plain credential change (off the wire), routing to `save` vs `saveWithoutEdit` so a plain change doesn't 412 an open form.
-- **`markSessionsEnded(user, at?)`** — Moves `tokensValidAfter` forward (never backward) on the in-memory document; the caller's subsequent save persists it atomically with the credential change.
-- **`markEmailVerified(user, session)`** — Stamps `verifiedAt` and saves. Does **not** promote role (`unverified → customer`); that is the caller's job.
-- **`applyEmailChange(user, newEmail, session)`** — Swaps `pendingEmail` → `email`, clears `pendingEmail`, stamps `verifiedAt`, ends sessions, and saves with a `USER_PROFILE_CHANGED` outbox row via `announceWithin`.
-- **`restorePreviousEmail(user, session)`** — Reverts `email` to `previousEmail`, clears both `previousEmail` and `pendingEmail`, saves with the same outbox row. Does not re-stamp `verifiedAt` (address was already proven).
-- **`cancelPendingEmail(user, session?)`** — Clears `pendingEmail`; safe no-op when nothing is pending.
-- **`setPendingEmail(user, email)`** — Parks a requested address as `pendingEmail`; never touches `email`.
-- **`markInactivityWarned(user)`** — Stamps a "warned" timestamp so the inactivity reaper doesn't warn twice.
-- **`persistTwoFactorWrite(user, options?)`** — Plans a 2FA write via `planTwoFactorWrite`; if empty, resolves from the copy. Otherwise calls `userRepository.writeTwoFactor`, adopts the outcome onto the in-memory document (`adoptOutcome`), and returns the stored outcome. Throws `DocumentNotFoundError` on missing account so `isLostRace` recognises it.
-- **`persistTwoFactorMethods(user, dropped?)`** — Convenience wrapper: calls `persistTwoFactorWrite` with `{ dropped }`, returns the settled `user`.
-- **`NOT_AN_EDIT_PATHS`** (module-private) — Set of paths (`password`, `mfaFailures`, `mfaLockedUntil`) whose change does not count as a profile edit.
-- **`saveAnnouncingEmail`** (module-private) — Saves a user inside a caller's transaction while writing a `USER_PROFILE_CHANGED` outbox row via `announceWithin`.
-- **`adoptOutcome`** (module-private) — Copies the database's post-write state (enabled-at, backup codes/salt) back onto the in-memory document and calls `settleTwoFactorWrite`.
+- `clearDeliveredCode(entry)` resets every field in `DELIVERED_CODE_FIELDS` on a loaded entry.
+- `setPassword(user, password, session?)` assigns the password and saves. It uses `userRepository.save` if any modified path falls outside `password`, `mfaFailures` and `mfaLockedUntil`. Otherwise it uses `saveWithoutEdit`, so a plain change doesn't 412 an open form. A reset also re-stamps `verifiedAt`, which counts as an edit.
+- `markSessionsEnded(user, at?)` moves `tokensValidAfter` forward on the document, never backwards. The caller's own `save` carries the change.
+- `markEmailVerified(user, session)` stamps `verifiedAt` and saves. It doesn't promote `unverified` to `customer`.
+- `applyEmailChange(user, newEmail, session)` does the following:
+  - keeps the old address in `previousEmail` (guarded against transaction retries);
+  - swaps `pendingEmail` into `email`;
+  - stamps `verifiedAt`;
+  - ends sessions;
+  - saves with a `user.profile_changed` outbox event.
+- `restorePreviousEmail(user, session)` is the undo action. It restores `previousEmail` and clears both `previousEmail` and `pendingEmail`. `verifiedAt` stays. It rejects with a duplicate-key error if another account has taken the old address.
+- `cancelPendingEmail(user, session?)` clears `pendingEmail` and saves. It is safe to call when nothing is pending.
+- `setPendingEmail(user, email)` parks a requested address as `pendingEmail` and does not touch `email`. It does no collision or pacing check.
+- `markInactivityWarned(user)` stamps the warning through `userRepository.markInactivityWarned`, so the reaper doesn't warn twice.
+- `writeTwoFactorOutcome(user, options, session?)` plans a write with `planTwoFactorWrite`. An empty write returns an outcome built from the loaded copy. Otherwise it calls `userRepository.writeTwoFactor`. It throws Mongoose's `DocumentNotFoundError` if the row is gone.
+- `adoptTwoFactorOutcome(user, outcome, options)` copies the stored result back onto the loaded copy and calls `settleTwoFactorWrite`. It handles `twoFactorEnabledAt`, discarded backup codes, and minted codes (only if the stored salt matches).
+- `persistTwoFactorWrite(user, options)` runs `writeTwoFactorOutcome` and then `adoptTwoFactorOutcome`.
+- The file continues past the visible portion. One further export begins with `set…` and documents parking a new authenticator secret beside the armed one.
 
 ## Relationships
-
-- **`src/kernel/outbox.ts`** — Calls `announceWithin` to write outbox rows (`USER_PROFILE_CHANGED`) inside the caller's Mongoose transaction, since Mongoose does not nest transactions.
-- **`src/modules/users/model.ts`** — Imports `DELIVERED_CODE_FIELDS` and the types `DeliveredCodeSlot`, `DeliveredCodeState`, `MfaReservation`, `UserDocument`.
-- **`src/modules/users/events.ts`** — Imports the `USER_PROFILE_CHANGED` event name for outbox rows.
-- **`src/modules/users/repository.ts`** — Uses `userRepository` for all saves, `writeTwoFactor`, `markInactivityWarned`, and `saveWithoutEdit`.
-- **`src/modules/users/two-factor-write.ts`** — Imports `isEmptyWrite`, `markEntryWritten`, `planTwoFactorWrite`, `settleTwoFactorWrite`, and the `TwoFactorWriteOptions`/`TwoFactorWriteOutcome` types.
-- **`src/modules/users/friends/account.ts`** — Referenced in docblocks as the orchestration layer that calls these functions (2FA enrollment, verification, email change) and owns the validation, role promotion, and link-purging steps.
-- **`src/modules/users/services/index.ts`** — Re-export barrel for this module.
-- **`src/modules/users/tests/unit/mark-sessions-ended.test.ts`** — Unit tests for `markSessionsEnded`.
-- **`tests/integration/conditional-writes.test.ts`** — Integration tests exercising the conditional-write (412) path that `setPassword`'s edit-vs-non-edit distinction feeds into.
+- `src/modules/users/repository.ts`: all persistence goes through `userRepository` (`save`, `saveWithoutEdit`, `markInactivityWarned`, `writeTwoFactor`). The file also imports `ACTIVITY_THROTTLE_MS` and the `MfaLockPolicy` type.
+- `src/modules/users/model.ts`: provides `DELIVERED_CODE_FIELDS` and the types `UserDocument`, `DeliveredCodeState`, `DeliveredCodeSlot` and `MfaReservation`.
+- `src/modules/users/two-factor-write.ts`: provides the planning and settling helpers (`planTwoFactorWrite`, `isEmptyWrite`, `settleTwoFactorWrite`, `markEntryWritten`) and the option and outcome types.
+- `src/kernel/outbox.ts` and `src/modules/users/events.ts`: `saveAnnouncingEmail` uses `announceWithin` to write a `USER_PROFILE_CHANGED` outbox row in the caller's transaction. The caller wakes the relay after commit.
+- `src/modules/users/friends/account.ts`: the docs say `account` has already proved the second factor before calling the two-factor writes.
+- The remaining neighbors (`src/modules/users/services/activation.ts`, `src/modules/users/services/own-account.ts`, `src/modules/users/services/remove.ts`, `src/modules/users/services/index.ts`) are likely consumers. The visible content doesn't show how they use this file.
+- Tests: `src/modules/users/tests/unit/mark-sessions-ended.test.ts` and `tests/integration/conditional-writes-core.test.ts` are related. The visible content doesn't show what they cover.
 
 ## Notes
-
-- **One mutation per function.** The module docblock states the contract explicitly. If a new operation needs two saves, split it into two functions or lift to the caller.
-- **No re-validation.** `setPassword` trusts that the caller already rejected weak/breached passwords. Adding a check here would duplicate logic owned by the "door" services.
-- **`markSessionsEnded` is in-memory only.** It mutates the document so the caller's next `save` carries the epoch atomically with the credential write. Calling it without a subsequent save is a bug.
-- **`previousEmail` guard for transaction retry.** In `applyEmailChange`, the `if (user.email !== newEmail)` check exists because the driver may re-execute a transaction; on replay `email` already equals `newEmail` and overwriting `previousEmail` would lose the undo target.
-- **`DocumentNotFoundError` is thrown deliberately** (not just by Mongoose) in `persistTwoFactorWrite` so that `isLostRace` treats a concurrent delete the same as a vanished row.
-- **Outbox is limited to email changes.** All other operations are document-only by design; do not add outbox rows here for non-email writes.
+- Email operations that take a `session` rely on the caller's transaction. They use `announceWithin` because Mongoose doesn't nest transactions.
+- Most functions are "document-only". Role promotion, link and session-row purging, and ending sessions in the restore case are left to callers.
+- `persistTwoFactorWrite` mutates the copy at once. The transactional variant `writeTwoFactorOutcome` leaves it unsettled so a retried transaction callback can plan the same write again. The caller then adopts the outcome after commit.
+- The docs refer to `isLostRace`, which treats `DocumentNotFoundError` as a lost race.
