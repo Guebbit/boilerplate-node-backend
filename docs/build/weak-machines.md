@@ -61,6 +61,12 @@ a 15 GB machine with 6.6 GB actually free it authorised eleven workers at ~905 M
 killer took them mid-run while every test still reported passing. What is free now is the only
 number that predicts whether the next worker survives.
 
+**A worker is budgeted for its cold peak.** While ts-jest compiles from a cold cache (every new
+worktree or merge) one worker spikes to ~2.6 GB, and jest recycles only after a file ends, so each
+parallel worker is sized for the 1 GB recycle limit plus that peak (`workerFootprintMb`). A
+`JEST_WORKERS` that would give a worker less is clamped to what the budget feeds, with one line
+printed; an override that fits is honoured.
+
 **Sharding only starts where the machine runs out.** The per-shard size is the budget, capped by a
 guard rail (`MAX_SHARD_PEAK_MB`, 8 GB) that exists only to stop a momentarily-idle machine sizing
 one enormous shard it cannot sustain an hour later. The rail sits high on purpose: 8 GB is ~101

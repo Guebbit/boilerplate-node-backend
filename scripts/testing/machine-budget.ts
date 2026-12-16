@@ -5,8 +5,9 @@
  * Reads:  `MemAvailable`, then the caller's declared per-unit cost — never `os.totalmem()`, which
  *         sizes for RAM this machine may not actually have free right now.
  * Owns:   worker counts, per-process heap caps, and shard counts.
- * Beaten: by an explicit environment variable, always — a number the operator sets is a fact about
- *         their machine that no heuristic here should second-guess.
+ * Beaten: by an explicit environment variable — a number the operator sets is a fact about their
+ *         machine that no heuristic here should second-guess. The one exception: `JEST_WORKERS` is
+ *         clamped to what the budget feeds (`workerCount`), or a stale value brings the OOM back.
  *
  * @see docs/build/weak-machines.md#start-here-—-the-two-mechanisms
  */
@@ -234,32 +235,60 @@ export const sliceShards = (
 };
 
 /**
+ * `--workerIdleMemoryLimit`: a worker is recycled between files once it holds more than this.
+ * Above a warm worker's steady state, so it is a backstop for a leak, not a routine restart.
+ */
+export const RECYCLE_LIMIT_MB = 1024;
+
+/**
+ * What one parallel worker must be budgeted: the memory it may keep between files, plus the cold
+ * peak one file can add. jest recycles only after a file ends, so the peak inside a file (ts-jest
+ * compiling from a cold cache) is never bounded by {@link RECYCLE_LIMIT_MB}.
+ *
+ * @param peakMb measured cold peak of ONE worker
+ * @returns the per-worker budget in MB
+ */
+export const workerFootprintMb = (peakMb: number): number => RECYCLE_LIMIT_MB + peakMb;
+
+/**
  * How many parallel workers a pool may run, bounded by cores AND by memory.
  *
  * The memory half is what jest's own `logical CPUs - 1` default misses: this workload is bounded by
  * RAM, so on a many-core machine the core count alone authorises a pool the memory cannot feed.
+ * An explicit override wins unless it would give a worker less than its {@link workerFootprintMb}:
+ * then it is clamped to what the budget feeds, with one line saying so.
  *
- * @param options.peakMb measured peak cost of ONE worker
+ * @param options.peakMb measured cold peak cost of ONE worker
  * @param options.cpuReserve cores left for everything that is not a worker
- * @param options.override an explicit count, which wins outright
+ * @param options.budgetMb the memory the pool may spend, from {@link processBudgetMb}
+ * @param options.override an explicit count
  * @returns a worker count of at least one
  */
 export const workerCount = ({
     peakMb,
     cpuReserve,
+    budgetMb,
     override
 }: {
     peakMb: number;
     cpuReserve: number;
+    budgetMb: number;
     override?: number;
 }): number => {
-    if (override) return override;
+    // At least one, or a low-memory container would compute zero and run nothing.
+    const ramCap = Math.max(1, Math.floor(budgetMb / workerFootprintMb(peakMb)));
 
-    const cpuCap = os.cpus().length - cpuReserve;
-    const ramCap = Math.floor((availableMemoryMb() - OS_RESERVE_MB) / peakMb);
+    if (override) {
+        const clamped = Math.min(override, ramCap);
+        if (clamped < override)
+            console.warn(
+                `[test] JEST_WORKERS=${override} would give a worker under ${workerFootprintMb(peakMb)} MB ` +
+                    `(budget ${budgetMb} MB); running ${clamped}`
+            );
+        return clamped;
+    }
 
-    // At least one, or a single-core or low-memory container would compute zero and run nothing.
-    return Math.max(1, Math.min(cpuCap, ramCap));
+    return Math.max(1, Math.min(os.cpus().length - cpuReserve, ramCap));
 };
 
 /**

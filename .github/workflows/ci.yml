@@ -616,8 +616,9 @@ jobs:
         permissions:
             contents: read
         env:
-            # `run-suite.ts --unsharded` takes its worker count from jest.config.js, which reads
-            # this. The runner has 4 vCPUs; one is left for mongod and the OS.
+            # `run-suite.ts --unsharded` takes its worker count from `workerCount`, which honours
+            # this unless the budget cannot feed that many. The runner has 4 vCPUs; one is left
+            # for mongod and the OS.
             JEST_WORKERS: 3
         steps:
             - name: Checkout
