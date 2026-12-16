@@ -51,13 +51,13 @@ jobs:
             # Picks the query pack and sets up the extractor. No build step: JS/TS and workflow files are
             # analysed from source, so unlike compiled languages nothing has to run first.
             - name: Initialize CodeQL
-              uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+              uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
               with:
                   languages: ${{ matrix.language }}
 
             # Runs the queries and uploads the SARIF results to the Security tab.
             - name: Perform CodeQL analysis
-              uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+              uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
               with:
                   # Namespaces the results, so a push and a schedule on one branch are one analysis.
                   category: '/language:${{ matrix.language }}'
