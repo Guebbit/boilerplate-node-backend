@@ -46,7 +46,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     The page answers every request with a 503 and `Retry-After` while the app is down. Put it in the
     site's block, reload, and put the normal block back **before step 5's check**: that check goes through the proxy.
 
-    ```caddy
+    ```text
     header Retry-After 3600
     respond "Back soon: restoring." 503
     ```
