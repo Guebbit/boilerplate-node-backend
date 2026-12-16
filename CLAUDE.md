@@ -152,6 +152,10 @@ barrel may not export and a module importing its own barrel. The full rules and 
   - The repair is the technician editing the database by hand.
   - Guard only what would break the app's consistency: a dangling reference, a broken invariant,
     money or stock that no longer adds up.
+- **Edge cases: tell the staff, don't automate.** A rare case, especially one about money, stock or
+  a legal document, is not handled by the code on its own. The app notices it, opens a to-do for
+  the staff who can act, says what happened and what to do, and gives them the tool to do it.
+  Automate a case only once it is frequent and its handling is known.
 
 ## Tiers
 
