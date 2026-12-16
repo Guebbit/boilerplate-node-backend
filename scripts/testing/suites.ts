@@ -26,8 +26,8 @@ export type Suite =
           readonly patterns: readonly string[];
           readonly serialized: false;
           /**
-           * Measured peak cost of one parallel worker, MB — meaningless once `serialized`, so
-           *  the type only carries it for a layer that actually runs workers.
+           * Measured COLD-cache peak of one parallel worker, MB (ts-jest compiling; ~1.5-2.6 GB) —
+           *  meaningless once `serialized`, so the type only carries it for a layer that runs workers.
            */
           readonly workerPeakMb: number;
       };
@@ -43,12 +43,12 @@ export const SUITES: Record<string, Suite> = {
     unit: {
         patterns: ['tests/unit', 'src/modules/.*/tests/unit'],
         serialized: false,
-        workerPeakMb: 905
+        workerPeakMb: 2600
     },
     'cross-cutting': {
         patterns: ['tests/cross-cutting'],
         serialized: false,
-        workerPeakMb: 905
+        workerPeakMb: 2600
     },
     integration: {
         patterns: ['tests/integration', 'src/modules/.*/tests/integration'],

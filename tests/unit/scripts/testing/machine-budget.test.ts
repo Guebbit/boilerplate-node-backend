@@ -26,9 +26,11 @@ import {
     shardCount,
     shardTargetMb,
     sliceShards,
-    workerCount
+    workerCount,
+    workerFootprintMb
 } from '../../../../scripts/testing/machine-budget';
 import { setProcessEnvironment } from '@tests/environment';
+import { expectWarning } from '@tests/expect-warning';
 
 /** How many files the integration layer holds today — the layer that forced sharding to exist. */
 const INTEGRATION_FILES = 75;
@@ -224,16 +226,37 @@ describe('heapCapMb', () => {
 });
 
 describe('workerCount', () => {
-    it('lets an explicit override win outright', () => {
-        expect(workerCount({ peakMb: 905, cpuReserve: 2, override: 2 })).toBe(2);
+    const PEAK = 2600;
+    const FOOTPRINT = workerFootprintMb(PEAK);
+
+    it('lets an explicit override win when every worker keeps its footprint', () => {
+        expect(
+            workerCount({ peakMb: PEAK, cpuReserve: 2, budgetMb: FOOTPRINT * 2, override: 2 })
+        ).toBe(2);
     });
 
-    it('never returns zero, so a single-core low-memory container still runs something', () => {
-        expect(workerCount({ peakMb: 1_000_000, cpuReserve: os.cpus().length })).toBe(1);
+    it('clamps an override that would starve a worker, and says so once', () => {
+        expectWarning('JEST_WORKERS=8');
+
+        expect(
+            workerCount({ peakMb: PEAK, cpuReserve: 2, budgetMb: FOOTPRINT * 2 + 1, override: 8 })
+        ).toBe(2);
+    });
+
+    it('budgets a worker for its recycle limit plus the cold peak, not the peak alone', () => {
+        // Room for two peaks but not two footprints: one worker.
+        expect(workerCount({ peakMb: PEAK, cpuReserve: 0, budgetMb: PEAK * 2 })).toBe(1);
+    });
+
+    it('never returns zero, so a low-memory container still runs something', () => {
+        expect(workerCount({ peakMb: PEAK, cpuReserve: 2, budgetMb: 1 })).toBe(1);
+
+        expectWarning('JEST_WORKERS=4');
+        expect(workerCount({ peakMb: PEAK, cpuReserve: 2, budgetMb: 1, override: 4 })).toBe(1);
     });
 
     it('is bounded by cores as well as by memory', () => {
-        expect(workerCount({ peakMb: 1, cpuReserve: 2 })).toBeLessThanOrEqual(
+        expect(workerCount({ peakMb: 1, cpuReserve: 2, budgetMb: 1_000_000 })).toBeLessThanOrEqual(
             Math.max(1, os.cpus().length - 2)
         );
     });

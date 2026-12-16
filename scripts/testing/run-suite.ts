@@ -31,6 +31,7 @@ import {
     heapCapMb,
     parseShardSelector,
     processBudgetMb,
+    RECYCLE_LIMIT_MB,
     shardCount,
     sliceShards,
     shardTargetMb,
@@ -79,23 +80,13 @@ const splitSuiteNames = (arguments_: readonly string[]): { names: string[]; rest
  * alongside it, because a run with no worker has nothing to recycle.
  *
  * @param workers how many workers the process may run; 1 means in band
- * @param recycleLimitMb the `--workerIdleMemoryLimit` for a worker, floored by {@link recycleLimitFor}
+ * @param recycleLimitMb the `--workerIdleMemoryLimit` for a worker
  * @returns the jest CLI flags
  */
 const workerFlags = (workers: number, recycleLimitMb: number): string[] =>
     workers === 1
         ? ['--runInBand']
         : [`--maxWorkers=${workers}`, `--workerIdleMemoryLimit=${recycleLimitMb}MB`];
-
-/**
- * The recycle limit for a worker whose peak is `workerPeakMb`. The `1024` floor keeps a small peak
- * from setting a limit so low jest recycles a worker after nearly every file — the failure mode
- * the module header's "WHY IN BAND" section describes.
- *
- * @param workerPeakMb measured peak cost of one worker
- * @returns the limit in MB
- */
-const recycleLimitFor = (workerPeakMb: number): number => Math.max(1024, workerPeakMb);
 
 /** The layer name(s) from argv, and everything after them, passed through to jest untouched. */
 const { names: suiteNames, rest: passthrough } = splitSuiteNames(argumentsWithoutFlag);
@@ -134,9 +125,10 @@ if (unsharded) {
                   : workerCount({
                         peakMb,
                         cpuReserve: 2,
+                        budgetMb: processBudgetMb(environmentKnob('JEST_PROCESS_BUDGET_MB')),
                         override: environmentKnob('JEST_WORKERS')
                     }),
-              recycleLimitFor(peakMb)
+              RECYCLE_LIMIT_MB
           );
 
     /**
@@ -217,6 +209,7 @@ const workers = suite.serialized
     : workerCount({
           peakMb: suite.workerPeakMb,
           cpuReserve: 2,
+          budgetMb,
           override: environmentKnob('JEST_WORKERS')
       });
 
@@ -270,27 +263,18 @@ const plan = selector
 const shards = plan.total;
 
 /**
- * `--workerIdleMemoryLimit` for a parallel layer's worker; meaningless (and unused) in band,
- *  which has no worker to recycle. The `suite.serialized` test stays: it carries the narrowing
- *  that makes `workerPeakMb` reachable.
- */
-const recycleLimitMb = recycleLimitFor(suite.serialized ? 0 : suite.workerPeakMb);
-
-/**
  * `--max-old-space-size` for one spawned process.
  *
  * An in-band layer runs one process and gets the shard target whole. A parallel layer
  * runs `workers` of these AT ONCE, so each gets only its share of the unclamped budget — handing
  * every worker the full {@link targetMb} would let `workers` of them jointly claim `workers` times
- * what the machine actually has. Floored at one above {@link recycleLimitMb} so the recycle limit
- * always fires before a worker would hit its own heap ceiling, never after.
+ * what the machine actually has. {@link workerCount} never authorises more workers than fit the
+ * budget at `workerFootprintMb` each, so a worker's share always covers its cold peak.
  */
-const heapMb = inBand
-    ? heapCapMb(targetMb)
-    : Math.max(recycleLimitMb + 1, heapCapMb(budgetMb, workers));
+const heapMb = inBand ? heapCapMb(targetMb) : heapCapMb(budgetMb, workers);
 
 /** The flags that bound ONE shard. */
-const boundingFlags = inBand ? ['--runInBand'] : workerFlags(workers, recycleLimitMb);
+const boundingFlags = inBand ? ['--runInBand'] : workerFlags(workers, RECYCLE_LIMIT_MB);
 
 /**
  * Runs one shard to completion.
