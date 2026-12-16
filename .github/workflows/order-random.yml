@@ -27,8 +27,8 @@ concurrency:
 jobs:
     order-random:
         runs-on: ubuntu-latest
-        # Three suites one after another, each in memory-bounded shards, so slower than any one CI job.
-        timeout-minutes: 60
+        # The shop's suites take about an hour (integration 5 shards ~42 min, contract ~12, fuzz ~5); 90 leaves margin.
+        timeout-minutes: 90
         permissions:
             contents: read
         steps:

@@ -42,7 +42,7 @@ flowchart LR
 
 In Grafana (**Explore → Loki**), on a tier whose dev stack runs it, or in your own pointed at Loki:
 
-```logql
+```text
 # All API logs
 {service="api"}
 

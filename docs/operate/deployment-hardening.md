@@ -50,7 +50,7 @@ Without these, anyone can send mail claiming to be your domain, and your genuine
 transactional mail lands in spam. Three DNS records, in this order — **DMARC last**, and only after the first two
 are verified passing.
 
-```dns
+```text
 ; SPF — who may send as this domain. One record only; more than one is a permanent failure.
 example.com.        TXT  "v=spf1 include:_spf.your-provider.example -all"
 
