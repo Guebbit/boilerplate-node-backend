@@ -172,7 +172,7 @@ covered with no list to update. The sibling sweep for wrong methods is
 - **Schemathesis**, the best-known open-source contract fuzzer: a Python toolchain every derived
   project would inherit, for the coverage this mode and the 405 sweep already give.
 - **An independent reading of the contract**, a second tool that reads `openapi.yaml` apart from
-  the generated code: the drift it would catch cannot land, because `npm run check` refuses a stale
+  the generated code: the drift it would catch cannot land, because `npm run check:contracts` refuses a stale
   `api.generated/` ([Verifying](regenerating.md#verifying-and-what-each-failure-means)).
 - **A raw-spec validator**, a generic JSON Schema check of sampled answers against `openapi.yaml`:
   that same independent reading, so a second judge beside `assertResponseMatchesContract` for the
@@ -188,7 +188,7 @@ Neither is fuzzed. Each is covered by a test that builds the state it needs:
 ## Where the per-request fuzzer runs
 
 Twice, at two depths. `npm run test` includes `test:fuzz`, so every PR's `container-gate` runs a
-shallow pass at `TEST_FUZZ_RUNS`' default. `.github/workflows/fuzz.yml` runs the deep one on Tuesday and Friday,
+shallow pass at `TEST_FUZZ_RUNS`' default. `.github/workflows/fuzz.yml` runs the deep one on Tuesday and Friday at 00:07 UTC (core's at 00:37),
 with many more requests per operation and a fresh seed — that is the hunter, and a red run is a
 **finding** for a person to read. The seed is printed first; `RANDOM_DATA_SEED=<seed>` reproduces it.
 
@@ -205,7 +205,7 @@ it passes the oracle, but it locks `authenticateAs` out and the fuzzing quietly 
 | `tests/support/spec-world.ts`        | The seeded rows a path parameter names, shared with the request-contract walk; each module seeds its own, from its `tests/spec-world.ts` |
 | `tests/support/spec-arbitraries.ts`  | JSON Schema → `fast-check` arbitrary, and the hostile-value tables                                                                       |
 | `tests/support/response-contract.ts` | `assertResponseMatchesContract` — judges one response against its operation+status Zod schema                                            |
-| `.github/workflows/fuzz.yml`         | The Tuesday and Friday schedule and manual dispatch                                                                                      |
+| `.github/workflows/fuzz.yml`         | The Tuesday and Friday schedule (00:07 UTC; core 00:37) and manual dispatch                                                              |
 
 ## Commands
 

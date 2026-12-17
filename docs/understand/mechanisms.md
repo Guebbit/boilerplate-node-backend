@@ -68,7 +68,7 @@ These resolvers exist in `src/kernel/registry.ts`, and no module of this tier re
 
 1. Find the row. The declaration is one file in your module's folder, or one manifest entry.
 2. Write it and run `npm run regenerate`. A joined file changes only when its fragment did.
-3. `npm run check` fails when a generated file is stale, and when a reference no longer resolves.
+3. `npm run verify:consistency` fails when a generated file is stale, and when a reference no longer resolves.
 4. Each mechanism is explained where its topic lives, and each of these pages already says how a
    module adds its own: [The template and the manifest](./modules-template.md) (the manifest and
    its files; `notes` is the worked copy, and `src/modules/notes/module.ts` lists them),

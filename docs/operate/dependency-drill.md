@@ -54,10 +54,10 @@ restart is what gives the in-memory counter a clean start, and what lets the ear
 
 ## Where it runs
 
-| Where   | How                                                                                                                                                                                                           |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| By hand | `npm run dependency:drill`. Port 3997 (API) on loopback; `DEPENDENCY_DRILL_PORT` changes it                                                                                                                   |
-| In CI   | `.github/workflows/dependency-drill.yml`: Monday morning and on demand. It is outside the `ci` job's `needs:`, so a red run gates no merge; a red scheduled run opens or updates one issue (`notify-failure`) |
+| Where   | How                                                                                                                                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| By hand | `npm run dependency:drill`. Port 3997 (API) on loopback; `DEPENDENCY_DRILL_PORT` changes it                                                                                                                                         |
+| In CI   | `.github/workflows/dependency-drill.yml`: Tuesday at 02:27 UTC (core at 02:57) and on demand. It is outside the `ci` job's `needs:`, so a red run gates no merge; a red scheduled run opens or updates one issue (`notify-failure`) |
 
 It builds the production image once, starts the stack through `docker/deploy.sh` (so the stack is
 healthy before the first stop), and removes the project, its volumes, the image and the client directory at the end,

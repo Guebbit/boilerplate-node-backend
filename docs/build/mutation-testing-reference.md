@@ -32,14 +32,14 @@ Part of [Mutation Testing](./mutation-testing.md): every file and command behind
 
 ## Commands
 
-| Command                                               | Effect                                                                                                                                                           |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run mutation`                                    | The files a branch changed, graded against the ratchet, then laid over the report on disk. `--base=<ref>` to compare against something other than `origin/main`. |
-| `npm run mutation:full`                               | The whole scope locally, one shard at a time, resumable across evenings. `--list`, `--limit=n`, `--only=`, `--force`, `--shard-lines=n`.                         |
-| `npm run mutation:check`                              | Compare the last report against the per-file baseline. Fails naming what regressed.                                                                              |
-| `npm run mutation:check -- --update`                  | Record the last full-scope run (improvements only). Use when `mutate` changed, and say why.                                                                      |
-| `npm run mutation:check -- --merge --merge-dir=<dir>` | Fold a sharded sweep's reports into the baseline — see `mutate-scope.ts`'s `readReportsUnder`. What `mutation-merge` runs in CI.                                 |
-| `npm run mutation:pull`                               | Download the newest GitHub sweep's report into `tmp/reports/mutation/` and fold `mutation-baseline.json` from it. Needs `gh auth login`. Review, then commit.    |
+| Command                                               | Effect                                                                                                                                                                                    |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run mutation`                                    | The files a branch changed, graded against the ratchet, then laid over the report on disk. `--base=<ref>` to compare against something other than `origin/main`.                          |
+| `npm run mutation:full`                               | The whole scope locally, one shard at a time, resumable across evenings. `--list`, `--limit=n`, `--only=`, `--force`, `--shard-lines=n`.                                                  |
+| `npm run mutation:check`                              | Compare the last report against the per-file baseline. Fails naming what regressed.                                                                                                       |
+| `npm run mutation:check -- --update`                  | Record the last full-scope run (improvements only). Use when `mutate` changed, and say why.                                                                                               |
+| `npm run mutation:check -- --merge --merge-dir=<dir>` | Fold a sharded sweep's reports into the baseline — see `mutate-scope.ts`'s `readReportsUnder`. What `mutation-merge` runs in CI.                                                          |
+| `npm run mutation:pull`                               | Download the newest GitHub sweep's report into `tmp/reports/mutation/` and fold `mutation-baseline.json` from it (`-- --core`: core's sweep). Needs `gh auth login`. Review, then commit. |
 
 ## Read next
 

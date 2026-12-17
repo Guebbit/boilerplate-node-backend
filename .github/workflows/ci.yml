@@ -37,8 +37,8 @@ name: CI
 #   - adoption        scaffold-measure — the module templates still pass on a scratch copy
 #                     (outside the gate until its first green run — see its own comment)
 #
-# The slow and hunting suites live elsewhere on a schedule: mutation.yml, fuzz.yml (the deep pass —
-# the shallow one is in `complete`) and order-random.yml.
+# The slow and hunting suites live elsewhere on a schedule: mutation.yml and fuzz.yml (the deep pass —
+# the shallow one is in `complete`). Every test run here shuffles, by a seed taken from the commit.
 
 on:
     # Run on every PR and on direct pushes to `main` and `core`; empty (`main`) and core share this
@@ -114,6 +114,11 @@ jobs:
 
             - name: Lint
               run: npm run lint
+
+            # GitHub's own parser over every workflow and action: an expression naming a context
+            # its place does not have fails here, not on the first run that reaches it.
+            - name: Parse the workflows and actions
+              run: npm run check:workflows
 
     prettier:
         # Formatting only — a separate job from `lint` so "you forgot to format" and "you wrote
@@ -538,7 +543,7 @@ jobs:
             - name: Setup
               uses: ./.github/actions/setup
 
-            # The same three passes `npm run check` makes: the whole graph, the module walls, and
+            # The same three passes `npm run check:architecture` makes: the whole graph, the module walls, and
             # the clean-checkout bootstrap guard.
             # https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md
             - name: Check the dependency graph
@@ -925,11 +930,13 @@ jobs:
         # This job is what makes CI cover the whole gate (a `--no-verify` commit or a fork PR still
         # runs `npm run complete`): keep it in the `ci` job's `needs:`.
         #
-        # 120 minutes: `npm run complete` is every other job's work in one container, one suite
+        # 180 minutes: `npm run complete` is every other job's work in one container, one suite
         # after another, with two jest workers. Measured on this runner: the static checks take 3
-        # minutes, unit 17, cross-cutting 3 and integration ~16, before contract and fuzz.
+        # minutes, unit 17, cross-cutting 3 and integration ~16, before contract and fuzz. The cap is sized
+        # on the largest tier: the shop, with more modules, ran into 120 (run 49468859431). The weekly
+        # `pending-updates` issue lists how close each job runs to its cap.
         runs-on: ubuntu-latest
-        timeout-minutes: 120
+        timeout-minutes: 180
         permissions:
             contents: read
         steps:

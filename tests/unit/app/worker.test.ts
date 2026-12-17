@@ -47,6 +47,15 @@ jest.mock('@infrastructure/runtime/server-lifecycle', () => ({ registerSignalHan
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('src/worker.ts', () => {
+    // The entry runs on import: each case needs a fresh module registry, whatever order the cases run in.
+    beforeEach(() => {
+        jest.resetModules();
+        loaded.length = 0;
+        registerSignalHandlers.mockClear();
+        start.mockClear();
+        failBoot.mockClear();
+    });
+
     it('loads the environment, starts tracing and the doubles, then builds and starts the worker', async () => {
         await import('../../../src/worker');
         await settle();
@@ -66,8 +75,6 @@ describe('src/worker.ts', () => {
     it('tears down and exits when the worker fails to start', async () => {
         const failure = new Error('broker auth refused');
         start.mockRejectedValueOnce(failure);
-        // The entry runs on import: a fresh module registry runs it a second time.
-        jest.resetModules();
         await import('../../../src/worker');
         await settle();
 

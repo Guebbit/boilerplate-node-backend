@@ -64,7 +64,7 @@ runs:
                   const { owner, repo } = context.repo;
                   const workflowName = process.env.NOTIFY_WORKFLOW_NAME;
                   const branch = process.env.NOTIFY_BRANCH || process.env.GITHUB_REF_NAME;
-                  // The workflow FILE's name (`order-random` for `.github/workflows/order-random.yml`), not its `name:`,
+                  // The workflow FILE's name (`image-scan` for `.github/workflows/image-scan.yml`), not its `name:`,
                   // which carries cadence words that change. `GITHUB_WORKFLOW_REF` is `owner/repo/<path>@<ref>`.
                   // GitHub caps a label at 50 characters: the slug gives way, the branch never does.
                   const slug = process.env.GITHUB_WORKFLOW_REF.split('@')[0].split('/').pop().replace(/\.ya?ml$/, '');

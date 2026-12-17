@@ -139,15 +139,15 @@ check behind it, not a claim about intent. Three have none: the kind label of ea
 the ubiquitous language and the subdomain table are prose, with no test behind them. See [Strategic DDD](./strategic-ddd.md) for what each one
 enforces and what it refuses.
 
-| Concept                | Where                                                                                                                      |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Bounded context        | one folder per module; `rm -rf` deletes the domain                                                                         |
-| Published language     | the module barrel, `index.ts` — lint forbids reaching past it, every module publishes one                                  |
-| Context map            | the edges in `module.yaml#dependsOn` (enforced by `npm run check`); each edge's kind and why, in prose on the module pages |
-| Ubiquitous language    | the code's own identifiers, per context — see [Glossary](../reference/glossary.md)                                         |
-| Subdomain distillation | the table in [Strategic DDD](./strategic-ddd.md) §4 — a judgement, re-decided per project                                  |
-| Domain events          | `kernel/events.ts` — a module emits (`notes` does), another may subscribe                                                  |
-| Domain service         | `notes/domain/lifecycle.ts`, `domain-primitives/money.ts`                                                                  |
+| Concept                | Where                                                                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Bounded context        | one folder per module; `rm -rf` deletes the domain                                                                                      |
+| Published language     | the module barrel, `index.ts` — lint forbids reaching past it, every module publishes one                                               |
+| Context map            | the edges in `module.yaml#dependsOn` (enforced by `npm run check:architecture`); each edge's kind and why, in prose on the module pages |
+| Ubiquitous language    | the code's own identifiers, per context — see [Glossary](../reference/glossary.md)                                                      |
+| Subdomain distillation | the table in [Strategic DDD](./strategic-ddd.md) §4 — a judgement, re-decided per project                                               |
+| Domain events          | `kernel/events.ts` — a module emits (`notes` does), another may subscribe                                                               |
+| Domain service         | `notes/domain/lifecycle.ts`, `domain-primitives/money.ts`                                                                               |
 
 **Tactical DDD — absent, deliberately:**
 

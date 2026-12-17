@@ -30,11 +30,11 @@ flowchart LR
     B -.- B1["deprecate, announce, sunset, remove"]
 ```
 
-|                | `0.y.z` (today)                                                                                                                                               | `1.0.0` and later                                              |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| REST           | may break freely; the paired frontend is regenerated from the same contract and ships with it                                                                 | a break needs a deprecation window                             |
-| Webhook events | the AsyncAPI breaking gate refuses an unacknowledged break (`npm run check`, CI job `asyncapi-breaking`); a deliberate one is listed in `ACKNOWLEDGED_BREAKS` | same, plus a sunset date per entry                             |
-| Why            | nothing is live; replacing beats shimming                                                                                                                     | a third party's script or subscriber is not redeployed with us |
+|                | `0.y.z` (today)                                                                                                                                                         | `1.0.0` and later                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| REST           | may break freely; the paired frontend is regenerated from the same contract and ships with it                                                                           | a break needs a deprecation window                             |
+| Webhook events | the AsyncAPI breaking gate refuses an unacknowledged break (`npm run check:contracts`, CI job `asyncapi-breaking`); a deliberate one is listed in `ACKNOWLEDGED_BREAKS` | same, plus a sunset date per entry                             |
+| Why            | nothing is live; replacing beats shimming                                                                                                                               | a third party's script or subscriber is not redeployed with us |
 
 SemVer §4: `0.y.z` means anything may change. `1.0.0` is the moment the public API is promised.
 

@@ -7,28 +7,68 @@ name: Pending updates (weekly)
 # not in mail, and is never closed: a quiet week rewrites it to "Nothing pending".
 #
 # `scripts/security/pending-updates.sh` does the work with `gh` alone. No `npm ci` in this job: it holds
-# `issues: write`, and install scripts never run next to that permission.
+# `issues: write`, and install scripts never run next to that permission. The table of job durations against
+# their `timeout-minutes` needs TypeScript, so its own job (`headroom`, no write permission) builds it and hands
+# it over as an artifact.
 #
-# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default branch, so it reads the pins of `main`; core gets no run of its own.
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the first cron reads the pins of `main`; the second reads those of `core`, on the same day.
 # docs/build/fork-tiers.md
 #
 # Runbook and what each row means: docs/build/dependency-vetting.md#pending-updates
 
 on:
     schedule:
-        # Monday, after the image scan (06:00) and the Kubernetes rig (06:30).
-        - cron: '0 7 * * 1'
+        # 02:52 UTC Friday, after the image scan (docs/build/fork-tiers.md).
+        - cron: '52 2 * * 5'
+        # Core's run, minutes later; a schedule only runs on the default branch, so it checks out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '57 2 * * 5'
     workflow_dispatch:
 
 permissions:
     contents: read
 
 concurrency:
-    group: pending-updates-${{ github.workflow }}-${{ github.ref }}
+    group: pending-updates-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '57 2 * * 5' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
+    headroom:
+        if: github.event.schedule != '57 2 * * 5' || vars.SCHEDULE_CORE == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.event.schedule == '57 2 * * 5' && 'core' || '' }}
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup
+              uses: ./.github/actions/setup
+
+            # Each job's median duration over its last 10 successful runs, against its `timeout-minutes`.
+            - name: Measure how close each job runs to its cap
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  FRONTEND_REPO: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-vue-frontend' }}
+                  FRONTEND_TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+              run: npx tsx scripts/ci/timeout-headroom.ts > timeout-headroom.md
+
+            - name: Hand the table to the job that writes the issue
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: timeout-headroom
+                  path: timeout-headroom.md
+                  retention-days: 1
+
     pending:
+        # Runs even when `headroom` failed: the issue still lists the pending updates, and `pending-notify` reports the red.
+        needs: [headroom]
+        if: ${{ !cancelled() && (github.event.schedule != '57 2 * * 5' || vars.SCHEDULE_CORE == 'true') }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
@@ -39,10 +79,18 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '57 2 * * 5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Fetch the timeout table
+              continue-on-error: true
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: timeout-headroom
 
             - name: Rewrite the pending-updates issue
               env:
+                  HEADROOM_FILE: timeout-headroom.md
                   GH_TOKEN: ${{ github.token }}
                   # The frontend is another repository: this job's token cannot read it when it is private.
                   # Same pair of names `ci.yml` uses to reach it.
@@ -54,7 +102,7 @@ jobs:
         # A failed run (a rate limit, a renamed pin the script cannot find) opens one tracking issue, closed by
         # the next green run. Shares `notify-failure` with `audit.yml`. No npm, no install. `!cancelled()`, not
         # `always()`: a person cancelling the run stays quiet. docs/reference/ops.md#the-red-run-alarm
-        needs: [pending]
+        needs: [headroom, pending]
         if: ${{ !cancelled() }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -71,3 +119,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'Pending updates'
+                  branch: ${{ github.event.schedule == '57 2 * * 5' && 'core' || '' }}

@@ -110,7 +110,7 @@ them. Wherever the file format allows a comment, that line carries:
 A module's scheduled jobs are the exception to the exception: they are declared on its manifest
 (`jobs`), and `npm run regenerate` writes `docker/crontab`
 from them, so there is no line to remember to delete. `tests/cross-cutting/scheduled-jobs.test.ts`
-holds the declarations to their rules, and `npm run check` holds the generated files to them.
+holds the declarations to their rules, and `npm run check:contracts` holds the generated files to them.
 
 The manifest is the whole contract between the domain and the application:
 
@@ -240,7 +240,7 @@ down.
 and run the identity gate on both sides:
 
 ```bash
-npm run check
+npm run verify:consistency
 ```
 
 A red `spec-identity` after adding a domain is **correct** — it is the gate saying the frontend has

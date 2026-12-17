@@ -14,6 +14,7 @@
 #   GH_TOKEN         what `gh` authenticates with (the workflow passes `github.token`).
 #   FRONTEND_REPO    the paired frontend, `owner/name`. Default `Guebbit/boilerplate-vue-frontend`.
 #   FRONTEND_TOKEN   a token that can read that repository, when `GH_TOKEN` cannot. Default `GH_TOKEN`.
+#   HEADROOM_FILE    a markdown file to append under "Jobs near their timeout" (the workflow's `headroom` job writes it). Optional.
 #
 # Where it lives and why: docs/build/dependency-vetting.md#pending-updates
 set -euo pipefail
@@ -172,6 +173,17 @@ body="$(
         fi
     fi
 )"
+
+if [ -s "${HEADROOM_FILE:-}" ]; then
+    body="$body
+
+## Jobs near their timeout
+
+Median of each job's last 10 successful runs against its \`timeout-minutes\`; ⚠ from 75 %. Raise a cap on the
+largest tier's measure, never by guess.
+
+$(cat "$HEADROOM_FILE")"
+fi
 
 if $print_only; then
     printf '%s\n' "$body"

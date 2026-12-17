@@ -1,14 +1,12 @@
 /**
  * `closeWhileDraining` over real sockets: whether the connection stays reusable is Node's own
  * decision, made from the header this middleware sets. The process phase is module state with no
- * reset, so the cases run in order: serving first, draining after.
+ * reset, so each case loads the modules afresh and starts in the serving phase, whatever order the
+ * cases run in.
  */
 import http, { type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { closeWhileDraining } from '@infrastructure/http/middlewares/connection-close';
-import { markServerDraining } from '@infrastructure/runtime/readiness';
-import { listenOn } from '@infrastructure/runtime/server-lifecycle';
 
 /** The app under test, listening on an ephemeral port. */
 let server: Server;
@@ -16,13 +14,21 @@ let server: Server;
 /** The keep-alive agent every request goes through, so a closed socket would show. */
 let agent: http.Agent;
 
+/** Moves this case's freshly loaded process to the draining phase. */
+let markServerDraining: () => void;
+
 /** Answers the `/slow` request, once it has arrived and the test says so. */
 let answerSlow: () => void;
 
 /** Resolves when `/slow` has reached its handler, i.e. the request began. */
 let slowArrived: Promise<void>;
 
-beforeAll(async () => {
+beforeEach(async () => {
+    jest.resetModules();
+    ({ markServerDraining } = await import('@infrastructure/runtime/readiness'));
+    const { closeWhileDraining } =
+        await import('@infrastructure/http/middlewares/connection-close');
+    const { listenOn } = await import('@infrastructure/runtime/server-lifecycle');
     const app = express();
     app.use(closeWhileDraining);
     app.get('/', (_request, response) => {
@@ -49,7 +55,7 @@ const expectSlow = () => {
     });
 };
 
-afterAll(() => {
+afterEach(() => {
     agent.destroy();
     server.close();
 });
@@ -88,6 +94,7 @@ describe('closeWhileDraining', () => {
     });
 
     it('answers Connection: close to a request that begins after the signal', async () => {
+        markServerDraining();
         const response = await get();
 
         expect(response.headers.connection).toBe('close');

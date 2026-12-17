@@ -11,19 +11,23 @@ name: Dependency drill
 
 on:
     schedule:
-        # Monday, after the image scan (06:00) and the Kubernetes rig (06:30): the base images move between merges too.
-        - cron: '0 7 * * 1'
+        # 02:27 UTC Tuesday, after the Kubernetes rig (docs/build/fork-tiers.md): the base images move between merges too.
+        - cron: '27 2 * * 2'
+        # Core's run, half an hour later; a schedule only runs on the default branch, so it checks out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '57 2 * * 2'
     workflow_dispatch:
 
 permissions:
     contents: read
 
 concurrency:
-    group: dependency-drill-${{ github.workflow }}-${{ github.ref }}
+    group: dependency-drill-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '57 2 * * 2' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
     drill:
+        if: github.event.schedule != '57 2 * * 2' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 30
         env:
@@ -32,16 +36,10 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '57 2 * * 2' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
-            # The drill reads a language's messages and signs an account up. A tier without those modules has nothing to stop and start.
-            - name: Look for the modules the drill needs
-              id: modules
-              run: |
-                  if test -d src/modules/locales && test -d src/modules/account; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
-
             - name: Stop each dependency, then start it again
-              if: steps.modules.outputs.present == 'true'
               run: npm run dependency:drill
 
     drill-notify:
@@ -68,3 +66,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'Dependency drill'
+                  branch: ${{ github.event.schedule == '57 2 * * 2' && 'core' || '' }}

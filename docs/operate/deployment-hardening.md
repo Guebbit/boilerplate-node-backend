@@ -119,7 +119,7 @@ is actually running.
 **Where it stands in this repo:** the "produce" side is closed.
 
 - `.github/workflows/image-scan.yml` runs Syft into Grype over every image this repo builds (a report
-  on a push, a gate on the Monday schedule).
+  on a push or a pull request, a gate on the Friday schedule, 01:52 UTC; core's own run is at 02:22).
 - The `publish-image` job in `.github/workflows/ci.yml` pushes the image with an SBOM and signs the
   pushed **digest** with `actions/attest-build-provenance` (`push-to-registry`, keyless through
   GitHub's OIDC), so the signature sits next to the image in any OCI registry that accepts referrers.
@@ -142,23 +142,28 @@ registry, not yet against a real one.
 | `backup`                  | `docker/Dockerfile.backup`                                                                                                                                                           | gate                                    |
 | `docs`                    | `docker/Dockerfile`, target `docs`                                                                                                                                                   | gate                                    |
 | Pinned third-party images | every `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` (not `compose.override.yaml`: the dev stack, not shipped) | report only, never fails the run        |
-| Published image           | the digest the repository's `latest` tag points at in `IMAGE_REGISTRY`; no build, the registry digest is pulled and scanned (see below)                                              | gate (Monday only)                      |
+| Published image           | the digest the repository's `latest` tag points at in `IMAGE_REGISTRY`; no build, the registry digest is pulled and scanned (see below)                                              | gate (Friday only)                      |
 | `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it |
 
-A red weekly run opens an issue and comments on it every Monday, listing the failed cells (the
+A "gate" gates the Friday schedule only. A push to `main` or `core`, and a pull request, that changes the Dockerfiles,
+the compose files, `k8s/`, `.github/grype/` or `package-lock.json` runs the same scan as a report: its table is in the job log
+and the artifact, and its findings go to the Security tab like any other run's.
+
+A red weekly run opens an issue and comments on it every Friday, listing the failed cells (the
 image); the next green run closes it ([the alarm](../reference/ops.md#the-red-run-alarm)). A cell that
 failed to build or scan is listed under a different heading from one that found a vulnerability, so a
 broken build is not read as a CVE to patch.
 
 The `backup` cell carries a short, dated list of known findings, `.github/grype/backup-known.yaml`:
 the x/net inside mongo-tools, scoped to its binary and listed by id. The cell is green while only
-those remain, any new finding turns it red, and it turns red anyway once the `known-until` date in
-that file passes. The Security tab still shows every finding.
+those remain and any new finding turns it red. The `known-until` date in that file is read by
+`npm run check:expiry`, which warns 14 days ahead and fails the commit check once it has passed. The
+Security tab still shows every finding.
 
 CI scans a rebuild from the same sources, not the bytes a deploy host builds itself (the no-registry
 path of `docker/deploy.sh`); only a registry-pushed digest is the very image that runs.
 
-That digest is scanned too, in the `published` job of the Monday run, resolving `<IMAGE_REGISTRY>/<repository name>:latest` to its
+That digest is scanned too, in the `published` job of the Friday run (not core's), resolving `<IMAGE_REGISTRY>/<repository name>:latest` to its
 digest and running Grype on it, so a CVE disclosed after the push is found without a new push. It runs only
 where `vars.PUBLISH_IMAGE` is `true` and is skipped when `IMAGE_REGISTRY` is unset. With a registry set, a
 missing tag or a login failure turns the job red, never a silent skip. A repository that publishes nothing has
@@ -167,7 +172,7 @@ the repository's first push.
 
 ### Reviewing the weekly scan
 
-Each Monday the scan reports. A finding in a third-party image shows in the Security tab, the job summary and the
+Each Friday the scan reports. A finding in a third-party image shows in the Security tab, the job summary and the
 `image-scan-third-party-<slug>` artifact, and never fails the run: we do not build those images, so the fix is a
 newer pin. When Dependabot opens an image PR and CI is green, merge it. Our own images (`runtime`, `backup`,
 `docs`, the published one) still gate: a fixable `high` finding turns the run red and opens the issue. The
@@ -175,7 +180,7 @@ Auto-merging the image PRs comes later, once `main` is protected.
 
 ```mermaid
 flowchart LR
-    Mon["Monday scan"] --> Own{"own image red?"}
+    Fri["Friday scan"] --> Own{"own image red?"}
     Own -->|"yes"| Fix["fix it, the issue lists the cell"]
     Own -->|"no"| Rep["third-party findings: Security tab only"]
     Dep["Dependabot image PR"] --> CI{"CI green?"}

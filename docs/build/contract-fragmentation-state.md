@@ -56,7 +56,7 @@ src/modules/<name>/openapi.yaml       one standalone OpenAPI document per module
 
 ```bash
 npm run contracts:bundle              # rebuild every bundle from the fragments
-npm run check                         # fail if any bundle on disk is stale
+npm run check:contracts                         # fail if any bundle on disk is stale
 ```
 
 **The root lists no module path.** `scripts/contracts/root-assembly.ts` reads every fragment on
@@ -92,7 +92,7 @@ ordering lives inside `scripts/contracts/build-bundles.ts` rather than as an `&&
 which is what makes that flag narrow the run instead of silently doing everything else. See
 [Regenerating After a Change](./regenerating.md#regenerate-one-bundle-only).
 
-What the bundle check in `npm run check` catches, and why nothing is diffed in CI: see
+What the bundle check in `npm run check:contracts` catches, and why nothing is diffed in CI: see
 [The seven bundles](./contract-fragmentation.md#the-seven-bundles) above.
 
 ### Why the REST contract stopped concatenating, and the rest did not

@@ -35,7 +35,7 @@ npm run scaffold:module -- audits-lite --no-audit
 | `--no-regenerate`  | regenerates            | Write the files and stop before `regenerate --no-sync`                     |
 
 2. Read what it generated; nothing outside the folder needs an edit: [nothing outside the folder](#nothing-outside-the-folder).
-3. `npm run check`.
+3. `npm run verify:consistency`.
 
 ## What it generates
 

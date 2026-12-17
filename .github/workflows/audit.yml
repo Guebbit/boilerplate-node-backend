@@ -3,8 +3,8 @@ name: Dependency audit (scheduled)
 # Asks the registry, weekly, about the dependencies we ship — new advisories land between pushes,
 # and `audit` in ci.yml only runs when somebody pushes.
 #
-# One run on the default branch: empty (`main`) and core (`core`) share this repository and the shop has its own,
-# so a schedule here covers `main`. `core` gets no weekly audit of its own. docs/build/fork-tiers.md
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the first cron audits `main`; the second audits `core`, on the same day. docs/build/fork-tiers.md
 #
 # Two checks, one job:
 #   - `npm audit`             known advisories in production dependencies
@@ -17,19 +17,23 @@ name: Dependency audit (scheduled)
 
 on:
     schedule:
-        # Monday, after the image scan (06:00).
-        - cron: '30 6 * * 1'
+        # 01:37 UTC Friday, the backend's scan block (docs/build/fork-tiers.md).
+        - cron: '37 1 * * 5'
+        # Core's run, minutes later; a schedule only runs on the default branch, so it checks out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '42 1 * * 5'
     workflow_dispatch:
 
 permissions:
     contents: read
 
 concurrency:
-    group: audit-${{ github.workflow }}-${{ github.ref }}
+    group: audit-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '42 1 * * 5' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
     audit:
+        if: github.event.schedule != '42 1 * * 5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
@@ -38,6 +42,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '42 1 * * 5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup
@@ -78,3 +83,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'dependency audit'
+                  branch: ${{ github.event.schedule == '42 1 * * 5' && 'core' || '' }}

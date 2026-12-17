@@ -1,4 +1,18 @@
 version: 2
+
+# One weekly PR for the infrastructure: Docker, compose, Kubernetes and GitHub Actions, on the same day as
+# npm (Tuesday, 07:05 UTC: after the Friday scan block, before any working hours). The entries below name
+# the group and take every dependency (`patterns`); their own `ignore`, `cooldown` and `commit-message` stay.
+# A mongo patch lands in this PR too: it stays red until `package.json` moves with it (see the compose entry).
+# https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#multi-ecosystem-groups
+multi-ecosystem-groups:
+    infrastructure:
+        schedule:
+            interval: weekly
+            day: tuesday
+            time: '07:05'
+            timezone: Etc/UTC
+
 updates:
     # Empty (`main`) and core (`core`) share this repository and the shop has its own. Dependabot reads the
     # default branch only, so this file covers `main`: core takes its updates through the merge up from `main`.
@@ -8,22 +22,30 @@ updates:
       directory: /
       schedule:
           interval: weekly
+          day: tuesday
+          time: '07:05'
+          timezone: Etc/UTC
+      # More than the default 5 would bury one maintainer; fewer stalls a repository with this many packages.
+      open-pull-requests-limit: 5
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
           prefix-development: build
           include: scope
-      # A release must be a week old before Dependabot proposes it: a hijacked or yanked version is
-      # usually caught inside that window.
+      # A release must be a week old before Dependabot proposes it (a hijacked or yanked version is
+      # usually caught inside that window), a major a month: a breaking bump is the one worth waiting for.
+      # Security updates ignore the cooldown.
       # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-
       cooldown:
           default-days: 7
-      # One weekly PR for every minor/patch bump together. A major stays OUT of the group on purpose:
-      # a breaking bump gets its own PR, reviewed on its own.
+          semver-major-days: 30
+      # Three weekly PRs at most: the runtime minors and patches, the dev-tool minors and patches, the dev-tool
+      # majors. A runtime major stays OUT of every group on purpose: a breaking bump to what ships gets its own PR.
       # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/grouping-pull-requests
       groups:
-          minor-and-patch:
+          runtime-minor-patch:
               applies-to: version-updates
+              dependency-type: production
               # sharp ships a native libvips binary and its encoder decides every stored image, so a
               # bump gets its own PR to be reviewed on its own.
               exclude-patterns:
@@ -31,60 +53,64 @@ updates:
               update-types:
                   - minor
                   - patch
+          dev-minor-patch:
+              applies-to: version-updates
+              dependency-type: development
+              update-types:
+                  - minor
+                  - patch
+          dev-majors:
+              applies-to: version-updates
+              dependency-type: development
+              update-types:
+                  - major
       # Held on purpose, each until its reason is gone:
       #   mongodb                       held to mongoose's minor: mongoose pins `~7.9`, so a 7.10 bump installs a
       #                                 second copy and the app keeps running 7.9. Move the hold when mongoose moves.
       #   @stoplight/spectral-rulesets  1.23 fails to load our ruleset (docs/build/pending-major-upgrades.md).
+      #   typescript (major)            7 drops the JS API that typescript-eslint and ts-jest read
+      #                                 (docs/build/pending-major-upgrades.md#typescript-7).
       # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#ignore-
       ignore:
           - dependency-name: mongodb
             versions: ['>=7.10.0']
           - dependency-name: '@stoplight/spectral-rulesets'
             versions: ['1.23.x']
+          - dependency-name: typescript
+            update-types:
+                - version-update:semver-major
 
     - package-ecosystem: github-actions
       # The workflows live under /.github/workflows; `directories` adds each composite action.
       directories:
           - /
           - /.github/actions/*
-      schedule:
-          interval: weekly
+      multi-ecosystem-group: infrastructure
+      patterns: ['*']
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
           include: scope
       cooldown:
           default-days: 7
-      groups:
-          minor-and-patch:
-              applies-to: version-updates
-              update-types:
-                  - minor
-                  - patch
 
     # Base images in the Dockerfiles (`tag@sha256:digest`): Dependabot moves the tag and digest together.
     - package-ecosystem: docker
       directory: /docker
-      schedule:
-          interval: weekly
+      multi-ecosystem-group: infrastructure
+      patterns: ['*']
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
           include: scope
       cooldown:
           default-days: 7
-      groups:
-          base-images:
-              applies-to: version-updates
-              update-types:
-                  - minor
-                  - patch
 
-    # Images in the compose files, one group so a routine bump is one PR.
+    # Images in the compose files, in the infrastructure group.
     - package-ecosystem: docker-compose
       directory: /
-      schedule:
-          interval: weekly
+      multi-ecosystem-group: infrastructure
+      patterns: ['*']
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
@@ -98,7 +124,7 @@ updates:
           exclude:
               - '*zammad/zammad'
       # dependabot-core#15718: it reads this image's `-386` tag suffix as a version segment and
-      # proposes the i386-only build. Bump it by hand: when the dev-images group PR lands, move this
+      # proposes the i386-only build. Bump it by hand: when the infrastructure PR lands, move this
       # image to the latest otel tag and run the config validators (the `validate-configs.sh` scripts under `docker/`). Drop
       # the ignore when dependabot-core#15718 closes.
       ignore:
@@ -109,15 +135,6 @@ updates:
             update-types:
                 - version-update:semver-minor
                 - version-update:semver-major
-      groups:
-          dev-images:
-              applies-to: version-updates
-              # Its own PR, so mongo's red patch PR does not hold the other image bumps back.
-              exclude-patterns:
-                  - '*mongo'
-              update-types:
-                  - minor
-                  - patch
 
     # Images in the Kubernetes manifests. Dependabot's docker ecosystem reads every `*.yaml` of each
     # listed directory (not its children) and takes every `image:` string it finds, so the base
@@ -128,8 +145,8 @@ updates:
       directories:
           - /k8s/base
           - /k8s/overlays/*
-      schedule:
-          interval: weekly
+      multi-ecosystem-group: infrastructure
+      patterns: ['*']
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
@@ -146,9 +163,3 @@ updates:
             update-types:
                 - version-update:semver-minor
                 - version-update:semver-major
-      groups:
-          k8s-images:
-              applies-to: version-updates
-              update-types:
-                  - minor
-                  - patch

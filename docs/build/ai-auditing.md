@@ -93,7 +93,7 @@ they ask — does the test agree with the spec, is anything uncovered, is anythi
 test fail at all — is about specs and suites rather than about a runtime. `code-shape` and `ddd-drift` exist on both sides as forks (the frontend's reads each SFC's script and keeps its own drift classes). `silent-failures` is one file copied to the frontend and the PHP twin, changed only in its examples. The two `api-*` audits exist only here: the contract they read is this repo's.
 
 Nothing keeps even those five in step, and nothing should try. (The rules every audit shares, `RULES.md`,
-and the tripwire, `check-clean.ts`, are the exception: `npm run check` compares them in both repos, minus the
+and the tripwire, `check-clean.ts`, are the exception: `npm run check:pairing` compares them in both repos, minus the
 lines marked `per-repo`. See [the audit twin files](./pairing-and-ports.md#the-audit-twin-files).) None is in `SHARED_FILES`, whose
 rule is that a shared file must be owned by one side and regenerated. Improve one where you find
 it; carry the improvement across when it applies, and expect the two to drift in between. Reading

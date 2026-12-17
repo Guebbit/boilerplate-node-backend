@@ -68,10 +68,10 @@ exists at all. See [The client collections](./contract-fragmentation-other-bundl
 ```bash
 npm run contracts:bundle              # build the specs
 npm run contracts:bundle -- bruno     # one collection, from the contract on disk
-npm run check                         # fail if any bundle on disk is stale
+npm run check:contracts                         # fail if any bundle on disk is stale
 ```
 
-The bundle check in `npm run check` asserts every bundle on disk equals a fresh build, so a fragment
+The bundle check in `npm run check:contracts` asserts every bundle on disk equals a fresh build, so a fragment
 edited without re-bundling fails it locally. No bundle is committed: `postinstall` rebuilds all
 three on every install, so there is no committed copy to go stale on a push and CI has no job that
 diffs one. What CI compares is the frontend's copy, through `spec-identity`.

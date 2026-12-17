@@ -175,9 +175,17 @@ export const DEV_GROUPS: DependencyGroup[] = [
     },
     {
         name: 'Architecture',
-        purpose: 'the module-boundary rules `npm run check` enforces',
+        purpose: 'the module-boundary rules `npm run check:architecture` enforces',
         readMore: '[Dependency Graph](../build/dependency-graph.md)',
         match: ['dependency-cruiser', 'eslint-plugin-boundaries']
+    },
+    {
+        name: 'CI workflow check',
+        purpose:
+            "GitHub's own workflow and action parser, so a file GitHub would refuse fails " +
+            'the commit check (`npm run check:workflows`) instead of the first push',
+        readMore: '[Static Gates](../build/testing-and-docs.md)',
+        match: ['@actions/workflow-parser']
     },
     {
         name: 'Code-shape audit',

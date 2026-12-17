@@ -1,5 +1,5 @@
 /**
- * The clean-checkout bootstrap guard — `npm run check`.
+ * The clean-checkout bootstrap guard — `npm run check:architecture`.
  *
  * `postinstall` runs `contracts:bundle` BEFORE `gen:api` and `gen:asyncapi`. On a clean checkout
  * `api.generated/` and `src/types/asyncapi.generated.ts` do not exist yet, so the bundler dies with

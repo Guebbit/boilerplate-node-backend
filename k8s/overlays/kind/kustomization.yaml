@@ -11,6 +11,7 @@ resources:
     - ../../base
     - gatewayclass.yaml
     - envoyproxy.yaml
+    - backend-traffic-policy.yaml
 
 components:
     - ../../components/gateway

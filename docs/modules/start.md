@@ -35,8 +35,8 @@ what makes them safe to change last and dangerous to change carelessly.
 
 ::: tip Generated, not drawn
 The diagram and table below are produced by `npm run regenerate`, which reads the graph
-`dependency-cruiser` already builds for `npm run check` — so they cannot drift from the
-imports they describe. `npm run check` fails `npm run complete` when they have. Everything
+`dependency-cruiser` already builds for `npm run check:architecture` — so they cannot drift from the
+imports they describe. `npm run check:contracts` fails `npm run complete` when they have. Everything
 outside the markers, including the warning below, is written by hand.
 :::
 

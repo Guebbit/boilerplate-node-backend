@@ -24,11 +24,11 @@ Output goes to `tmp/reports/audit-<run>/event-delivery/<SCOPE>…`. `<run>` and 
 
 ## What this audit is not
 
-| Question                                       | Owner                                 |
-| ---------------------------------------------- | ------------------------------------- |
-| a handler that swallows its own error          | `/audit-silent-failures`              |
-| a rule or defence with no test at all          | `/audit-spec-gaps`                    |
-| an AsyncAPI document that is invalid or breaks | the contract lint and `npm run check` |
+| Question                                       | Owner                                           |
+| ---------------------------------------------- | ----------------------------------------------- |
+| a handler that swallows its own error          | `/audit-silent-failures`                        |
+| a rule or defence with no test at all          | `/audit-spec-gaps`                              |
+| an AsyncAPI document that is invalid or breaks | the contract lint and `npm run check:contracts` |
 
 Note such a finding in one line and route it.
 

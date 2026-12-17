@@ -9,7 +9,8 @@ name: CodeQL
 # half.
 #
 # Empty (`main`) and core (`core`) share this repository and the shop has its own: pushes and PRs on `main` and `core`
-# are analysed, and the weekly schedule runs on the default branch, so it covers `main`.
+# are analysed, and the weekly schedule runs on the default branch, so the first cron covers `main`; the second
+# checks out `core` and uploads its results under core's own ref.
 # docs/build/fork-tiers.md
 
 on:
@@ -22,14 +23,19 @@ on:
             - main
             - core
     schedule:
-        # Catch newly-disclosed vulnerability patterns in code that hasn't changed.
-        - cron: '0 5 * * 1'
+        # Catch newly-disclosed vulnerability patterns in code that hasn't changed. 01:07 UTC Friday, the
+        # backend's scan block (docs/build/fork-tiers.md).
+        - cron: '7 1 * * 5'
+        # Core's run, a quarter of an hour later. Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`):
+        # the shop has no `core` branch.
+        - cron: '22 1 * * 5'
 
 permissions:
     contents: read
 
 jobs:
     analyze:
+        if: github.event.schedule != '22 1 * * 5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 20
         strategy:
@@ -46,7 +52,12 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '22 1 * * 5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Read the checked-out commit
+              id: checked-out
+              run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
             # Picks the query pack and sets up the extractor. No build step: JS/TS and workflow files are
             # analysed from source, so unlike compiled languages nothing has to run first.
@@ -61,6 +72,10 @@ jobs:
               with:
                   # Namespaces the results, so a push and a schedule on one branch are one analysis.
                   category: '/language:${{ matrix.language }}'
+                  # A core run is a schedule on the default branch: without these its results would replace
+                  # `main`'s in the Security tab.
+                  ref: ${{ github.event.schedule == '22 1 * * 5' && 'refs/heads/core' || github.ref }}
+                  sha: ${{ github.event.schedule == '22 1 * * 5' && steps.checked-out.outputs.sha || github.sha }}
 
     analyze-notify:
         # An analysis that could not run (not one that found something: findings go to the Security tab).
@@ -88,3 +103,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'CodeQL'
+                  branch: ${{ github.event.schedule == '22 1 * * 5' && 'core' || '' }}

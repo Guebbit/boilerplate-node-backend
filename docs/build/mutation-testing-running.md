@@ -10,7 +10,7 @@ Part of [Mutation Testing](./mutation-testing.md): why a run is slow, incrementa
 ## Why the full sweep never gates a PR — the diff run does instead
 
 A full sweep re-executes the whole suite once per mutant, hours of work. `.github/workflows/mutation.yml`
-is a separate workflow from `ci.yml` — **monthly** (`cron: '0 3 1 * *'`) plus manual dispatch — kept
+is a separate workflow from `ci.yml` — **monthly** (`cron: '7 0 1 * *'`; core's sweep is `'7 0 4 * *'`) plus manual dispatch — kept
 structurally separate rather than folded into `ci.yml` behind a conditional: a separate file can't
 become a PR gate by accident. The one job in that file that DOES run on `pull_request` is the diff
 run, scoped to the files a branch changed rather than the whole scope — see

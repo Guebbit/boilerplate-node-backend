@@ -88,7 +88,7 @@ flowchart LR
 
 `loadSharedRules` parses with `yaml`, validates with the schema and returns `z.infer` of it. It runs
 once at import, so a broken file fails the boot, never a request. The JSON Schema export lets the
-twin validate the same file without Zod; `npm run check` refuses a stale one.
+twin validate the same file without Zod; `npm run check:contracts` refuses a stale one.
 
 ### Rule data the twin will need: YAML + generated TS
 

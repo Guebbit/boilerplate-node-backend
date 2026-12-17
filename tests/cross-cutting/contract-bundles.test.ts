@@ -4,7 +4,7 @@
  * COMPILED:   built from authored sources here. `openapi.yaml` from one OpenAPI document per module
  *             plus the root, joined by `redocly bundle`; the two AsyncAPI bundles merged through
  *             the YAML AST from one document per section. All are `.gitignore`d and rebuilt by
- *             `postinstall`, so "does the file equal a fresh build" is `npm run check`'s question,
+ *             `postinstall`, so "does the file equal a fresh build" is `npm run check:contracts`'s question,
  *             not a second Jest case over the same two calls.
  * GENERATED:  the API client collections (Bruno only today), produced whole from `openapi.yaml`
  *             and the demo dataset, with no fragments and no committed copy. What is asserted is

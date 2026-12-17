@@ -96,7 +96,7 @@ destination touches one line there, not every call site.
 
 ### Every action
 
-`npm run regenerate`, checked by `npm run check`. Every action this build can emit, its owning
+`npm run regenerate`, checked by `npm run check:contracts`. Every action this build can emit, its owning
 module, and, where a call site names one, the `targetType` it audits. `—` means no call site
 attaches a target; `(varies)` means the action is fired against more than one, from a generic
 helper that takes the target as a runtime parameter.

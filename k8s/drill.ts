@@ -13,6 +13,7 @@
  * @see docs/build/kubernetes-testing.md
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import http from 'node:http';
 import { retryUntil } from '@tests/eventually';
 import { call } from '../tests/replicas/support/client';
 import { probeFrom } from './probe';
@@ -74,6 +75,12 @@ interface PodRecord {
     /** Everything its log stream printed. */
     log: string;
 }
+
+/** How many requests the idle-gap phase sends on its one connection. */
+const IDLE_GAP_REQUESTS = 10;
+
+/** The pause between them: just above the app's 5 s keep-alive, so the app closes the connection each time. */
+const IDLE_GAP_MS = 5200;
 
 /**
  * Runs kubectl against the rig and resolves with its stdout.
@@ -149,12 +156,35 @@ const readyEndpoints = (): Promise<Set<string>> =>
         String.raw`jsonpath={range .items[*].endpoints[?(@.conditions.ready==true)]}{.targetRef.name}{"\n"}{end}`
     ]).then((out) => new Set(out.split('\n').filter((name) => name !== '')));
 
+/**
+ * One line for a failed request: the time, then the first 200 characters of what it says.
+ *
+ * @param what - the status and body, or the reason no answer came
+ */
+const failureLine = (what: string): string => `${new Date().toISOString()} ${what.slice(0, 200)}`;
+
+/**
+ * An error and its cause: fetch reports every network failure as "fetch failed" and keeps the reason
+ * (`ECONNRESET`, `UND_ERR_SOCKET`) in `cause`.
+ *
+ * @param error - whatever the request rejected with
+ */
+const describeError = (error: unknown): string => {
+    if (!(error instanceof Error)) return String(error);
+    const { cause } = error;
+    if (cause === undefined) return error.message;
+    const code = cause instanceof Error && 'code' in cause ? ` ${String(cause.code)}` : '';
+    return `${error.message} (cause: ${cause instanceof Error ? cause.message : JSON.stringify(cause)}${code})`;
+};
+
 /** What the steady traffic saw, and the handle to stop it. */
 interface Traffic {
     /** Status of every answered request. */
     statuses: number[];
     /** Requests that got no answer at all. */
     errors: unknown[];
+    /** One line per request that was not a 2xx: when, and what came back (or why nothing did). */
+    failures: string[];
     /** Stops the loaders and resolves once the last request is done. */
     stop: () => Promise<void>;
 }
@@ -167,13 +197,25 @@ interface Traffic {
 const startTraffic = (base: string): Traffic => {
     const statuses: number[] = [];
     const errors: unknown[] = [];
+    const failures: string[] = [];
     let running = true;
     const loop = (): Promise<void> =>
         running
             ? call(base, '/')
                   .then(
-                      (answer) => void statuses.push(answer.status),
-                      (error: unknown) => void errors.push(error)
+                      (answer) => {
+                          statuses.push(answer.status);
+                          if (answer.status < 200 || answer.status >= 300)
+                              failures.push(
+                                  failureLine(
+                                      `${String(answer.status)} ${JSON.stringify(answer.body)}`
+                                  )
+                              );
+                      },
+                      (error: unknown) => {
+                          errors.push(error);
+                          failures.push(failureLine(`no answer: ${describeError(error)}`));
+                      }
                   )
                   .then(() => new Promise((done) => setTimeout(done, LOADER_PAUSE_MS)))
                   .then(loop)
@@ -182,6 +224,7 @@ const startTraffic = (base: string): Traffic => {
     return {
         statuses,
         errors,
+        failures,
         stop: () => {
             running = false;
             return Promise.all(loaders).then(() => undefined);
@@ -336,6 +379,50 @@ const checkNetworkPolicy = async (): Promise<Check[]> => {
     );
 };
 
+/**
+ * The proxy must not send a request down a connection the app has just closed for being idle.
+ * Ten requests on ONE keep-alive connection to the edge, each after a pause longer than the app's
+ * keep-alive: a proxy that reuses its closed upstream connection answers 502 to one of them.
+ */
+const checkIdleGaps = async (): Promise<Check[]> => {
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const failures: string[] = [];
+    const get = (): Promise<void> =>
+        new Promise((resolve) => {
+            http.get(EDGE, { agent }, (response) => {
+                const chunks: Buffer[] = [];
+                response.on('data', (chunk: Buffer) => chunks.push(chunk));
+                response.on('end', () => {
+                    const status = response.statusCode ?? 0;
+                    if (status < 200 || status >= 300)
+                        failures.push(
+                            failureLine(`${String(status)} ${Buffer.concat(chunks).toString()}`)
+                        );
+                    resolve();
+                });
+            }).on('error', (error) => {
+                failures.push(failureLine(`no answer: ${describeError(error)}`));
+                resolve();
+            });
+        });
+    say(`${String(IDLE_GAP_REQUESTS)} requests on one connection, ${String(IDLE_GAP_MS)} ms apart`);
+    for (let sent = 0; sent < IDLE_GAP_REQUESTS; sent++) {
+        // Sequential on purpose: the gap between two requests is what the phase tests.
+        if (sent > 0) await new Promise((done) => setTimeout(done, IDLE_GAP_MS));
+        await get();
+    }
+    agent.destroy();
+    return [
+        {
+            name: `no request failed after ${String(IDLE_GAP_MS)} ms idle gaps on one keep-alive connection`,
+            ok: failures.length === 0,
+            detail: `${String(IDLE_GAP_REQUESTS)} requests, failed: ${String(failures.length)}${
+                failures.length > 0 ? `; ${failures.slice(0, 5).join(' | ')}` : ''
+            }`
+        }
+    ];
+};
+
 /** Prints the verdicts and returns the exit code. */
 const report = (checks: Check[]): number => {
     for (const { name, ok, detail } of checks)
@@ -385,8 +472,13 @@ const drill = async (): Promise<Check[]> => {
                     traffic.statuses.every((status) => status >= 200 && status < 300),
                 detail: `${String(traffic.statuses.length)} requests, non-2xx: ${String(
                     traffic.statuses.filter((status) => status < 200 || status >= 300).length
-                )}, no answer: ${String(traffic.errors.length)}`
+                )}, no answer: ${String(traffic.errors.length)}${
+                    traffic.failures.length > 0
+                        ? `; first failures: ${traffic.failures.slice(0, 5).join(' | ')}`
+                        : ''
+                }`
             },
+            ...(await checkIdleGaps()),
             ...checkOldPods(records),
             ...(await checkNetworkPolicy())
         ];

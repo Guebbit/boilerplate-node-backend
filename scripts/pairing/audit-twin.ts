@@ -1,6 +1,6 @@
 /**
- * The audit twin check: `scripts/audit/RULES.md` and `scripts/audit/check-clean.ts` are the same in
- * both repos, so an audit rule changed on one side cannot silently fork.
+ * The audit twin check: `scripts/audit/RULES.md`, `scripts/audit/check-clean.ts` and the workflow
+ * parse step are the same in both repos, so one changed on one side cannot silently fork.
  *
  * Own file, not a `SHARED_FILES` entry: that list holds what this repo PRODUCES and copies across,
  * and these two are authored on either side. RULES.md is compared without the lines marked
@@ -13,7 +13,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /** The audit files both repos keep the same. */
-export const AUDIT_TWIN_FILES = ['scripts/audit/RULES.md', 'scripts/audit/check-clean.ts'] as const;
+export const AUDIT_TWIN_FILES = [
+    'scripts/audit/RULES.md',
+    'scripts/audit/check-clean.ts',
+    'scripts/ci/check-workflows.mts'
+] as const;
 
 /** The marker that takes a line of RULES.md out of the comparison. */
 export const PER_REPO_MARKER = '<!-- per-repo -->';

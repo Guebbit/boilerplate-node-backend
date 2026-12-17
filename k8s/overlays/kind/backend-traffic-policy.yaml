@@ -1,0 +1,17 @@
+# Closes the proxy's idle upstream connections to `app` at 4 s, before Node closes them at 5 s
+# (NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS, src/app/security.ts). Without it Envoy reuses a connection Node has
+# just closed and answers the caller 502 "connection termination". The drill's idle-gap phase
+# (k8s/drill.ts) fails without this file. No retries: a retry would hide the very failure it checks for.
+# https://gateway.envoyproxy.io/docs/api/extension_types/#backendtrafficpolicy
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+    name: app
+spec:
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: app
+    timeout:
+        http:
+            connectionIdleTimeout: 4s

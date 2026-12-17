@@ -7,6 +7,8 @@
  * Why:    the report is the one source. The baseline is derived from it, here as in CI, so the
  *         two can never disagree. Review the baseline's diff, then commit it.
  * Needs:  the GitHub CLI, logged in (`gh auth login`).
+ * Flag:   `--core` takes core's sweep (`mutation-report-core`); run it from a `core` checkout, so the fold lands in
+ *         core's `mutation-baseline.json`.
  * @see docs/build/mutation-testing.md#the-github-sweep
  */
 import { execFile, spawnSync } from 'node:child_process';
@@ -16,10 +18,16 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { REPORT_PATH } from './baseline';
 import type { GitHubArtifact, MissingReason } from './github-artifacts';
-import { REPORT_ARTIFACT, newestReport } from './github-artifacts';
+import { newestReport, reportArtifact } from './github-artifacts';
 
 /** `execFile`, promise-shaped: arguments are passed as a list, never through a shell. */
 const run = promisify(execFile);
+
+/** Which sweep to pull: core's, or the default branch's. */
+const core = process.argv.includes('--core');
+
+/** The artifact the chosen sweep uploads. */
+const ARTIFACT = reportArtifact(core);
 
 /** Where a local run writes its report and page — the pulled ones go to the same place. */
 const REPORT_DIRECTORY = path.dirname(REPORT_PATH);
@@ -35,7 +43,7 @@ const PULLED_FILES = ['mutation.json', 'index.html'];
 const listArtifacts = (): Promise<GitHubArtifact[]> =>
     run('gh', [
         'api',
-        `repos/{owner}/{repo}/actions/artifacts?name=${REPORT_ARTIFACT}&per_page=100`
+        `repos/{owner}/{repo}/actions/artifacts?name=${ARTIFACT}&per_page=100`
         // `gh api` prints GitHub's artifacts-list JSON; only `artifacts` is read.
     ]).then(({ stdout }) => (JSON.parse(stdout) as { artifacts: GitHubArtifact[] }).artifacts);
 
@@ -44,7 +52,7 @@ const listArtifacts = (): Promise<GitHubArtifact[]> =>
  * https://cli.github.com/manual/gh_run_download
  */
 const download = (runId: number, directory: string): Promise<unknown> =>
-    run('gh', ['run', 'download', String(runId), '--name', REPORT_ARTIFACT, '--dir', directory]);
+    run('gh', ['run', 'download', String(runId), '--name', ARTIFACT, '--dir', directory]);
 
 /**
  * Downloads `artifact` into a scratch directory, copies the report and page out, and removes the
@@ -95,16 +103,16 @@ const foldBaseline = (): number =>
  * @returns the error text
  */
 const missingMessage = (reason: MissingReason, artifacts: readonly GitHubArtifact[]): string => {
-    const named = artifacts.filter((artifact) => artifact.name === REPORT_ARTIFACT);
+    const named = artifacts.filter((artifact) => artifact.name === ARTIFACT);
     if (reason === 'none-uploaded')
         return (
-            `no ${REPORT_ARTIFACT} artifact exists: no sweep of main has reached its merge job ` +
+            `no ${ARTIFACT} artifact exists: no ${core ? 'core ' : ''}sweep has reached its merge job ` +
             '(it runs only after a green preflight). Check `gh workflow list --all` and ' +
             '`gh run list --workflow mutation.yml --branch main`.'
         );
     if (reason === 'none-from-main')
         return (
-            `${REPORT_ARTIFACT} artifacts exist only for other branches: ` +
+            `${ARTIFACT} artifacts exist only for other branches: ` +
             `${[...new Set(named.map((artifact) => artifact.workflow_run.head_branch))].join(', ')}.`
         );
     const newest =
@@ -112,13 +120,13 @@ const missingMessage = (reason: MissingReason, artifacts: readonly GitHubArtifac
             .map((artifact) => artifact.created_at)
             .toSorted()
             .at(-1) ?? 'unknown';
-    return `every ${REPORT_ARTIFACT} artifact from main has expired (newest ${newest}): re-run the sweep.`;
+    return `every ${ARTIFACT} artifact from main has expired (newest ${newest}): re-run the sweep.`;
 };
 
 // Exit 1 when no sweep has uploaded a report yet, or GitHub cannot be reached.
 listArtifacts()
     .then((artifacts) => {
-        const found = newestReport(artifacts);
+        const found = newestReport(artifacts, core);
         if ('missing' in found) throw new Error(missingMessage(found.missing, artifacts));
         return install(found.artifact);
     })

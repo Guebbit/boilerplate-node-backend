@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * Fails when `asyncapi.public.yaml` — the partner-facing webhook event catalogue — drops or
- * narrows something a subscriber already depends on. `npm run check`.
+ * narrows something a subscriber already depends on. `npm run check:contracts`.
  *
  * Diffs the working tree's bundle against the one `origin/main` builds, at their merge-base: the same "what
  * would this change actually ship" comparison `scripts/mutation/run-diff.ts` uses, not the tip of
@@ -13,7 +13,7 @@
  * @asyncapi/parser first. https://github.com/asyncapi/diff#readme
  *
  * Usage:
- *   npm run check
+ *   npm run check:contracts
  *   npx tsx scripts/contracts/check-asyncapi-breaking.ts --base=HEAD~3
  */
 

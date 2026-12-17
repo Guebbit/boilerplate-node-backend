@@ -1706,7 +1706,9 @@ export default defineConfig(
             'jest.config.replicas.js',
             'jest.config.broker.js',
             'jest.config.storage.js',
-            'docs/.vitepress/**/*.{ts,mts}'
+            'docs/.vitepress/**/*.{ts,mts}',
+            // `.mts` because the parser it loads is ES-module only; outside the `tsconfig` project like the config above.
+            'scripts/ci/*.mts'
         ],
         extends: [tseslint.configs.disableTypeChecked],
         languageOptions: {
