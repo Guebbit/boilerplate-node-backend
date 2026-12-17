@@ -33,6 +33,11 @@ const isPostHogConfigured = (): boolean =>
  */
 let _client: PostHog | undefined;
 
+/** Test seam for `resetAnalyticsProvider`: forgets the client so the next capture builds a fresh one. */
+export const resetPostHogClient = (): void => {
+    _client = undefined;
+};
+
 /**
  * Returns the shared PostHog client, creating it on first call.
  * Only ever reached past the `isPostHogConfigured()` guard in `capture` — that is what makes

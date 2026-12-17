@@ -14,7 +14,7 @@ import { defineProbe } from '@infrastructure/config/define';
 import { analyticsConfig } from '@infrastructure/observability/config';
 import type { CallerContext } from '@types';
 import { umamiAnalyticsProvider } from './umami';
-import { posthogAnalyticsProvider } from './posthog';
+import { posthogAnalyticsProvider, resetPostHogClient } from './posthog';
 import { noneAnalyticsProvider } from './none';
 
 // ─── Event taxonomy ───────────────────────────────────────────────────────────
@@ -159,6 +159,7 @@ export const resolveAnalyticsProvider = (): AnalyticsProvider => {
 /** Test seam, like the mailer's `resetTransporter`. */
 export const resetAnalyticsProvider = (): void => {
     provider = undefined;
+    resetPostHogClient();
 };
 
 // ─── Emit helpers ────────────────────────────────────────────────────────────
