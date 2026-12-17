@@ -351,8 +351,9 @@ describe('publishToQueue()', () => {
     });
 
     it('resolves false when the broker never confirms within the publish timeout', async () => {
-        jest.useFakeTimers();
+        // Real timers while connecting: `stopQueue` may still be settling a connection an earlier case left open.
         await ensureConnected();
+        jest.useFakeTimers();
         /**
          * The callback is simply never invoked — a broker that accepted the TCP write but never
          * answered, the exact case a fixed boolean read could not tell from success.
@@ -460,9 +461,10 @@ describe('the channel is supervised, not only the connection', () => {
      * channel too, the same as a genuine reconnect already does.
      */
     it('re-opens a channel and replays consumers when only the channel closes', async () => {
+        // Real timers while connecting: `stopQueue` may still be settling a connection an earlier case left open.
+        await ensureConnected();
         jest.useFakeTimers();
         try {
-            await ensureConnected();
             const handler = jest.fn().mockResolvedValue(true);
             await consumeFromQueue({ queue: 'emails', handler, schema: anyPayload });
 
