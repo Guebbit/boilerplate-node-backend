@@ -1,0 +1,69 @@
+name: Schedule watchdog (weekly)
+
+# GitHub switches a scheduled workflow off after 60 days without repository activity, and says nothing: a weekly
+# check that went quiet looks exactly like one that found nothing. This looks at every public repository of the
+# account: red when a workflow is `disabled_inactivity`, or when one with a weekly cron has no scheduled run in
+# 8 days. Re-enabling stays a click of the owner's (Actions → the workflow → Enable). One watchdog for the
+# account: it runs only where this repository is, so forks and the shop skip it, and `core` never fires it
+# (a schedule runs on the default branch).
+#
+# `scripts/ci/schedule-watchdog.ts` does the work with `gh` alone and a read-only token: the data is public.
+# docs/reference/ops.md#the-red-run-alarm
+
+on:
+    schedule:
+        # 06:07 UTC Sunday, the spare day (docs/build/fork-tiers.md).
+        - cron: '7 6 * * 0'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: schedule-watchdog-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    watchdog:
+        if: github.repository == 'Guebbit/boilerplate-node-backend'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup
+              uses: ./.github/actions/setup
+
+            - name: Look for schedules that went to sleep
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: npx tsx scripts/ci/schedule-watchdog.ts
+
+    watchdog-notify:
+        # One issue, updated in place, closed by the next green run. Separate from `watchdog` on purpose: this one
+        # holds `issues: write`, that one runs `npm ci`.
+        #
+        # `!cancelled()`, not `always()`: a job past its `timeout-minutes` ends `cancelled` while the run
+        # does not, and counts as red; a person cancelling the whole run stays quiet.
+        needs: [watchdog]
+        if: ${{ !cancelled() }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            issues: write
+            actions: read # to name the failed jobs in the issue
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+            - name: Open, update or close the schedule-watchdog issue
+              uses: ./.github/actions/notify-failure
+              with:
+                  results: ${{ join(needs.*.result, ',') }}
+                  workflow-name: 'schedule watchdog'

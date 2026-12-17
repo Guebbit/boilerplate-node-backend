@@ -3,7 +3,7 @@
  * Everything derived from the jobs the modules declare — a step of `npm run regenerate`: the
  * `docker/crontab`, its copy for Kubernetes (`k8s/base/crontab`) and the jobs table in
  * `docs/reference/ops.md`. `--check` reports drift instead
- * of writing, which is what `npm run check` runs.
+ * of writing, which is what `npm run check:contracts` runs.
  *
  * Declared once (`AppModule.jobs`, `src/app/jobs.ts`), written three times: a schedule kept by hand in
  * several places is one a person misses, and that is the job that silently never runs.
@@ -20,7 +20,7 @@ import { renderCrontab, renderJobsTable } from './jobs-render';
 import { hasFlag } from '../cli';
 import { failScript } from '../fail-script';
 
-/** Report drift instead of rewriting — what `npm run check` runs. */
+/** Report drift instead of rewriting — what `npm run check:contracts` runs. */
 const checkOnly = hasFlag('check');
 
 /** Every job in the build: the ones no module owns, then each enabled module's. */

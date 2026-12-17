@@ -83,7 +83,7 @@ rg -n -i "purchase hold|own-order|\b(cart|checkout|orders?)\b" src/modules/<tier
 The words in the second search are shop concepts, not names: judge each hit against the module's own
 purpose before it is a finding.
 
-`scripts/audit/**` is not searched: `npm run check` already refuses a path those files cite that this
+`scripts/audit/**` is not searched: `npm run check:docs-links` already refuses a path those files cite that this
 tier lacks, and a name worded "on a tier that has …" there is the house form.
 
 ### The parity of the shared files

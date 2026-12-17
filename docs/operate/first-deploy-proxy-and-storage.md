@@ -62,14 +62,14 @@ Two proxy timeouts must agree with the app's, or a slow request or an idle socke
 
 #### What to set on the proxy {#proxy-settings}
 
-The idle-to-app rule above has one home; this is what it means per proxy. The table covers nginx and
-managed load balancers only, and its figures are those proxies' usual defaults, from memory: check
+The idle-to-app rule above has one home; this is what it means per proxy. The table covers nginx, managed load balancers and the kind rig only, and its figures are those proxies' usual defaults, from memory: check
 your version. Any other proxy needs the same two settings under its own names.
 
-| Proxy      | Its idle time on the app side                     | What to set                                                                           |
-| ---------- | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| nginx      | `keepalive_timeout` in the `upstream` block, 60 s | Lower it under the app's value, or raise `NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS` above 60 s |
-| Managed LB | Its idle timeout (AWS ALB: 60 s)                  | Raise `NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS` above it                                      |
+| Proxy                    | Its idle time on the app side                                                                                 | What to set                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| nginx                    | `keepalive_timeout` in the `upstream` block, 60 s                                                             | Lower it under the app's value, or raise `NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS` above 60 s |
+| Managed LB               | Its idle timeout (AWS ALB: 60 s)                                                                              | Raise `NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS` above it                                      |
+| kind rig (Envoy Gateway) | `connectionIdleTimeout` of the `BackendTrafficPolicy` in `k8s/overlays/kind/backend-traffic-policy.yaml`, 4 s | Already set under the app's 5 s: the rig's idle-gap drill phase fails without it      |
 
 Also, on every proxy:
 

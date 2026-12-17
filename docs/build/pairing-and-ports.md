@@ -108,7 +108,7 @@ because of it.
   generated to commit there — see [Regenerating After a Change](regenerating.md).
 - Keep paired branches aligned before merging a contract change: a backend branch and the frontend
   branch that consumes it are one change in two repositories.
-- `npm run check` is the guard. It reports the shared bundles as forked when the two
+- `npm run check:pairing` is the guard. It reports the shared bundles as forked when the two
   sides disagree, which is exactly what you want to see before a merge rather than after.
 
 ### `FORKED` usually means _behind_

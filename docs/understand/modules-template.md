@@ -177,7 +177,7 @@ Every field is read by something: each router in `mounts` is mounted at its `bas
 i18next, `subscribe` attaches the module's event handlers, `onRegistered` runs once every module is
 known — installing a kernel port, or resolving a cross-module lookup. That is the bar for a field being here at all. The subdomain and the `dependsOn` graph live next to
 the manifest, in the module's own `module.yaml` — one plain file, read by `.dependency-cruiser.cjs`
-as the enforced allow-list behind `npm run check`, not by the app at runtime — see
+as the enforced allow-list behind `npm run check:architecture`, not by the app at runtime — see
 [Strategic DDD](./strategic-ddd.md) §2 and §4. Demo data is not on the manifest either:
 `scenarios/<module>.ts` reads a module's repository and factories directly.
 

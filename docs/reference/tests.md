@@ -53,19 +53,15 @@ flowchart TD
 
 ## Order-dependence
 
-`--runInBand` runs `tests/integration`, `tests/contract` and `tests/fuzz` in one process, in
-whatever order Jest discovers the files — deterministic, but not meaningful: a suite that only
-passes because an earlier file left state behind (a fixture, a cached module) looks identical to
-one that doesn't, until the file order changes.
+Every run of `npm run test:unit`, `test:cross-cutting`, `test:integration`, `test:contract` and
+`test:fuzz` shuffles the tests inside each file (`--randomize`), by a seed taken from the commit:
+`GITHUB_SHA` in CI, `git rev-parse HEAD` locally (`scripts/testing/order-seed.ts`). The runner prints it
+first (`[test] order --seed=<n>`). One commit is one order, so a red run is replayed on that commit with
+`npm run test:integration -- --seed=<n>`, and a new commit is a new order: a test that only passes because
+an earlier one left state behind (a fixture, a cached module) fails on the commit that makes it lean,
+in the pull request, instead of in a weekly job.
 
-`npm run test:order-random` runs the same three suites shuffled (`--randomize --showSeed`) instead
-of gating on it: one suite after another, each in its own memory-bounded shards, all with one seed.
-A red shard does not stop the next (`--keep-going` on `run-suite.ts`), nor does a red suite; the run
-exits red if any was. Not part of `npm run test` or the merge gate: it runs on Tuesday and Friday in
-`.github/workflows/order-random.yml`, and is cheap enough to run by hand after touching shared test
-fixtures or module-level state. The workflow picks the seed and prints it before anything runs;
-`npm run test:order-random -- --seed=<seed>` reproduces a red run. Without `--seed` the script
-picks one and prints it first.
+Jest shuffles inside a file, never the files themselves; the file order stays what Jest discovers.
 
 ## Tests never load .env
 

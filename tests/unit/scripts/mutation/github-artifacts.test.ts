@@ -5,7 +5,11 @@
  * (`scripts/mutation/pull-report.ts`) is a thin wrapper over the GitHub CLI.
  */
 import type { GitHubArtifact } from '../../../../scripts/mutation/github-artifacts';
-import { REPORT_ARTIFACT, newestReport } from '../../../../scripts/mutation/github-artifacts';
+import {
+    CORE_REPORT_ARTIFACT,
+    REPORT_ARTIFACT,
+    newestReport
+} from '../../../../scripts/mutation/github-artifacts';
 
 /**
  * A report artifact uploaded by a sweep of `main`, with whatever the case changes.
@@ -95,5 +99,34 @@ describe('newestReport', () => {
                 artifact(2, '2026-10-01T03:00:00Z', { branch: 'feature' })
             ])
         ).toEqual({ missing: 'all-expired' });
+    });
+});
+
+describe('newestReport for core', () => {
+    it("takes core's sweep and not the default branch's, though the default branch's is newer", () => {
+        const chosen = newestReport(
+            [
+                artifact(1, '2026-10-04T00:07:00Z', { name: CORE_REPORT_ARTIFACT }),
+                artifact(2, '2026-11-01T00:07:00Z')
+            ],
+            true
+        );
+
+        expect(chosen).toHaveProperty('artifact.workflow_run.id', 1);
+    });
+
+    it("leaves core's sweep alone without the flag", () => {
+        const chosen = newestReport([
+            artifact(1, '2026-09-01T00:07:00Z'),
+            artifact(2, '2026-10-04T00:07:00Z', { name: CORE_REPORT_ARTIFACT })
+        ]);
+
+        expect(chosen).toHaveProperty('artifact.workflow_run.id', 1);
+    });
+
+    it('names none-uploaded when only the default branch has swept', () => {
+        expect(newestReport([artifact(1, '2026-09-01T00:07:00Z')], true)).toEqual({
+            missing: 'none-uploaded'
+        });
     });
 });

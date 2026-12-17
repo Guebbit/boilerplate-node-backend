@@ -64,10 +64,10 @@ The drill makes thirteen signups from loopback in all, under the per-address sig
 
 ## Where it runs
 
-| Where   | How                                                                                                                                                                                                           |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| By hand | `npm run dependency:drill`. Ports 3997 (API) and 3998 (the sink's inbox) on loopback; `DEPENDENCY_DRILL_PORT` and `DEPENDENCY_DRILL_MAIL_PORT` change them                                                    |
-| In CI   | `.github/workflows/dependency-drill.yml`: Monday morning and on demand. It is outside the `ci` job's `needs:`, so a red run gates no merge; a red scheduled run opens or updates one issue (`notify-failure`) |
+| Where   | How                                                                                                                                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| By hand | `npm run dependency:drill`. Ports 3997 (API) and 3998 (the sink's inbox) on loopback; `DEPENDENCY_DRILL_PORT` and `DEPENDENCY_DRILL_MAIL_PORT` change them                                                                          |
+| In CI   | `.github/workflows/dependency-drill.yml`: Tuesday at 02:27 UTC (core at 02:57) and on demand. It is outside the `ci` job's `needs:`, so a red run gates no merge; a red scheduled run opens or updates one issue (`notify-failure`) |
 
 It builds the production image once, starts the stack through `docker/deploy.sh` (so the stack is
 healthy before the first stop), and removes the project, its volumes, the image and the client directory at the end,

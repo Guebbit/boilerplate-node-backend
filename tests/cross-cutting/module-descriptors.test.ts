@@ -1,6 +1,6 @@
 /**
  * Every `dependsOn` in a `module.yaml` names a real module. The rest of a descriptor's hygiene
- * (present, strict schema) fails `npm run check` through the module-graph step.
+ * (present, strict schema) fails `npm run check:contracts` through the module-graph step.
  */
 
 import { readdirSync } from 'node:fs';

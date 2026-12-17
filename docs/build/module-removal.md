@@ -9,7 +9,7 @@ The other half of [Adding & removing a module](./module-lifecycle.md): delete th
 
 ## Before you start
 
-- The module is not one another module depends on: `npm run check` names every dependant (step 6).
+- The module is not one another module depends on: `npm run check:architecture` names every dependant (step 6).
 - A clean tree, so the failures you read are only this removal's.
 
 ## Steps {#removing-a-module}

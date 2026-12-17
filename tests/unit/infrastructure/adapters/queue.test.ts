@@ -120,20 +120,23 @@ const mockModelClose = jest.fn().mockImplementation(() => Promise.resolve());
  * separate from {@link channelMock} above: it exists precisely so a broker error checking one
  * queue's dead-letter depth cannot be mistaken, in a test, for one on the shared publish channel.
  */
-const mockPlainAssertQueue = jest
-    .fn()
-    .mockResolvedValue({ queue: 'test.dead', messageCount: 0, consumerCount: 0 });
+const mockPlainAssertQueue = jest.fn();
+
+/** What the dedicated channel's `assertQueue` answers unless a case says otherwise. */
+const EMPTY_PARKING_QUEUE = { queue: 'test.dead', messageCount: 0, consumerCount: 0 };
 
 /** Stands in for the channel's `PlainChannelClose`; the cases assert how it was called. */
 const mockPlainChannelClose = jest.fn().mockResolvedValue(undefined);
 
 /** Stands in for the channel's `CreateChannel`; the cases assert how it was called. */
-const mockCreateChannel = jest.fn().mockImplementation(() =>
+const mockCreateChannel = jest.fn();
+
+/** What `CreateChannel` does unless a case says otherwise: opens the dedicated plain channel. */
+const openPlainChannel = () =>
     Promise.resolve({
         assertQueue: mockPlainAssertQueue,
         close: mockPlainChannelClose
-    })
-);
+    });
 
 /** Handlers `queue.ts` registered on the recovering connection's own events (`connect`/`disconnect`). */
 let modelListeners: Record<string, ((...args: never[]) => void)[]> = {};
@@ -169,19 +172,29 @@ let capturedSetup: ((model: unknown) => Promise<void>) | undefined;
  * events on the object this resolves to (see `simulateReconnect` below). `queue.ts` itself is
  * what is under test here, not a shortcut around amqplib's own documented shape.
  */
-const mockConnect = jest
-    .fn()
-    .mockImplementation(
-        async (
-            _url: string,
-            options: { recovery?: { setup?: (model: unknown) => Promise<void> } }
-        ) => {
-            modelListeners = {};
-            capturedSetup = options.recovery?.setup;
-            await capturedSetup?.(fakeConnectionModel);
-            return recoveringModelMock;
-        }
-    );
+const mockConnect = jest.fn();
+
+/** What `connect` does unless a case says otherwise. */
+const connectLikeAmqplib = async (
+    _url: string,
+    options: { recovery?: { setup?: (model: unknown) => Promise<void> } }
+) => {
+    modelListeners = {};
+    capturedSetup = options.recovery?.setup;
+    await capturedSetup?.(fakeConnectionModel);
+    return recoveringModelMock;
+};
+
+/**
+ * Back to the defaults before every case. `clearMocks` leaves a `mockImplementationOnce` that a case
+ * never used (a connect that never settles, a channel that fails to open) waiting for the next case, and
+ * the order the cases run in then decides which one inherits it.
+ */
+beforeEach(() => {
+    mockConnect.mockReset().mockImplementation(connectLikeAmqplib);
+    mockCreateChannel.mockReset().mockImplementation(openPlainChannel);
+    mockPlainAssertQueue.mockReset().mockResolvedValue(EMPTY_PARKING_QUEUE);
+});
 
 jest.mock('amqplib', () => ({
     connect: (...args: unknown[]) => mockConnect(...args)
@@ -338,8 +351,9 @@ describe('publishToQueue()', () => {
     });
 
     it('resolves false when the broker never confirms within the publish timeout', async () => {
-        jest.useFakeTimers();
+        // Real timers while connecting: `stopQueue` may still be settling a connection an earlier case left open.
         await ensureConnected();
+        jest.useFakeTimers();
         /**
          * The callback is simply never invoked — a broker that accepted the TCP write but never
          * answered, the exact case a fixed boolean read could not tell from success.
@@ -447,9 +461,10 @@ describe('the channel is supervised, not only the connection', () => {
      * channel too, the same as a genuine reconnect already does.
      */
     it('re-opens a channel and replays consumers when only the channel closes', async () => {
+        // Real timers while connecting: `stopQueue` may still be settling a connection an earlier case left open.
+        await ensureConnected();
         jest.useFakeTimers();
         try {
-            await ensureConnected();
             const handler = jest.fn().mockResolvedValue(true);
             await consumeFromQueue({ queue: 'emails', handler, schema: anyPayload });
 
@@ -475,9 +490,10 @@ describe('a channel refused for mismatched queue arguments', () => {
     afterEach(disableRabbitMQ);
 
     it('is not re-opened in a loop, since no reopen can fix it', async () => {
+        // Real timers while connecting: `stopQueue` may still be settling a connection an earlier case left open.
+        await ensureConnected();
         jest.useFakeTimers();
         try {
-            await ensureConnected();
             const on = (event: string) =>
                 mockChannelOn.mock.calls.findLast(([name]) => name === event)?.[1] as (
                     error?: unknown

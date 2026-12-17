@@ -144,7 +144,7 @@ Two tiers, because the cluster is too heavy for every PR and the drift it would 
 ```mermaid
 flowchart LR
     PR["every PR\nci.yml, the fast suites"] --> T1["tier 1\nsecret-file parity test"]
-    Weekly["Monday, a PR touching k8s/** or the Dockerfile,\nor by hand"] --> T2["tier 2\nk8s-rig.yml"]
+    Weekly["Tuesday, a PR touching k8s/** or the Dockerfile,\nor by hand"] --> T2["tier 2\nk8s-rig.yml"]
     T2 --> Rig["k8s/rig.sh run\n(Docker engine)"]
     T2 -. failed on a schedule .-> Issue["one tracking issue"]
 ```
@@ -159,7 +159,7 @@ flowchart LR
 Tier 1 does not need a cluster, so a renamed variable fails the PR that renames it. Tier 2 is the only thing that
 shows the manifests schedule, the probes pass and the rollout drops nothing.
 
-**Tier 2 runs when:** every Monday (06:30 UTC), on a pull request that touches `k8s/**`, `docker/Dockerfile` or the
+**Tier 2 runs when:** every Tuesday (01:07 UTC; core's own run at 01:47), on a pull request that touches `k8s/**`, `docker/Dockerfile` or the
 workflow, and by hand (`Actions` → `Kubernetes rig` → `Run workflow`). A failed scheduled run opens or updates one issue,
 and a green one closes it, through the shared `notify-failure` action ([how](../reference/ops.md#the-red-run-alarm));
 a PR run shows its own red square instead.

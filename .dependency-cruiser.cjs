@@ -1,5 +1,5 @@
 /**
- * The graph rules — `npm run check`.
+ * The graph rules — `npm run check:architecture`.
  *
  * `eslint.config.ts` already states the tier walls through `eslint-plugin-boundaries`, and that is
  * where a wall belongs: it reports in the editor, at the offending import, while the code is being

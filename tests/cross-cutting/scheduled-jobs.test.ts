@@ -9,7 +9,7 @@ import { REPO_ROOT } from '@tests/paths';
 /**
  * Guard: every scheduled job is declared once, on a module manifest or in `src/app/jobs.ts`, and
  * is well-formed. `docker/crontab` and the ops jobs table are generated from those declarations
- * (`npm run regenerate`, held by `npm run check`), so the old "two files must agree"
+ * (`npm run regenerate`, held by `npm run check:contracts`), so the old "two files must agree"
  * checks became "the declarations obey the rules the generators assume".
  *
  * @see docs/reference/ops.md#scheduled-jobs

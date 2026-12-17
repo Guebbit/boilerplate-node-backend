@@ -52,7 +52,7 @@ pull, or the app ships a client for the previous contract.
 
 | Flag        | Effect                                                                          |
 | ----------- | ------------------------------------------------------------------------------- |
-| `--check`   | verify every step that can, write nothing (`npm run check` runs it)             |
+| `--check`   | verify every step that can, write nothing (`npm run check:contracts` runs it)   |
 | `--no-sync` | regenerate without touching the paired frontend (what the pre-commit hook runs) |
 
 The steps are still individually runnable (`contracts:bundle`, `gen:api`, `gen:asyncapi`,
@@ -106,7 +106,7 @@ has to sequence the collections for you either, because nothing generates one un
 last — after `regenerate` has settled the contract — and what you get is current by construction.
 There is no committed copy of a collection to go stale in the meantime, and — since `postinstall` —
 the same is true of `openapi.yaml` and `api.generated/` themselves: neither `npm run complete` nor
-the bundle check in `npm run check` has a "stale committed copy" to report on any of them.
+the bundle check in `npm run check:contracts` has a "stale committed copy" to report on any of them.
 
 The ordering deliberately does not live in `package.json` as commands joined by `&&`: npm appends
 `--` arguments to the LAST command of a chain only, so a narrowing flag would silently apply to one
@@ -163,7 +163,7 @@ across all seven.
 ## Verifying, and what each failure means
 
 ```bash
-npm run check                    # is any bundle stale against its fragments, and does the paired
+npm run verify:consistency                    # is any bundle stale against its fragments, and does the paired
                                  # frontend hold the same bytes?
 npm run lint:openapi              # is openapi.yaml a valid spec, per the ruleset?
 npm run lint:asyncapi             # same, for asyncapi.yaml and asyncapi.public.yaml
@@ -178,7 +178,7 @@ npm run test:contract             # do real responses match the contract?
 | spectral reports a dangling `$ref`                     | a schema moved into a module document while another module still references it                                                       | move it to `shared/contracts/openapi.root.yaml`        |
 
 Freshness itself is not `contract-bundles.test.ts`'s job — its own docblock says so. The bundle
-check in `npm run check` asks "does the file on disk equal a fresh build" for a fragment edited
+check in `npm run check:contracts` asks "does the file on disk equal a fresh build" for a fragment edited
 mid-session; nothing about a bundle is committed, so there is no committed copy for CI to diff.
 What `contract-bundles.test.ts` asserts instead,
 on **every** test run: that the bundles are _structurally_ correct — every path
@@ -272,10 +272,10 @@ its client is rebuilt from the contract it was just handed:
 npm run regenerate                  # rebuild here, copy over there, regenerate over there
 npm run sync:frontend -- --dry      # say what would move, write nothing
 npm run sync:frontend -- --forced   # rewrite even the files that already match
-npm run check         # the gate: hashes both sides, fails on a fork
+npm run check:pairing         # the gate: hashes both sides, fails on a fork
 ```
 
-`sync:frontend` refuses to run on stale sources — the bundle check in `npm run check`
+`sync:frontend` refuses to run on stale sources — the bundle check in `npm run check:contracts`
 go first, because copying a stale bundle makes both repos agree on a document neither one's sources
 produce. Everything it copies is produced here, so every difference it finds has one correct
 resolution and it applies it.

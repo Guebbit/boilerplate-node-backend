@@ -3,9 +3,10 @@ name: Mutation
 # Deliberately breaks the source in small ways and checks the suite notices. Measures how good the
 # TESTS are, not how good the code is. Monthly, not a merge gate — except the diff job, which is.
 #
-# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default branch, so the sweep measures `main`;
-# core gets no sweep, and `mutation-diff` runs on every PR, those into `core` included.
-# docs/build/fork-tiers.md
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the first cron sweeps `main` (the 1st) and the second checks out `core` and sweeps it (the 4th); the
+# report of the second is `mutation-report-core`, which is what tells the two apart (`npm run mutation:pull -- --core`).
+# `mutation-diff` runs on every PR, those into `core` included. docs/build/fork-tiers.md
 #
 # Mutation testing lives in its own workflow, deliberately.
 #
@@ -40,10 +41,13 @@ name: Mutation
 
 on:
     schedule:
-        # 03:00 UTC on the 1st of the month — half an hour before the frontend's, so the two do not
-        # compete for runners. Monthly, not weekly: a sweep takes about a week of runner time at
-        # `mutation-wave.yml`'s parallelism, and the free plan's job slots are shared by every repo.
-        - cron: '0 3 1 * *'
+        # 00:07 UTC on the 1st of the month, three hours before the frontend's (03:07 the same day). Monthly,
+        # not weekly: a sweep takes days of runner time at `mutation-wave.yml`'s parallelism, and the free
+        # plan's job slots are shared by every repo (docs/build/fork-tiers.md).
+        - cron: '7 0 1 * *'
+        # Core's sweep, the 4th, so it never runs beside the empty one. Only where `vars.SCHEDULE_CORE` is `true`
+        # (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '7 0 4 * *'
     workflow_dispatch:
         inputs:
             check-only:
@@ -59,7 +63,7 @@ permissions:
     contents: read
 
 concurrency:
-    group: mutation-${{ github.workflow }}-${{ github.ref }}
+    group: mutation-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '7 0 4 * *' && '-core' || '' }}
     # A sweep takes days: a new one QUEUES behind it rather than cancelling it. A pull request's diff
     # run is still replaced by the next push.
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -69,7 +73,7 @@ jobs:
         # `--dryRunOnly`: Stryker's initial test run, then stop — no mutant is tested. `users/model.ts`
         # is imported by nearly every test file, so its initial run is the largest any shard makes;
         # it is the one that ran out of memory in 30 shards of the 2026-09-27 sweep.
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.event.schedule != '7 0 4 * *' || vars.SCHEDULE_CORE == 'true')
         runs-on: ubuntu-latest
         timeout-minutes: 120
         permissions:
@@ -83,6 +87,8 @@ jobs:
               id: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  # Core's cron runs on the default branch and sweeps `core`; its commit is what every wave tests.
+                  ref: ${{ github.event.schedule == '7 0 4 * *' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Set up the runner
@@ -180,7 +186,7 @@ jobs:
               with:
                   # The branch as it is NOW, not as it was when the sweep started days ago: the
                   # sweep folds into the newest recorded baseline, not a days-old copy.
-                  ref: ${{ github.ref }}
+                  ref: ${{ github.event.schedule == '7 0 4 * *' && 'core' || github.ref }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup
@@ -247,7 +253,7 @@ jobs:
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: mutation-report
+                  name: ${{ github.event.schedule == '7 0 4 * *' && 'mutation-report-core' || 'mutation-report' }}
                   path: tmp/mutation-ci/merged/
                   retention-days: 90
 
@@ -354,3 +360,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'mutation'
+                  branch: ${{ github.event.schedule == '7 0 4 * *' && 'core' || '' }}

@@ -5,8 +5,8 @@
 # mongo-tools 100.20.1 pins x/net v0.61.0 but does not link x/net/html (vendor/modules.txt); bump when a
 # release pins >= 0.62.0.
 #
-# The image-scan workflow fails the `backup` cell once `known-until` has passed: bump the tool and
-# drop its rules, or renew the date on purpose. grype has no expiry field of its own.
+# `npm run check:expiry` (in the commit check) warns 14 days before `known-until` and fails once it has
+# passed: bump the tool and drop its rules, or renew the date on purpose. grype has no expiry field of its own.
 # https://github.com/anchore/grype#specifying-matches-to-ignore
 # known-until: 2027-01-31
 

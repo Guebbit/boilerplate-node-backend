@@ -5,7 +5,7 @@
  *
  * Why:     a hand-drawn graph is a published number with no guard: right the day it is written,
  *          quietly wrong after the next import. `dependency-cruiser` already builds the real graph
- *          for `npm run check`, so the page reads it.
+ *          for `npm run check:architecture`, so the page reads it.
  * Swept:   what each narrowing buys:
  *          - `--exclude /tests/`: a co-located spec may reach a sibling's barrel, manifest or
  *            tests (see `eslint.config.ts`); left in, the sweep reports about twice the edges and

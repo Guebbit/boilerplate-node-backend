@@ -61,7 +61,8 @@ exactly as they were, not treated as having left the mutate scope.
 
 ### The GitHub sweep {#the-github-sweep}
 
-The monthly `mutation.yml` run. Same `stryker.json`, same ruler as `npm run mutation:full` — cut to
+The monthly `mutation.yml` run: empty on the 1st at 00:07 UTC, core on the 4th (a second cron in the same file, which
+checks out `core`), the shop on the 9th ([the calendar](./fork-tiers.md)). Same `stryker.json`, same ruler as `npm run mutation:full` — cut to
 fit GitHub's free runners instead of a desktop. It is built to **finish**, not to be fast: a sweep
 from scratch takes about a week.
 
@@ -160,7 +161,7 @@ the cut ran in both halves.
 **Reading the result.**
 
 - **Run page:** the summary — score, mutants by status, the weakest files, anything not measured.
-- **`mutation-report` artifact:** the merged `mutation.json`, its `index.html` (Stryker's own
+- **`mutation-report` artifact** (`mutation-report-core` for core's sweep): the merged `mutation.json`, its `index.html` (Stryker's own
   viewer, the shards merged into it) and the run page's `summary.md`. Kept 90 days.
   `npm run mutation:pull` puts the first two in `tmp/reports/mutation/` and folds
   `mutation-baseline.json` from the report — the same fold the merge job runs. Review the
@@ -182,6 +183,14 @@ leaves as the `mutation-report` artifact. Bringing it home is one command and a 
 npm run mutation:pull     # newest unexpired report from a sweep of main, baseline folded from it
 git diff mutation-baseline.json
 ```
+
+Core's sweep runs on the default branch like the other, so only its artifact name tells them apart:
+`npm run mutation:pull -- --core` takes `mutation-report-core`. Run it from a `core` checkout, so the fold lands in
+core's `mutation-baseline.json`.
+
+**If the shop's first sweep takes more than a week,** its cron becomes `'7 0 9 */2 *'` (every second month), and the
+owner is told: the free plan's job slots are shared by every repository, and a sweep that outlasts its month queues
+the next one behind it.
 
 When there is nothing to pull, the error names which of three cases it hit:
 

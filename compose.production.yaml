@@ -827,10 +827,10 @@ services:
     mongo-rs-init:
         logging: *logging
         networks: [default]
-        # The same image as `database` (compose.yaml). The two production-only Mongo services share this
-        # one spelling (`restore-drill-db` aliases it); they cannot move to the base file, where
-        # development would start them.
-        image: &mongo-image docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
+        # The same image as `database` (compose.yaml), and as `restore-drill-db`: spelled out in each place
+        # because Dependabot cannot update an image behind a YAML anchor. They cannot move to the base file,
+        # where development would start them.
+        image: docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
         restart: 'no'
         profiles: [bundled]
         <<: *data-hardening
@@ -1044,7 +1044,7 @@ services:
     restore-drill-db:
         logging: *logging
         networks: [default]
-        image: *mongo-image
+        image: docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
         profiles: [restore-drill]
         <<: *data-hardening
         command: ['mongod', '--bind_ip_all', '--noauth']

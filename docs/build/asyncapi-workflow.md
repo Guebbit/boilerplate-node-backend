@@ -84,7 +84,7 @@ Each public section is a whole document, so it can be linted on its own:
 ```bash
 npm run contracts:bundle        # rebuild both asyncapi bundles (and every other) from their sources
 npm run lint:asyncapi:modules   # lint each section document by itself
-npm run check  # fail if a bundle on disk is stale
+npm run check:contracts  # fail if a bundle on disk is stale
 ```
 
 **It is a merge, not `asyncapi bundle`.** The AsyncAPI CLI's `bundle` command dereferences — inlining
@@ -282,7 +282,7 @@ CI runs `lint:asyncapi` against `asyncapi.yaml` and `asyncapi.public.yaml`. Ther
 
 ## Breaking-change gate on the public catalogue
 
-`asyncapi.public.yaml` is what a webhook subscriber reads, and a subscriber builds against its event names and payload shapes — so a change that drops or narrows one breaks them silently, not loudly. `npm run check` (`scripts/contracts/check-asyncapi-breaking.ts`) diffs the working tree's bundle against `origin/main`'s, at their merge-base (no bundle is committed, so it exports that commit's tree to a scratch folder and bundles it there with that commit's own fragments); each nested command is killed after 5 minutes and the check fails with its name, rather than hanging the hook, through `@asyncapi/diff`, and fails on any change it classifies as breaking.
+`asyncapi.public.yaml` is what a webhook subscriber reads, and a subscriber builds against its event names and payload shapes — so a change that drops or narrows one breaks them silently, not loudly. `npm run check:contracts` (`scripts/contracts/check-asyncapi-breaking.ts`) diffs the working tree's bundle against `origin/main`'s, at their merge-base (no bundle is committed, so it exports that commit's tree to a scratch folder and bundles it there with that commit's own fragments); each nested command is killed after 5 minutes and the check fails with its name, rather than hanging the hook, through `@asyncapi/diff`, and fails on any change it classifies as breaking.
 
 `/info/version` is the one pointer it ignores (an `override` entry in `scripts/contracts/asyncapi-breaking.ts`): a version number is metadata, not a shape a subscriber reads, and `@asyncapi/diff`'s own standard would otherwise fail every bump. Alpha means `0.y.z` everywhere — both roots and every module fragment carry `0.1.0`; the field stays in a fragment because its own Spectral lint requires it, and nothing checks the numbers agree. How a webhook event is retired once the API has outside users: [Versioning](./versioning.md#webhooks).
 

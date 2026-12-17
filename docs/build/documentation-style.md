@@ -23,20 +23,20 @@ That loop, repeated per section, is most of this page.
 
 ## The rules every page follows
 
-| Rule                             | What it means                                                                                                           |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| One hub per topic                | The hub owns the overview. Its satellites link up to it and never re-explain it.                                        |
-| Links go down or sideways        | Down to the detail, sideways as "Read next". A page never restates another page.                                        |
-| At most 3 levels                 | Branch, topic, page.                                                                                                    |
-| About 300 lines a page           | Past that, a hub plus sub-pages.                                                                                        |
-| Front-matter on every page       | `type` and `audience`, below. The home page is the one exemption.                                                       |
-| One type per H2                  | A section is a concept, a task, a reference or a troubleshooting. `npm run check` does not judge this; the review does. |
-| Visual first                     | A table beats a list, a list beats prose. Mermaid for every flow, process or structure.                                 |
-| Images where they explain better | A real screen or a drawn concept. See the placeholder below.                                                            |
+| Rule                             | What it means                                                                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| One hub per topic                | The hub owns the overview. Its satellites link up to it and never re-explain it.                                                   |
+| Links go down or sideways        | Down to the detail, sideways as "Read next". A page never restates another page.                                                   |
+| At most 3 levels                 | Branch, topic, page.                                                                                                               |
+| About 300 lines a page           | Past that, a hub plus sub-pages.                                                                                                   |
+| Front-matter on every page       | `type` and `audience`, below. The home page is the one exemption.                                                                  |
+| One type per H2                  | A section is a concept, a task, a reference or a troubleshooting. `npm run check:docs-links` does not judge this; the review does. |
+| Visual first                     | A table beats a list, a list beats prose. Mermaid for every flow, process or structure.                                            |
+| Images where they explain better | A real screen or a drawn concept. See the placeholder below.                                                                       |
 
 ## Front-matter
 
-Every page except `docs/index.md` opens with a block that `npm run check` reads:
+Every page except `docs/index.md` opens with a block that `npm run check:docs-links` reads:
 
 ```yaml
 ---
@@ -200,11 +200,11 @@ flowchart LR
 ```
 
 Verify a link before shipping it. `npm run docs:build` fails on a dead link between two pages, and
-`npm run check` fails on a dead file path (and a `#anchor` on a tracked page)
+`npm run check:docs-links` fails on a dead file path (and a `#anchor` on a tracked page)
 named in an inline code span.
 
 ```bash
-npm run check
+npm run check:docs-links
 ```
 
 ### What the docs-references check sweeps {#what-check-docs-references-sweeps}
@@ -245,7 +245,7 @@ comments alike. Four forms keep it true:
 1. **Mechanism text.** Say how the thing works, and take the example from a module every tier has
    (`notes`, `site`).
 2. **A fact that holds only where a module is.** Write "on a tier that has the `m` module", once
-   per module named on the line. `npm run check` accepts the phrase for a path under `scripts/audit/`.
+   per module named on the line. `npm run check:docs-links` accepts the phrase for a path under `scripts/audit/`.
 3. **A list of this tier's modules.** Link [Every module](../modules/start.md#every-module), which
    `npm run regenerate` fills from each `module.yaml`. Never write the names or a count by hand.
 4. **A table a tier fills on its own** (a designated per-module table) may differ per tier. A passage
@@ -300,4 +300,4 @@ passing a check. Judgement stays with whoever writes the page.
 | ----------------------------------- | ----------------------------------- |
 | Look up a folder, a route or a term | [Reference](../reference/start.md)  |
 | Write a code comment                | [Code comments](./code-comments.md) |
-| Check the file paths the docs name  | `npm run check`                     |
+| Check the file paths the docs name  | `npm run check:docs-links`          |

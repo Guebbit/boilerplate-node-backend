@@ -5,7 +5,7 @@
  * Writes:    mostly gitignored (`api.generated/`, every `*.generated.ts`, the three bundles). The committed
  *            exceptions are the shared-rules schemas, the authorization keys, the two Prometheus alert
  *            files, the crontab and the docs tables the doc steps rewrite.
- * `--check`: verifies instead of writing; the first half of `npm run check`.
+ * `--check`: verifies instead of writing; the first half of `npm run check:contracts`.
  * `--install`: the steps flagged `install` only, never the paired-repo hand-over; what `postinstall`
  *            runs, so `npm install` and `regenerate` share one list.
  * When:      after changing anything a generator reads (a module's `openapi.yaml` or
@@ -272,9 +272,9 @@ const handOver = (): void => {
     // The closing line, worded for whether the frontend was touched.
     console.info(
         skipSync
-            ? '\n[regenerate] Done. `npm run check` verifies the result. Nothing was handed to the ' +
+            ? '\n[regenerate] Done. `npm run check:contracts` verifies the result. Nothing was handed to the ' +
                   'paired frontend — run `npm run regenerate` without --no-sync when you mean to.'
-            : '\n[regenerate] Done. `npm run check` verifies the result; over in the frontend, ' +
+            : '\n[regenerate] Done. `npm run check:contracts` verifies the result; over in the frontend, ' +
                   '`npm run regenerate` rebuilds its client from the specs this just handed over.'
     );
 };

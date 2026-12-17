@@ -82,7 +82,7 @@ run scenario:apply -- blank` seeds it against a real database exactly like `furn
 ## The scenario registries are generated
 
 Nothing central lists the scenarios. Each file declares what it is, and `npm run regenerate`
-(a step of `npm run regenerate`, held by `npm run check`) collects them; the table is in [The scenario registries are generated](./demo-profile.md#the-scenario-registries-are-generated).
+(a step of `npm run regenerate`, held by `npm run check:contracts`) collects them; the table is in [The scenario registries are generated](./demo-profile.md#the-scenario-registries-are-generated).
 
 So a removal only deletes. `DEFAULT_SCENARIO` is derived: `furnished` while it is
 registered, then `blank`, because a default that names a scenario that no longer

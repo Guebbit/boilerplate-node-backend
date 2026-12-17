@@ -38,6 +38,7 @@ import {
     workerCount
 } from './machine-budget';
 import { REPO_ROOT } from '../modules-on-disk';
+import { commitSeed } from './order-seed';
 import { SUITES } from './suites';
 
 /**
@@ -46,16 +47,8 @@ import { SUITES } from './suites';
  */
 const unsharded = process.argv.includes('--unsharded');
 
-/**
- * True when invoked with `--keep-going`: a red shard does not stop the later ones. The run still
- * exits with the first failing code. For the randomized-order hunt, which wants every shard's reds.
- */
-const keepGoing = process.argv.includes('--keep-going');
-
 /** Every runner flag above is stripped, leaving suite names then jest passthrough. */
-const argumentsWithoutFlag = process.argv
-    .slice(2)
-    .filter((argument) => argument !== '--unsharded' && argument !== '--keep-going');
+const argumentsWithoutFlag = process.argv.slice(2).filter((argument) => argument !== '--unsharded');
 
 /**
  * Splits {@link argumentsWithoutFlag} into the known suite names at the front and everything after
@@ -90,6 +83,18 @@ const workerFlags = (workers: number, recycleLimitMb: number): string[] =>
 
 /** The layer name(s) from argv, and everything after them, passed through to jest untouched. */
 const { names: suiteNames, rest: passthrough } = splitSuiteNames(argumentsWithoutFlag);
+
+/**
+ * Every run shuffles the tests inside each file, by the commit's seed unless the caller passed
+ * `--seed=<n>` to replay one. https://jestjs.io/docs/cli#--randomize
+ */
+const callerSeed = passthrough.find((argument) => argument.startsWith('--seed='));
+
+/** Jest's shuffle flags: always `--randomize`, with the commit's seed unless the caller brought one. */
+const shuffleFlags =
+    callerSeed === undefined ? ['--randomize', `--seed=${String(commitSeed())}`] : ['--randomize'];
+
+console.log(`[test] order ${callerSeed ?? shuffleFlags[1]}`);
 
 // Exit 2 (usage error) when the first argument names no known suite.
 if (suiteNames.length === 0) {
@@ -136,10 +141,14 @@ if (unsharded) {
      * stdio (`inherit`) so its live output and exit code both reach the caller unchanged.
      * https://nodejs.org/api/child_process.html#child_processspawnsynccommand-args-options
      */
-    const result = spawnSync('npx', ['jest', ...patterns, ...unshardedFlags, ...passthrough], {
-        cwd: REPO_ROOT,
-        stdio: 'inherit'
-    });
+    const result = spawnSync(
+        'npx',
+        ['jest', ...patterns, ...unshardedFlags, ...shuffleFlags, ...passthrough],
+        {
+            cwd: REPO_ROOT,
+            stdio: 'inherit'
+        }
+    );
 
     process.exit(result.status ?? 1);
 }
@@ -294,7 +303,14 @@ const runShard = (shard: number): Promise<number> =>
          */
         const child = spawn(
             'npx',
-            ['jest', ...suite.patterns, ...shardFlags, ...boundingFlags, ...passthrough],
+            [
+                'jest',
+                ...suite.patterns,
+                ...shardFlags,
+                ...boundingFlags,
+                ...shuffleFlags,
+                ...passthrough
+            ],
             {
                 cwd: REPO_ROOT,
                 stdio: 'inherit',
@@ -313,10 +329,7 @@ const runShard = (shard: number): Promise<number> =>
         child.on('close', (code) => resolve(code ?? 1));
     });
 
-/**
- * Runs every shard for this layer in turn. A bad exit fails the whole run at once, unless
- * `--keep-going`: then the remaining shards still run and the first bad code is the exit code.
- */
+/** Runs every shard for this layer in turn. A bad exit fails the whole run at once. */
 const main = async () => {
     console.log(
         `[test] ${suiteName}: ${fileCount} files in ${shards} shard(s) — ` +
@@ -326,9 +339,6 @@ const main = async () => {
             (shards > 1 ? `${perShard} files/shard, ` : '') +
             `${availableMemoryMb()} MB available`
     );
-
-    /** The first non-zero shard exit under `--keep-going`; 0 while every shard so far passed. */
-    let firstFailure = 0;
 
     for (const shard of plan.mine) {
         if (shards > 1) console.log(`\n[test] ${suiteName}: shard ${shard}/${shards}`);
@@ -344,11 +354,8 @@ const main = async () => {
         }
 
         console.error(`\n[test] ${suiteName}: shard ${shard}/${shards} failed (exit ${code})`);
-        if (!keepGoing) process.exit(code);
-        firstFailure ||= code;
+        process.exit(code);
     }
-
-    if (firstFailure !== 0) process.exit(firstFailure);
 
     console.log(`\n[test] ${suiteName}: ${plan.mine.length} of ${shards} shard(s) passed`);
 };

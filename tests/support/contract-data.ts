@@ -116,6 +116,8 @@ interface ZodCheckDef {
     maximum?: number;
     /** The numeric bound of a `greater_than` / `less_than` check. */
     value?: number;
+    /** Whether the bound itself is allowed; `false` for OpenAPI's `exclusiveMaximum` / `exclusiveMinimum`. */
+    inclusive?: boolean;
     /** Present on `string_format` checks whose `format` is `regex` — i.e. OpenAPI `pattern`. */
     pattern?: RegExp;
 }
@@ -282,9 +284,14 @@ const buildValue = (schema: ZodType): unknown => {
         case 'number': {
             const checks = checksOf(def);
             const min = checks.find((check) => check.check === 'greater_than')?.value;
-            const max = checks.find((check) => check.check === 'less_than')?.value;
+            const maxCheck = checks.find((check) => check.check === 'less_than');
+            const max = maxCheck?.value;
             const low = typeof min === 'number' ? min : 0;
-            const high = typeof max === 'number' ? max : low + 1000;
+            // A whole number, so an exclusive bound leaves one step below it.
+            const high =
+                typeof max === 'number'
+                    ? max - (maxCheck?.inclusive === false ? 1 : 0)
+                    : low + 1000;
             /**
              * Always a whole number: a valid `number`/`format: double` either way, but also
              * satisfies fields the OpenAPI spec declares `type: integer` — a constraint that

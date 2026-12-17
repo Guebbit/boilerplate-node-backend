@@ -83,7 +83,7 @@ flowchart TD
 
 A commit that adds, moves or removes a **folder** updates the row that names it, on the page the
 folder map above points to. A new file inside an existing folder needs nothing here: its own
-`@module` header says what it is, and `npm run check` refuses a dead path in a code span.
+`@module` header says what it is, and `npm run check:docs-links` refuses a dead path in a code span.
 
 ::: warning If you are writing a row
 A row describes what exists. If writing one shows a folder that should not exist, raise it. Do not

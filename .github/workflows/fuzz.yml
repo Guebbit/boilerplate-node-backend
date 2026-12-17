@@ -22,24 +22,24 @@ name: Fuzz (spec-driven)
 
 on:
     schedule:
-        # 03:45 UTC, Tuesday and Friday — after the frontend's runs of the same days (02:30 / 03:15 / 03:30),
-        # so they do not compete for runners.
-        - cron: '45 3 * * 2,5'
-        # Core's runs, the same two days; a schedule only runs on the default branch, so these check out `core`.
+        # 00:07 UTC, Tuesday and Friday: the backend's night block, before the frontend's (03:07) of the same days
+        # (docs/build/fork-tiers.md).
+        - cron: '7 0 * * 2,5'
+        # Core's runs, the same two days, half an hour later; a schedule only runs on the default branch, so these check out `core`.
         # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
-        - cron: '45 9 * * 2,5'
+        - cron: '37 0 * * 2,5'
     workflow_dispatch:
 
 permissions:
     contents: read
 
 concurrency:
-    group: fuzz-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '45 9 * * 2,5' && '-core' || '' }}
+    group: fuzz-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '37 0 * * 2,5' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
     fuzz:
-        if: github.event.schedule != '45 9 * * 2,5' || vars.SCHEDULE_CORE == 'true'
+        if: github.event.schedule != '37 0 * * 2,5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         # Generous on purpose: the point of a nightly is that it is allowed to be slow, and the
         # run scales with the number of operations in the spec. It should never be trimmed by
@@ -51,7 +51,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.schedule == '45 9 * * 2,5' && 'core' || '' }}
+                  ref: ${{ github.event.schedule == '37 0 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup
@@ -95,4 +95,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'fuzz'
-                  branch: ${{ github.event.schedule == '45 9 * * 2,5' && 'core' || '' }}
+                  branch: ${{ github.event.schedule == '37 0 * * 2,5' && 'core' || '' }}

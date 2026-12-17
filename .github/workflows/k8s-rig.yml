@@ -10,13 +10,18 @@ name: Kubernetes rig
 #
 # What each file proves, and the local way to run it: docs/build/kubernetes-testing.md#in-ci
 
-# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default branch, so it drills `main`; core gets no scheduled drill.
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the first cron drills `main`; the second drills `core`, on the same day.
 # docs/build/fork-tiers.md
 
 on:
     schedule:
-        # Monday, after the image scan (06:00): the base images and kind move between merges too.
-        - cron: '30 6 * * 1'
+        # 01:07 UTC Tuesday, the backend's light night (docs/build/fork-tiers.md): the base images and kind move
+        # between merges too.
+        - cron: '7 1 * * 2'
+        # Core's run, forty minutes later; a schedule only runs on the default branch, so it checks out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '47 1 * * 2'
     pull_request:
         paths:
             - 'k8s/**'
@@ -28,7 +33,7 @@ permissions:
     contents: read
 
 concurrency:
-    group: k8s-rig-${{ github.workflow }}-${{ github.ref }}
+    group: k8s-rig-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '47 1 * * 2' && '-core' || '' }}
     cancel-in-progress: true
 
 env:
@@ -45,28 +50,22 @@ env:
 
 jobs:
     rig:
+        if: github.event.schedule != '47 1 * * 2' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '47 1 * * 2' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
-            # The rig deploys the app and drills a rolling restart under sign-in load: it needs `account`.
-            - name: Look for the account module
-              id: module
-              run: |
-                  if test -d src/modules/account; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
-
             - name: Setup
-              if: steps.module.outputs.present == 'true'
               uses: ./.github/actions/setup
 
             # Downloaded, checked against the sha above, then installed. A mismatch fails the step
             # before anything is made executable.
             - name: Install kind and kubectl
-              if: steps.module.outputs.present == 'true'
               run: |
                   curl -fsSL -o kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
                   echo "${KIND_SHA256}  kind" | sha256sum --check --strict
@@ -79,7 +78,6 @@ jobs:
             # `run` deletes the cluster however it ends, and prints the pod states and the logs of
             # whatever is not Running when a wait fails.
             - name: Build the image, create the cluster and drill a rolling restart
-              if: steps.module.outputs.present == 'true'
               env:
                   CONTAINER_ENGINE: docker
               run: npm run k8s:rig -- run
@@ -108,3 +106,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'Kubernetes rig'
+                  branch: ${{ github.event.schedule == '47 1 * * 2' && 'core' || '' }}

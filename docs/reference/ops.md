@@ -81,7 +81,7 @@ outbox nudges it caused before it returns, inside its lease; only a `connectFirs
 (a filesystem reaper with no Mongo, so no mail) skips the boot. The name, schedule, summary and `staleAfter` are data, in the owner's `module.yaml`
 `jobs:` block (`shared/rules/jobs.yaml` for the kernel's), generated into `jobs.generated.ts`
 beside `jobs.ts`, which adds the rest. `npm run regenerate` writes the two things derived from it —
-`docker/crontab`, its copy `k8s/base/crontab` (the Kubernetes `cron` Deployment's ConfigMap) and the table below — and `npm run check` fails `complete` when either has
+`docker/crontab`, its copy `k8s/base/crontab` (the Kubernetes `cron` Deployment's ConfigMap) and the table below — and `npm run check:contracts` fails `complete` when either has
 drifted. `npm run job <name>` runs one by hand (inside a running container: `cd /app && node --import tsx scripts/ops/run-job.ts <name>`); with no name it lists them. Deleting a module deletes its jobs on the next regeneration.
 
 The backup schedule is **not** in `docker/crontab`: the `backup` service (the `backup` compose profile)
@@ -109,7 +109,7 @@ run on a different schedule entirely, every minute, because the
 sweep interval IS the retry granularity for what each covers — see
 [webhooks](../modules/webhooks.md#the-delivery-path).
 `tests/cross-cutting/scheduled-jobs.test.ts` holds the declarations to their rules (a unique name, a
-five-field schedule, a `reap:`/`sweep:` prefix) and `npm run check` holds the generated files
+five-field schedule, a `reap:`/`sweep:` prefix) and `npm run check:contracts` holds the generated files
 to the declarations, so a job that exists in one place and not the other cannot reach `main`.
 
 **Mutual exclusion.** `deploy: replicas: 1` on the `cron` service is what actually stops two passes
@@ -186,11 +186,11 @@ sit on top of them, are in [Data Protection](../understand/data-protection.md).
 
 ## CI
 
-| Folder / file        | What lives here                                                                                                                                                                                              | Read next                                                                                           |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `.github/workflows/` | One workflow per concern: the gate on every push (`ci`), the PR-title lint, the mutation sweep and its diff job, the scheduled fuzz and random-order runs, the image scan, CodeQL and the weekly `npm audit` | [Testing and docs](../build/testing-and-docs.md) · [Mutation testing](../build/mutation-testing.md) |
-| `.github/actions/`   | The composite actions the workflows share: `setup`, `mutation-runner`, `notify-failure` ([the red-run alarm](#the-red-run-alarm))                                                                            | —                                                                                                   |
-| `.github/`           | `dependabot.yml` (update schedule), `CODEOWNERS` (who reviews) and `copilot-instructions.md` (a pointer to `CLAUDE.md`)                                                                                      | —                                                                                                   |
+| Folder / file        | What lives here                                                                                                                                                                                                                                                                                                                      | Read next                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `.github/workflows/` | One workflow per concern: the gate on every push (`ci`), the PR-title lint, the mutation sweep and its diff job, the scheduled fuzz run, the image scan, CodeQL, the weekly `npm audit`, and the schedule watchdog (Sunday: red when GitHub switched a scheduled workflow of the account off, or a weekly one has not run in 8 days) | [Testing and docs](../build/testing-and-docs.md) · [Mutation testing](../build/mutation-testing.md) |
+| `.github/actions/`   | The composite actions the workflows share: `setup`, `mutation-runner`, `notify-failure` ([the red-run alarm](#the-red-run-alarm))                                                                                                                                                                                                    | —                                                                                                   |
+| `.github/`           | `dependabot.yml` (update schedule), `CODEOWNERS` (who reviews) and `copilot-instructions.md` (a pointer to `CLAUDE.md`)                                                                                                                                                                                                              | —                                                                                                   |
 
 ### The red-run alarm
 
@@ -203,7 +203,7 @@ Every scheduled workflow, the `ci` push gate and CodeQL end in a notify job that
 | green (no job red, at least one `success`)    | closes every open issue of the streak, with a comment                                                          |
 | cancelled by a person, or all skipped         | nothing (the notify job runs on `!cancelled()`)                                                                |
 
-The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:order-random:main`), never by its title, so a streak per
+The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:fuzz:main`), never by its title, so a streak per
 workflow and per branch. The body lists the failed jobs, which is how a matrix names its cell.
 A manual run of a workflow that tests nothing the schedule tests (the `check-only` mutation run)
 stays out of the notify job, so its green cannot close a sweep that never ran.
