@@ -1120,7 +1120,7 @@ jobs:
                   printf 'COMPOSE_PROFILES=helpdesk\nMEDIA_SECRET_KEY=%s\n' "$(cat "clients/$COMPOSE_PROJECT_NAME/secrets/media_secret_key")" >"clients/$COMPOSE_PROJECT_NAME/.env"
                   {
                       echo "COMPOSE=$CONTAINER_ENGINE compose --env-file clients/$COMPOSE_PROJECT_NAME/.env -f compose.yaml -f compose.production.yaml"
-                      echo "APP_IMAGE=$(sed -n -E 's/^x-zammad-image: &zammad-image (.+)$/\1/p' compose.production.yaml)"
+                      echo "APP_IMAGE=$(sed -n -E 's/^ +image: (ghcr\.io\/zammad\/zammad:[^ ]+)$/\1/p' compose.production.yaml | head -1)"
                       echo "ZAMMAD_AUTOWIZARD_JSON=$(base64 -w0 docker/zammad/autowizard.drill.json)"
                   } >>"${GITHUB_ENV:-/dev/stderr}"
 

@@ -34,6 +34,12 @@ const callbackWith = (code: string) =>
 describe('the OAuth provider registry', () => {
     withoutEnvironmentInThisFile(OAUTH_ENV_KEYS);
 
+    // The registry is module-level and has no unregister: a factory returning undefined is skipped by
+    // `enabledProviders`, so this takes `fake` back out of the way of whichever case runs next.
+    afterEach(() => {
+        registerOAuthProvider('fake', () => undefined);
+    });
+
     it('lists nothing when no credentials are set and nothing else is registered', () => {
         expect(enabledProviders()).toEqual([]);
         expect(resolveOAuthProvider('google')).toBeUndefined();
