@@ -18,15 +18,19 @@ import { setProcessEnvironment } from '@tests/environment';
 /** A variable no real environment sets, so every case starts from "absent". */
 const NAME = 'NODE_STORE_TEST_VARIABLE';
 
+/**
+ * The store's own slot, dropped whole: a mark set by one case must not become the next case's
+ * starting point, and a mark has no other way out. The worker's harness mark goes with it, which
+ * is harmless here — nothing in this file depends on it. Dropped before the first case too: the
+ * harness already took its snapshot at setup, so a case running first would not see its own write.
+ */
+const dropSlot = (): void => {
+    Reflect.deleteProperty(globalThis, Symbol.for('boilerplate-node-backend.config.store'));
+};
+
 describe('the environment store', () => {
-    /**
-     * The store's own slot, dropped whole: a mark set by one case must not become the next case's
-     * starting point, and a mark has no other way out. The worker's harness mark goes with it, which
-     * is harmless here — nothing in this file depends on it.
-     */
-    afterEach(() => {
-        Reflect.deleteProperty(globalThis, Symbol.for('boilerplate-node-backend.config.store'));
-    });
+    beforeEach(dropSlot);
+    afterEach(dropSlot);
 
     it('reads process.env once: a later write is not seen', () => {
         currentEnvironment();
