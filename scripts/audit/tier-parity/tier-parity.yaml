@@ -114,6 +114,9 @@ allowed:
     - between: [core, shop]
       path: .github/workflows/mutation.yml
       reason: the shop's scheduled runs fall on its own day and carry no core lines
+    - between: [core, shop]
+      path: .github/dependabot.yml
+      reason: the shop's Dependabot runs on its own day and proposes only the packages and images core does not have; the rest comes in through the merge from core
 
     # Demo scenarios and the mutation baseline cover the modules the tier has.
     - between: [empty, core]
@@ -227,6 +230,18 @@ allowed:
     - between: [core, shop]
       path: jest.sequencer.zammad.js
       reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: shared/rules/vat.yaml
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: shared/rules/schemas/vat.generated.schema.json
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: src/infrastructure/config/shared-rules/vat.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: src/infrastructure/config/shared-rules/registry.ts
+      reason: a shared list with one row per module the tier has
     - between: [core, shop]
       path: scripts/ops/zammad-replay-erasures.ts
       reason: only a later tier has this file; the earlier tiers have no module that reads it
