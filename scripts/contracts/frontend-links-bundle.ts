@@ -3,8 +3,8 @@
  * `shared/rules/frontend-links.generated.yaml`, assembled from the root file plus one fragment per module:
  * `npm run regenerate`.
  *
- * Fragments: the module that reads a link or a staff page declares it in its own
- *            `frontend-links.yaml`, so the row never outlives the module; `./frontend-links-assembly`
+ * Fragments: the module that owns the page a link or staff row points at (else the module that
+ *            reads it) declares it in its own `frontend-links.yaml`, so the row never outlives the module; `./frontend-links-assembly`
  *            is the proof.
  * `--check`: asserts the committed file is not stale. Kept out of `bundle-registry.ts` for the
  *            same reason as `./authorization-roles-bundle`: the frontend and the PHP twin read this file too.
