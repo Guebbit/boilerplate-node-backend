@@ -36,7 +36,7 @@ staticPages:
     - legal
 
 # Staff screens a work-notice mail points at, as paths under `/<locale>/`. `{id}` is filled in by the
-# backend. Not env-overridable: a staff screen is not a deployment's choice. Every row comes from
-# the module that sends the notice.
+# backend. Not env-overridable: a staff screen is not a deployment's choice. A row is declared by
+# the module that owns its page, or else by the module that sends the notice.
 staffPages:
     {}
