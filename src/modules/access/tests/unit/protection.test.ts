@@ -181,7 +181,7 @@ describe('roleProtectedRefusal', () => {
                 outcome: 'failure',
                 targetType: 'user',
                 targetId: 'owner',
-                metadata: { reason: 'role_protected' }
+                metadata: { reason: 'role_protected', tenantRule: true }
             }
         ]);
     });

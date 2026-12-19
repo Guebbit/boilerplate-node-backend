@@ -95,15 +95,19 @@ describe('the operator’s audit read — what it withholds', () => {
         expect(await seenByOperator()).toEqual([]);
     });
 
-    // The tenant's own refusal of a staff account names an account and is the tenant admin's business.
-    it('withholds a forbidden row the tenant’s role protection wrote, and keeps every other forbidden', async () => {
+    // A refusal marked `tenantRule` names an account and is the tenant admin's business. The filter
+    // keys on the marker, not on `reason`: an unmarked `role_protected` row is shown.
+    it('withholds a forbidden row marked as a tenant rule, and keeps every other forbidden', async () => {
+        const metadataByRequest: [string, Record<string, unknown> | undefined][] = [
+            ['forbidden-0', { reason: 'role_protected', tenantRule: true, ownerId: 'owner-1' }],
+            ['forbidden-1', { reason: 'role_protected', ownerId: 'owner-1' }],
+            ['forbidden-2', { reason: 'missing_permission' }],
+            ['forbidden-3', undefined]
+        ];
         await Promise.all(
-            ['role_protected', 'missing_permission', undefined].map((reason, index) =>
+            metadataByRequest.map(([requestId, metadata]) =>
                 auditLogRepository.create(
-                    row('security.forbidden', 'failure', {
-                        requestId: `forbidden-${index}`,
-                        metadata: reason === undefined ? undefined : { reason, ownerId: 'owner-1' }
-                    })
+                    row('security.forbidden', 'failure', { requestId, metadata })
                 )
             )
         );
@@ -112,7 +116,8 @@ describe('the operator’s audit read — what it withholds', () => {
 
         expect(items.map((item) => item.requestId).toSorted()).toEqual([
             'forbidden-1',
-            'forbidden-2'
+            'forbidden-2',
+            'forbidden-3'
         ]);
     });
 

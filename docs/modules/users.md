@@ -119,7 +119,8 @@ shared factory.
 
 The same protection covers soft delete, hard delete, restore and the activate / deactivate switch. A
 refused attempt on a staff account is audited as `security.forbidden` with
-`metadata.reason: role_protected`.
+`metadata.reason: role_protected` and the marker `metadata.tenantRule: true`, which keeps the row off
+the platform operator's incident view.
 
 `active` is not a field of a user's `PUT` / `PATCH`: here the flip ends sessions and needs its own
 permission, so it is an action endpoint ([Activating and deactivating](#activating-and-deactivating)).

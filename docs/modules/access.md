@@ -29,19 +29,17 @@ flowchart LR
     access["access<br/><i>this module</i>"]
     account["account"]
     api_keys["api-keys"]
-    audit_logs["audit-logs"]
     users["users"]
 
     account --> access
     api_keys --> access
-    audit_logs --> access
     users --> access
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class account,api_keys,audit_logs,users generic;
+    class account,api_keys,users generic;
     class access centre;
 ```
 
@@ -210,6 +208,10 @@ membership row survives the user it points at.
 A rule says _what kind_ of thing you may touch. It does not say _whose_. Without a second rule, a
 support agent who holds `update:User` may edit the administrator's account, which is a
 privilege escalation with extra steps. So one permission, `assign:Role`, protects people.
+
+A refusal is audited as `security.forbidden` with `metadata.reason: role_protected` and the marker
+`metadata.tenantRule: true`. The marker is how `audit-logs` leaves the tenant's own refusals off the
+platform operator's incident view without importing this module.
 
 Full detail: [Protecting people](../understand/authorization-people.md).
 
