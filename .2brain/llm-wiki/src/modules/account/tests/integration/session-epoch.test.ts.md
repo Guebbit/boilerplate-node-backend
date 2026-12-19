@@ -1,46 +1,45 @@
 ---
 source: src/modules/account/tests/integration/session-epoch.test.ts
-generated_at: 2026-12-14T11:35:40.027246+00:00
+generated_at: 2026-12-19T06:19:59.883552+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/session-epoch.test.ts
 
 ## Purpose
-Integration tests for the session epoch (`tokensValidAfter`). A token minted before the epoch is refused, whether it is an access token or a refresh token. These tests check which "I may be compromised" events move the epoch, and what each event does to the caller's session and to other devices. The tests use the real clock. The token claim and the epoch both compare in whole seconds, so cases that need "before the bump" wait about 1.1s.
+Integration tests for the session epoch (`tokensValidAfter`). A token minted before the epoch is refused, whether it is an access token or a refresh token. Each "I may be compromised" event moves the epoch. The tests use the real clock. The token claim and the epoch are compared in whole seconds, so cases that need "before the bump" wait just over a second.
 
 ## Key elements
-- `setupTestDb()` and a `beforeEach` that sets `NODE_MAIL_TRANSPORT=outbox`.
-- `PAST_THE_SECOND_MS` (1100) and `nextSecond()`: sleep so the next token is stamped in a later whole second.
-- `loginAs(email)`: POSTs `/account/login` and returns `{ bearer, cookie }`. The cookie is the `__Host-session` refresh cookie as a `Cookie` header.
-- `statusWith(bearer)`: returns the status of `GET /account` (200 if the token is live, 401 if not).
-- `changedAccount()`: builds a user whose email was changed from `old@example.com`, with a live `email-change-undo` token (`undo-me`).
-- Test groups:
-  - **A token minted before the epoch**:
-    - Refused as an access token.
-    - Refused at `/refresh`, even though the refresh token is still stored.
-    - An older `bumpSessionEpoch` arriving late does not lower the epoch.
-  - **The events that move the epoch**:
-    - A password change keeps the caller working through a re-minted session and kills the caller's old access token and every other device.
-    - Logout-all (`DELETE /account/sessions`) signs the caller out with no re-mint and clears the cookie.
-    - Logout-all returns 5xx, clears no cookie and ends no other session when revocation fails.
-    - A plain logout leaves other devices alone and leaves `tokensValidAfter` unset.
-    - Confirming TOTP setup kills other sessions and their refresh tokens, and re-mints the actor's refresh cookie.
-    - A completed password reset purges pending one-time tokens and challenges (`password`, `verify`, `email-change`, `mfa-challenge`) and all sessions.
-    - Re-authenticating retires the refresh token it was given.
-  - **"This wasn't me" (email-change undo)**:
-    - Sessions are ended before the address is touched, even when the old address was taken meanwhile (409).
-    - An `account.sessions_revoked` outbox event with reason `email-change-undo` is emitted even when the restore fails.
-  - **A credential change moves the epoch in its own write**: `bumpSessionEpoch` is mocked to reject, so only a change that no longer depends on it can still end sessions. The visible part starts an `email-change confirm` case.
+- `setupTestDb()` and a `beforeEach` that sets `NODE_MAIL_TRANSPORT: 'outbox'`.
+- `PAST_THE_SECOND_MS` (1100) and `nextSecond()`: sleep so the next token falls in a later whole second.
+- `loginAs(email)`: logs in through `POST /account/login`. It returns a `Bearer` access token and the `__Host-session` refresh cookie as a `Cookie` header.
+- `statusWith(bearer)`: returns the status of `GET /account`, which is 200 while the token is live and 401 once it is not.
+- `changedAccount()`: builds a user whose address was changed from `old@example.com`, with a live `email-change-undo` token (`undo-me`).
+- `describe('a token minted before the epoch')`: covers three cases.
+  - `bumpSessionEpoch` makes the access token get a 401.
+  - `/refresh` returns 401 even though the refresh token is still stored.
+  - An older bump arriving late does not lower the epoch.
+- `describe('the events that move the epoch')`: covers these events.
+  - Password change: other devices die, and the caller's old access token also dies. The re-minted token and refresh cookie work.
+  - Logout-all (`DELETE /account/sessions`): it signs the caller out too and clears the cookie. If the revocation fails, the response is 5xx, no cookie is cleared, and other sessions stay live.
+  - Plain logout: it leaves other devices alone and leaves `tokensValidAfter` unset.
+  - Arming a TOTP 2FA factor: it kills other sessions, including their refresh tokens, and re-mints the actor's cookie.
+  - Completed password reset: it purges pending one-time tokens, MFA challenges and sessions, and sets the epoch.
+  - `/account/reauth`: it retires the refresh token it was given.
+- `describe('"this wasn\'t me" ...')`: covers email-change undo.
+  - Old tokens are refused even when the undo fails with 409 because the old address was taken.
+  - An `account.sessions_revoked` outbox event is emitted with reason `email-change-undo`, even when the restore fails.
+- `describe('a credential change moves the epoch in its own write')`: mocks `bumpSessionEpoch` to reject. It restores mocks in `afterEach`. The visible cases begin with "email-change confirm".
 
 ## Relationships
-- `tests/support/http.ts` (`api`), `tests/support/setup-test-db.ts`, `tests/support/environment.ts`, `tests/support/totp.ts` (`codeFor`) and `tests/support/cookies.ts` (`cookieHeader`) provide HTTP, DB, env, TOTP and cookie helpers.
-- `src/modules/users/friends/account.ts` supplies `accountUserService`. The tests call `bumpSessionEpoch` directly, and spy on `bumpSessionEpoch` and `findAuthenticatableById`.
-- `src/modules/users/tests/factories.ts` supplies `createUser`, `userRepository`, `PLAIN_PASSWORD` and `REPLACEMENT_PASSWORD`. `userRepository` is used to read credentials and update `previousEmail`; `src/modules/users/repository.ts` is the users repository module behind it.
-- `src/modules/account/tests/factories.ts` supplies `plantToken`, `sessionRowsOf` and `tokenRowsOf`.
-- `src/kernel/outbox.ts` supplies `outboxEventModel` and `settleOutboxNudges`, used to assert the `account.sessions_revoked` event.
+- `src/modules/users/friends/account.ts` (`accountUserService`): the tests call `bumpSessionEpoch` directly, and spy on `findAuthenticatableById` and `bumpSessionEpoch`.
+- `src/modules/users/repository.ts` (`userRepository`, imported via `src/modules/users/tests/factories.ts`): reads `tokensValidAfter` with `findByIdWithCredentials` and sets `previousEmail` with `updateMany`.
+- `src/modules/users/tests/factories.ts`: supplies `createUser`, `PLAIN_PASSWORD`, `REPLACEMENT_PASSWORD` and `userRepository`.
+- `src/modules/account/tests/factories.ts`: supplies `plantToken`, `sessionRowsOf` and `tokenRowsOf`, which seed and inspect token and session rows.
+- `src/kernel/outbox.ts`: `outboxEventModel` and `settleOutboxNudges` are used to assert on the `account.sessions_revoked` events.
+- `tests/support/*`: `http` provides `api` to drive the HTTP endpoints, `cookies` provides `cookieHeader`, `environment` provides `setEnvironment`, `setup-test-db` prepares the database, and `totp` provides `codeFor` for 2FA confirmation.
 
 ## Notes
-- Timing: tests that assert a pre-epoch token dies call `nextSecond()` first, or pass a future date such as `Date.now() + PAST_THE_SECOND_MS` to `bumpSessionEpoch`.
-- The logout-all failure test mocks `findAuthenticatableById` twice. The first call (the guard) passes through to the real implementation and the second (the service's read) rejects.
-- The final describe block restores mocks in `afterEach` via `jest.restoreAllMocks()`.
+- The tests depend on real time. `nextSecond()` waits about 1.1 seconds, which makes the suite slow and sensitive to the whole-second comparison.
+- In the logout-all failure test, the first `findAuthenticatableById` call (the guard's read) passes through. The second call (the service's own read) is mocked to reject.
+- The final describe block makes `bumpSessionEpoch` fail on purpose. Its point is that credential changes must still end sessions without depending on that call.

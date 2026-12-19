@@ -6,33 +6,32 @@ tags:
 type: module
 module: docs/operate/
 files: 38
-updated: 2026-12-14T14:21:02.937526+00:00
+updated: 2026-12-19T06:40:57.156455+00:00
 ---
 
 # docs/operate/
 
 ## Purpose
 
-`docs/operate/` is the operator's handbook. It covers how to deploy the application, configure it, observe it, back it up, and recover it. It mixes concept pages (what a tool is and how it is used here), task pages (step-by-step procedures), and reference pages (lookup material).
+`docs/operate/` is the operator's handbook. It covers deploying the application, running it in production, backing it up and watching it. Most pages are step-by-step tasks (first deploy, rollback, restore, key rotation). The rest are concept and reference pages for the tools and hosting options those tasks rely on.
 
 ## Key parts
 
-- **Entry points**: `start.md` and `hosting.md` orient the reader. `configuration.md` covers how the system is configured.
-- **Choosing a deployment** (`ways-to-deploy/`): an `index.md` plus one page per target: `docker-server.md`, `container-paas.md`, `kubernetes.md`, `managed-services.md` and `shared-hosting.md`.
-- **First deploy walkthrough**: `first-deploy.md` and its parts: `first-deploy-staging.md`, `first-deploy-proxy-and-storage.md`, `first-deploy-monitoring.md` and `first-deploy-after-launch.md`.
-- **Ongoing deploys and hardening**: `deploy-and-rollback.md`, `deployment-hardening.md`, `two-client-stacks.md` and `dependency-drill.md`.
-- **Backups and restore**: task pages `backups.md`, `backup-server.md`, `backups-restoring.md` and `backups-restore-drill.md`. Tool concept pages `restic.md`, `rclone.md`, `garage.md` and `mongodb-database-tools.md`.
-- **Observability**: `observability-reference.md`, `health-checks.md`, `frontend-observability.md` and `opentelemetry.md`. Tool pages `prometheus.md`, `grafana.md`, `loki.md`, `tempo.md`, `gatus.md` and `winston.md`.
-- **Incident and security tasks**: `key-rotation.md` and `locked-out-account.md`.
+- **Entry points**: `start.md` and `configuration.md` give the overview and the settings an operator needs. `ways-to-deploy/` compares hosting options: `docker-server.md`, `container-paas.md`, `kubernetes.md`, `managed-services.md` and `shared-hosting.md`, with an `index.md`. `hosting.md` is a reference page on hosting.
+- **First deploy walkthrough**: `first-deploy.md` is split into `first-deploy-staging.md`, `first-deploy-proxy-and-storage.md`, `first-deploy-monitoring.md` and `first-deploy-after-launch.md`.
+- **Deploy and change management**: `deploy-and-rollback.md`, `deployment-hardening.md` (reference), `two-client-stacks.md` and `dependency-drill.md`.
+- **Backups and recovery**: `backups.md`, `backup-server.md`, `backups-restoring.md` and `backups-restore-drill.md`. The tool pages `restic.md`, `rclone.md`, `garage.md` and `mongodb-database-tools.md` back these tasks.
+- **Observability**: `observability-reference.md` is the overview. Concept pages cover `opentelemetry.md`, `prometheus.md`, `loki.md`, `tempo.md`, `grafana.md`, `winston.md`, `frontend-observability.md`, `gatus.md` and `health-checks.md`.
+- **Account and secret operations**: `key-rotation.md` and `locked-out-account.md`.
 
 ## How it connects
 
-The graph links this module to `docs/modules/`, `docs/reference/` and `docs/understand/`. These links are taken from the dependency graph. I did not read the page contents, so the exact cross-references are unconfirmed. Presumably the operate pages point to module docs for the components being run, to reference docs for lookup detail, and to the understand docs for background concepts.
+The dependency graph links this module to the repository root, `docs/modules/`, `docs/reference/`, `docs/understand/` and `docs/understand/defences/`. I only checked the file list for this page, not the page contents, so I can't say which links each page makes. The graph suggests the operator pages point to the module docs, the reference docs, the conceptual `understand/` pages and the defence pages. The repository root is a dependency too. The page names suggest this means deployment and configuration files there.
 
 ## Where to start
 
-- `start.md`: the concept-level entry point for operating the system.
-- `ways-to-deploy/index.md`: helps you choose a deployment target before following `first-deploy.md`.
+- `start.md`: the overview of operating the system, so read it first.
+- `first-deploy.md`: the walkthrough for a first deployment. It points to the staging, proxy and storage, monitoring and post-launch pages.
 
 ## Connected modules
 ```mermaid
@@ -41,13 +40,15 @@ flowchart LR
     m_docs_modules["docs/modules/<br/>22 files"]
     m_docs_reference["docs/reference/<br/>21 files"]
     m_docs_understand["docs/understand/<br/>65 files"]
+    m_docs_understand_defences["docs/understand/defences/<br/>21 files"]
     m_docs_operate --- m_docs_modules
     m_docs_operate --- m_docs_reference
     m_docs_operate --- m_docs_understand
+    m_docs_operate --- m_docs_understand_defences
     style m_docs_operate stroke-width:3px
 ```
 
-[[target-repo_docs_modules|docs/modules/]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand|docs/understand/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_modules|docs/modules/]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand|docs/understand/]] · [[target-repo_docs_understand_defences|docs/understand/defences/]]
 
 ## Files
 - `docs/operate/backup-server.md` — type: task

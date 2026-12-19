@@ -6,59 +6,61 @@ tags:
 type: module
 module: docs/reference/
 files: 21
-updated: 2026-12-14T14:21:10.885137+00:00
+updated: 2026-12-19T06:41:05.879916+00:00
 ---
 
 # docs/reference/
 
 ## Purpose
 
-`docs/reference/` is the lookup section of the docs. Its pages are mostly typed `reference`: short pages meant to be consulted for exact facts, not read start to finish. The exception is `endpoints.md`, which is typed `concept`. The pages cover the project's configuration, data, contracts, errors, limits, vocabulary and operations, plus its scripts and source layout.
+`docs/reference/` is the lookup section of the docs. Its pages state facts: configuration, contracts, data, errors, limits, vocabulary, scripts and source layout. They are not tutorials or explanations. Each page is typed `reference`, except `endpoints.md`, which is typed `concept`.
 
 ## Key parts
 
-- **API surface and behavior**
-  - `endpoints.md` (the only `concept` page)
-  - `contracts.md`
-  - `responses.md`
-  - `errors.md`
-  - `field-limits.md`
-  - `sorting.md`
-  - `permission-vocabulary.md`
+- **API surface and behaviour**
+  - `endpoints.md`: the endpoints (typed `concept`).
+  - `contracts.md`: the contracts.
+  - `responses.md`: responses.
+  - `errors.md`: errors.
+  - `field-limits.md`: field limits.
+  - `sorting.md`: sorting.
+  - `permission-vocabulary.md`: permission vocabulary.
 - **Data and configuration**
-  - `data.md`
-  - `config.md`
-- **Operations and observability**
-  - `ops.md`
-  - `observability.md`
-  - `start.md`
-- **Tooling and packages**
-  - `scripts.md`
-  - `package-scripts.md`
-  - `package-dependencies.md`
-  - `tests.md`
+  - `data.md`: data.
+  - `config.md`: configuration.
 - **Source layout**
-  - `root.md`
-  - `src-app.md`
-  - `src-infrastructure.md`
-  - `src-modules.md`
-- **Shared vocabulary**
-  - `glossary.md`
+  - `root.md`: the repository root.
+  - `src-app.md`: `src/app`.
+  - `src-infrastructure.md`: `src/infrastructure`.
+  - `src-modules.md`: `src/modules`.
+  - `tests.md`: tests.
+- **Tooling and packages**
+  - `package-dependencies.md`: package dependencies.
+  - `package-scripts.md`: package scripts.
+  - `scripts.md`: scripts.
+  - `start.md`: how to start the project.
+- **Operations and terminology**
+  - `ops.md`: operations.
+  - `observability.md`: observability.
+  - `glossary.md`: glossary.
 
-The names suggest what each page covers, but the page contents were not available when this was written.
+These descriptions come from the file names and types. I couldn't read the page contents, so check a page before relying on my summary of it.
 
 ## How it connects
 
-- **`docs/modules/`**: `src-modules.md` and the API pages (`endpoints`, `contracts`, `responses`, `errors`) look like the quick-lookup side of what the per-module docs describe in depth.
-- **`docs/operate/`**: `ops.md`, `observability.md`, `config.md`, `start.md` and the script pages are the lookup companions to the operating guides.
-- **`docs/understand/`**: `endpoints.md` (a concept page), `glossary.md` and the `src-*` layout pages support the explanatory material there.
+The dependency graph links this module to five areas:
 
-These links are inferred from the page names and the module dependency graph.
+- `/` (repository root): the `root.md`, `package-*.md` and `scripts.md` pages most likely describe files at the root.
+- `docs/modules/`: the `src-*.md` pages most likely cover the source areas that the per-module docs go into in more detail.
+- `docs/operate/`: the `ops.md`, `observability.md`, `config.md` and `start.md` pages most likely give the facts that the operating guides use.
+- `docs/understand/` and `docs/understand/defences/`: the explanatory docs. `permission-vocabulary.md`, `errors.md` and `field-limits.md` most likely give them precise terms and limits to refer to.
+
+I couldn't open the pages, so I inferred the links from the file names and the dependency list.
 
 ## Where to start
 
-- `glossary.md`: it defines the project's terms, which makes the other pages easier to read.
-- `root.md` and the `src-*.md` pages (`src-app`, `src-infrastructure`, `src-modules`): they give the repository and source layout, so you can find where things live before going into a specific reference page.
+- `glossary.md`: it defines the project's terms, which the other pages use.
+- `endpoints.md`: it is the only `concept`-typed page, so it is probably the best overview of the API before you read the `contracts.md`, `responses.md` and `errors.md` details.
 
 ## Connected modules
 ```mermaid
@@ -67,13 +69,15 @@ flowchart LR
     m_docs_modules["docs/modules/<br/>22 files"]
     m_docs_operate["docs/operate/<br/>38 files"]
     m_docs_understand["docs/understand/<br/>65 files"]
+    m_docs_understand_defences["docs/understand/defences/<br/>21 files"]
     m_docs_reference --- m_docs_modules
     m_docs_reference --- m_docs_operate
     m_docs_reference --- m_docs_understand
+    m_docs_reference --- m_docs_understand_defences
     style m_docs_reference stroke-width:3px
 ```
 
-[[target-repo_docs_modules|docs/modules/]] · [[target-repo_docs_operate|docs/operate/]] · [[target-repo_docs_understand|docs/understand/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_modules|docs/modules/]] · [[target-repo_docs_operate|docs/operate/]] · [[target-repo_docs_understand|docs/understand/]] · [[target-repo_docs_understand_defences|docs/understand/defences/]]
 
 ## Files
 - `docs/reference/config.md` — type: reference

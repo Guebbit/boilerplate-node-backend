@@ -1,39 +1,43 @@
 ---
 source: tests/unit/infrastructure/adapters/queue.test.ts
-source_sha256: c41526c69a1b5f5476147550555d2364d5c9b768e737a1fc096c13c44fe497e4
+source_sha256: 421df7212de841db811384de92346ed26b985952a6b38d750907a67fc6555f8e
 context_sha256: dd12580bda9e3c6bb020a3d720dfcd89abdc609d5161498c511cafba102f812e
-generated_at: 2026-12-14T13:43:37.221785+00:00
+generated_at: 2026-12-19T06:35:21.143360+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/queue.test.ts
 
 ## Purpose
-Unit tests for the RabbitMQ queue adapter (`@infrastructure/adapters/queue`). It mocks `amqplib` completely, so no broker is needed. The tests cover enablement detection, publishing with publisher confirms, consuming, dead-lettering and retry bounds, connection recovery, and graceful shutdown.
+Jest unit tests for the RabbitMQ queue adapter (`@infrastructure/adapters/queue`). It replaces `amqplib` with in-file mocks so the adapter's behavior can be checked without a real broker. The mocks cover enabling and disabling the queue, connecting, publishing, consuming, dead-lettering, parked-message counts, and reconnect handling.
 
 ## Key elements
-- **amqplib mock**: `mockConnect` replays amqplib's recovery contract. It awaits the captured `setup` callback before resolving, and resolves only once. Later reconnects are simulated by `simulateReconnect()`, which re-runs `setup` and then emits `connect`.
-- **Channel mocks**: `channelMock()` builds a channel with `mockAck`, `mockNack`, `mockSendToQueue`, `mockAssertQueue`, `mockAssertExchange`, `mockBindQueue`, `mockConsume`, `mockCancel`, `mockPrefetch` and `mockChannelClose`.
-  - The default `mockSendToQueue` invokes its confirm callback synchronously with no error.
-  - Tests override it to simulate backpressure, broker refusal, or a confirm that never arrives.
-- **Separate plain channel**: `parkedCounts()` uses its own channel from `mockCreateChannel`, backed by `mockPlainAssertQueue`. This is deliberately separate from the confirm channel.
-- **Model events**: `modelListeners`, `mockModelOn` and `emitModelEvent` capture and fire the connection's `connect` and `disconnect` handlers.
-- **Quorum queue constants**: `QUORUM_QUEUE_TYPE`, `DEAD_LETTER_ARGUMENTS` (7-day `x-message-ttl`) and `AT_LEAST_ONCE_DEAD_LETTERING` (`at-least-once` strategy, `reject-publish` overflow). These mirror arguments that `queue.ts` doesn't export.
-- **Helpers**: `enableRabbitMQ()` and `disableRabbitMQ()` set or clear the `NODE_RABBITMQ_*` env vars through `setEnvironment`. `ensureConnected()` enables the queue, restarts it, and awaits the connect promise.
-- **Visible suites**: `isQueueEnabled()` and `publishToQueue()`.
-  - The `isQueueEnabled()` cases cover URL, HOST+PORT, and an explicit `NODE_RABBITMQ_ENABLED=0`. They also check that credentials built from parts are URL-encoded.
-  - The `publishToQueue()` cases cover `false` when disabled, a persistent publish with a confirm callback, and `true` on backpressure once the broker confirms.
-- **Imports under test**: `startQueue`, `stopQueue`, `stopConsuming`, `consumeFromQueue`, `boundQueueRetries`, `redactedBrokerTarget`, `parkedCounts`, `DEAD_LETTER_EXCHANGE`, `deadLetterQueueOf` and `RETRY_ATTEMPT_HEADER`. The suites that exercise them lie beyond what is shown here.
+- **Mocked `amqplib`**: `jest.mock('amqplib')` routes `connect` to `mockConnect`. `connectLikeAmqplib` follows amqplib's recovery contract:
+  - It awaits the captured `recovery.setup` callback before it resolves.
+  - It resolves once, on the first connect.
+  - It returns `recoveringModelMock`, which exposes `createConfirmChannel`, `createChannel`, `on` and `close`.
+- **Channel mocks**: `channelMock()` builds a channel from `mockAck`, `mockNack`, `mockSendToQueue`, `mockAssertQueue`, `mockAssertExchange`, `mockBindQueue`, `mockPrefetch`, `mockConsume`, `mockCancel`, `mockChannelClose` and `mockChannelOn`.
+  - `mockSendToQueue` invokes the confirm callback with no error by default, which simulates a successful broker confirm. Tests override it to simulate backpressure, a refusal, or a confirm that never arrives.
+- **Plain channel for `parkedCounts()`**: `mockCreateChannel`, `mockPlainAssertQueue` and `mockPlainChannelClose` form a separate plain channel. A broker error while checking one queue's dead-letter depth therefore cannot be mistaken for an error on the shared publish channel.
+- **Reconnect helpers**: `modelListeners`, `emitModelEvent` and `simulateReconnect`. `simulateReconnect` re-runs the captured `setup` on a fresh model and then emits `connect`.
+- **Env helpers**: `enableRabbitMQ`, `disableRabbitMQ` and `ensureConnected`. `ensureConnected` enables the queue, runs `stopQueue()` then `startQueue()`, and awaits the connect promise.
+- **Mirrored constants**: `QUORUM_QUEUE_TYPE`, `DEAD_LETTER_ARGUMENTS` (quorum plus a 7-day `x-message-ttl`) and `AT_LEAST_ONCE_DEAD_LETTERING`. These are not exported by `queue.ts`, so they are copied here so a change to the real arguments breaks the `assertQueue` expectations.
+- **`beforeEach`**: resets `mockConnect`, `mockCreateChannel` and `mockPlainAssertQueue` to their defaults, so an unused `mockImplementationOnce` from one case does not leak into the next.
+- **Visible `describe` blocks**:
+  - `isQueueEnabled()` covers the env var combinations (URL, HOST+PORT, `NODE_RABBITMQ_ENABLED=0`) and URL-encoding of credentials assembled from parts.
+  - `publishToQueue()` covers the disabled case (returns `false`) and a successful publish.
+- **Other imports**: the file also imports `consumeFromQueue`, `stopConsuming`, `boundQueueRetries`, `redactedBrokerTarget`, `parkedCounts`, `DEAD_LETTER_EXCHANGE`, `deadLetterQueueOf`, `RETRY_ATTEMPT_HEADER`, `queueJobsDeadLetteredTotal`, `logger`, `EmailJobPayloadSchema`, `WORKER_CHANNELS`, `once` and zod. These are used by later tests that fall outside the visible portion.
 
 ## Relationships
-- **`src/infrastructure/adapters/queue.ts`**: the module under test.
-- **`src/infrastructure/adapters/logger.ts`**: `logger` is imported, presumably so tests can assert on logging.
+- **`src/infrastructure/adapters/queue.ts`**: the module under test. Every adapter function it exports is imported and exercised here.
+- **`src/infrastructure/adapters/logger.ts`**: `logger` is imported so tests can check what the adapter logs.
 - **`src/infrastructure/observability/metrics-queue.ts`**: `queueJobsDeadLetteredTotal` is imported, presumably to check the dead-letter metric.
-- **`src/types/index.ts`** (`@types`): provides `EmailJobPayloadSchema` and `WORKER_CHANNELS`.
-- **`tests/support/environment.ts`** (`@tests/environment`): provides `setEnvironment`, which toggles the RabbitMQ env vars.
-- **Webhook and account services** (`webhooks/services/{attempt,deliveries,publish,sweep}.ts`, `account/services/{reauth,two-factor-outcomes}.ts`): these are graph neighbors, probably queue consumers or publishers. The visible portion of the test doesn't reference them directly.
+- **`src/types/index.ts`**: provides `EmailJobPayloadSchema` and `WORKER_CHANNELS` through the `@types` alias.
+- **`tests/support/environment.ts`**: provides `setEnvironment`, imported as `@tests/environment`. It toggles the `NODE_RABBITMQ_*` variables.
+- **Account and webhook services** (`reauth`, `two-factor-outcomes`, `attempt`, `deliveries`, `publish`, `sweep`): these are graph neighbors, and the visible portion has no direct interaction with them. They are likely consumers of the queue adapter.
 
 ## Notes
-- `publishToQueue` waits for the broker's confirm callback, not `sendToQueue`'s boolean return. That return value only signals local write-buffer backpressure. This avoids a caller running an inline fallback alongside a publish that actually succeeds.
-- `getChannel()` never waits for a connection. Tests that need a channel must use `ensureConnected()`.
-- Each `afterEach(disableRabbitMQ)` resets the env, so tests don't leak queue enablement into each other.
+- `getChannel()` in `queue.ts` deliberately never waits for a connection. Tests that need a ready channel must use `ensureConnected()`.
+- Publishing now waits for the confirm callback, not `sendToQueue`'s return value. Backpressure is the case where `sendToQueue` returns `false` but the callback still reports success.
+- Most `describe` blocks use `afterEach(disableRabbitMQ)` to stop one test's env state leaking into another.
+- The `enableRabbitMQ` URL in the test is masked in the source (`******localhost:5672`).

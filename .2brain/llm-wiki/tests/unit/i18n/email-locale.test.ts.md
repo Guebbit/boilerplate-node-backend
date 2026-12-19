@@ -1,40 +1,43 @@
 ---
 source: tests/unit/i18n/email-locale.test.ts
-generated_at: 2026-12-14T13:37:57.900430+00:00
+source_sha256: d1c961a1bb44839ea075d6a8ac4ca2b496b0b8df46223150b45c7c2badf1713e
+context_sha256: 0e0e59e39e994fa0ecc7828330508055d9888db9d8df97e3b57470be751c6b56
+generated_at: 2026-12-19T06:34:01.720711+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/i18n/email-locale.test.ts
 
 ## Purpose
-Unit tests that guard where an email's language is decided. A request's locale lives in an ALS store, but `enqueueEmail` puts the job on a queue that the email worker drains later, possibly in another process with no store. The design is that the producer translates while the request is alive, so the payload carries finished copy and the worker is language-blind. These tests check both halves.
+Unit tests guarding the design in which an email's language is decided by the producer, not the worker. A request's locale lives in an ALS store, but `enqueueEmail` puts the job on a queue that `src/infrastructure/adapters/email.worker.ts` drains later, possibly in another process with no store. The producer therefore translates while the request is alive. The payload carries finished copy, and the worker is language-blind. The tests check both halves.
 
 ## Key elements
-- **`sendMailMock`**: replaces SMTP. It is injected by mocking the `nodemailer` package's `createTransport`, not the repo's `sendTemplatedEmail` wrapper.
-- **`publishToQueueMock` / `isQueueEnabledMock`**: stand in for `@infrastructure/adapters/queue`. The queue-enabled flag defaults to `true`.
-- **`REQUEST`**: a minimal `EmailJobPayload['request']`, with `to` and `subject`.
-- **`BODY`**: the English and Italian `reset-confirm` body strings, read from the account locale JSON files.
-- **`jobFor(locale)`**: builds a job the way `enqueueEmail` would publish it. It uses `resetConfirmEmail(locale, 'Ada')` output (template and data) unmodified, and no locale is attached.
-- **`sentHtml()`**: returns the HTML handed to the mocked `sendMail`.
-- **Producer tests** (`enqueueEmail`):
-  - The queued payload holds the finished Italian body and subject.
-  - The payload has no top-level `locale`. `data.locale` is `'it'`, which is the `<html lang>` value, and the footer is already translated.
-  - An ambient `runWithLocale('en', …)` does not override the locale argument.
-- **Worker tests** (`handleEmailJob`):
-  - An Italian job renders the Italian body with `<html lang="it"`, and `handleEmailJob` returns `true`.
+- **`sendMailMock`**: replaces SMTP. It is installed by mocking the `nodemailer` package (`createTransport`), not the repo's `sendTemplatedEmail` wrapper.
+- **`publishToQueueMock` / `isQueueEnabledMock`**: replace `publishToQueue` and `isQueueEnabled` from `@infrastructure/adapters/queue`.
+- **`REQUEST`**: a minimal `EmailJobPayload['request']` (`to`, `subject`).
+- **`BODY`**: the English and Italian `account.email['reset-confirm'].body` strings, read from the account locale JSON files.
+- **`jobFor(locale)`**: builds a job as `enqueueEmail` would publish it, from `resetConfirmEmail(locale, 'Ada')`. It holds the request, `templateName` and `data`, and no locale.
+- **`sentHtml()`**: the `html` passed to the first `sendMail` call.
+- **Producer suite**
+  - Italian copy and subject end up in the published payload.
+  - The payload has no `locale` property. `data.locale` is `'it'` because it is the `<html lang>` value, and `data.footer` contains "Inviata dal nostro team.".
+  - The locale argument wins over an ambient `runWithLocale('en', …)`.
+- **Worker suite** (`handleEmailJob`)
+  - An Italian job renders the Italian body and `<html lang="it"`.
   - An English job renders the English body.
-  - A job run inside the wrong ambient locale (`en`) is still sent in Italian.
-  - A job with no recipient or no template resolves to `false` and sends nothing.
-  - A rejected SMTP send rejects out of `handleEmailJob`, so the job is retried and not dead-lettered.
+  - Running inside `runWithLocale('en', …)` still gives Italian output.
+  - A job with no recipient or no template resolves `false` and sends nothing.
+  - A failed send rejects (`smtp refused`), so the job is retried.
 
 ## Relationships
-- `src/infrastructure/i18n/index.ts` (with the ALS store in `context.ts`): provides `runWithLocale`, used to set a deliberately conflicting ambient locale.
-- `src/modules/account/emails.ts`: provides `resetConfirmEmail`, the builder that resolves copy for a given locale. The tests use it both to produce enqueue arguments and to build worker jobs.
-- `src/types/index.ts`: provides the `EmailJobPayload` type.
-- The account locale JSON files (`en.json`, `it.json`) supply the expected strings.
-- `enqueueEmail` (from `@infrastructure/adapters/mailer`) and `handleEmailJob` (from `@infrastructure/adapters/email.worker`) are the code under test. Both are imported dynamically inside each case, after the mocks are in place.
+- `src/modules/account/emails.ts` supplies `resetConfirmEmail`, the builder that resolves copy for a given locale. Its output (`subject`, `template`, `data`) feeds both suites.
+- `src/infrastructure/i18n/index.ts` supplies `runWithLocale`, used to set a deliberately conflicting ambient locale.
+- `src/types/index.ts` supplies the `EmailJobPayload` type for `REQUEST`.
+- `@infrastructure/adapters/mailer` (`enqueueEmail`) and the email worker (`handleEmailJob`) are the units under test. Both are imported dynamically inside each case. They are not graph neighbors of this file.
+- `@infrastructure/adapters/queue` and `nodemailer` are mocked.
+- `@modules/account/locales/{en,it}.json` supply the expected strings.
 
 ## Notes
-- The dynamic `await import(...)` calls inside each test follow the `jest.mock` setup.
-- The first producer test passes a subject taken from the builder. The other two pass `REQUEST` with its placeholder subject `'ignored'`.
-- The worker's nack contract is that `false` means unprocessable and is discarded, while a thrown rejection means retry. The test comments refer to the worker's own docblock for this.
+- The mock variables are named with a `Mock` suffix, so Jest's `jest.mock` factory hoisting allows the factories to reference them. `resetConfirmEmail` is imported statically after the mocks.
+- The false/reject distinction in the worker is deliberate. `false` means the job is unprocessable and is discarded, so it is not redelivered forever. A rejection leaves the job to be retried, because an SMTP failure says nothing about the job itself.
+- The producer suite resets `isQueueEnabledMock` and `publishToQueueMock` to their enabled and successful defaults in `beforeEach`. The worker suite only calls `jest.clearAllMocks()`.

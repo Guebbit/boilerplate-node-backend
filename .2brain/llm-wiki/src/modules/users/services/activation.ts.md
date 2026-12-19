@@ -1,42 +1,45 @@
 ---
 source: src/modules/users/services/activation.ts
-generated_at: 2026-12-14T12:21:27.488255+00:00
+generated_at: 2026-12-19T06:23:57.126547+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/services/activation.ts
 
 ## Purpose
-Implements switching a user account on or off via `activate` and `deactivate`. Deactivation is currently a ban: it ends every session in the same save (otherwise old tokens would work again after reactivation) and announces `user.deactivated`. Each function refuses a repeat call with 409 instead of reporting success twice.
+Implements switching a user account on or off: `activate` and `deactivate`. Deactivation acts as a ban, so it also ends every session on the account in the same save. Otherwise the old tokens would work again as soon as the account was reactivated. Both operations return 409 if the account is already in the requested state.
 
 ## Key elements
-- **`activate(id, context)`**: Runs inside `withClearedAccount`. Returns 409 `USER_ALREADY_ACTIVE` if the user is already active (`active ?? true`). Otherwise it sets `active = true` and saves through the user repository. It then records an `ADMIN_USER_UNBANNED` audit entry and returns 200 with the saved user. It does not restore sessions, so the owner must log in again.
-- **`deactivate(id, context)`**: Runs inside `withClearedAccount`. Returns 409 `USER_ALREADY_INACTIVE` if the user is already inactive. Otherwise it:
-  - sets `active = false` and calls `markSessionsEnded(user)`;
-  - saves inside `withTransaction`, with `announceWithin` writing a `USER_DEACTIVATED` outbox event (payload `{ userId }`, aggregate id = user id) in the same transaction;
-  - after the commit, calls `nudgeOutbox()`, records an `ADMIN_USER_BANNED` audit entry, and emits a `USER_DEACTIVATED` analytics event;
-  - returns 200 with the saved user.
-- Both return `Promise<ResponseSuccess<UserDocument> | ResponseReject>`. Besides the 409 above, the docs list 404 (no such user) and 403 `ROLE_MANAGEMENT_REQUIRED` (staff account the caller may not manage).
+- **`activate(id, context)`**
+  - Runs inside `withClearedAccount`.
+  - Returns 409 `USER_ALREADY_ACTIVE` if the user is already active. A missing `active` field counts as active.
+  - Otherwise sets `active = true` and saves through the user repository.
+  - Records an `ADMIN_USER_UNBANNED` audit entry and returns 200 with the saved user.
+  - Sessions that were ended stay ended, so the owner has to log in again.
+- **`deactivate(id, context)`**
+  - Runs inside `withClearedAccount`.
+  - Returns 409 `USER_ALREADY_INACTIVE` if the user is already inactive.
+  - Otherwise sets `active = false` and calls `markSessionsEnded(user)`.
+  - Inside one `withTransaction`, it saves the user and announces the `user.deactivated` event through `announceWithin`. The payload and aggregate id are both the user's `_id`.
+  - After the commit it calls `nudgeOutbox()`, records an `ADMIN_USER_BANNED` audit entry, and emits a `USER_DEACTIVATED` analytics event.
+  - Returns 200 with the saved user.
+- Both functions return `Promise<ResponseSuccess<UserDocument> | ResponseReject>`. Their documented rejections are 404 (no such user) and 403 `ROLE_MANAGEMENT_REQUIRED` (a staff account the caller may not manage), in addition to the 409s above.
 
 ## Relationships
-- **`src/modules/users/services/cleared-account.ts`**: `withClearedAccount` loads the user and judges the caller against it. This is the source of the 404 and 403 outcomes.
-- **`src/modules/users/services/credentials.ts`**: `markSessionsEnded` invalidates the user's sessions.
-- **`src/modules/users/repository.ts`**: `userRepository.save`, with or without a transaction session.
+- **`src/modules/users/services/cleared-account.ts`**: `withClearedAccount` wraps both operations. Per the doc comments, it handles the 404 and 403 checks, judging the caller against the account like any ban.
+- **`src/modules/users/services/credentials.ts`**: `markSessionsEnded` ends the user's sessions during deactivation.
+- **`src/modules/users/repository.ts`**: `userRepository.save` persists the change. `deactivate` passes it the transaction session.
 - **`src/modules/users/model.ts`**: supplies the `UserDocument` type.
-- **`src/infrastructure/runtime/database.ts`**: `withTransaction`.
-- **`src/kernel/outbox.ts`**: `announceWithin` and `nudgeOutbox`.
-- **`src/modules/users/events.ts`**: `USER_DEACTIVATED`.
-- **`src/infrastructure/observability/audit.ts`** with **`src/modules/users/audit.ts`**: `recordAudit` and the `usersAuditActions` constants.
-- **`src/infrastructure/observability/analytics/index.ts`** with **`src/modules/users/analytics.ts`**: `emitAnalyticsEvent`, `buildAnalyticsBase` and `usersAnalyticsEvents`.
-- **`src/infrastructure/http/response.ts`**: `generateSuccess` and `generateReject`.
-- **`src/infrastructure/i18n/index.ts`**: `t()` supplies the translated 409 messages for the already-active and already-inactive cases.
-- **`ERROR_CODES`** from `@api/error-codes`.
-- **`src/modules/users/services/index.ts`**: the services barrel, which presumably re-exports these functions. This is not visible in the file.
+- **`src/infrastructure/runtime/database.ts`**: `withTransaction` wraps the deactivation save.
+- **`src/kernel/outbox.ts`**: `announceWithin` writes the event in the same transaction. `nudgeOutbox` prompts the relay after commit.
+- **`src/modules/users/events.ts`**: supplies the `USER_DEACTIVATED` event name.
+- **`src/infrastructure/observability/audit.ts`** and **`src/modules/users/audit.ts`**: `recordAudit` is called with `usersAuditActions` values.
+- **`src/infrastructure/observability/analytics/index.ts`** and **`src/modules/users/analytics.ts`**: `emitAnalyticsEvent` and `buildAnalyticsBase` are called with `usersAnalyticsEvents` values.
+- **`src/infrastructure/http/response.ts`**: `generateSuccess` and `generateReject` build the responses.
+- **`src/infrastructure/i18n/index.ts`**: `t()` supplies the 409 messages (translation keys for the already-active and already-inactive cases).
 
 ## Notes
-- `active` being undefined counts as active.
-- `nudgeOutbox()` is deliberately called after the commit, never inside the transaction, because the relay reads what the transaction wrote.
-- `activate` saves without a transaction and emits no event or analytics. Its only side effect beyond the save is the audit record. Only `deactivate` publishes an outbox event and an analytics event.
-- Audit and analytics calls are not awaited.
-- The deactivation analytics event omits a target id (the code comment points to `create.ts`).
-- Further docs: `docs/modules/users.md#activating-and-deactivating`.
+- `activate` does not use a transaction or the outbox and emits no event or analytics. Only `deactivate` does.
+- `nudgeOutbox()` is deliberately called after the commit, never inside it, because the relay reads what the transaction wrote.
+- The analytics event is emitted without a target id (the code comment points to `create.ts`).
+- Audit entries and analytics are fire-and-forget calls and do not affect the returned response.

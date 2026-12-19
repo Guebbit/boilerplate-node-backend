@@ -1,35 +1,37 @@
 ---
 source: tests/integration/span-client-address.test.ts
-generated_at: 2026-12-14T13:17:04.070491+00:00
+source_sha256: 58d022646292ab0f9758b69460752f39c7cce28e50dd4e5d168a35527703aabd
+context_sha256: f1a66e7a82130efdf36b45318ddf031ea1d8942b1305bfaf67a73a00b9bf93b0
+generated_at: 2026-12-19T06:30:49.188325+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/span-client-address.test.ts
 
 ## Purpose
-Integration test proving that a server span's `client.address` attribute is derived from the address Express resolves through `trust proxy` (`request.ip`), not from the leftmost `X-Forwarded-For` entry, which a caller can forge. It mounts the real `installSecurity`, so it also verifies the span-stamping logic runs after `trust proxy` is configured. The span itself is a stub, since the OpenTelemetry instrumentation isn't started in a test worker.
+Integration test proving that a server span's `client.address` attribute is derived from the address Express resolves via `trust proxy` (`request.ip`), not from the leftmost `X-Forwarded-For` entry, which a caller can forge. Because it mounts the real `installSecurity`, it also verifies that the stamping middleware runs after `trust proxy` is configured.
 
 ## Key elements
-- `appWithSpan()` — builds an Express app and returns `{ app, setAttribute }`:
-  - Creates a stub `Span` (via `asStub<Span>`) whose `attributes['client.address']` starts as `198.51.100.99`, with `jest.fn()` for `setAttribute`, `setAttributes` and `addLink`.
-  - Registers a first middleware that calls `onIncomingRequest(span, incoming)`, mimicking what `HttpInstrumentation`'s `requestHook` does before Express handles the request.
-  - Calls `installSecurity(app)`, then adds a `GET /` route that ends the response.
+- `appWithSpan()`: builds an Express app and returns `{ app, setAttribute }`.
+  - It creates a stub `Span` with `asStub<Span>`. The stub has an initial `client.address` of `198.51.100.99`, a `jest.fn()` `setAttribute`, and `setAttributes` and `addLink` mocks.
+  - A first middleware calls `onIncomingRequest(span, incoming)`. This imitates what `HttpInstrumentation`'s `requestHook` does before Express handles the request.
+  - It then calls `installSecurity(app)` and adds a `GET /` route that just ends the response.
 - Test "digests request.ip, not the leftmost X-Forwarded-For a caller can write":
-  - Env: `NODE_TRUST_PROXY_HOPS=1`, `NODE_LOG_PERSONAL_FIELDS=hash`.
-  - Sends `X-Forwarded-For: 198.51.100.99, 203.0.113.7`.
-  - Expects the last `setAttribute` call to be `('client.address', correlationDigest('203.0.113.7'))`.
+  - It runs with `NODE_TRUST_PROXY_HOPS=1` and `NODE_LOG_PERSONAL_FIELDS=hash`.
+  - It sends `X-Forwarded-For: 198.51.100.99, 203.0.113.7`.
+  - It expects the last `setAttribute` call to be `('client.address', correlationDigest('203.0.113.7'))`.
 - Test "is left alone in plain mode":
-  - Env: `NODE_TRUST_PROXY_HOPS=1`, `NODE_LOG_PERSONAL_FIELDS=plain`.
-  - Expects `setAttribute` not to be called.
+  - It runs with `NODE_LOG_PERSONAL_FIELDS=plain`.
+  - It expects `setAttribute` not to be called.
 
 ## Relationships
-- `src/app/security.ts` — `installSecurity` is mounted for real. This is the code under test, covering `trust proxy` and the stamping middleware order.
-- `src/infrastructure/runtime/otel-sdk.ts` — provides `onIncomingRequest`, which the test invokes the way the HTTP instrumentation's request hook would.
-- `src/infrastructure/security/pseudonymise.ts` — provides `correlationDigest`, used to compute the expected hashed `client.address`.
-- `tests/support/environment.ts` — `withEnvironmentOverrides` scopes the env vars for each test.
-- `tests/support/stub.ts` — `asStub` casts the partial span object to `Span`.
-- `tests/unit/infrastructure/runtime/otel-sdk.test.ts` — a related unit test of the same SDK module. This file covers the end-to-end HTTP behaviour.
+- `@app/security` (`src/app/security.ts`): `installSecurity` is used for real, covering trust-proxy setup and the middleware ordering.
+- `@infrastructure/runtime/otel-sdk` (`src/infrastructure/runtime/otel-sdk.ts`): `onIncomingRequest` is the hook under test, called with the stub span.
+- `@infrastructure/security/pseudonymise` (`src/infrastructure/security/pseudonymise.ts`): `correlationDigest` computes the expected digest of the resolved client IP.
+- `@tests/environment` (`tests/support/environment.ts`): `withEnvironmentOverrides` sets the env vars for each test.
+- `@tests/stub` (`tests/support/stub.ts`): `asStub` casts the partial span object to `Span`.
+- `tests/unit/infrastructure/runtime/otel-sdk.test.ts`: a related neighbor in the graph. This file does not import it.
 
 ## Notes
-- The stub span's initial `client.address` (`198.51.100.99`) matches the spoofed leftmost forwarded entry. The hashed-mode assertion therefore fails if the code uses that value instead of `request.ip`.
-- Imports use path aliases (`@app/`, `@infrastructure/`, `@tests/`).
+- The OpenTelemetry instrumentation is not started in the test worker, so the span is a stub and `onIncomingRequest` is invoked by hand.
+- The stub span's initial `client.address` of `198.51.100.99` is the spoofed leftmost XFF value. The test checks that this value is overwritten with the digest of the trusted-hop address `203.0.113.7`.

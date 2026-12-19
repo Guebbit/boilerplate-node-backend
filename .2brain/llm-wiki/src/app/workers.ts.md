@@ -1,39 +1,42 @@
 ---
 source: src/app/workers.ts
-generated_at: 2026-12-14T10:28:31.069537+00:00
+source_sha256: b844b2624ee723b0a0c4143a9a922843c1fc054278248df89e3b6fd269c24bd5
+context_sha256: 269b938654e6687b19d609068072a6128742dd9aafd7397b34b04d3d4398b3ca
+generated_at: 2026-12-19T06:12:08.534961+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/workers.ts
 
 ## Purpose
-Registers queue consumers for the worker process (`src/app/worker-process.ts` is its neighbor in the app layer; the doc comments name `src/worker.ts` as the runner). It is the assembly point that decides which queues this build consumes: it names the infrastructure email and image queues directly, and collects module-owned queues from each enabled module's manifest via `resolveConsumers`, so adding a module's consumer needs no edit here. It also starts draining the durable fallback job queue for the same role.
+Queue-consumer registration for the worker process. It assembles the full list of consumers for this build (email, urgent email, image digest, plus every enabled module's own consumers) and registers the ones the process's role serves. It also starts draining the durable fallback queue for those same channels.
 
 ## Key elements
-- **`registerImageWriteback()`**: Resolves each enabled module's `imageTargets` (via `resolveImageTargets`) and registers a resolver with the image pipeline (`registerImageWritebackResolver`). This tells the pipeline where each collection's finished image is written back. Needed by both process roles, since the web process runs the digest inline when the broker is unconfigured or down.
-- **`allConsumers()`** (private): Builds the full list of `ModuleConsumer`s, regardless of role:
-  - `EMAIL_QUEUE`: kind `external`, `handleEmailJob`, `EmailJobPayloadSchema`, prefetch 5.
-  - `EMAIL_URGENT_QUEUE`: same handler and schema on its own consumer, so ordinary mail never waits ahead of urgent mail such as reset links. Kind `external`, prefetch 5.
-  - `IMAGE_QUEUE`: kind `heavy`, `handleImageDigestJob`, `ImageDigestJobPayloadSchema`, prefetch 1 (CPU-bound work).
-  - `...resolveConsumers(enabledModules)`: module-declared consumers.
-- **`registerWorkers()`**: Returns a `Promise<void>`. If the queue is disabled, it logs and resolves immediately. Otherwise it reads `NODE_WORKER_ROLE` from `serverConfig()`, keeps the consumers where `isServedBy(role, consumer)` is true, and calls `consumeFromQueue` for each. Once all are registered, it calls `startJobDrain(consumers, role)`.
+- **`registerImageWriteback()`**: Builds the per-collection image writeback map from `resolveImageTargets(enabledModules)` and passes a resolver to `registerImageWritebackResolver`. Both process roles need it. The worker runs the digest job, and the web process runs it inline when the broker is unconfigured or down. This is the one place that sees every module's `imageTargets`.
+- **`allConsumers()`** (private): Returns the `ModuleConsumer[]` list:
+  - `EMAIL_QUEUE` and `EMAIL_URGENT_QUEUE` (kind `external`): both use `handleEmailJob` and `EmailJobPayloadSchema`, with `prefetch: 5`.
+  - `IMAGE_QUEUE` (kind `heavy`): uses `handleImageDigestJob` and `ImageDigestJobPayloadSchema`, with `prefetch: 1`.
+  - Module-declared consumers from `resolveConsumers(enabledModules)`, so new modules need no edit here.
+- **`registerWorkers()`**: Returns a `Promise<void>`.
+  - If `isQueueEnabled()` is false, it logs and resolves without doing anything.
+  - Otherwise it reads `NODE_WORKER_ROLE` from `serverConfig()` and filters consumers with `isServedBy(role, consumer)`.
+  - It calls `consumeFromQueue` for each remaining consumer, then calls `startJobDrain(consumers, role)` and logs completion.
 
 ## Relationships
-- **`src/app/worker-process.ts`** and **`src/app/process-boot.ts`**: sit in the same app layer. The doc comments say `registerWorkers` is called once by the worker process (`src/worker.ts`) and never by the web process.
-- **`src/infrastructure/adapters/queue.ts`**: supplies `consumeFromQueue`, `EMAIL_URGENT_QUEUE` and `isQueueEnabled`.
-- **`src/infrastructure/adapters/email.worker.ts`** and **`src/infrastructure/adapters/image.worker.ts`**: supply the queue names and job handlers. `image.worker.ts` also supplies `registerImageWritebackResolver`.
-- **`src/infrastructure/adapters/job-kinds.ts`**: supplies `isServedBy`, which filters consumers by role and kind.
-- **`src/infrastructure/adapters/job-drain.ts`**: supplies `startJobDrain`, which drains held jobs for the consumers this role serves.
-- **`src/infrastructure/adapters/logger.ts`**: used for progress logging.
-- **`src/infrastructure/runtime/config.ts`**: supplies `serverConfig()` and the worker role.
-- **`src/kernel/registry.ts`**: supplies `resolveImageTargets`, `resolveConsumers` and the `ModuleConsumer` type.
-- **`src/modules.ts`**: supplies `enabledModules`.
-- **`src/types/index.ts`** (`@types`): supplies the email and image-digest payload schemas.
-- **Tests**: `tests/unit/app/workers.test.ts` covers this file. `tests/integration/job-drain.test.ts` and `tests/unit/scripts/ops/reencrypt.test.ts` are related neighbors.
+- **`src/infrastructure/adapters/queue.ts`**: provides `consumeFromQueue`, `isQueueEnabled` and `EMAIL_URGENT_QUEUE`.
+- **`src/infrastructure/adapters/email.worker.ts` / `src/infrastructure/adapters/image.worker.ts`**: supply the queue names and handlers wired directly here. `image.worker.ts` also supplies `registerImageWritebackResolver`.
+- **`src/infrastructure/adapters/job-kinds.ts`**: `isServedBy` decides which consumers a role serves.
+- **`src/infrastructure/adapters/job-drain.ts`**: `startJobDrain` drains jobs held in the database while the broker is down.
+- **`src/kernel/registry.ts`**: provides `resolveConsumers`, `resolveImageTargets` and the `ModuleConsumer` type.
+- **`src/modules.ts`**: provides `enabledModules`, the source of module consumers and image targets.
+- **`src/types/index.ts`**: provides the payload schemas.
+- **`src/infrastructure/runtime/config.ts`** (`serverConfig`) and **`src/infrastructure/adapters/logger.ts`**: supply the role and the logging.
+- **Callers**: the worker process calls `registerWorkers` (`src/app/worker-process.ts` is a graph neighbor). Both roles use `registerImageWriteback`, though the file doesn't show where it is called. `src/app/process-boot.ts` is a graph neighbor, but this file doesn't show how it is involved.
+- **Tests**: `tests/unit/app/workers.test.ts` and `tests/integration/job-drain.test.ts` are related. `tests/unit/scripts/ops/reencrypt.test.ts` is also a graph neighbor.
 
 ## Notes
-- A module cannot call `consumeFromQueue` itself. The `ModuleConsumer` mechanism in `src/kernel/registry.ts` exists for this reason.
-- `handler` is wrapped as `(message) => consumer.handler(message)` instead of being passed detached, because a module's handler may be a method.
-- `registerWorkers` is a no-op when RabbitMQ is disabled, so the durable-drain step is also skipped in that case.
-- `Stryker disable` comments exclude the log lines from mutation testing.
-- Doc reference: `docs/understand/rabbitmq.md`.
+- The web process only publishes jobs and never calls `registerWorkers`.
+- Module handlers are called as `consumer.handler(message)` rather than detached, because a module's handler may be a method.
+- A module cannot call `consumeFromQueue` itself. It declares consumers in its manifest, and this file collects them. See `ModuleConsumer` in `src/kernel/registry.ts`.
+- The urgent mail queue reuses the same handler on its own consumer, so ordinary mail never queues ahead of a reset link.
+- `// Stryker disable` comments mark the log lines as excluded from mutation testing.

@@ -1,56 +1,44 @@
 ---
 source: src/modules/account/services/reauth.ts
-generated_at: 2026-12-14T11:23:12.695130+00:00
+generated_at: 2026-12-19T06:18:44.254325+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/reauth.ts
 
 ## Purpose
-Implements step-up re-authentication for an already-signed-in account: deciding which methods can prove "it is still me", mailing a step-up code to accounts with no password, and verifying the proof behind `POST /account/reauth`. A password account proves its password. An OAuth-only account proves control of its verified mailbox with a mailed code. The file only decides. Re-minting the session (a fresh `auth_time`) is the controller's job.
+Implements step-up re-authentication: the ways a signed-in account can prove "it is still me". A password account proves its password. An OAuth-only account has no password, so it proves control of its verified mailbox with a mailed code. This file only decides whether the proof is valid. Re-minting the session (a fresh `auth_time`) is left to the controller.
 
 ## Key elements
-- `amrAfterReauth(method, otpProven)` returns the session's new `amr`. It contains only what this re-auth proved: `password` or `email`, plus `otp` if a second factor was verified in the same call. Proofs from the original login are not carried over.
-- `ReauthProven` is the result type, `{ amr: string[] }`, handed to the controller.
-- `reauthMethods(userId)` backs `GET /account/reauth` and returns `{ methods }` for the account.
+- `amrAfterReauth(method, otpProven)` returns the session's new `amr` list. It holds only what this re-authentication proved (`password` or `email`, plus `otp` if a second factor was verified in the same call). Proofs from the login are not carried over.
+- `ReauthProven` is the result type handed to the controller: `{ amr: string[] }`.
+- `reauthMethods(userId)` backs `GET /account/reauth`. It lists the methods the account can use.
 - `sendReauthCode(userId, method, context)` backs `POST /account/reauth/methods/{method}/send`.
-  - It rejects with 422 if `method` is `password` or the account can't use it.
-  - It returns a "too soon" response while the delivery cooldown is active.
-  - Otherwise it delivers a code and records an audit entry (`AUTH_REAUTH_CODE_SENT`).
-- `reauth(userId, proof, context)` is the verification half of `POST /account/reauth`.
-  - It proves the primary method, then the `otp` second factor if one was sent.
-  - It audits the attempt (`AUTH_REAUTHENTICATED`).
-  - On success it returns only `{ amr }`.
+  - It rejects with 422 for `password` or for any method the account lacks.
+  - It enforces a delivery cooldown and returns `tooSoon` while the cooldown is active.
+  - Otherwise it mails a code and audits `AUTH_REAUTH_CODE_SENT`.
+- `reauth(userId, proof, context)` is the verification half of `POST /account/reauth`. It proves the method, then the second-factor code if one was sent. It audits `AUTH_REAUTHENTICATED` and returns `{ amr }`.
 - Internal helpers:
-  - `methodsOf` returns `['password']` if the user has a password. Otherwise it returns `['email']` if the user has `verifiedAt` and `twoFactorMethod('email')` is available. Otherwise it returns `[]`.
-  - `deliverCode` sets `user.reauthCode`, queues the mail through `deliverEmailCode` with `reauthCodeEmail`, then persists the digest with `accountUserService.armReauthCode`.
-  - `passwordMatches` and `codeMatches` do the comparisons.
-  - `proveMethod` refuses a method the account doesn't have before comparing anything.
-  - `proveOtp` runs the second-factor check.
-  - `rejectAuthFailure` maps storage errors to the shared database envelope.
+  - `methodsOf` returns `['password']` if the user has a password. Otherwise it returns `['email']` only if the user is verified and `twoFactorMethod('email')` is available. Otherwise it returns an empty list.
+  - `deliverCode` mints a code in `user.reauthCode`, mails it with `deliverEmailCode`, then persists the digest with `accountUserService.armReauthCode`.
+  - `passwordMatches`, `codeMatches` and `proveMethod` check the proof.
+  - `proveOtp` checks the optional second factor.
 
 ## Relationships
-- **HTTP layer:** `src/infrastructure/http/response.ts` supplies `generateSuccess`, `generateReject` and the response types. `src/infrastructure/http/errors.ts` supplies `rejectDatabaseEnvelope('auth', …)`.
-- **i18n:** `t` from `@infrastructure/i18n` (`src/infrastructure/i18n/index.ts`) provides the rejection messages (the `account.reauth.*` keys). `src/infrastructure/i18n/context.ts` is a neighbor, but this file doesn't use it directly. The code comment says the mail needs the caller's locale.
-- **Audit:** `recordAudit` from `src/infrastructure/observability/audit.ts` is called with the action names and `BACKUP_CODE_FACTOR` from `src/modules/account/audit.ts`.
-- **`src/modules/account/services/caller.ts`:** `withOwnAccount` loads the caller's own account for every entry point.
-- **`src/modules/account/domain/session-proof.ts`:** the `AMR` constants.
-- **`src/modules/account/emails.ts`:** `reauthCodeEmail`, the mail template.
-- **Two-factor code helpers:**
-  - `src/modules/account/two-factor/delivered-codes.ts` and `src/modules/account/two-factor/delivered-code-verify.ts` are the neighbors behind `cleanTypedCode`, `deliveryCooldownRemaining` and `verifyDeliveredCode`.
-  - `twoFactorMethod` checks whether email delivery is available.
-  - `deliverEmailCode` (from `two-factor/methods/email`) sends the mail.
-- **`src/modules/account/services/two-factor-outcomes.ts`:** `tooSoon` and `notifyBackupCodeUsed`.
-- **`src/modules/account/services/two-factor-lockout.ts`:** `proveSecondFactor` verifies the optional `otp`.
-- **`src/modules/account/services/index.ts`:** the services barrel, which exposes these functions.
-- **Tests:** `src/modules/account/tests/unit/reauth-policy.test.ts` covers the policy.
-- **Users module:** `accountUserService` provides `verifyPassword` and `armReauthCode`.
+- Storage and user calls go through `withOwnAccount` (`services/caller.ts`) and `accountUserService` (`@modules/users/friends/account`).
+- Responses and errors use `generateSuccess` and `generateReject` (`http/response.ts`). Storage failures are mapped with `rejectDatabaseEnvelope` (`http/errors.ts`). Messages come from `t` (`i18n`).
+- Audit calls use `recordAudit` (`observability/audit.ts`) with `accountAuditActions` and `BACKUP_CODE_FACTOR` (`src/modules/account/audit.ts`).
+- `reauthCodeEmail` (`src/modules/account/emails.ts`) supplies the mail template.
+- Code delivery and checking use the `two-factor` module (`delivered-code-verify.ts`, `delivered-codes.ts`): `cleanTypedCode`, `deliveryCooldownRemaining`, `twoFactorMethod` and `verifyDeliveredCode`.
+- The optional second factor goes through `proveSecondFactor` (`services/two-factor-lockout.ts`). `notifyBackupCodeUsed` and `tooSoon` come from `services/two-factor-outcomes.ts`.
+- `AMR` constants come from `domain/session-proof.ts`.
+- A unit test exists at `src/modules/account/tests/unit/reauth-policy.test.ts`.
+- `src/modules/account/services/index.ts` is a graph neighbor. The file's own docs name the controller as the caller of `reauth`, and say the controller re-mints the session.
 
 ## Notes
-- The second factor is only attempted after the primary method passes, so a caller without the password or code can't spend second-factor attempts.
-- Omitting `otp` is not a failure. The session just earns no `otp`, and a route that demands one asks again.
-- `email` is an app-specific `amr` value, not an RFC 8176 one, because `otp` means a second factor here and a mailed step-up code isn't one.
-- The audit metadata uses the key `factor` rather than `backupCode`, because the audit scrubber redacts any key containing "backupcode". The internal `byBackupCode` flag is stripped from the returned result.
-- The code is mailed before the digest is persisted, so a refusing queue leaves nothing armed.
-- Unlike `login`, this path has no dummy-compare timing defense, since the access token already identifies the caller. It also doesn't re-check the active/deleted gate that `isAuth` already ran.
-- A password account is refused a mailed code, and an account with no password is refused a password.
+- The `email` `amr` value is this app's own, not a registered RFC 8176 value. `otp` means a second factor here, and a mailed step-up code is not one.
+- `proveOtp` runs only after the primary method passes, so a caller without the primary proof cannot spend second-factor attempts. A missing `otp` in the body is not a failure. The session just earns no `otp`.
+- `proveMethod` refuses a method the account does not have before comparing anything. The error message differs: `method-unavailable` for a password account, `no-password` otherwise.
+- The audit metadata uses the key `factor` rather than `backupCode`, because the audit scrubber redacts any key containing "backupcode". The `byBackupCode` flag is stripped before the response is returned.
+- This does not use `login`'s dummy-compare. That protects against anonymous timing probes, and here the access token already identifies the caller. The `active`/`deletedAt` gate is not re-checked, since `isAuth` already ran it.
+- In `deliverCode`, the mail is queued before the write. If the queue refuses, nothing is armed.

@@ -1,44 +1,45 @@
 ---
 source: tests/unit/infrastructure/adapters/mailer-dispatch.test.ts
-generated_at: 2026-12-14T13:42:01.680944+00:00
+source_sha256: ad78d70be1ffcae6e898b13ca1ecd714ad7da5567f25fb05a81afa006ea12dd3
+context_sha256: 41d3f3cb96354ce29b1074114a93a44cb0188c42f4f990ad4ac5c924bf1b7c27
+generated_at: 2026-12-19T06:34:42.587445+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/mailer-dispatch.test.ts
 
 ## Purpose
-Unit tests for `enqueueEmail` in `src/infrastructure/adapters/mailer.ts`, covering its queue-or-send-inline dispatch. The branch taken decides whether a password-reset email is delivered or silently dropped, and `enqueueEmail` resolves `void` either way. The file proves what the mailer does with `dispatchJob`'s answer and which queue it names. It does not test the dispatcher itself.
+Unit tests for `enqueueEmail` in `src/infrastructure/adapters/mailer.ts`, specifically its queue-or-send-inline dispatch. `enqueueEmail` resolves `void` on every path, so a dropped email is invisible to callers. These tests pin down what the mailer does with each answer from `dispatchJob` and which queue it names. They do not test `dispatchJob` itself, whose contract is covered elsewhere.
 
 ## Key elements
-- **`sendMailMock`**: replaces the nodemailer transport's `sendMail`. It resolves `{ messageId: 'smtp-1' }` and is reset in `beforeEach`.
-- **`dispatchJobMock`**: replaces `dispatchJob` from `@infrastructure/adapters/job-dispatch`. Each case sets the outcome it returns: `'published'`, `'held'` or `'inline'`.
-- **Queue mock**: `@infrastructure/adapters/queue` is mocked with `EMAIL_QUEUE = 'worker.email.send'` and `EMAIL_URGENT_QUEUE = 'worker.email.urgent'`.
-- **`loggerMock`**: exposed as both `logger` and `auditLogger`, through getters.
-- **Fixtures**: `REQUEST` (an `EmailJobPayload['request']`), `TEMPLATE` (`'account.reset-request'`) and `DATA` (EJS `Data` holding the finished copy the template interpolates).
-- **Test groups**:
-  - **Published or held**:
-    - The job is published, and no inline send happens.
-    - The default queue is `worker.email.send`. `{ urgent: true }` selects `worker.email.urgent`.
-    - A `'held'` answer does not send inline.
-    - The payload carries `templateName` and `data` equal to `DATA`, with no `html` property.
-    - The enqueue is logged once at debug and never at info.
-  - **Inline**:
-    - `dispatchJob` is still called.
-    - The email is sent inline.
-    - Nothing is logged at debug.
-    - The call resolves `undefined`.
-    - If the SMTP send rejects, the error is logged with `template` and `email` and the call still resolves.
-  - **Rejecting dispatch**: if `dispatchJob` rejects, `enqueueEmail` logs the error, resolves, and makes no inline attempt.
-  - **Mutual exclusion**: an `it.each` table over the three outcomes checks that exactly one delivery path is taken.
+- **Mocks**
+  - `nodemailer`: `createTransport` returns `{ sendMail: sendMailMock }`.
+  - `@infrastructure/adapters/job-dispatch`: `dispatchJob` forwards to `dispatchJobMock`.
+  - `@infrastructure/adapters/queue`: stubs `EMAIL_QUEUE` as `worker.email.send` and `EMAIL_URGENT_QUEUE` as `worker.email.urgent`.
+  - `@infrastructure/adapters/logger`: exposes `loggerMock` through getters, as both `logger` and `auditLogger`.
+- **Fixtures**: `REQUEST` (an `EmailJobPayload['request']`), `TEMPLATE` (`account.reset-request`), and `DATA` (EJS `Data` holding every variable the template uses).
+- **`published` or `held` suite**
+  - It checks the job is published once and no inline send happens.
+  - It checks the queue is `worker.email.send` by default and `worker.email.urgent` with `{ urgent: true }`.
+  - It checks the payload carries `templateName` and `data` equal to `DATA`, with no `html` property.
+  - It checks the enqueue is logged at `debug`, not `info`.
+- **`inline` suite**
+  - `dispatchJob` is still always called.
+  - The email is sent via `sendMail`.
+  - Nothing is logged at debug.
+  - The promise resolves `undefined`.
+  - If the SMTP send rejects, the error is logged with `template` and `email`, and the promise still resolves.
+- **Rejecting dispatch suite**: if `dispatchJob` rejects, `enqueueEmail` logs the error and resolves, with no inline fallback.
+- **Mutual-exclusivity `it.each`**: `published` and `held` give 0 inline sends, and `inline` gives 1.
 
 ## Relationships
-- **`src/infrastructure/adapters/mailer.ts`**: the module under test, imported as `enqueueEmail`. It is imported after the `jest.mock` calls.
-- **`src/types/index.ts`**: supplies the `EmailJobPayload` type, imported through `@types` for the `REQUEST` shape. It is a type-only import.
+- Imports `enqueueEmail` from `@infrastructure/adapters/mailer` (`src/infrastructure/adapters/mailer.ts`), the only unit under test.
+- Imports the `EmailJobPayload` type from `@types` (`src/types/index.ts`) to type `REQUEST`.
+- The other mocked modules (`job-dispatch`, `queue`, `logger`, `nodemailer`) are mailer dependencies, replaced so the mailer's handling of their answers can be asserted.
 
 ## Notes
-- The file is tagged `// requires-module: account`.
-- The logger mock uses getters on purpose. `jest.mock` is hoisted, and under swc the factory can run before `const loggerMock` is initialised, which would throw `Cannot access 'loggerMock' before initialization`. A getter defers the read until property access. The `sendMail` and `dispatchJob` mocks are safe for the same reason, because each reaches its variable from inside a function.
-- The mocked modules are `nodemailer`, `@infrastructure/adapters/job-dispatch`, `@infrastructure/adapters/queue` and `@infrastructure/adapters/logger`.
-- Only the SMTP transport is mocked, so inline paths render the EJS template for real. A variable missing from `DATA` therefore raises an EJS `ReferenceError` instead of a blank line.
-- There is deliberately no `isQueueEnabled()` pre-check in the mailer. `dispatchJob` makes the three-way decision. Comments in the file say that `job-dispatch.test.ts` proves each `dispatchJob` outcome and that `queue.test.ts` covers the no-broker half of the contract.
-- Producers call `void enqueueEmail(...)`. The catch on a rejecting dispatch exists to avoid an `unhandledRejection` with no request id.
+- The file starts with a `// requires-module: account` marker.
+- The logger mock uses getters on purpose. `jest.mock` factories are hoisted and may run before `loggerMock` is initialised, depending on whether the transform is TypeScript or swc. Reading `loggerMock` directly would throw `Cannot access 'loggerMock' before initialization`.
+- The inline cases render the template for real, and only SMTP is mocked. A missing template variable therefore raises an EJS ReferenceError instead of producing a blank line.
+- `enqueueEmail` is expected to swallow failures from both the dispatcher and the inline send. Producers call it as `void enqueueEmail(...)`, so a rejection would otherwise become an `unhandledRejection`.
+- Some comments in the file contradict each other about the `data` payload. One says "plus the chrome `enqueueEmail` resolves", the next says "exactly what the caller passed". The assertion is `toEqual(DATA)`.

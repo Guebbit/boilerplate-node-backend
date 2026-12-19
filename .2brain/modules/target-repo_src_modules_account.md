@@ -6,86 +6,75 @@ tags:
 type: module
 module: src/modules/account/
 files: 182
-updated: 2026-12-14T14:24:09.212445+00:00
+updated: 2026-12-19T06:44:00.165509+00:00
 ---
 
 # src/modules/account/
 
 ## Purpose
 
-The `account` module owns authentication and the account lifecycle: signup, login, refresh, password reset, logout everywhere, OAuth sign-in (GitHub and Google), two-factor support, personal-data export, and two-step account deletion. It is a separate service from `users` over the same User document. It is a self-contained module. Its HTTP contract, events, config, jobs, metrics, alerts, cookies and rate limits all live inside it and leave with it if it is removed.
+The `account` module owns authentication and the account lifecycle: signup, login, refresh, password reset, "log out everywhere", OAuth sign-in (GitHub and Google), two-factor login, email change, personal-data export, and two-step self-deletion with a grace period. It is a separate service from `users`, but both work on the same User document. The module is self-contained. Its HTTP contract, events, metrics, alerts, jobs, cookies, config and rate limits all live inside it, so removing the directory removes its contributions.
 
 ## Key parts
 
 - **Manifest and public surface**
-  - `module.ts` mounts the `/account` routes and declares config, jobs, rate limits, personal-data sections, the queue consumer and event subscriptions.
+  - `module.ts` is the manifest entry. It mounts the `/account` routes and declares config, jobs, rate limits, personal-data sections, the queue consumer and event subscriptions.
   - `index.ts` is the only surface sibling modules may import.
+  - `globals.d.ts` adds an account-only field to Express's `Request`.
 - **Pure domain rules (`domain/`)**
-  - I/O-free, lint-guarded to be free of Express, Mongoose and every tier.
-  - `email-change.ts` is a transition table derived from `pendingEmail` and `previousEmail`.
-  - `epoch.ts` refuses tokens older than `tokensValidAfter`.
-  - `session-proof.ts` covers `amr` claims and when a second factor is required.
-  - `revocation.ts` lists every way sessions end. It also derives the reason type for `account.sessions_revoked` events.
-- **Persistence and wire shapes**
+  - These are I/O-free and lint-guarded to be free of Express and Mongoose.
+  - `email-change.ts` is a transition table. Its state is derived from `pendingEmail` and `previousEmail`.
+  - `epoch.ts` refuses tokens that predate `tokensValidAfter`.
+  - `session-proof.ts` holds the `amr` rules.
+  - `revocation.ts` is the table of every way sessions end. `services/revocation.ts` reads it to act, and the `account.sessions_revoked` reason type derives from it.
+- **Persistence and presentation**
   - `model.ts` defines the Mongoose models for `accountexports`, `sessions`, `verificationtokens` and `erasureledgers`.
-  - `presenter.ts` is the single place that maps stored rows to API response shapes. It never exposes a session credential.
-  - `consent-record.ts` builds the Terms-acceptance and analytics-consent fields.
-- **Contracts**
-  - `openapi.yaml` and `openapi.root.yaml` are OpenAPI fragments merged into the shared root contract.
-  - `asyncapi.domain-events.yaml` declares the outbox domain events.
-  - `asyncapi.internal.yaml` is the backend-only data-export queue.
-  - `events.ts` exposes the event names as typed constants.
-  - `probes.ts` declares extra contract probes.
-- **Configuration and policy**
-  - `config.ts` holds link templates, token lifetimes, retention, the deletion grace period, the Terms version and the breached-password switches.
-  - `frontend-links.yaml` lists the frontend paths.
-  - `rate-limits.ts` builds the rate-limit middleware from generated numbers.
-  - `mail-budget.ts` sets a per-recipient daily mail cap.
-  - `cooldown.ts` defines the shared "wait a moment" refusal shape.
-  - `emails.ts` builds fully localized email content.
-  - `cookies.yaml` is the cookie registry.
+  - `presenter.ts` maps stored rows to wire shapes. Session credentials never reach the wire.
+  - `consent-record.ts` builds the Terms-version and analytics-consent fields stored on an account.
 - **OAuth (`oauth/`)**
-  - `providers/` holds the provider port, a registry that re-checks which providers are enabled on every call, a hardened `openid-client` helper, and the GitHub and Google adapters.
-  - `state.ts` handles the CSRF state, PKCE and continue/locale cookies.
-  - `mfa-redirect.ts` and `deletion-redirect.ts` carry the 2FA challenge and the deletion-grace claim across the provider redirect in cookies.
-  - `config.ts` reads the `NODE_OAUTH_*` env vars and builds redirect URIs.
-- **Observability and analytics**
-  - `metrics.ts` registers Prometheus counters on the shared registry.
-  - `alerts.yaml` and `alerts.test.yaml` hold the alert rules and their tests, joined into `docker/observability/` by `npm run regenerate`.
-  - `analytics.ts` and `audit.ts` register event and action names through type augmentation. Audit wire strings keep the legacy `auth.` prefix.
-- **Jobs and tests**
-  - `jobs.ts` declares the inactivity reaper, the previous-email sweep, the expired-export sweep and the purge of accounts past their deletion grace period.
-  - `cases/code-normalization.cases.yaml` is the shared table for normalizing a typed 2FA code.
-- **Subdirectories**
-  - `controllers/` and `services/` carry the request handling and business logic.
-  - There are also two-factor and session areas, which the file list mentions but does not describe.
+  - `config.ts` reads the `NODE_OAUTH_*` env vars and builds redirect and landing URLs.
+  - `state.ts` handles the per-attempt cookies (CSRF state, PKCE verifier, continue path, locale, link).
+  - `mfa-redirect.ts` and `deletion-redirect.ts` carry the 2FA challenge and the deletion-grace claim check across the provider redirect in cookies, not URLs.
+  - `providers/` holds the provider port, the registry (re-checked on every call, so env changes apply without a restart), a hardened `openid-client` helper, and the GitHub and Google adapters.
+- **Cross-cutting policy**
+  - `config.ts` holds link templates, token lifetimes, retention, the deletion grace period, the Terms version and the breached-password switches.
+  - `rate-limits.ts` turns budgets from `rate-limits.generated` into middleware.
+  - `mail-budget.ts` caps mail per recipient mailbox per day. `cooldown.ts` gives resend refusals one shared shape.
+  - `emails.ts` builds fully localized `EmailContent` for each mail.
+  - `jobs.ts` declares the inactivity reaper, the previous-email sweep, the expired-export sweep and the grace-expiry purge.
+- **Observability and eventing**
+  - `events.ts` provides typed constants for domain events.
+  - `audit.ts` and `analytics.ts` register their vocabularies by type augmentation.
+  - `metrics.ts` declares the Prometheus counters.
+  - `alerts.yaml` and `alerts.test.yaml` hold the alert rules and their unit tests.
+- **Declarative contracts and data**
+  - `openapi.yaml` and `openapi.root.yaml` hold the HTTP contract and its additions to the root `Config` and `AccountView`.
+  - `asyncapi.domain-events.yaml` holds outbox domain events. `asyncapi.internal.yaml` holds the backend-only export-job queue.
+  - `cookies.yaml` is the cookie registry. `frontend-links.yaml` holds frontend path templates.
+  - `probes.ts` declares extra contract probes.
+  - `cases/code-normalization.cases.yaml` is the shared 2FA code-normalization test table.
+- **Sub-areas:** `controllers/` and `services/` hold the HTTP handlers and business logic. Further subfolders such as `two-factor/` and `session/` are referenced by the files above but aren't described here.
 
 ## How it connects
 
-- **`src/infrastructure/`** (including `http/` and `adapters/`):
-  - `audit.ts` and `analytics.ts` extend infrastructure's audit-action map and analytics type map by module augmentation. Infrastructure gains the types without importing upward.
-  - `globals.d.ts` adds an account-only field to Express's `Request`.
-  - `config.ts` supplies the link templates that `http/frontend-link.ts` turns into URLs.
-  - `emails.ts` builds content that `adapters/email.worker.ts` renders later.
-  - `metrics.ts` registers on the shared `metricsRegistry`.
-- **`controllers/` and `services/`:** these hold the behavior that the module's tables, models and config feed. For example, `services/revocation.ts` reads `domain/revocation.ts`. `cooldown.ts` sits at the module root so `two-factor/` can use it without depending on `services/`.
-- **`shared/`:** the OpenAPI and AsyncAPI fragments merge into shared contracts such as `shared/contracts/asyncapi.domain-events.yaml`.
-- **`observability/`:** `GET /observability/metrics/overview` finds the module's counters by name on the registry. The alert rules also feed the observability stack.
-- **`users/`:** this is a separate service over the same User document.
-- **Other modules in the graph (`access/`, `api-keys/`, `webhooks/`, `scripts/`, `scenarios/`):** the file list does not describe the specific relationships.
+- **`controllers/` and `services/`:** These are inside the module. `cooldown.ts` sits at the module root so `two-factor/` can import it without depending on `services/`. `services/revocation.ts` acts on the table in `domain/revocation.ts`.
+- **`src/infrastructure/` (including `http/` and `adapters/`):** `audit.ts` and `analytics.ts` augment infrastructure's audit-action map and analytics type map, so infrastructure never imports upward. `config.ts` keeps account-specific link kinds out of `http/frontend-link.ts`. `emails.ts` output is rendered later by `adapters/email.worker.ts`. `rate-limits.ts` uses the shared `buildRateLimiter`, and `metrics.ts` registers on the shared `metricsRegistry`.
+- **`src/modules/observability/`:** `GET /observability/metrics/overview` finds the account counters by metric name. The alert rules are joined into `docker/observability/prometheus.alert-rules.yaml`.
+- **`src/modules/users/` and `users/services/`:** `users` is a separate service over the same User document.
+- **`shared/` and `scripts/`:** The OpenAPI and AsyncAPI fragments merge into the shared contracts (`shared/contracts/asyncapi.domain-events.yaml` and the root OpenAPI contract). `npm run regenerate` produces the joined alert files. `scripts/contracts/client-collections-bundle.ts` owns what probes are and how they are emitted.
+- **`access/`, `api-keys/`, `webhooks/`:** These appear in the dependency graph, but the descriptions above don't show how they relate to the account module.
 
 ## Where to start
 
-- `module.ts` shows what the module mounts and wires up.
-- `index.ts` shows its public surface.
-- Then read `domain/session-proof.ts` or `domain/revocation.ts` for the core session rules, which are short and have no I/O.
+- `module.ts` shows the whole module in one place: routes, config, jobs, rate limits, subscriptions and the queue consumer.
+- `domain/index.ts` and the files it re-exports (`session-proof.ts`, `epoch.ts`, `revocation.ts`) hold the core session and revocation rules, free of I/O.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_src_modules_account["src/modules/account/"]
     m_scenarios["scenarios/<br/>36 files"]
-    m_scripts["scripts/<br/>88 files"]
+    m_scripts["scripts/<br/>93 files"]
     m_shared["shared/<br/>26 files"]
     m_shared_rules["shared/rules/<br/>27 files"]
     m_src["src/<br/>64 files"]
@@ -135,14 +124,14 @@ flowchart LR
 - `src/modules/account/domain/epoch.ts` — Holds the session epoch rule in one pure module: a token, or a login's proof, is refused if it predates the account's `tokensValidAfter`. Keeping it in one place stops the resolver, the refresh path and the mint from drifting apart.
 - `src/modules/account/domain/index.ts` — Barrel file for the account module's domain layer. It re-exports the pure rules for the email-change flow, session proofs, and session revocation. The domain layer is documented as lint-guaranteed to be free of Express, Mongoose, and every tier.
 - `src/modules/account/domain/revocation.ts` — Defines, as a pure table with no I/O, every way an account's sessions end and what each cause does and tells subscribers. `src/modules/account/services/revocation.ts` reads the table to act. The type of reasons that `account.sessions_revoked` events can carry is derived from it, so no list is restated elsewhere.
-- `src/modules/account/domain/session-proof.ts` — Pure, I/O-free rules about what a session's `amr` (authentication methods references, RFC 8176) claims. It defines the proof values this app mints, how proofs are combined, and when a first session must be refused for lacking a second factor. Every mint path shares it, so the rules live in one place.
+- `src/modules/account/domain/session-proof.ts` — Pure, I/O-free rules about what a session's `amr` (authentication methods references, RFC 8176) claims: which values this app mints, how proofs accumulate, and when a first session must be refused for lacking a second factor. Every mint path shares it, so the rules live in one place.
 - `src/modules/account/emails.ts` — Holds the copy for every email the account module sends, resolved into finished strings. Templates only interpolate and never translate. Emails render later in `src/infrastructure/adapters/email.worker.ts`, where no request or locale store exists, so each builder takes the recipient's `locale` explicitly. It binds its own translator to that locale and returns a complete `EmailContent` (template name, subject and render data).
 - `src/modules/account/events.ts` — Declares the domain event name constants emitted by the `account` module. The event definitions live in `./asyncapi.domain-events.yaml`; this file exposes their names as typed constants so emitters and subscribers don't use raw strings.
 - `src/modules/account/frontend-links.yaml` — Declares the frontend URL path templates for the account module's token-based and static pages. Each entry is a relative path, and `{token}` is a placeholder for the token to substitute. The file is the module's source for where each account flow lands in the frontend.
 - `src/modules/account/globals.d.ts` — Type-only declaration file that adds an `account`-specific field to Express's `Request` interface via declaration merging. Infrastructure's global declarations must not name a module, so a field that only `account` sets and reads is declared here instead.
 - `src/modules/account/index.ts` — Public barrel for the account module. Per its header comment, it is the only surface a sibling module may import. It re-exports the parts of the module that are meant to be public and deliberately leaves the rest out.
 - `src/modules/account/jobs.ts` — Declares the scheduled jobs owned by the `account` module: the inactivity reaper, the previous-email sweep, the expired-export sweep, and the purge of accounts whose self-deletion grace period has expired. It wires job metadata and service functions into `JobDeclaration` entries for the kernel registry.
-- `src/modules/account/mail-budget.ts` — Defines the per-recipient daily mail budget. It caps how many mails the app sends to one mailbox, whichever flow triggers them: signup, password reset, email change, both resends and data export. A budget keyed on the caller bounds the caller and not the victim, and a `+tag` makes every attempt look like a new address. This file keys the budget on the recipient's canonical mailbox instead. The account-deletion mail is not charged, because it goes to the caller's own address behind fresh auth.
+- `src/modules/account/mail-budget.ts` — Implements the per-recipient mail budget. It caps how many mails the app sends to one mailbox per day, whichever flow triggers them: signup, password reset, email change, both resends and a data export. A budget on the caller only bounds the caller and never the victim, and a `+tag` makes every attempt look like a new address. The budget is therefore keyed on the mailbox itself. The account-deletion mail is not charged, because it goes to the caller's own address behind fresh auth.
 - `src/modules/account/metrics.ts` — Declares the account/auth domain's Prometheus counters (via `prom-client`) and registers them on the shared `metricsRegistry`. A single `/metrics` scrape therefore carries them alongside the HTTP metrics. Nothing imports them to read them. `GET /observability/metrics/overview` finds them by metric name on the registry. Most counters use a `status` label so each works as both a volume and a success-ratio signal.
 - `src/modules/account/model.ts` — Defines the Mongoose schemas, document interfaces, and compiled models for the four collections the account module owns: `accountexports`, `sessions`, `verificationtokens`, and `erasureledgers`. These rows are never serialized to the wire as-is. The contract's shapes are built from them by hand, and token digests are stripped from `toJSON` regardless.
 - `src/modules/account/module.ts` — Manifest entry for the `account` module: authentication and the account lifecycle (signup, login, refresh, password reset, logout everywhere, two-step deletion). It mounts the `/account` routes, declares the module's config, jobs, rate limits, personal-data sections, and queue consumer, and wires event subscriptions. It is a separate service from `users` over the same User document.
@@ -164,7 +153,7 @@ flowchart LR
 - `src/modules/account/roles.ts` — Answers one question about a caller: does their own membership carry an unrestricted (admin) role? The result is the value login emits and audit records need for `actorRole`. It reads the role fresh from the membership store, because the account document carries no role of its own.
 - `src/modules/account/routes.ts` — Express router for the account module. It wires the HTTP endpoints for auth (login, signup, refresh, logout), password reset and change, email verification and change, re-authentication, two-factor, sessions, account export/restore/delete, and OAuth links. Each route is composed from rate limiters, auth and step-up guards, and a controller. Another module (`audit-logs`) can mount more routes under the same `/account` prefix. The router is mounted from `./module.ts`.
 - `src/modules/account/rules.breached-passwords.txt` — !QAZ1qaz
-- `src/modules/account/rules.schema.ts` — Defines the Zod schema for the account module's section of `rules.yaml`, and the spec that tells the regeneration step (`npm run regenerate`) what to write from it. The file holds the two-factor lockout and delivered-code limits as data. Its header says these are numbers and lists that the PHP twin copies.
+- `src/modules/account/rules.schema.ts` — Defines the Zod schema for the account module's section of `rules.yaml`. It also declares what `npm run regenerate` writes from that section. The rules are the two-factor lockout numbers and the delivered-code limits. They are kept as data because a PHP twin copies the same numbers and lists.
 - `src/modules/account/rules.yaml` — Plain-data file holding the numeric policy for Account's two-factor authentication: lockout limits and delivered-code settings. Its header says a PHP twin copies these values. It isn't read at boot. `npm run regenerate` writes a generated TypeScript rules file from it. Units are in the key names, and the file has no expressions, so durations are written out in full.
 - `src/modules/account/scripts/corpus-digest.ts` — Integrity check for a downloaded corpus. It refuses any bytes whose SHA-256 digest doesn't match a pinned value. It lives in its own file because `refresh-breached-passwords.ts` runs on import, and tests need to load this check without a network or a database.
 - `src/modules/account/scripts/refresh-breached-passwords.ts` — A hand-run script (`npm run tool -- refresh:breached-passwords`) that rebuilds the bundled breached-password list, `src/modules/account/rules.breached-passwords.txt`. It downloads SecLists' `Pwdb_top-10000000` corpus and keeps the first 20,000 distinct lines whose length fits `PasswordNew`'s `minLength`/`maxLength`. Those bounds are read from the bundled root `openapi.yaml`. It is not scheduled. Re-run it when `PasswordNew`'s length bounds change.
@@ -202,7 +191,7 @@ flowchart LR
 - `src/modules/account/tests/factories.ts` — Test helpers for the account module's `sessions` and `verificationtokens` collections. They let a test plant a row whose plaintext credential it knows, read back the rows an account holds, and open a session through the active strategy. They are plain functions over the module's own models and repositories. Suites in other modules can import them from here instead of going through a repository the barrel does not publish.
 - `src/modules/account/tests/integration/auth-events.test.ts` — Integration tests for what the account module writes to the audit trail when a one-time link token is refused and when a login fails. Rejected tokens are recorded under `auth.*` rather than `security.*`, since a customer with a stale link is the usual cause. A failed login's target is a normalised keyed digest of the email, so a spray of attempts cannot hide behind letter case.
 - `src/modules/account/tests/integration/auth-hardening.test.ts` — Integration tests for the hardening properties that belong to `src/modules/account/rate-limits.ts`: the credential-endpoint rate limiter (`credentialLimiters`) and the antibot challenge gate (`loginChallengeGate`). The global error handler is deliberately tested elsewhere, in the root-level `tests/integration/auth-hardening.test.ts`, because every module's uncaught throw passes through it.
-- `src/modules/account/tests/integration/auth-races.test.ts` — Integration tests for concurrency on the account endpoints. Each test puts N requests in flight through the mounted app and asserts invariants (e.g. "exactly one user exists"), never orderings (e.g. "the first request won"). It covers three named concerns: R1 (signup race), R4 (concurrent logins and session revocation) and R5 (refresh-token rotation). It also covers a simultaneous OAuth signup case.
+- `src/modules/account/tests/integration/auth-races.test.ts` — Integration test suite for concurrency on the account endpoints. It fires N requests that are genuinely in flight through the mounted app and asserts invariants (e.g. "exactly one user exists"), never orderings (e.g. "the first request won"). It covers three cases (R1, R4, R5) and records that the races were measured as actually contended at N=10 over 20 runs, since a race test that never races measures nothing.
 - `src/modules/account/tests/integration/auth-storage.test.ts` — Integration tests that run the `sessions` and `verificationtokens` persistence layer against a real database (via `setupTestDb()`). They cover the atomic claims, the one-live-link upsert, and TTL-date semantics, which a mocked store would only agree with itself about.
 - `src/modules/account/tests/integration/consent-withdrawal.test.ts` — Integration tests for the `account.analytics_consent_withdrawn` outbox event. They check that the event is written alongside the profile save whenever analytics consent becomes a "no" (including a first-ever "no"), and that the analytics provider forgets the account id in response. PostHog itself is never called. `forget` is observed on the resolved provider.
 - `src/modules/account/tests/integration/cookie-hardening.test.ts` — Integration tests that pin down the cookie-hardening behaviour of the account module. The refresh cookie must be `__Host-` prefixed, refresh must be a POST, and the three endpoints that a cookie alone authenticates (refresh, logout, SSE streams) must refuse a foreign `Origin`.
@@ -217,7 +206,7 @@ flowchart LR
 - `src/modules/account/tests/integration/idle-timeout.test.ts` — Integration tests that exercise the staff idle timeout and staff session lifetime cap over real HTTP, in both session modes (`jwt` and `cookie`). They check that an idle staff session ends with `401 SESSION_IDLE` and is revoked, that customers are never idled out, and that requests marked passive don't count as activity. They also check the `activity` countdown fields returned to clients.
 - `src/modules/account/tests/integration/jobs.test.ts` — Integration test that runs each of the `account` module's declared jobs and asserts what each one resolves: a count of what it swept. These resolved values are what the demo profile's `POST /__test/jobs/:name` returns, so a journey can assert that a job did something.
 - `src/modules/account/tests/integration/jwt.test.ts` — Integration tests for JWT session logic in `src/modules/account/session/jwt.ts`. They cover the security distinction between token types: access tokens are stateless (signature and expiry only), while refresh tokens are stateful and checked against their session row, so removing the row (logout) ends the session. The file sets secrets explicitly instead of relying on `.env`, because unit tests don't load dotenv.
-- `src/modules/account/tests/integration/link-crash-window.test.ts` — Integration test for the "crash window" of one-time links (email verification, email change confirm, email change undo, and others). It checks that spending the token and the write it unlocks commit in a single transaction. If the write fails, the link stays live and the account is unchanged, and a retry with the same link succeeds. Each flow gets a case that fails its own write once. The failure is injected after the spend has run, so the restored token row shows the transaction rolled back. See `docs/modules/account-sessions.md#spending-a-link`.
+- `src/modules/account/tests/integration/link-crash-window.test.ts` — Integration test for the "crash window" of one-time account links. It checks that spending a link's token and the write the link unlocks commit in one transaction. If the write fails, the link stays live and the account is unchanged, so a retry with the same link succeeds. Each flow gets a case that fails that flow's own write once. The write is failed after the spend has run, so the token row only comes back because the transaction aborted. The module doc points to `docs/modules/account-sessions.md#spending-a-link`.
 - `src/modules/account/tests/integration/login-consent.test.ts` — Integration test verifying which consent gates the analytics event for requests that have no session yet: sign-up, login, and restore (by mailed link or at sign-in). The account's stored answer (yes or no) takes precedence. Only an account that never answered falls back to the `Analytics-Consent` banner header. Tests go through the real HTTP routes and spy on `capture` of the resolved analytics provider.
 - `src/modules/account/tests/integration/login-restore.test.ts` — HTTP-level integration tests for signing in to an account that is in its deletion grace period. A correct password check returns a "claim check" (challenge) instead of a session, and `POST /account/login/restore` then cancels the deletion and starts the session. The tests cover the password flow, the TOTP second-factor flow (code first, then restore), and the OAuth callback flow.
 - `src/modules/account/tests/integration/mail-recipient-budget.test.ts` — Integration tests for the per-recipient mail budget, which caps how much mail one mailbox can receive per day. The budget protects the victim of a mail bomb, which a per-caller budget can't do. The tests cover every path that can send mail to a third party. Two are routes whose body names the address (signup, reset). Three are services where the server picks the recipient (verification resend, pending-email resend, email change). The budget key is the canonical mailbox, so the cases send `+tag`, casing and Gmail-dot variants of one inbox.
@@ -240,10 +229,10 @@ flowchart LR
 - `src/modules/account/tests/integration/self-service.test.ts` — Integration test suite for the account module's self-service surface: profile update, email change request/cancel, password change, session revocation and email verification. It runs at the service/repository layer against a real test DB, and its tests are grouped by the invariant each one defends. The module doc names these examples:
 - `src/modules/account/tests/integration/service-flows.test.ts` — Integration tests for the ordinary (happy-path and argument-rejection) flows of `accountService` (from `src/modules/account/services/index.ts`): signup, login, one-time token issuance, password change, and refresh-token exchange. It complements the sibling `service.test.ts`, which covers the security invariants. Tests run against a real database via `setupTestDb()`. The file lives under `account` because the code under test belongs to `account`, not `users`.
 - `src/modules/account/tests/integration/service.test.ts` — Integration tests for the account service (`src/modules/account/services/index.ts`). They run against a real test database and are grouped by the security invariant each defends, not by function. Examples: login failures must be indistinguishable so the endpoint can't enumerate accounts, a soft-deleted account must not log in, and a password must never be stored as it was sent. The module doc says these are regressions a happy-path test would miss. The module doc covers signup, login, password change and bulk token removal. The visible part of the file only covers signup.
-- `src/modules/account/tests/integration/session-epoch.test.ts` — Integration tests for the session epoch (`tokensValidAfter`). A token minted before the epoch is refused, whether it is an access token or a refresh token. These tests check which "I may be compromised" events move the epoch, and what each event does to the caller's session and to other devices. The tests use the real clock. The token claim and the epoch both compare in whole seconds, so cases that need "before the bump" wait about 1.1s.
+- `src/modules/account/tests/integration/session-epoch.test.ts` — Integration tests for the session epoch (`tokensValidAfter`). A token minted before the epoch is refused, whether it is an access token or a refresh token. Each "I may be compromised" event moves the epoch. The tests use the real clock. The token claim and the epoch are compared in whole seconds, so cases that need "before the bump" wait just over a second.
 - `src/modules/account/tests/integration/session-family.test.ts` — Integration tests verifying that a session keeps a single stable id across refresh-token rotation. Each refresh mints a new token row, so an id derived from the row would go stale and "log out that device" would revoke a dead predecessor, report success, and leave the device signed in. The file also checks that reuse detection revokes the whole session family.
 - `src/modules/account/tests/integration/session-mint-guard.test.ts` — Integration tests for the guard on the single code path that mints a first session. An account with a second factor armed must be refused unless the proof carries one, and a proof the account's session epoch has since passed must also be refused. The guard is a backstop for login paths that forget their own check, so the tests call the mint functions directly.
-- `src/modules/account/tests/integration/session-modes.test.ts` — Integration test for the two ways an account stays signed in, `jwt` and `cookie` (set by `NODE_SESSION_MODE`), driven through the real HTTP routes. The first block runs under both modes and asserts the same behavior in each, which is the strategy port's promise. Further blocks cover mode-specific behavior and what happens when a deployment switches modes. The module header links to `docs/understand/sessions.md#which-one-to-pick`.
+- `src/modules/account/tests/integration/session-modes.test.ts` — Integration test suite that drives the real account routes under both session strategies (`NODE_SESSION_MODE` = `jwt` or `cookie`). A shared `describe.each(MODES)` block asserts the same behavior in each mode, which is the strategy port's promise. The file header says further blocks cover cookie-only behavior (origin check, `ses_…` bearers, id renewal, use stamp), jwt-only behavior (access/refresh pair), and mode switching (a session belongs to the mode that issued it). Behaviors covered across both modes include login and its "remember me" tiers, logout, logout everywhere, revoking one session, password change or reset, step-up, 2FA login, arming a factor, and provider login.
 - `src/modules/account/tests/integration/session-remint-amr.test.ts` — Integration tests that pin down what each session-replacing path claims in the `amr` (authentication methods) of the refreshed `__Host-session` cookie. Confirming or disabling a second factor with a code adds `otp` to the proofs the caller held. A password change claims `['pwd']` alone. A login challenge that names no proof is refused. Nothing is defaulted.
 - `src/modules/account/tests/integration/signup-mail-failure.test.ts` — Integration test that checks signup still succeeds (HTTP 201) when the verification email can't be queued, and that the failure is logged with enough detail to identify the affected account. The log is the only place the failure is reported, so it must name the user.
 - `src/modules/account/tests/integration/staff-restore.test.ts` — HTTP-level integration test for `POST /users/{id}/restore`, where staff cancel a deletion that the account's owner scheduled. The `users` module clears the deletion schedule and emits an event. The `account` module reacts by dropping the restore link token and emailing the owner. The test runs both modules with the outbox relayed, because that event is the only link between them.

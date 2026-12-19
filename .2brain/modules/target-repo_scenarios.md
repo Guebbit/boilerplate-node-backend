@@ -6,49 +6,67 @@ tags:
 type: module
 module: scenarios/
 files: 36
-updated: 2026-12-14T14:22:00.403173+00:00
+updated: 2026-12-19T06:41:53.062586+00:00
 ---
 
 # scenarios/
 
 ## Purpose
 
-`scenarios/` holds everything that sits outside the production code (`src/`) but is needed to run the app with data and fakes: named whole-database scenarios (`blank`, `furnished`), the seeding runners, the demo and live e2e entry points with their `/__test/*` control surface, and the test doubles for mail, OAuth and webhooks. Nothing under `src/` imports it, so a production image can omit the folder entirely.
+`scenarios/` holds everything that exists only to seed, demo and e2e-test the backend: named whole-database states ("scenarios"), the seed accounts and their credentials, the entry points that boot the app against those states, and the test doubles that stand in for real providers. It sits outside `src/` on purpose, so a production image can omit the whole folder without anything under `src/` noticing.
 
 ## Key parts
 
-- **Scenario registry and definitions**: `index.ts` collects `blank.ts` and each `*.scenario.ts` (such as `furnished.scenario.ts`) into the set of named states. `furnished` is the default. `module-fixtures.ts` is the per-module fixture table that both are built from. `waves.ts` orders the fixture steps by dependency, so one module's data can be seeded after another's.
-- **Seed data**: `seed.ts` is the domain-agnostic "insert with pinned `_id` if absent" primitive. The per-domain slices are `users.ts`, `notes.ts`, `locales.ts` and `webhooks.ts`. `webhooks.ts` seeds nothing unless `NODE_WEBHOOK_DEMO_SINK_URL` is set.
-- **Accounts and access**: `accounts.ts` holds fixed ids and logins, and `personas-schema.ts` is the only reader of `shared/scenarios/personas.generated.yaml`. `access-model.ts` creates the tenant and memberships. `subjects.ts` re-exposes the admin and user ids and credentials for generated API client collections, and `collection-values.ts` defines the shape of each module's example request values.
-- **Config**: `config.ts` defines the `NODE_SEED_*` password and TOTP-secret variables, each with a public fallback, and the webhook sink address. `rate-limits.ts` holds the rate-limit overrides that scripted drivers need.
-- **Runners**:
-  - `apply.ts` is `npm run scenario:apply` (and `scenario:apply:reset`). It seeds a database from a named scenario.
-  - `run-server.ts` is `npm run demo`. It boots the API on an in-memory Mongo, seeded from the default scenario.
-  - `run-live.ts` is `npm run e2e:live`. It runs against real Mongo, Redis and RabbitMQ.
-- **`support/`**:
-  - Restore and clock: `database-snapshot.ts` empties, reads and replays a snapshot of the database. `demo-clock.ts` is a `Date`-only fake clock for time journeys. `demo.ts` is the `/__test/*` control surface, which has no auth.
-  - Mongo and broker: `ephemeral-mongo.ts` picks an external or in-process Mongo, and `ephemeral-mongod.ts` starts that in-process `mongod`. `live-broker.ts` waits for RabbitMQ to go quiet and purges its queues.
-  - Environment and guards: `live-guards.ts` refuses to start the live entry unless it is local, deliberate and loopback-only. `scripted-environment.ts` applies environment overrides as an import side effect, so they run before other imports.
-  - Doubles: `development-doubles.ts` plus `doubles/` provide the OAuth fake, the `log` and `outbox` mail transports, and the webhook sink's SSRF exemption and test CA. `doubles/register.ts` registers them.
-- **`tools/`**: `generate-webhook-sink-tls.ts` regenerates the committed TLS fixtures for the webhook sink using `openssl`.
+- **Scenario registry and definitions**
+  - `index.ts` collects every named scenario: `blank` plus each `*.scenario.ts` file, found through a generated module.
+  - `blank.ts` is harness infrastructure only: the access model, the named accounts, and the baseline fixtures.
+  - `furnished.scenario.ts` is the default scenario. It adds every `moduleFixtures` fixture on top.
+  - `module-fixtures.ts` is the per-module fixture table. `waves.ts` orders its async steps by dependency, for example `products` after `locales`.
+- **Seed data**
+  - `seed.ts` is the domain-agnostic primitive that inserts a fixture with a pinned `_id` only if it is missing.
+  - Per-module slices are `users.ts`, `notes.ts`, `locales.ts` and `webhooks.ts`. The webhooks slice is inert unless `NODE_WEBHOOK_DEMO_SINK_URL` is set.
+  - `collection-values.ts` defines the `CollectionValues` shape that modules use to contribute example request values to the generated API client collections. The values themselves live in `scenarios/values/<module>.ts`.
+- **Accounts and access**
+  - `accounts.ts` holds the fixed ids and logins. Logins, states and roles come from `shared/scenarios/personas.generated.yaml`, read only through `personas-schema.ts`.
+  - `subjects.ts` exposes the admin and user ids and credentials to consumers that cannot import module code, mainly the generated client collections.
+  - `access-model.ts` drives the `access` module to create a site with its presets and place the seed accounts in it.
+- **Config and environment**
+  - `config.ts` defines the `NODE_SEED_*` password and TOTP-secret variables, each with a public fallback, plus the demo webhook sink address.
+  - `rate-limits.ts` holds the rate-limit overrides for scripted drivers. It is never meant for a deployment.
+  - `support/scripted-environment.ts` applies environment overrides as an import side effect, so they take effect before other modules load.
+- **Entry points**
+  - `apply.ts` backs `npm run scenario:apply` and `scenario:apply:reset`. It seeds a database and can run before the server it seeds.
+  - `run-server.ts` backs `npm run demo`. It runs the real API on an in-memory Mongo, seeded from the default scenario.
+  - `run-live.ts` backs `npm run e2e:live`. It runs the real app against real Mongo, Redis and RabbitMQ.
+  - `support/live-guards.ts` refuses to start the live entry unless it is local and was started on purpose.
+- **Demo control surface (`support/`)**
+  - `demo.ts` defines the `/__test/*` routes used by the paired frontend's e2e suite.
+  - `database-snapshot.ts` empties the database, snapshots it in memory and restores it. `live-broker.ts` waits for RabbitMQ to go quiet before a snapshot and purges it before a restore.
+  - `demo-clock.ts` is a `Date`-only fake clock for time journeys.
+  - `ephemeral-mongo.ts` picks an external Mongo (`NODE_TEST_MONGO_URI`) or starts an in-process one through `ephemeral-mongod.ts`.
+- **Test doubles (`support/development-doubles.ts`, `support/doubles/`)**
+  - `development-doubles.ts` is the entry that a dev process loads. It loads `.env` and registers the doubles through `doubles/register.ts`.
+  - The doubles are a fake OAuth provider (`account/`), the `log` and `outbox` mail transports, and a webhook-sink SSRF exemption with its test CA.
+- **`tools/generate-webhook-sink-tls.ts`** regenerates the committed TLS fixtures for the webhook sink using `openssl`. It is an authoring-time script.
 
 ## How it connects
 
-- **`src/modules/*`** (`access`, `account`, `locales`, `notes`, `users`, `webhooks`): scenario files import each module's repository, model and factories directly, and the import direction never goes the other way. `access-model.ts` drives `access`, and `support/doubles/account/` supplies `account`'s fake OAuth provider.
-- **`src/infrastructure/` (including `adapters/` and `http/`)**: the runners boot the real app and pass `installDemo` and `restoreScenario` to `createApp`. The doubles register into the registries that infrastructure resolves from. `personas-schema.ts` lives here because infrastructure must not import `scenarios/`.
-- **`scripts/` and `scripts/contracts/`**: `npm run regenerate` discovers `*.scenario.ts` files. The generated API client collections read `subjects.ts` and the `collection-values.ts` values, which is why those files avoid module code and anything generated.
-- **Repository root**: the `npm run` entries, `.env` loading and the shared personas YAML (`shared/scenarios/`).
+- **Modules under `src/modules/`** (`access`, `account`, `locales`, `notes`, `users`, `webhooks`): scenario files import each module's repository, model and factories directly. The dependency is one-way, because `src/` never imports `scenarios/`. `access-model.ts` calls into `access`. The `account` double registers into its OAuth registry. Deleting a module means deleting its scenario slice, for example `notes.ts`.
+- **`src/infrastructure/` and its `adapters/` and `http/`**: the entry points boot the app through `createApp`, passing `installDemo` and `restoreScenario`. The doubles register into registries that infrastructure resolves from. `personas-schema.ts` lives here rather than in infrastructure because infrastructure must not import `scenarios/`.
+- **`shared/scenarios/personas.generated.yaml`** is the source of the account logins.
+- **`scripts/` and `scripts/contracts/`**: `npm run regenerate` discovers `*.scenario.ts` files and produces the generated scenario module and the client collections. The collections read `subjects.ts`, and `.dependency-cruiser.bootstrap.cjs` keeps it from importing anything under `api.generated/`.
+- **Repository root**: the npm scripts (`demo`, `e2e:live`, `scenario:apply`) and the `.env` file that `development-doubles.ts` loads.
 
 ## Where to start
 
-- `index.ts`, then `module-fixtures.ts`: they show how scenarios are named and what they are built from.
-- `run-server.ts` (with `support/demo.ts`): this is the clearest end-to-end path, from booting the app on in-memory Mongo to seeding and the restore surface.
+- `index.ts`, then `module-fixtures.ts`: they show how scenarios are named and how the per-module fixtures are put together.
+- `run-server.ts` together with `support/demo.ts`: they show how a scenario is booted and then reset through `/__test/*`.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_scenarios["scenarios/"]
-    m_scripts["scripts/<br/>88 files"]
+    m_scripts["scripts/<br/>93 files"]
     m_scripts_contracts["scripts/contracts/<br/>47 files"]
     m_src["src/<br/>64 files"]
     m_src_infrastructure["src/infrastructure/<br/>94 files"]
@@ -78,7 +96,7 @@ flowchart LR
 [[target-repo_ROOT|/ (repository root)]] · [[target-repo_scripts|scripts/]] · [[target-repo_scripts_contracts|scripts/contracts/]] · [[target-repo_src|src/]] · [[target-repo_src_infrastructure|src/infrastructure/]] · [[target-repo_src_infrastructure_adapters|src/infrastructure/adapters/]] · [[target-repo_src_infrastructure_http|src/infrastructure/http/]] · [[target-repo_src_modules_access|src/modules/access/]] · [[target-repo_src_modules_account|src/modules/account/]] · [[target-repo_src_modules_locales|src/modules/locales/]] · [[target-repo_src_modules_notes|src/modules/notes/]] · [[target-repo_src_modules_users|src/modules/users/]] · [[target-repo_src_modules_webhooks|src/modules/webhooks/]]
 
 ## Files
-- `scenarios/access-model.ts` — Seeds the demo's access model: creates the site (tenant) with its presets and places the seed accounts from `scenarios/accounts.ts` into it as memberships. It is kept separate from `accounts.ts` because this half drives the `access` module, while `accounts.ts` holds only ids and logins that module-free builds (e.g. generated client collections) still need to read.
+- `scenarios/access-model.ts` — Seeds the access model for the demo scenarios: it bootstraps a site (tenant) with its presets and places the seed accounts from `scenarios/accounts.ts` into it as memberships. It is kept apart from `accounts.ts` because this half drives the `access` module, while `accounts.ts` holds only ids and logins, which builds with no module (such as the generated client collections) still read.
 - `scenarios/accounts.ts` — Defines who the seed (demo/e2e) accounts are: their fixed ids, their login credentials, and the data published to the paired frontend. Logins, states and roles come from `shared/scenarios/personas.generated.yaml` (via `personas-schema`); the ids live here because other scenario files seed rows owned by these people and import the id from this file. Passwords stay plaintext because the user schema's pre-save hook hashes them.
 - `scenarios/apply.ts` — The runner behind `npm run scenario:apply` (and `scenario:apply:reset`). It seeds a database with a named scenario's data (`db:sync` owns the schema). The file itself only does the gating, boots the app in-process, makes the connection, and makes one call into `buildScenario`. It is designed to run before the server it seeds, for example in a container boot.
 - `scenarios/blank.ts` — Defines the `blank` scenario: harness infrastructure only, meaning the access model, the named user accounts, and the `moduleFixtures` entries marked `baseline`. Behaviour e2e specs that create everything they assert restore into this scenario instead of `furnished`.

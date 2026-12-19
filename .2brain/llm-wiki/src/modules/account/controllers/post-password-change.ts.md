@@ -1,39 +1,37 @@
 ---
 source: src/modules/account/controllers/post-password-change.ts
-generated_at: 2026-12-14T11:12:22.872239+00:00
+generated_at: 2026-12-19T06:17:26.152310+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/controllers/post-password-change.ts
 
 ## Purpose
-Express controller for `POST /account/password`. It is a thin HTTP adapter over `accountService.passwordChangeWithCurrent`. It changes a password by proving the current one, with no email round-trip (unlike the reset flow). The service revokes every other session, and this controller re-mints the caller's own session so the tab they are typing in stays signed in.
+Express controller for `POST /account/password`. It is a thin HTTP adapter over `accountService.passwordChangeWithCurrent`. The caller proves their current password, with no email round-trip as in the reset flow. The service revokes all other sessions, and this controller re-mints the caller's own session so the active tab stays signed in.
 
 ## Key elements
 - `postPasswordChange(request, response)` is the only export. It does the following:
-  1. Reads `id` from `request.authContext!`, which the `isAuth` middleware guarantees.
-  2. Validates the body with `parseBody(ChangePasswordBody, ...)`. An invalid body is a malformed request, not a wrong password. It increments the failure metric and returns.
-  3. Takes a session snapshot with `sessionSnapshotOf(request, id)` *before* the change, because the change purges the current session too.
+  1. Reads the user `id` from `request.authContext`. The `isAuth` middleware guarantees it is set.
+  2. Validates the body with `parseBody(ChangePasswordBody, ...)`. An invalid body counts as a malformed request, not a wrong password. It increments the failure metric and returns.
+  3. Takes a session snapshot via `sessionSnapshotOf(request, id)` before the change. The change purges every session, including the current one, and the re-mint needs the snapshot to continue it.
   4. Calls `accountService.passwordChangeWithCurrent(id, currentPassword, password, passwordConfirm, callerContextOf(request))`.
   5. If `refused(response, result)` is true, it increments the failure metric and returns.
-  6. Otherwise it calls `reissueSession(request, response, id, { amr: [AMR.password], snapshot })` and responds `200` with `successResponse<AuthTokens>`.
-  7. Any other rejection goes to `rejectDatabaseError(response, 'postPasswordChange', error)`.
+  6. Calls `reissueSession(request, response, id, { amr: [AMR.password], snapshot })` and responds `200` with `AuthTokens`.
+  7. Sends any other rejection to `rejectDatabaseError(response, 'postPasswordChange', error)` and increments the failure metric.
 
 ## Relationships
-- `../services` (`accountService`): performs the password change and revokes the other sessions.
-- `../session/session`: `sessionSnapshotOf` captures the session before the purge. `reissueSession` mints the replacement session and tokens.
-- `../domain/session-proof`: supplies `AMR.password`, which is recorded as the authentication method on the re-minted session.
-- `../metrics`: `authPasswordChangeTotal` is incremented with `status` set to `success` or `failure`.
-- `@infrastructure/http/controller`: `parseBody` validates the body and `refused` detects a service refusal.
-- `@infrastructure/http/response`: `successResponse` sends the `200` response.
-- `@infrastructure/http/errors`: `rejectDatabaseError` handles unexpected rejections.
-- `@infrastructure/http/request`: `callerContextOf` extracts the caller context passed to the service.
-- `@infrastructure/adapters/logger`: a failed re-mint is logged as a warning.
-- `@types`: provides `ChangePasswordRequest` and `AuthTokens`.
-- `../session/strategy` and `../routes`: they are graph neighbors, but this file's code does not import `../session/strategy`. The file itself does not show how it is mounted, so the route wiring is not visible here.
+- `src/infrastructure/http/controller.ts`: supplies `parseBody` (schema validation) and `refused` (writes the refusal response for a failed service result).
+- `src/infrastructure/http/response.ts`: `successResponse<AuthTokens>` writes the 200 response.
+- `src/infrastructure/http/errors.ts`: `rejectDatabaseError` handles unexpected failures.
+- `src/infrastructure/http/request.ts`: `callerContextOf` builds the caller context passed to the service.
+- `src/infrastructure/adapters/logger.ts`: the `logger` records a warning when a re-mint failure is swallowed.
+- `src/modules/account/services/index.ts`: exports `accountService`, whose `passwordChangeWithCurrent` performs the password write and the revoke of other sessions.
+- `src/modules/account/session/session.ts`: `sessionSnapshotOf` and `reissueSession` capture and re-mint the caller's session.
+- `src/modules/account/domain/session-proof.ts`: exports `AMR`. `AMR.password` is the authentication-method reference recorded on the re-minted session.
+- `src/modules/account/metrics.ts`: the `authPasswordChangeTotal` counter is labelled `status: 'success' | 'failure'`.
+- `src/types/index.ts`: provides the `ChangePasswordRequest` and `AuthTokens` types.
 
 ## Notes
-- If the session re-mint fails after the password change has succeeded, the controller does not return an error. It logs a warning with `userId` and the error, counts the request as `success`, and responds `200` with an empty body (`{}`, no tokens). The password has already changed and the other sessions are already revoked, so a 500 would misreport what happened.
-- The session snapshot must be taken before the service call, because the service call purges the caller's session.
-- The function returns a promise chain, but the final `.catch` handles failures, so errors are not propagated to the caller.
-- Each outcome increments the metric once: invalid body, refusal and unexpected errors count as `failure`, and the normal path and the re-mint-failure path count as `success`.
+- If the re-mint fails after the password change and revoke succeed, the controller still returns `200` with an empty body (`{}`, no tokens). It logs a warning with `userId` and `error`, and counts the attempt as `success`. A 500 here would wrongly tell the caller that the change failed.
+- The session snapshot must be taken before the service call, because the call invalidates the current session.
+- The service handles the check that the repeated password matches. The schema covers only the contract-level field bounds and presence.

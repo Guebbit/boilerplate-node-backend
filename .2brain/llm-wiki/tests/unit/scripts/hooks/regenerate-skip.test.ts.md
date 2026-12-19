@@ -1,26 +1,28 @@
 ---
 source: tests/unit/scripts/hooks/regenerate-skip.test.ts
-generated_at: 2026-12-14T14:13:15.207700+00:00
+source_sha256: e381fd04c38c7ce0ebb80e6fab69481670860cb72fd5ef74177a18ac0bae6963
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T06:38:35.137387+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/hooks/regenerate-skip.test.ts
 
 ## Purpose
-A unit test that verifies `scripts/regenerate-artifacts.ts --check` short-circuits when `SKIP_REGENERATE_CHECK=1` is set. This env var is how the pre-commit hook avoids rebuilding artifacts it has just rebuilt.
+A single-test Jest/Vitest-style suite that checks `scripts/regenerate-artifacts.ts --check` honors the `SKIP_REGENERATE_CHECK=1` environment variable. This is how the pre-commit hook avoids rebuilding artifacts it has just rebuilt.
 
 ## Key elements
-- `root`: repo root, resolved as four directories above `__dirname`. It is used as the `cwd` for the spawned process.
-- `describe('regenerate --check with SKIP_REGENERATE_CHECK=1')`: contains the single test, "exits 0 at once and says it skipped".
-  - The test runs `npx tsx scripts/regenerate-artifacts.ts --check` through `spawnSync`, with `SKIP_REGENERATE_CHECK=1` added to the inherited environment.
-  - It asserts that the exit status is `0`.
-  - It asserts that stdout contains `--check skipped`.
-  - It asserts that stdout does not contain `1/`. This is presumably a progress marker such as "1/N", so its absence indicates that no regeneration steps ran.
+- `root`: the repo root, resolved four levels up from `__dirname`. It is used as the working directory for the spawned process.
+- `describe('regenerate --check with SKIP_REGENERATE_CHECK=1')`: the suite's only block.
+- The test `exits 0 at once and says it skipped` runs `npx tsx scripts/regenerate-artifacts.ts --check` through `spawnSync`. The child inherits `process.env` with `SKIP_REGENERATE_CHECK: '1'` added. The test asserts:
+  - exit status is `0`;
+  - stdout contains `--check skipped`;
+  - stdout does not contain `1/`. This looks like a guard against step-progress output, so no regeneration steps ran.
 
 ## Relationships
-The dependency graph lists no neighbors for this file. It does not import anything from the repo. It only runs `scripts/regenerate-artifacts.ts` as a child process, so it depends on that script's CLI behavior (the `--check` flag, the env var, and the output text) without being linked to it in the graph.
+No dependency-graph neighbors. The file has no imports from the repo and only uses Node's `child_process` and `path` modules.
 
 ## Notes
-- The test spawns a real subprocess through `npx tsx`, so it needs `npx` and `tsx` available and is slower than a pure unit test.
-- It asserts on literal output text (`--check skipped`), so changing that message in the script will break the test.
-- `describe`, `it` and `expect` are used without imports, so they come from global test-runner globals (Jest/Vitest style).
+- It is a black-box test of the script it spawns. Renaming the script, changing the `--check skipped` message, or changing the progress format (`N/M`) breaks it without any compile error.
+- It spawns `npx tsx`, so `tsx` must be resolvable from the repo and the test needs process-spawn permission.
+- `describe` and `it` are used as globals and are not imported.

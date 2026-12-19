@@ -6,51 +6,54 @@ tags:
 type: module
 module: src/modules/users/services/
 files: 21
-updated: 2026-12-14T14:25:44.889735+00:00
+updated: 2026-12-19T06:45:31.858316+00:00
 ---
 
 # src/modules/users/services/
 
 ## Purpose
 
-This directory is the service layer of the users module. It covers admin CRUD and search over the `User` document, and the user-record operations that sibling modules need. The latter include owner profile edits, owner-scheduled deletion, the inactivity reaper's reads, and the account export and erasure steps. Most services return a result envelope (`ResponseSuccess`/`ResponseReject`) instead of throwing, and each state change (activate, role, delete) refuses a repeat with 409.
+This module is the service layer for the users module. It holds the business logic for the `User` document: admin CRUD and search, account creation, soft/hard delete, role changes, activation, and the per-caller `actions` flags that tell clients what they may do to an account. It also provides narrow "doors" that let the sibling `account` module reach the user record without getting raw repository access.
 
 ## Key parts
 
-- **Public surface**
-  - `index.ts` gathers the per-flow functions into one `userService` object.
-  - `own-account.ts` and `lookups.ts` are the narrow doors for the `account` module and the jobs. `own-account.ts` carries owner edits, owner-scheduled deletion, and the reaper's deletes. `lookups.ts` carries named read-only lookups.
-  - `credentials.ts` is the write side. It holds single-purpose mutations on a loaded document: password, email, inactivity warning and 2FA persistence.
-  - `signup.ts` holds thin, narrowly typed wrappers over `userRepository` for each signup flow, so a flow can't set fields it shouldn't.
-- **Admin flows**
-  - `read.ts` handles search, single lookups, staff-contact resolution, and mapping documents to `User`/`UserListItem`.
-  - `create.ts` creates users without email confirmation. The owner gets a link to set their own password.
-  - `update.ts` assigns changed fields, saves in a transaction, then runs the follow-ups (avatar cleanup, outbox announcement, image enqueue) and writes an audit row.
-  - `activation.ts` switches accounts on and off. Deactivation ends every session.
-  - `role.ts` is the only way an existing account gets or loses a staff role. `role-refusal.ts` turns a refused grant into the HTTP answer for it and for `create.ts`.
-  - `remove.ts` does soft delete, restore, and hard delete. Hard delete runs the personal-data erasers in a transaction and enqueues an outbox event.
-- **Shared guards and shaping**
-  - `cleared-account.ts` is the common opening step for staff actions: load, 404 if missing, 403 if the caller may not manage a staff account.
-  - `actions.ts` builds the per-caller `User.actions` flags from held rules, staff protection and account state.
-  - `audit-changes.ts` builds the field-level audit diff. It decides which fields are stored by value and which only by name, because the audit collection is never scrubbed.
-  - `image.ts` enqueues the image digest job after commit.
-- **Jobs and data rights**
-  - `reaper.ts` supplies the inactivity reaper's stage reads and its minimise stage, filtered to customers only.
-  - `reencrypt.ts` moves encrypted fields (phone, 2FA secrets) to the newest key, for the ops `reencrypt` script.
-  - `export-profile.ts`, `sign-in-methods.ts` and `personal-data-subject.ts` supply the export's `profile` and `signInMethods` sections and the shared erasure/export subject.
+- **Public surface**: `index.ts` assembles `userService`, the object that controllers and sibling modules call. Credential, sign-up, verification, 2FA and erasure flows are not here. They belong to `account` and are reached through `accountUserService` in `src/modules/users/friends/account.ts`.
+- **Admin CRUD and reads**:
+  - `read.ts` handles search, single lookups, staff-contact resolution, and conversion of documents into the `User` and `UserListItem` contract shapes.
+  - `create.ts` handles admin-side creation. It sets a random password nobody is told and emails the owner a link to set their own.
+  - `update.ts` assigns fields, saves in a transaction, reacts to the save, and writes an audit row.
+  - `remove.ts` handles soft delete, restore, and hard delete. Hard delete runs a transactional erasure cascade across the registered personal-data erasers.
+  - `activation.ts` handles `activate` and `deactivate`. Deactivation also ends every session on the account.
+  - `role.ts` handles `assignUserRole` and `revokeUserRole`, the only way an existing account gains or loses a staff role. `role-refusal.ts` maps refused grants to 403 or 422 and is shared with `create.ts`.
+- **Permissions and guards**:
+  - `actions.ts` builds the `User.actions` boolean flags from the caller's rules, staff protection, and the account's state.
+  - `cleared-account.ts` is the shared opening step for staff actions: load the account, return 404 if it is missing, and return 403 if the caller may not manage a staff account.
+- **Doors for `account` and background jobs**:
+  - `lookups.ts` provides read-only, question-shaped lookups over `userRepository`.
+  - `credentials.ts` provides narrow write mutations on a loaded `UserDocument`: password, email change and verification, inactivity warning, and 2FA persistence.
+  - `signup.ts` provides thin wrappers over `userRepository`. Each signup flow gets its own narrowly typed field set.
+  - `own-account.ts` covers owner profile edits, owner-scheduled deletion (lock, restore, purge), and the reaper's deletes. It narrows the `@internal` raw `update`, `remove` and `erase` functions, which skip the ban check and staff protection.
+- **Jobs and ops**:
+  - `reaper.ts` supplies the inactivity reaper's per-stage reads and its minimise stage. Every read is filtered to customers only, so staff accounts are never touched.
+  - `reencrypt.ts` moves the encrypted fields (phone, 2FA secrets) onto the newest key of their key rings. The ops script `reencrypt` runs it.
+  - `image.ts` enqueues the image digest job after the transaction commits.
+- **Audit and personal-data export**:
+  - `audit-changes.ts` builds the field-level diff stored in audit rows. It decides which fields are recorded by value and which only by name, because the audit collection is append-only and never scrubbed on erasure.
+  - `export-profile.ts` and `sign-in-methods.ts` build the `profile` and `signInMethods` sections of the personal-data export (GDPR Art. 15). `export-profile.ts` fails the whole export if a stored phone can't be read.
+  - `personal-data-subject.ts` builds the `PersonalDataSubject` so export and erasure use the same subject.
 
 ## How it connects
 
-- **`access`**: `actions.ts` and `cleared-account.ts` use its staff-account protection (`mayChangeAccount`). `role.ts` instead judges authorization by the `assign:Role` grant.
-- **`account` and `account/services`**: `account` owns the self-service flows (authenticate, register, verify, 2FA, erase). It reaches users through `own-account.ts`, `lookups.ts`, `credentials.ts` and `signup.ts`, exposed as `accountUserService` in the users module's `friends/account.ts`. `reencrypt.ts` takes the 2FA key ring from `account`. Self-service signup is `accountService.signup`, not `create.ts`.
-- **`infrastructure` (adapters, http)**: the services depend on it for the persistence, queue, outbox and HTTP response plumbing behind their envelopes and enqueue steps.
-- **`api-keys`**: it appears in the dependency graph, but the provided descriptions don't say how it is used here.
-- **`users` (parent)**: the services sit over `userRepository` and the `User` contract shapes.
+- **`access`**: `actions.ts` and `cleared-account.ts` use `access`'s `mayChangeAccount` to protect staff accounts. `role.ts` is judged by the `assign:Role` grant instead.
+- **`account` and `account/services`**: `account` is the main consumer of the lookup, credential, signup and own-account doors. It owns sign-up, verification, 2FA and erasure flows. It also owns the key ring for 2FA secrets, which it passes into `reencrypt.ts`. The export and erasure files here supply the user's part of the personal-data export and erasure cascade.
+- **`users/` (parent module)**: controllers and sibling modules call `userService`. The `friends/account.ts` file exposes `accountUserService` to `account`.
+- **`infrastructure` (adapters and http)**: this module returns `ResponseSuccess`/`ResponseReject` envelopes, which the HTTP layer maps to responses. Background work such as the image digest queue and outbox announcements goes through the adapters.
+- **`api-keys`**: it is listed as a dependency, but the supplied file descriptions don't say how they interact, so no relationship is described here.
 
 ## Where to start
 
-- `index.ts`: shows every flow in the layer, and which flows belong to `account` instead.
-- `read.ts`, then `update.ts`: the main admin read path and write path. They show the `actions` mapping, the result envelope, the transaction, and the audit pattern the other services follow.
+- `index.ts`: shows the public `userService` surface and where the boundary with `account` lies.
+- `read.ts`, then `actions.ts`: the main read path and the per-caller `actions` flags that most other services build on.
 
 ## Connected modules
 ```mermaid
@@ -81,22 +84,22 @@ flowchart LR
 
 ## Files
 - `src/modules/users/services/actions.ts` — Builds the `User.actions` block: a set of boolean flags saying what one caller may do to one account. Flags combine the caller's held rules, the protection of staff accounts (`mayChangeAccount` from `access`), and the account's own state (deleted, active, scheduled purge). Clients can therefore avoid offering moves the server would refuse. The presenter only maps the finished block.
-- `src/modules/users/services/activation.ts` — Implements switching a user account on or off via `activate` and `deactivate`. Deactivation is currently a ban: it ends every session in the same save (otherwise old tokens would work again after reactivation) and announces `user.deactivated`. Each function refuses a repeat call with 409 instead of reporting success twice.
+- `src/modules/users/services/activation.ts` — Implements switching a user account on or off: `activate` and `deactivate`. Deactivation acts as a ban, so it also ends every session on the account in the same save. Otherwise the old tokens would work again as soon as the account was reactivated. Both operations return 409 if the account is already in the requested state.
 - `src/modules/users/services/audit-changes.ts` — Builds the field-level diff that an account edit stores in its audit row. It serves both the admin edit and the owner's own profile edit. It also fixes which fields are recorded by value and which only by name. The audit collection is append-only and never scrubbed on erasure, so this is a privacy decision.
 - `src/modules/users/services/cleared-account.ts` — Provides the shared opening step for every staff action on a user account: load the account, return 404 if it doesn't exist, and return 403 if the caller may not manage a staff account. It lives in one place so that the check can't drift between copies, since a drifted copy would be a privilege bug.
 - `src/modules/users/services/create.ts` — Admin-side user creation. It creates a user with no email-confirmation step, optionally grants a tenant role, and records audit and analytics. The account starts with a random password that nobody is told. The owner is emailed a link to set their own password. The self-service signup path is `accountService.signup`, not this file.
 - `src/modules/users/services/credentials.ts` — The write side of the "account" end of the users shared kernel. It holds narrow, single-purpose mutations on a loaded `UserDocument`: password, email change and verification, inactivity warning, and two-factor persistence. Callers own the surrounding flow, such as role promotion, link purging and session-row cleanup. This file only changes the document.
 - `src/modules/users/services/export-profile.ts` — Builds the `profile` section of the personal-data export (GDPR Art. 15). It returns the account as its holder sees it on the account page, plus the date an owner-scheduled deletion falls due. It is stricter than the account pages: if a stored phone can't be read, the whole export fails instead of coming out incomplete.
 - `src/modules/users/services/image.ts` — Hands off a just-persisted user to the image digest queue. If the user's write carried a pending image upload, this file enqueues the digest job. It runs after the transaction commits, so a queue failure can't undo the saved user.
-- `src/modules/users/services/index.ts` — Barrel and public surface of the users module's service layer. It gathers the per-flow service functions (read, create, update, role, activation, remove, lookups, credentials) into a single `userService` object. The object covers the User document's admin CRUD and search, plus the few reads that sibling modules use. Flows such as authenticate, register, verify, 2FA and erase belong to `account` and are reached through a separate `accountUserService` in the users module's `friends/account.ts`.
+- `src/modules/users/services/index.ts` — Barrel for the users module's service layer. It assembles the `userService` object, which is the public surface the controllers and sibling modules call. It covers admin CRUD and search on the User document, plus a few reads that siblings use. Credential, sign-up, verification, 2FA and erasure flows belong to `account` and are reached through `accountUserService` in `src/modules/users/friends/account.ts`, not here.
 - `src/modules/users/services/lookups.ts` — The read side of the `account` end of the users shared kernel. It exposes named, question-oriented lookups over `userRepository` for the User document that `account` authenticates, resets, links to OAuth, and protects with 2FA. Each export is a thin pass-through. Write operations are deliberately not exposed here as raw `save`/`build`/`create` or arbitrary-filter handles, so a sibling module can't reuse them for other purposes.
 - `src/modules/users/services/own-account.ts` — Exposes the "doors" through which the `account` module (and the inactivity reaper, purge job, and `ops:reapply-erasures`) reach the user record for operations the admin doors (`updateById`, `removeById`) can't serve: owner profile edits, owner-scheduled deletion (lock, restore, purge), and the reaper's two deletes. Each door narrows the raw `update` / `remove` / `erase` functions, which skip the ban check and staff protection and are therefore `@internal`.
 - `src/modules/users/services/personal-data-subject.ts` — Builds the `PersonalDataSubject` (who an export or erasure is about) from a stored user account. Centralizing this means the account export and the erasure cascade give every module the same subject.
 - `src/modules/users/services/read.ts` — Read-side service for the users module. It covers admin search, single-document lookups, staff-contact resolution, and the functions that turn loaded user documents into the contract shapes (`User`, `UserListItem`) with per-caller `actions`.
 - `src/modules/users/services/reaper.ts` — Supplies the inactivity reaper (`reap:inactive-accounts`) with its per-stage account reads and its minimise stage. Every read is filtered down to customers only, so accounts holding a staff role are never warned, soft-deleted, hard-deleted or minimised by inactivity alone.
 - `src/modules/users/services/reencrypt.ts` — Re-encrypts the encrypted fields stored in the `users` collection onto the newest key of their respective key rings. It covers the phone number (PII ring) and the 2FA secrets (a ring owned by `account`, passed in by the caller). It is run by the ops script `reencrypt`.
-- `src/modules/users/services/remove.ts` — Implements soft delete, hard delete (erasure), and restore for user accounts. A hard delete runs a transactional cascade of every registered personal-data eraser, deletes the user row, and enqueues an outbox event. Soft delete only stamps `deletedAt`.
-- `src/modules/users/services/role-refusal.ts` — Turns a refused role grant into the HTTP answer. A granter who may not hand out roles gets a 403. A role name that cannot be given gets a 422 on the `role` field. The admin create flow and the role door (`src/modules/users/services/role.ts`) share it, so both return the same rejection.
+- `src/modules/users/services/remove.ts` — Implements soft delete, hard delete (erasure), and restore for user accounts. A hard delete runs a transactional erasure cascade across all registered personal-data erasers. Soft delete only stamps `deletedAt`, so it can be undone.
+- `src/modules/users/services/role-refusal.ts` — Translates a refused role grant into an HTTP rejection. A caller who isn't allowed to hand out roles gets a 403. A role name that can't be given gets a 422 on the `role` field. It is shared by the admin create flow and the role door (`src/modules/users/services/role.ts`), so both return the same answer.
 - `src/modules/users/services/role.ts` — Implements the "role door" for users: `assignUserRole` and `revokeUserRole`, the only way an existing account gets or loses a staff role. Each is a distinct state change with its own check and audit row, so repeating one returns a 409 instead of a second success. Authorization is judged by the `assign:Role` grant, not by `access`'s protection of staff accounts.
 - `src/modules/users/services/sign-in-methods.ts` — Builds the `signInMethods` section of the account data export. It reports which ways into an account exist (linked OAuth providers and enrolled second factors) as facts about the account. It exists because linked provider identities count as personal data (GDPR Art. 4(1), answered under Art. 15 access requests). They sit on the User document behind `select: false`, so the `profile` section doesn't include them. The file's header points to `docs/modules/users.md#what-this-module-adds-to-the-data-export`.
 - `src/modules/users/services/signup.ts` — Account-creation entry points for the users module. Each function is a thin wrapper over `userRepository`. The file exists to give each signup flow (self-service, OAuth, anti-automation decoy, OAuth link/unlink) its own narrowly typed field set, so a caller can't pass fields that flow shouldn't set.

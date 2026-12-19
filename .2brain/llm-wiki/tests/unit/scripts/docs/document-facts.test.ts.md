@@ -1,36 +1,31 @@
 ---
 source: tests/unit/scripts/docs/document-facts.test.ts
-generated_at: 2026-12-14T14:10:40.746122+00:00
+source_sha256: a1274512f6bcaab04f6cd235d359b786a74304f8cac1c3338bd1fb93c073594e
+context_sha256: 7c4392396a045525bd70779e5f3ba7b2459c3c5c7c93fdd1eea86e0070deb807
+generated_at: 2026-12-19T06:37:58.009249+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/docs/document-facts.test.ts
 
 ## Purpose
-Unit tests for `scripts/docs/document-facts.ts`, which checks the facts a docs page asserts: which `npm run` scripts it cites and whether its front matter is valid. The tests pin down how scripts are extracted, how missing ones are reported, and what counts as valid front matter.
+Unit tests for `scripts/docs/document-facts.ts`. They check which `npm run` claims a docs page makes and which of them fail, and whether a docs page has valid front matter (`type`, `audience`).
 
 ## Key elements
-- **`npmScriptsCited` tests**
-  - Reads both inline and fenced `npm run` commands and returns each script once, so `check` is deduplicated.
-  - Drops script arguments such as `-- --x`.
-  - Strips the colon from a prose wildcard: `` `npm run test:*` `` yields `test`.
-- **`missingScripts` tests**
-  - Takes pages (`{ path, text }`) and a `Set` of defined script names.
-  - Returns findings shaped `{ page, problem }`, for example `` `npm run gone` is not a script ``.
-  - The test title says a script defined in either repo is accepted, but the set is passed in by the caller.
-- **`page(text, path = 'docs/build/a.md')`**: a local helper that builds a page fixture.
-- **`missingFrontMatter` tests**
-  - Accepts a page with a known `type` and a non-empty known `audience`.
-  - Reports a page with no front-matter block: `no front-matter block (type, audience)`.
-  - Reports an unknown `type` with a message containing `` `type` must be one of ``.
-  - Reports a missing, empty, or unknown `audience` with a message containing `` `audience` must be a non-empty list ``.
-  - Ignores the home page `docs/index.md`, even though its front matter is only `layout: home`.
+- **`npmScriptsCited` tests**: commands are read from inline code and fenced blocks, and each script is returned once. A prose wildcard such as `npm run test:*` drops its trailing colon and gives `test`.
+- **`missingScripts` tests**: given pages and a `Set` of defined script names, it returns `{ page, problem }` findings. The problem text is ``` `npm run gone` is not a script ```.
+- **`page(text, path?)` helper**: builds a `{ path, text }` page. The default path is a made-up markdown path under a `docs/build` directory (fixture input only).
+- **`missingFrontMatter` tests**:
+  - A valid page has a known `type` and a non-empty, known `audience` list, and produces no findings.
+  - A page with no front-matter block gives `no front-matter block (type, audience)`.
+  - An unknown `type` gives a problem containing ``` `type` must be one of ```.
+  - A missing, empty, or unknown `audience` gives a problem containing ``` `audience` must be a non-empty list ```.
+  - The home page `docs/index.md` (`layout: home`) is exempt.
 
 ## Relationships
-- Imports `missingFrontMatter`, `missingScripts` and `npmScriptsCited` from `scripts/docs/document-facts.ts`, the only module it exercises directly.
-- Several other files are listed as graph neighbors, including `scripts/docs/check-references.ts` and `scripts/docs/code-citations.ts`. This file does not import them. Its first-line comment says the `docs/…` strings in it are checker inputs, not citations, which keeps the citation-checking scripts from treating them as real references.
+- Imports `missingFrontMatter`, `missingScripts`, and `npmScriptsCited` from `scripts/docs/document-facts.ts`, which is the only module under test.
+- The other graph neighbors (`check-references.ts`, `code-citations.ts`, `frontend-links-assembly.ts`, and the `src/...` and `image-store-s3` test files) are not imported or used directly in this file.
 
 ## Notes
-- The `// citation-fixture:` header comment marks this file as one whose `docs/…` strings are test data. Keep it if the file is edited.
-- Tests use pure in-memory fixtures. They do no filesystem access and do not read `package.json`.
-- The `audience` test loops over three bad inputs (missing, `[]`, `[dev]`) and expects the same error message for all of them.
+- The first-line `citation-fixture` comment marks the `docs/…` strings in this file as checker inputs, not real citations. This keeps the repo's docs citation checker from treating them as references.
+- Tests use `describe`, `it`, and `expect` as globals, with no imports. The test runner is not named in this file.

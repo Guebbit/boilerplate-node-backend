@@ -1,42 +1,47 @@
 ---
 source: scripts/testing/machine-budget.ts
-source_sha256: 96b56137aba9b03f01d09eddbdf5934257510070b10758fa6130f429f39fbdfc
+source_sha256: 2fb7404022d1aa6047e49d6ffc47fa416b4653d15942aa38f7e158ad0bae3270
 context_sha256: ce3ef1d35334de26f645bb41aac90abe08de9ad6f7b9eec38c23cf736e79ccb5
-generated_at: 2026-12-14T10:15:57.181381+00:00
+generated_at: 2026-12-19T06:08:29.857613+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/machine-budget.ts
 
 ## Purpose
-Single place that decides how hard the test runners may push the current machine. It reads available memory (`MemAvailable` via `process.availableMemory()`, not `os.totalmem()`) and the caller's declared per-unit cost, then derives worker counts, per-process heap caps, and shard counts. An explicit environment variable always overrides any heuristic here.
+Single place that decides how hard the test runners may push the current machine. It reads available memory (`MemAvailable`, not `os.totalmem()`) and the caller's declared per-unit cost, then derives worker counts, per-process heap caps and shard counts. An explicit environment variable always beats the heuristics. The one exception is `JEST_WORKERS`, which is clamped to what the budget can feed.
 
 ## Key elements
-- `availableMemoryMb()` – memory a new workload can claim, in MB; cgroup-aware, floored at 1 and capped at total RAM.
-- `environmentKnob(name)` – reads a sizing knob as a positive integer from `process.env` first, then from `.env`; undefined if unset, empty or invalid.
-- `positiveInteger(value)` – parses a string into a positive integer or undefined.
-- `readEnvironmentFile` / `environmentFileValues` (internal) – parse the repo-root `.env` once with `parseEnv`, without merging into `process.env`.
-- `PROCESS_BASELINE_MB` (1100) and `PER_FILE_RETENTION_MB` (70) – measured jest process baseline and per-test-file memory retention; these make sharding necessary.
-- `MIN_PROCESS_BUDGET_MB` – floor for a process budget (baseline plus one file).
-- `MAX_SHARD_PEAK_MB` (8192) – guard rail capping a single shard's size, so an idle machine does not produce one huge shard.
-- `processBudgetMb(override?)` – per-process budget: the override, else available memory minus a 2048 MB OS reserve, floored at the minimum.
-- `shardTargetMb(budgetMb)` – budget clamped between the minimum and `MAX_SHARD_PEAK_MB`.
-- `filesPerShard(targetMb)` – how many test files one jest process may run (at least 1).
-- `shardCount(fileCount, perShard)` – number of sequential jest processes needed, between 1 and the file count.
-- `clampShards(override, fileCount)` – clamps an explicit `JEST_SHARDS` to the file count so no shard is empty (an empty shard makes jest exit non-zero).
-- `parseShardSelector(value)` – parses `JEST_SHARD=<i>/<n>` (1-based) for CI matrix jobs.
-- `sliceShards(selector, memoryShards, fileCount)` – returns the total shard count and the 1-based shard numbers one matrix job runs (every `count`-th shard starting at `index`).
-- `workerCount({ peakMb, cpuReserve, override })` – worker pool size bounded by both cores (minus reserve) and RAM (available minus the OS reserve, divided by per-worker peak); minimum 1, override wins.
-- A V8 old-space cap helper for a spawned jest process is also defined, with a `workers` parameter that divides the budget among concurrent processes. Its body is not covered here.
+- `availableMemoryMb()` returns `process.availableMemory()` in MB, capped at total RAM and floored at 1. On Linux this honours the cgroup limit in containers.
+- `environmentKnob(name)` reads a positive-integer knob from the real `process.env` first, then from `.env`.
+- `positiveInteger(value)` parses a trimmed string to a positive integer, or returns `undefined`.
+- `.env` is read once at module load with `parseEnv`. It is never merged into `process.env`.
+- Constants:
+  - `PROCESS_BASELINE_MB` = 1100.
+  - `PER_FILE_RETENTION_MB` = 70.
+  - `MIN_PROCESS_BUDGET_MB` = baseline + one file's retention.
+  - `MAX_SHARD_PEAK_MB` = 8192.
+  - `RECYCLE_LIMIT_MB` = 1024.
+  - A private `OS_RESERVE_MB` of 2048 is subtracted before sizing.
+- `processBudgetMb(override?)` returns the override if given. Otherwise it returns available memory minus the OS reserve, floored at `MIN_PROCESS_BUDGET_MB`.
+- `shardTargetMb(budgetMb)` caps the budget at `MAX_SHARD_PEAK_MB` and floors it at the minimum.
+- `filesPerShard(targetMb)` is `(target − baseline) / per-file retention`, with a minimum of 1.
+- `shardCount(fileCount, perShard)` returns at least 1 and at most `fileCount`. It returns 1 when there are no files.
+- `clampShards(override, fileCount)` clamps a `JEST_SHARDS` override to `[1, fileCount]`, so no shard is empty.
+- `parseShardSelector(value)` parses `JEST_SHARD=i/n` (1-based, `1 <= i <= n`) into `{index, count}`, or returns `undefined`.
+- `sliceShards(selector, memoryShards, fileCount)` splits a layer's memory-driven shards across CI matrix jobs. It returns `{ total, mine }`, where `mine` holds every `count`-th shard starting at `index`.
+- `workerFootprintMb(peakMb)` is `RECYCLE_LIMIT_MB + peakMb`.
+- A worker-count function follows, taking `peakMb`, `cpuReserve`, `budgetMb` and `override`. It bounds workers by both cores and memory, and clamps an override that would starve a worker. The visible content cuts off partway through its docs, so its name and the rest of the file are not covered here.
 
 ## Relationships
-- `scripts/testing/run-suite.ts` and `scripts/mutation/stryker-run.ts` are the likely consumers of these sizing functions; they run jest and Stryker and so need worker, heap and shard numbers.
-- `tests/support/knobs.ts` is a related neighbor for the environment knobs.
-- `tests/unit/scripts/testing/machine-budget.test.ts` is the unit test for this module.
+- `tests/unit/scripts/testing/machine-budget.test.ts` is the unit test for these sizing functions.
+- `scripts/testing/run-suite.ts` and `scripts/mutation/stryker-run.ts` are the likely consumers of the budget. The visible portion of this file only shows that it exports the sizing helpers, so the exact call sites are not confirmed here.
+- `tests/support/knobs.ts` is a related neighbor. Its link to this file is not visible in the content shown.
 
 ## Notes
-- `.env` is parsed with `parseEnv` and not `process.loadEnvFile()`. This keeps real app rate limits out of the environment passed to spawned jest processes, which would otherwise make the concurrency suites get 429s.
-- The constants `PROCESS_BASELINE_MB` and `PER_FILE_RETENTION_MB` come from a measurement on 2026-09-15 (a 19-file shard peaking at 2407 MB RSS).
-- At 8 GB, one shard can hold about 101 files, so most layers run unsharded. Memory-constrained machines are expected to set `JEST_PROCESS_BUDGET_MB` explicitly rather than rely on the ceiling.
-- `JEST_SHARDS` (a count looped over in one process) and `JEST_SHARD=i/n` (one slice for one CI job) are different knobs.
-- `fileCount <= 0` clamps to 1 shard rather than dividing by zero.
+- `.env` is read with `parseEnv`, not `process.loadEnvFile()`. Merging it into `process.env` would pass the app's real rate limits to every spawned jest. The concurrency suites would then get 429s before the test setup can raise the limits.
+- `MAX_SHARD_PEAK_MB` is a guard rail, not a target. On a machine with real headroom (about 8 GB) a layer runs as one shard and `--shard` is not passed. A memory-constrained machine should set `JEST_PROCESS_BUDGET_MB` explicitly instead of relying on the cap.
+- `PROCESS_BASELINE_MB` and `PER_FILE_RETENTION_MB` come from a 2026-09-15 measurement of 19 integration files, which peaked at 2407 MB RSS. Retention per file is why sharding is necessary. Jest keeps what each file's module registry allocated.
+- A shard override above the file count would leave an empty shard. Jest exits non-zero on "No tests found", hence `clampShards`.
+- `JEST_SHARD` (one slice per CI job) is distinct from `JEST_SHARDS` (a count the wrapper loops over in one process).
+- Worker memory is budgeted at the recycle limit plus the cold peak. jest recycles workers only after a file ends, so the in-file peak is not bounded by `RECYCLE_LIMIT_MB`.

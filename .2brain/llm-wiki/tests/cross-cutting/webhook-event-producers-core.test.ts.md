@@ -1,41 +1,43 @@
 ---
 source: tests/cross-cutting/webhook-event-producers-core.test.ts
-generated_at: 2026-12-14T13:03:49.060615+00:00
+source_sha256: f51a667f14346a1c8b211856358cc40995b482c4cd5e329a488f7047b476f276
+context_sha256: 1e5ddbc1a6d4e2aaddf5472e687a313bbc7e0e0e2540bd1cf700dd118216203d
+generated_at: 2026-12-19T06:30:12.872359+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/webhook-event-producers-core.test.ts
 
 ## Purpose
-A cross-cutting test that checks one rule in both directions for the core modules' webhook events. Every event that the registered `users` and `notes` modules declare in their `asyncapi.webhooks.yaml` must have a real producer. Nothing the `webhooks` subscriber fans out may name an event outside the declared catalogue. It runs through the real registry indirection and the domain-event bus, not mocks.
+A cross-cutting test enforcing both directions of one rule for the core modules' webhook events. Every event declared in the `users` and `notes` modules' `asyncapi.webhooks.yaml` fragments must have a real producer. The `webhooks` subscriber must not fan out any event the catalogue doesn't declare. The test checks that the set of produced event types equals the declared catalogue exactly.
 
 ## Key elements
-- `SOME_ID`: a syntactically valid Mongo id, used for payloads that only need the right shape.
-- `REGISTERED_OWNERS`: `['notes', 'users']`, the modules whose fragments define the expected events.
-- `declaredCatalog()`: returns `declaredWebhookEvents(REGISTERED_OWNERS)`, the expected event names.
-- `createCatchAllSubscription()`: mints a ring secret and creates a `'*'` subscription on tenant `default`, so any producer's fan-out creates a delivery row.
-- Test "every declared event is produced, and nothing else is":
+- `setupTestDb()` — sets up the test database for the suite.
+- `SOME_ID` — a syntactically valid Mongo id, used for payloads that only need the right shape.
+- `REGISTERED_OWNERS` — `['notes', 'users']`, the owners whose declared events must fire.
+- `declaredCatalog()` — returns the declared webhook event names for those owners via `declaredWebhookEvents`.
+- `createCatchAllSubscription()` — mints a ring secret and creates a webhook subscription on tenant `default` with `eventTypes: ['*']`, so every producer's fan-out reaches it.
+- Test 1, "every declared event is produced, and nothing else is":
   - It creates the catch-all subscription.
   - It emits `USER_ERASED`, `USER_PROFILE_CHANGED` and `NOTE_PUBLISHED` with synthetic payloads.
-  - It reads back the `eventType` of every delivery row, and the sorted set of those types must equal the sorted declared catalogue.
-- Test "GET /webhooks/events lists exactly what the registered modules declare": calls `webhooksService.listWebhookEventCatalog(callerAs('admin'))` and compares the sorted names with the declared catalogue.
+  - It reads back all delivery rows and collects their `eventType` values into a set.
+  - It asserts that the sorted set equals the sorted declared catalogue.
+- Test 2, "GET /webhooks/events lists exactly what the registered modules declare":
+  - It calls `webhooksService.listWebhookEventCatalog` as an `admin` caller.
+  - It compares the sorted event names with `declaredCatalog()`.
 
 ## Relationships
-- `src/kernel/registry.ts` (`registerModules`): `beforeEach` registers `noteModule`, `usersModule` and `webhooksModule`. The owner modules are needed because the `onRegistered` hook in `src/modules/webhooks/module.ts` resolves their `publicEvents` through the registry.
-- `src/kernel/events.ts`: `emitDomainEvent` drives the producers, and `resetDomainEvents` in `afterEach` clears subscriptions between tests.
-- `src/modules/users` and `src/modules/notes`: supply the event constants (`USER_ERASED`, `USER_PROFILE_CHANGED`, `NOTE_PUBLISHED`) and the module definitions.
-- `src/modules/webhooks`:
-  - `repository.ts` is used to create the subscription and to read deliveries.
-  - `secrets.ts` supplies `mintRingSecret`.
-  - `module.ts` is the subscriber under test.
-  - `services/index.ts` supplies the catalogue listing.
-- `tests/support`:
-  - `setup-test-db.ts` supplies `setupTestDb()`, called at module level.
-  - `webhook-events.ts` supplies `declaredWebhookEvents`.
-  - `callers.ts` supplies `callerAs`.
+- `src/kernel/registry.ts` (`registerModules`) — registers `noteModule`, `usersModule` and `webhooksModule` in `beforeEach`. The owners are registered too, because their `publicEvents` are what the `onRegistered` hook in `src/modules/webhooks/module.ts` subscribes to.
+- `src/kernel/events.ts` — `emitDomainEvent` triggers the producers. `resetDomainEvents` clears the bus in `afterEach`.
+- `src/modules/users/index.ts`, `src/modules/users/module.ts`, `src/modules/notes/index.ts` and `src/modules/notes/module.ts` — supply the event constants `USER_ERASED`, `USER_PROFILE_CHANGED` and `NOTE_PUBLISHED`, and the module definitions.
+- `src/modules/webhooks/module.ts` — `webhooksModule` is registered so its hook subscribes to the owners' public events.
+- `src/modules/webhooks/repository.ts` — `webhookSubscriptionRepository` creates the subscription. `webhookDeliveryRepository` reads back the deliveries.
+- `src/modules/webhooks/secrets.ts` — `mintRingSecret` supplies the secret entry for the subscription.
+- `src/modules/webhooks/services/index.ts` — exports `webhooksService`, whose `listWebhookEventCatalog` backs the second test.
+- `tests/support/setup-test-db.ts`, `tests/support/webhook-events.ts` and `tests/support/callers.ts` — provide `setupTestDb`, `declaredWebhookEvents` and `callerAs`.
 
 ## Notes
-- The three emitted events are hardcoded. A newly declared event without a matching emit here makes the produced set smaller than the catalogue, so the first test fails.
-- An emitted event that is not declared makes the produced set larger than the catalogue, so it fails the same way.
-- The catalogue test compares against `declaredCatalog()` without sorting it, so it relies on `declaredWebhookEvents` already returning sorted names.
-- Imports use the `@kernel`, `@modules` and `@tests` path aliases.
+- The test goes through the real registry indirection rather than calling producers directly.
+- The synthetic payloads only need the right shape. Note ids are `'e'`/`'u'` repeated 24 times.
+- The first test's delivery query is capped at `limit: 100`.
+- The catalogue is scoped to `notes` and `users` only. Events from other modules are not covered here.

@@ -1,29 +1,31 @@
 ---
 source: tests/support/contract.ts
-generated_at: 2026-12-14T13:24:55.075504+00:00
+source_sha256: 3767573dc59545f182f42454523775058dfc7b0ef581cc1fdb4573d3f505ec03
+context_sha256: 364aa5803eb0fa1b14dec176a426b51c9395b87da0d9ba9802b1c7322ee3b203
+generated_at: 2026-12-19T06:32:22.047213+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/contract.ts
 
 ## Purpose
-A Jest setup module that automatically checks every HTTP response a contract test receives against `openapi.yaml`. Test files opt in with `import '@tests/contract';`. It captures responses by patching supertest, so setup calls such as logins and seed writes are checked too, not only the ones a test asserts on. The actual judging is done by `./response-contract`. This file only wires it in.
+A Jest setup file that automatically checks every HTTP response a test receives over `api()` against the OpenAPI contract. The actual judging is done by `tests/support/response-contract.ts`. This file only adds the wiring, so a response is checked even if no one wrote an explicit assertion for it, such as a login or seed call used only for setup. Contract suites use it with `import '@tests/contract';` and nothing else.
 
 ## Key elements
-- `responsesThisTest`: module-level array of the `Response` objects captured during the current test.
-- `SupertestThen`: a local type restating the signature of supertest's inherited `.then`, because `@types/supertest` declares it as a class member.
-- `patchSupertestThen()`: replaces `supertest.Test.prototype.then`. The replacement pushes each response onto `responsesThisTest`, then calls the caller's `onFulfilled`. It uses `asStub` to get a reassignable view of the prototype. An eslint `unicorn/no-thenable` disable is in place, since it patches an existing thenable.
-- Top-level `patchSupertestThen()` call: installs the patch when the module loads.
-- `beforeEach`: clears `responsesThisTest`.
-- `afterEach`: runs `assertResponseMatchesContract` on each captured response. A mismatch fails the `it()` that produced the response.
+- `responsesThisTest`: module-level array of responses captured during the current test.
+- `SupertestThen`: type that restates the signature of supertest's inherited `.then`, so the file can reassign it.
+- `patchSupertestThen()`: replaces `supertest.Test.prototype.then`, which every `await api()...` call resolves through. The replacement pushes each response onto `responsesThisTest` and then calls the caller's `onFulfilled` handler. It uses `asStub` to get past the class-member typing. It is called once when the module loads.
+- `beforeEach`: empties `responsesThisTest`.
+- `afterEach`: calls `assertResponseMatchesContract` on each captured response. A mismatch fails the `it()` that produced the response.
 
 ## Relationships
-- Imports `assertResponseMatchesContract` from `./response-contract`, which holds the per-status Zod schemas that act as the judge.
-- Imports `asStub` from `./stub` for the one cast.
-- The listed contract tests are the consumers: the `src/modules/*/tests/contract/*.contract.test.ts` files for account, antibot, api-keys, audit-logs, locales and notes. Each pulls this file in via `@tests/contract`.
+- Imports `assertResponseMatchesContract` from `./response-contract`, the orval-generated, strict per-status Zod schemas that serve as the judge.
+- Imports `asStub` from `./stub` for the prototype cast.
+- The contract test files for the account, antibot, api-keys, audit-logs, locales and notes modules listed as neighbors import `@tests/contract`. This installs the patch and hooks in each of those files.
 
 ## Notes
-- The patch changes a shared prototype, but Jest gives each test file its own module registry. It therefore applies only to files that import this module.
-- Checking happens in `afterEach`, not at the call site. Failures are reported against the test as a whole, not the line that made the request.
-- The patch hooks `.then`, so a request is only captured if it is awaited or otherwise resolved through `.then`.
+- The patch changes a shared prototype. It stays contained because Jest gives each test file its own module registry, so it only runs in files that import `@tests/contract`.
+- Responses are judged only in `afterEach`, not at the call site. The failure is attributed to the test, not to the line that made the request.
+- The patch covers only responses that resolve through `.then`, meaning awaited calls.
+- An `eslint-disable` for `unicorn/no-thenable` is intentional, because the code patches an existing thenable and doesn't create a new one.
 - The fuzz suite does not import this file. It calls `assertResponseMatchesContract` directly so a mismatch throws inside `fast-check`'s property function and shrinks to the smallest failing input.

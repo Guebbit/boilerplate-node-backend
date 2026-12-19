@@ -6,64 +6,67 @@ tags:
 type: module
 module: src/modules/api-keys/
 files: 34
-updated: 2026-12-14T14:24:42.033080+00:00
+updated: 2026-12-19T06:44:34.813902+00:00
 ---
 
 # src/modules/api-keys/
 
 ## Purpose
 
-The `api-keys` module owns machine-to-machine credentials: minting, listing, fetching and revoking `sk_...` bearer tokens, and authenticating requests that present them. It owns the `apikeys` collection outright, stores only a sha256 hash of each secret, and re-checks a key against its minter's current permissions on every use. A key can only hold a subset of what its minter holds.
+The `api-keys` module owns machine-to-machine credentials. Humans mint, list, fetch and revoke `sk_...` bearer tokens through an admin API. Those tokens can then be presented to other routes, where the module turns them back into a `Caller`. It owns the `apikeys` collection outright. Only a sha256 hash of each secret is stored, and a key can hold only a subset of its minter's permissions.
 
 ## Key parts
 
-- **Manifest and wiring**
-  - `module.ts` registers routes, event subscriptions, the credential resolver, locales/templates and personal-data handling with the kernel.
-  - `index.ts` is the public barrel and the only surface siblings may import. Credential minting and verification are deliberately not exported.
-- **HTTP surface**
-  - `routes.ts` defines the `/api-keys` admin router. Each route is guarded by an `<action>:ApiKey` rule and requires a human session.
-  - `controllers/` holds one controller per operation: list, get, mint (`201` with `Location`) and revoke. The delete controller is hand-written because a revoke is a state change, not a soft/hard delete.
+- **Manifest and public surface**
+  - `module.ts` wires routes, event subscriptions, the credential resolver, locales/templates and personal-data handling into the kernel registry.
+  - `index.ts` is the barrel for sibling modules. It exports services, email helpers and model types. Credential minting and verification are deliberately not exported.
+- **HTTP layer**
+  - `routes.ts` defines the `/api-keys` router. Each route is guarded by an `<action>:ApiKey` permission and requires a human session.
+  - `controllers/` holds one controller per operation: list, get, mint (`POST`, returns `201` with `Location`) and revoke. The revoke controller is hand-written because a revoke is a state change with no hard-delete counterpart.
   - `openapi.yaml` is the contract. It also declares the module's section of the account data export.
-  - `presenter.ts` turns a stored row into the contract's `ApiKey` shape and computes its effective status.
-- **Services**
-  - `services/api-keys.ts` does tenant-scoped list, get, mint and revoke. Minting validates the permission subset and expiry, notifies the minter and audits. Revocation is soft and audited.
-  - `services/resolver.ts` turns a presented bearer token into a `Caller`.
-  - `services/actions.ts` computes which actions a caller may take on a key; currently only `revoke`.
-  - `services/index.ts` combines these into `apiKeysService`.
-- **Credentials and storage**
-  - `credentials.ts` handles one-way sha256 hashing for minting and verifying high-entropy tokens.
-  - `model.ts` is the Mongoose model for `apikeys`.
-  - `repository.ts` wraps `createRepository` and adds the resolve lookup, which filters revoked and expired rows in the query itself.
-- **Authorization and audit**
-  - `authorization.yaml` defines the rules and rule sets on the `ApiKey` subject.
-  - `authorization-roles.yaml` declares the grants contributed to each role.
+- **Services** (`services/`)
+  - `api-keys.ts` handles tenant-scoped list, get, mint and revoke. Mint validates the requested permission subset and expiry, notifies the minter and audits. Revocation is soft and audited.
+  - `resolver.ts` implements the `CredentialResolver` that turns a presented token into a `Caller`. It re-floors the caller against the minter's current permissions on every request.
+  - `actions.ts` computes what a caller may do to a key. At present that is only `revoke`.
+  - `index.ts` combines these into `apiKeysService`.
+- **Credentials and persistence**
+  - `credentials.ts` mints high-entropy tokens and verifies presented ones by sha256 hash.
+  - `model.ts` defines the Mongoose model.
+  - `repository.ts` wraps `createRepository`. Its resolve lookup filters revoked and expired rows in the query, so they fail like a key that was never minted.
+  - `presenter.ts` maps a stored key to the contract's `ApiKey` shape and computes its effective status.
+- **Authorization, audit and email**
+  - `authorization.yaml` declares the rules and rule sets for the `ApiKey` subject.
+  - `authorization-roles.yaml` declares the grants this module contributes to each role.
   - `audit.ts` registers the mint and revoke audit actions.
-- **Emails**: `emails.ts` holds the copy for the "minted" notice and the "revoked wholesale" notice. Language is an argument and the output is finished text.
-- **Alerts**: `alerts.yaml` and `alerts.test.yaml` hold the module's Prometheus rules and their promtool-style tests.
+  - `emails.ts` holds localized copy for the "minted" notice and the "credentials revoked" notice.
+- **Alerts**: `alerts.yaml` and `alerts.test.yaml` hold the module's Prometheus rules and their tests.
 - **Tests** (`tests/`)
-  - `unit/` covers actions, credentials, emails and the schema contract.
-  - `contract/` checks the admin routes against `openapi.yaml`.
-  - `integration/` runs against a real database and covers activity stamping, subset enforcement, service outcomes, the global rate-limit refund, and revocation triggered by account events.
+  - `contract/` checks the admin surface against `openapi.yaml`.
+  - `integration/` runs against a real database. It covers permission subsetting, activity stamping, global rate-limit refunds, service outcomes, and revocation driven by account events.
+  - `unit/` covers actions, credentials, emails and a schema-contract pin.
 
 ## How it connects
 
 - **Kernel and shared**
-  - `module.ts` installs the `CredentialResolver` into `src/kernel/authentication.ts`.
-  - The YAML files (`authorization-roles.yaml`, `alerts.yaml`, `alerts.test.yaml`) are merged into root-level generated files by `npm run regenerate`. The authorization grants go to `shared/rules/authorization-roles.generated.yaml`.
+  - `module.ts` registers the module in the kernel registry.
+  - `resolver.ts` installs into `src/kernel/authentication.ts`.
+  - `shared/rules/authorization-roles.generated.yaml` is built from `authorization-roles.yaml` by `npm run regenerate`. The same command joins `alerts.yaml` into a root alert-rules file and `alerts.test.yaml` into a root test file.
 - **`account`**
-  - The module reacts to `account.sessions_revoked` and `account.authenticator_removed` by revoking the keys a person minted. Integration tests cover both through the transactional outbox.
-  - `emails.ts` follows the same rule as `@modules/account/emails`.
-- **Users and access**
-  - Using a key stamps the minter's `lastApiKeyUseAt`, which the inactivity reaper reads.
-  - The resolver re-floors a key against the minter's current permissions.
-  - Authorization rules and role grants plug into the authorization model.
-- **Infrastructure**: The module builds on the shared repository factory and the HTTP layer. Its global rate-limiter test confirms that requests with a resolved key are refunded from the shared browsing budget, so each key is bound by its own budget.
-- **Other modules**: No other module reads or writes `apikeys`. Siblings use only what `index.ts` exports.
+  - The `account.sessions_revoked` and `account.authenticator_removed` events make this module revoke the keys a person minted. The integration tests show these events travel through the transactional outbox.
+  - `emails.ts` follows the same conventions as `@modules/account/emails`.
+- **`users`**
+  - A key's use stamps the minter's `lastApiKeyUseAt`, which the inactivity reaper reads.
+  - The resolver re-checks the minter's current permissions.
+  - One contract test uses a `read:User` key on `GET /users`.
+- **`infrastructure`**
+  - The global rate limiter refunds requests that carry a resolved api-key, so each partner is bound by its own per-key budget.
+- **`access` and `webhooks`**: they appear as graph neighbours. The supplied material doesn't describe a specific relationship, so none is claimed here.
+- **Boundary rule**: no other module reads or writes the `apikeys` collection. Siblings may import only from `index.ts`.
 
 ## Where to start
 
-- `module.ts`: shows how the module plugs into the kernel (routes, events, resolver, personal-data handling).
-- `services/api-keys.ts`: holds the mint and revoke rules. Read it with `services/resolver.ts` to see how a bearer token becomes a `Caller`.
+- `module.ts`: shows how routes, events, the resolver and personal-data handling are all wired in one place.
+- `services/api-keys.ts`: holds the mint and revoke rules. Read `services/resolver.ts` next to see how a bearer token becomes a `Caller`.
 
 ## Connected modules
 ```mermaid
@@ -117,7 +120,7 @@ flowchart LR
 - `src/modules/api-keys/services/api-keys.ts` — Service layer for API key (machine-to-machine credential) CRUD: list, get, mint, and revoke. Everything is tenant-scoped to `context.caller.tenantId`. Minting validates the requested permission subset and expiry, stores the key, notifies the minter, and audits. Revocation is soft and audited.
 - `src/modules/api-keys/services/index.ts` — Barrel for the api-keys module's services. It combines the CRUD functions from `api-keys.ts` and the bearer-token credential resolver from `resolver.ts` into one `apiKeysService` object. The file's own doc comment says `module.ts` installs the `CredentialResolver` into the kernel.
 - `src/modules/api-keys/services/resolver.ts` — Implements the `CredentialResolver` that the api-keys module installs into `src/kernel/authentication.ts`. It turns a presented `sk_...` bearer token into the `Caller` it names. The caller is re-floored against the key minter's *current* permissions on every request. `module.ts` only registers the result (from `onRegistered`). The resolution logic lives here.
-- `src/modules/api-keys/tests/contract/api-keys.contract.test.ts` — Contract tests for the `/api-keys` admin surface (list, read, mint, revoke) checked against the bundled `openapi.yaml`. Every route requires a human session (`bearerAuth`). Credentials minted here are exercised against other routes in `tests/cross-cutting/`, not in this file.
+- `src/modules/api-keys/tests/contract/api-keys.contract.test.ts` — Contract tests for the `/api-keys` admin surface (list, read, mint, revoke) checked against the bundled `openapi.yaml`. Every route needs a human session (`bearerAuth`). Credentials minted here are exercised against other routes in `tests/cross-cutting/`, with one exception: a single test mints a `read:User` key and uses it on `GET /users`.
 - `src/modules/api-keys/tests/integration/activity.test.ts` — Integration test verifying that using an API key counts as activity for the account that minted it. The inactivity reaper reads `lastApiKeyUseAt`, so a key-only account must not look idle. The test also checks that both stamps are throttled: the key's `lastUsedAt` to one minute, and the minter's `lastApiKeyUseAt` to one day.
 - `src/modules/api-keys/tests/integration/api-keys.test.ts` — Integration test suite for the API-keys module, run against a real test database. It verifies that a credential holds only a subset of its minter's permissions. That rule is enforced at mint time (`isMintable` in `src/modules/api-keys/services/api-keys.ts`) and re-checked at every use through the credential resolver, using what the minter holds *now*. A mocked repository could only prove the mint-time half.
 - `src/modules/api-keys/tests/integration/global-limit-refund.test.ts` — Integration test verifying that the global rate limiter ("browsing brake") refunds requests carrying a resolved api-key. Partners sharing one exit address are then bound by their own per-key budget rather than one shared global budget. Most cases use a trivial stand-in handler, because the property belongs to the limiter and not to `getAuth`. The last case mounts the real `getAuth`.

@@ -1,36 +1,36 @@
 ---
 source: src/modules/webhooks/services/sweep.ts
-generated_at: 2026-12-14T12:41:48.746061+00:00
+source_sha256: 59112d553c8694233f21c9f570a52f397a5c08bd44c8d77924efb8ec93666ff8
+context_sha256: 845ff027d46a48c2ada99019fbaf2416072278d27b1c737a49abacdf7dbb3dcf
+generated_at: 2026-12-19T06:26:39.110414+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/services/sweep.ts
 
 ## Purpose
-Implements the webhook retry sweep. It finds deliveries due for another attempt, including stranded `in_flight` rows whose lease has expired, and either publishes them to the queue or sends them directly. It runs away from the request path, so a slow subscriber never slows the API. This follows the mailer's "degrade, don't drop" rule.
+Implements the webhook retry sweep. It finds deliveries that are due for another attempt, including `in_flight` rows whose lease has expired, and either publishes them to the queue or sends them directly. This is the "degrade, don't drop" path. It runs away from the request, so a slow subscriber never slows the API.
 
 ## Key elements
-- `sweepDueWebhookDeliveries()`: the cron job (`sweep:webhook-retries`, per minute). It publishes each due row without claiming it, so a worker sends it. It sends the row itself only when no broker is configured.
-- `sendDueWebhookDeliveries()`: the worker's `fallbackSweep` while the broker is down. It sends each due row itself through `processDeliveryJob`.
-- `sweepWith(handle)`: loads up to `SWEEP_BATCH_LIMIT` (200) due rows via `webhookDeliveryRepository.findDue`, logs the count, and handles them in groups.
-- `handleInGroups(rows, handle)`: processes rows in groups of `INLINE_CONCURRENCY` (5). Each group is settled with `Promise.allSettled` before the next starts. Failures are logged as an aggregate count (`failed`, `of`) and do not abort the sweep.
-- `publishOrSend(delivery)`: calls `enqueueDeliveryAttempt`. If that returns falsy and `isQueueEnabled()` is false, it calls `send`.
-- `send(delivery)`: calls `processDeliveryJob({ deliveryId })` and discards the result.
+- `sweepDueWebhookDeliveries()` is the cron job (`sweep:webhook-retries`, per minute). It publishes each due row without claiming it, so a worker sends it. With no broker configured, it sends the row itself.
+- `sendDueWebhookDeliveries()` is the worker's `fallbackSweep` while the broker is down. It sends each due row directly.
+- `sweepWith(handle)` loads up to `SWEEP_BATCH_LIMIT` (200) due rows, logs the count, and processes them with `handle`.
+- `handleInGroups` processes rows in groups of `INLINE_CONCURRENCY` (5) with `Promise.allSettled`. Each group settles before the next starts. Failures are logged as a count, and the failed row is left for the next sweep.
+- `publishOrSend` calls `enqueueDeliveryAttempt`. It sends the row inline only if publishing failed and `isQueueEnabled()` is false.
+- `send` calls `processDeliveryJob({ deliveryId })`, the same claim path a queue consumer uses.
 
 ## Relationships
-- `src/modules/webhooks/repository.ts`: `webhookDeliveryRepository.findDue` supplies the rows. The lease and claim design lives there.
-- `src/modules/webhooks/services/attempt.ts`: `processDeliveryJob` does the claim and the single real HTTP attempt. It is the same function a queue consumer runs.
-- `src/modules/webhooks/services/enqueue.ts`: `enqueueDeliveryAttempt` publishes a row to the broker.
-- `src/infrastructure/adapters/queue.ts`: `isQueueEnabled()` distinguishes "no broker configured" from "broker configured but down".
-- `src/infrastructure/adapters/logger.ts`: logs the sweep count and failures.
-- `src/modules/webhooks/model.ts`: supplies the `WebhookDeliveryDocument` type.
-- `src/modules/webhooks/services/index.ts` and `src/modules/webhooks/jobs.ts` are presumably where these exports are re-exported and scheduled. This file does not show that wiring.
-- `src/modules/webhooks/tests/integration/sweep.test.ts` covers this file as an integration test.
+- `src/modules/webhooks/repository.ts` supplies `webhookDeliveryRepository`, whose `findDue` loads the due rows. The lease design there is what makes a repeated publish safe.
+- `src/modules/webhooks/services/attempt.ts` supplies `processDeliveryJob`, which does the claim and the HTTP attempt.
+- `src/modules/webhooks/services/enqueue.ts` supplies `enqueueDeliveryAttempt`, which publishes the row to the queue.
+- `src/infrastructure/adapters/queue.ts` supplies `isQueueEnabled`, which decides whether an unpublished row is sent inline or left for a worker.
+- `src/infrastructure/adapters/logger.ts` is used for the sweep and failure logs.
+- `src/modules/webhooks/model.ts` supplies the `WebhookDeliveryDocument` type.
+- `src/modules/webhooks/services/index.ts` and `src/modules/webhooks/jobs.ts` are not imported by this file. Going by the header comments, they are the likely places where the cron job and the worker's `fallbackSweep` are wired to these exports. The file content doesn't confirm that.
+- `src/modules/webhooks/tests/integration/sweep.test.ts` covers this file.
 
 ## Notes
-- **No double sends.** With a broker configured but down, the cron sweep deliberately leaves rows alone. A worker's `sendDueWebhookDeliveries` fallback sends them, and sending here too would double every delivery.
-- **Duplicates are safe.** A row published twice is harmless. Whichever claim lands first makes the one real attempt, and every other delivery finds the row under a live lease.
-- **Failed rows retry on their own.** A failed row is only logged. Its claim is lease-based, so it becomes due again and the next sweep picks it up.
-- **No `jobs` rows.** Webhooks never write a `jobs` row, because the delivery row is the durable store.
-- **Concurrency.** `INLINE_CONCURRENCY` matches the consumer's `prefetch` (set in the webhooks module's `module.ts`). It stops a dead endpoint's hard timeout from stacking up serially past the sweep's minute.
-- **Batch ceiling.** The 200-row cap keeps a very late sweep from bursting an unbounded batch.
+- If a broker is configured but down, the cron sweep deliberately leaves the rows alone. Workers send them through `sendDueWebhookDeliveries`, and sending from the cron too would double every delivery.
+- Publishing is safe to repeat. Only a worker, an admin replay, or a sweep's own inline send claims a row. Whichever claim lands first makes the one real HTTP attempt, and other copies find a live lease.
+- Webhooks never write a `jobs` row. The delivery row is the durable store.
+- `INLINE_CONCURRENCY` matches the consumer's `prefetch` in the webhooks module's `module.ts`. Groups run in sequence, so a dead endpoint's hard timeout can't stack up past the sweep's own minute.

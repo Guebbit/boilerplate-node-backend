@@ -23,9 +23,9 @@ Artifacts describe commit `411d7d2f05bb1e4d78404ea10b0859c026d063e6`. Before rel
 
 ## Most-used code
 Change these with care — widely depended on:
-- `api()` (251 edges)
+- `api()` (252 edges)
 - `asStub()` (227 edges)
-- `setupTestDb()` (207 edges)
+- `setupTestDb()` (208 edges)
 - `t` (192 edges)
 - `createUser()` (192 edges)
 - `setEnvironment()` (155 edges)
@@ -88,10 +88,10 @@ Change these with care — widely depended on:
 - Module alert rules and their promtool test cases
 
 ## Index Metadata
-- Provider: `ollama`
-- Model: `qwen3.8:27b`
-- Index revision: `7c2fca4da09447819f1b2df66fdc0acbf86229ee54cca4a68e913699624d6b1c`
-- Indexed chunks: `14754`
+- Provider: `claude-code`
+- Model: `claude-sonnet-5-5`
+- Index revision: `6a561e746e91c897b35dd8844ffaf1a4a4616ffe63b4f46afdd63f9c01355ed2`
+- Indexed chunks: `14812`
 - Memory entries: `0`
 
 ## Query

@@ -1,30 +1,31 @@
 ---
 source: tests/cross-cutting/authorization-conformance.test.ts
-generated_at: 2026-12-14T12:54:03.366112+00:00
+source_sha256: 6180269ec610353fb1f9999f607596ff2044d3511dccce11829d480ddf5b0868
+context_sha256: 59a87fa80d03e928d2778ea7014dee1f06f499bbdbdb432e0388e039af7cab48
+generated_at: 2026-12-19T06:28:44.710735+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/authorization-conformance.test.ts
 
 ## Purpose
-Runs the shared `shared/cases/authorization.cases.yaml` file against this repository's own evaluator (CASL via `buildAbility`). The YAML is committed byte-identical in both backends, and nothing copies it between them. The PHP twin runs the same cases against Laravel's Gate and Policies. The twins agree only as far as this file says they do, so it deliberately contains DENY cases. A widened scope would not fail a test that only checks the right thing is allowed.
+Runs the shared authorization cases file (`shared/cases/authorization.cases.yaml`) against this repository's own evaluator (CASL). The same YAML is committed byte-identically in the PHP twin backend, which runs it against Laravel's Gate and Policies. The two backends match only as far as this file says they do, so it deliberately includes DENY cases, because a widened scope would not fail a test that only checks allowed paths.
 
 ## Key elements
-- `CaseCaller`: a caller as the YAML writes it. It has `id`, `scope`, `tenantId`, and optionally `role`, `audience` and raw `permissions`.
-- `ConformanceCase`: one YAML row with `name`, `caller`, `action`, `subject`, `resource` (a plain attributes object) and `expect` (`'allow' | 'deny'`).
-- `cases`: the YAML file, read and parsed at module load from `shared/cases/authorization.cases.yaml`.
-- `callerOf`: builds a `Caller` through `assembleCaller`. It unions the permissions from `permissionsOfRole(role)`, from `AUDIENCE_ROLES[audience].permissions` and from any raw `permissions`, de-duplicated with a `Set`. A change in the roles file therefore reaches every case that names that role.
-- `MIN_CASES` (20), `MIN_DENY` (12) and `MIN_ALLOW` (6): floors on the number of cases.
-- Floor test (`reads enough cases to be worth running`): asserts the three minimums. This stops an emptied or unread file from passing. The allow and deny counts are floored separately because an evaluator that refuses everything would pass every deny case.
-- `it.each` block: one test per case, named `<expect>: <name>`. It evaluates `buildAbility(callerOf(caller)).can(action, subject(type, {...resource}))` and compares `allow` or `deny` with `expect`.
+- `CaseCaller` / `ConformanceCase` — types for a YAML row: caller (id, scope, tenantId, plus optional `role`, `audience` or raw `permissions`), `action`, `subject`, `resource` attributes, and `expect` (`'allow' | 'deny'`).
+- `cases` — parsed from `shared/cases/authorization.cases.yaml` with `yaml`.
+- `callerOf` — builds a `Caller` through `assembleCaller`. It takes the union (deduplicated with a `Set`) of the role's expansion (`permissionsOfRole`), the audience's permissions (`AUDIENCE_ROLES[audience].permissions`) and any raw permissions. Role changes in the roles file therefore reach every case that names that role.
+- `MIN_CASES` (20), `MIN_DENY` (12), `MIN_ALLOW` (6) — floors on the case counts.
+- Floor test (`reads enough cases to be worth running`) — asserts the total, deny and allow counts meet those floors.
+- Per-case `it.each` — for each case, calls `buildAbility(callerOf(caller)).can(action, subject(type, {...resource}))` and compares `allow`/`deny` to `expect`.
 
 ## Relationships
-- `@kernel/ability` (`src/kernel/ability.ts`): supplies `buildAbility`, the CASL evaluator under test.
-- `@kernel/permissions` (`src/kernel/permissions.ts`): supplies `AUDIENCE_ROLES`, `assembleCaller`, `permissionsOfRole` and the `AudienceName` type, which expand roles and audiences into permissions.
-- `@types` (`src/types/index.ts`, with `Caller` defined via `src/types/auth-context.ts`): supplies the `Caller` type returned by `callerOf` and used to type `CaseCaller.scope`.
-- `@casl/ability`: `subject()` tags the plain resource objects with their type.
+- `src/kernel/ability.ts` — `buildAbility` creates the CASL ability under test.
+- `src/kernel/permissions.ts` — supplies `AUDIENCE_ROLES`, `assembleCaller`, `permissionsOfRole` and the `AudienceName` type for expanding roles and audiences.
+- `src/types/index.ts` (imported as `@types`) — provides the `Caller` type; `src/types/auth-context.ts` is its related neighbor in the type graph.
+- `@casl/ability` (external) — `subject()` tags the plain resource objects.
 
 ## Notes
-- The count floors use the same guard as `check-references.ts`. A suite that silently reads zero cases would report a clean model forever.
-- Resources are plain attribute objects tagged with `subject()`, not class instances. This matches how a rule is actually about rows and how a query filter takes them.
-- The YAML must not be edited on one side only. Both backends must hold identical bytes.
+- The floors guard against a silently empty suite reporting a clean model, the same guard `check-references.ts` uses. Allow and deny are floored separately because an evaluator that refuses everything would pass every deny case.
+- Resources are plain objects wrapped with `subject()`, not class instances. This matches how a rule is actually evaluated and the shape a query filter takes, since the cases describe rows.
+- The YAML file is read from disk and never copied between the backends. Edit it identically in both. No sync mechanism exists, so the byte-identical copies rely on discipline, as with the Spectral rulesets.

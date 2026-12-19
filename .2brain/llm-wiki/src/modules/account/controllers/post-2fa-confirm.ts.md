@@ -1,38 +1,42 @@
 ---
 source: src/modules/account/controllers/post-2fa-confirm.ts
-generated_at: 2026-12-14T11:11:07.442532+00:00
+source_sha256: bdae05c662ebc4b6d6bbf00396cb2d8643df8715bfc4d3543910d490746de5fd
+context_sha256: b0b1519e57054fe56d1dad1a707554bbcfa884845ef420f4ed083222cf7b3e4a
+generated_at: 2026-12-19T06:16:59.670118+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/controllers/post-2fa-confirm.ts
 
 ## Purpose
-HTTP controller for `POST /account/2fa/methods/{method}/confirm`. It is a thin adapter over `twoFactorService.confirmTwoFactorMethod`. It validates input, confirms a pending two-factor method against a code the caller supplies, then re-issues the caller's session, because arming a factor revokes all sessions. The response includes backup codes if the account had none when the method was armed.
+Express controller for `POST /account/2fa/methods/{method}/confirm`. It is a thin HTTP adapter over `twoFactorService.confirmTwoFactorMethod`. It confirms a pending two-factor method against a code the caller supplies. It then re-issues the caller's session, because arming a factor revokes all existing sessions.
 
 ## Key elements
-- `post2faConfirm(request, response)`: the only export, an Express handler.
-  - Reads `id` and `amr` from `request.authContext`.
-  - Validates path params with `ConfirmTwoFactorMethodParams` and the body with `ConfirmTwoFactorMethodBody`, both via `parseBody`.
-  - Takes a session snapshot (`sessionSnapshotOf`) before calling the service.
-  - Calls `twoFactorService.confirmTwoFactorMethod(id, method, body.code, callerContextOf(request))`.
-  - If `refused(response, result)` is true, it increments the failure metric and returns.
-  - Otherwise it increments the success metric, calls `remintSession` with `withProofs(amr, AMR.otp)`, and responds 200 with `successResponse<TwoFactorConfirmed>` containing `{ ...result.data, ...issued }`.
-  - Wraps the chain in `.catch(catchAs(response, 'post2faConfirm'))`.
+- `post2faConfirm(request, response)`: the only export. Its flow is:
+  1. Reads `id` and `amr` from `request.authContext!`.
+  2. Validates the path params with `ConfirmTwoFactorMethodParams` and the body with `ConfirmTwoFactorMethodBody`, both through `parseBody`. It returns early if either fails.
+  3. Takes a session snapshot with `sessionSnapshotOf(request, id)`.
+  4. Calls `twoFactorService.confirmTwoFactorMethod(id, method, body.code, callerContextOf(request))`.
+  5. If `refused(response, result)` is true, it increments the `failure` metric and stops.
+  6. Otherwise it increments the `success` metric and calls `remintSession(request, response, id, withProofs(amr, AMR.otp), snapshot)`.
+  7. Responds `200` with `successResponse<TwoFactorConfirmed>` containing `{ ...result.data, ...issued }`.
+  8. Wraps the whole chain with `.catch(catchAs(response, 'post2faConfirm'))`.
 
 ## Relationships
-- `src/infrastructure/http/controller.ts`: supplies `parseBody` (validation), `refused` (writes the refusal response for a failed service result) and `catchAs` (error handling).
-- `src/infrastructure/http/request.ts`: `callerContextOf` builds the caller context passed to the service.
-- `src/infrastructure/http/response.ts`: `successResponse` writes the 200 response.
-- `src/modules/account/services/index.ts`: provides `twoFactorService`, which holds the actual confirmation logic.
-- `src/modules/account/session/session.ts`: `sessionSnapshotOf` captures the session state beforehand, and `remintSession` issues a new session afterwards.
-- `src/modules/account/domain/session-proof.ts`: `withProofs` and the `AMR` constant (used as `AMR.otp`) add the OTP proof to the caller's existing `amr`.
-- `src/modules/account/metrics.ts`: `authTwoFactorEnrollTotal` counter, labelled by `method` and `status`.
-- `src/types/index.ts`: `TwoFactorConfirmed` and `TwoFactorConfirmRequest` types.
-- `src/modules/account/routes.ts`: the route file is a graph neighbour. This file doesn't import it, and the content doesn't show how it is wired.
-- `src/modules/account/session/strategy.ts`: also a graph neighbour, with no direct use visible in this file.
+- `infrastructure/http/controller`: supplies `parseBody` (schema validation that writes the error response itself), `refused` (detects a refused service result and responds) and `catchAs` (error handler).
+- `infrastructure/http/request`: `callerContextOf` builds the caller context passed to the service.
+- `infrastructure/http/response`: `successResponse` writes the 200 payload.
+- `../services` (`index.ts`): provides `twoFactorService`, which holds the business logic.
+- `../session/session`: `sessionSnapshotOf` captures the session state before the change. `remintSession` issues a replacement session afterward.
+- `../domain/session-proof`: `withProofs` adds the OTP proof to the caller's existing `amr` for the new session. The `AMR` constant is also imported from this module.
+- `../metrics`: `authTwoFactorEnrollTotal` is a counter labeled by `method` and `status`.
+- `src/types/index.ts`: provides the `TwoFactorConfirmed` and `TwoFactorConfirmRequest` types.
+- `../routes`: presumably registers this handler. The route wiring is not visible in this file.
+- `../session/strategy`: not used directly in this file.
 
 ## Notes
-- Ordering matters: the session snapshot must be taken before the service call, because confirming deletes the session the request is signed in on.
-- The failure metric is incremented on body-validation failure and on service refusal. Path-parameter validation failure returns without incrementing it.
-- If body validation fails, `method` comes from the already-validated path params.
-- The handler returns early without a value on validation or refusal, and the response has already been written by then.
+- The snapshot has to be taken before the service call, because the confirmation deletes the session the request is signed in on.
+- The metric is counted differently on the two failure paths. A body validation failure increments `failure`. A path-param validation failure returns without incrementing anything. A service refusal increments `failure`.
+- The method label for the body-failure metric comes from the already-validated path params.
+- Per the doc comment, backup codes are returned only when the account held none when the method was armed. That logic lives in the service, not here.
+- `request.authContext!` is asserted non-null, so the route must sit behind authentication.

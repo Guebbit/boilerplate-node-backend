@@ -1,28 +1,28 @@
 ---
 source: src/infrastructure/i18n/locale-tag.ts
-generated_at: 2026-12-14T10:47:12.507904+00:00
+generated_at: 2026-12-19T06:14:04.095311+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/i18n/locale-tag.ts
 
 ## Purpose
-Single definition of "the same language tag" for the API. BCP 47 tags compare case-blind, and the canonical spelling (`pt-BR`, `zh-Hant-TW`) is what the API stores, returns, and uses to name dictionary files. The file is pure `Intl` with no imports, because `src/infrastructure/config/fields.ts` also reads it and sits near jest's global-setup import chain.
+Single definition of "the same language tag" for the API. BCP 47 compares tags case-insensitively, and the canonical spelling (`pt-BR`, `zh-Hant-TW`) is what the API stores, returns and uses to name dictionary files. It is pure `Intl` with no imports, because `src/infrastructure/config/fields.ts` also uses it and that file sits near jest's global-setup import chain.
 
 ## Key elements
-- `parseCanonical` (private): wraps `Intl.getCanonicalLocales(tag).at(0)` in a try/catch. It returns the canonical tag, or `undefined` if the tag is malformed (the `RangeError` is swallowed) or empty.
-- `isWellFormedLocale(tag)`: returns a boolean, `false` when the tag cannot be parsed, in any casing. This is the check behind the 422 on a written tag.
-- `canonicalLocale(tag)`: returns the canonical spelling (`pt-br` → `pt-BR`, `iw` → `he`). It never throws. An unparseable tag is returned unchanged, so validation can refuse it later.
-- `baseLanguage(tag)`: returns the lower-case primary language subtag (`pt-BR` → `pt`). For an unparseable tag it returns the text before the first hyphen, lower-cased.
-- `canonicalLocaleSetter(value)`: a Mongoose `set:` function for columns that store a tag. For strings it trims and canonicalises. Any other value is returned untouched so Mongoose's own cast reports it.
+- `parseCanonical` (private): wraps `Intl.getCanonicalLocales(tag).at(0)`. It returns the canonical tag, or `undefined` if `Intl` throws a `RangeError` (malformed tag such as `en-a` or `en_US`). It also returns `undefined` for an empty tag, because `Intl` returns `[]` for it. `Intl` canonicalises casing and deprecated subtags (`iw` -> `he`).
+- `isWellFormedLocale(tag)`: returns whether the tag parses, in any casing. It is the check behind the 422 on a written tag.
+- `canonicalLocale(tag)`: returns the canonical spelling (`pt-br` -> `pt-BR`). It never throws. An unparseable tag comes back unchanged, so a setter can store it and validation refuses it later.
+- `baseLanguage(tag)`: returns the lower-case primary language subtag (`pt-BR` -> `pt`). For an unparseable tag it returns the text before the first hyphen, lower-cased. For a parseable one it uses `new Intl.Locale(canonical).language`.
+- `canonicalLocaleSetter(value)`: a Mongoose `set:` function. It trims and canonicalises strings and returns non-strings untouched, so Mongoose's own cast reports them. It never throws.
 
 ## Relationships
-- `src/infrastructure/config/fields.ts` is named in the file's header as a reader of this module, which is why the module has no imports.
-- The other neighbors (`src/infrastructure/i18n/catalog.ts`, `index.ts`, `served.ts`, the `src/modules/locales` files, `src/modules/users/model.ts`, `src/infrastructure/http/schemas.ts`) are related through the dependency graph. The file itself does not name them. The setter's Mongoose design suggests the `model.ts` files as users, but that is not shown here.
-- `tests/unit/infrastructure/i18n/locale-tag.test.ts` is the unit test for this module.
+- Imported by `src/infrastructure/config/fields.ts`, which is the reason the file has no imports.
+- It sits in the `src/infrastructure/i18n` module alongside `catalog.ts`, `served.ts` and `index.ts`. These are graph neighbors, so they relate to tag handling.
+- The `locales` module (`src/modules/locales/model.ts`, `repository.ts`, `routes.ts`, `controllers/get-locales.ts`, `services/capabilities.ts`, `services/translations.ts`), `src/modules/users/model.ts` and `src/infrastructure/http/schemas.ts` are also linked in the dependency graph. The Mongoose models are the natural users of `canonicalLocaleSetter`, and the schemas and services of `isWellFormedLocale` and `baseLanguage`. The file itself does not show which neighbor uses which export.
+- Covered by `tests/unit/infrastructure/i18n/locale-tag.test.ts`.
 
 ## Notes
-- Malformed means a `RangeError` from `Intl` (e.g. `en-a`, `en_US`). Here that is treated as "refused", not as an error to surface.
-- The functions that don't reject bad input (`canonicalLocale`, `baseLanguage`, the setter) pass it through, so rejection must come from `isWellFormedLocale` or from schema validation.
-- `Intl` also rewrites deprecated subtags (`iw` → `he`), so the stored canonical form may differ from the input beyond casing.
-- Because `canonicalLocale` returns an unparseable tag as it was, a malformed tag keeps its original casing.
+- Malformed input is never an error here. Every helper turns the `Intl` throw into "refusal" (`undefined`, the original tag, or a best-effort fallback). Rejecting the tag is left to validation.
+- The `eslint-disable no-restricted-syntax` on the `try` is deliberate, because `Intl` has no non-throwing parse.
+- `canonicalLocale` does not trim. Only `canonicalLocaleSetter` trims.

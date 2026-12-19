@@ -1,31 +1,31 @@
 ---
 source: tests/unit/scripts/audit/test-candidates.test.ts
-generated_at: 2026-12-14T14:05:01.471488+00:00
+generated_at: 2026-12-19T06:36:51.737429+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/test-candidates.test.ts
 
 ## Purpose
-Unit tests for the ESLint flat config at `scripts/audit/test-honesty/eslint.candidates.config.ts`. That config flags tests whose assertions are all weak, which is the one cut the lint gate does not make. These tests lint small test-file snippets with the config and check that it reports weak-only tests and leaves tests with a real assertion alone.
+Unit tests for the ESLint flat config in `scripts/audit/test-honesty/eslint.candidates.config.ts`. That config flags tests whose assertions are all weak, which is the one cut the lint gate does not make. The tests lint small inline test snippets with the config and check which ones get flagged.
 
 ## Key elements
-- `linter`: an ESLint `Linter` created with `configType: 'flat'`.
-- `weakOnlyTests(code)`: lints a snippet as a test file named `sample.test.ts` (a virtual filename passed to the linter, not a file in the repo) using the candidates config. It returns the number of messages with severity `1` (warning), which it treats as the count of weak-only tests.
-- Negative `it.each` cases ("leaves a test with a real assertion alone"): each expects 0 warnings. The snippets are:
-  - a `toBeDefined()` alongside a `toBe(1)`;
-  - two `rejects` assertions, `rejects.toThrow('boom')` and `rejects.toEqual(e)`;
-  - a lone `rejects.toEqual(e)`.
-- Positive `it.each` cases ("lists a test whose only assertion is weak"): each expects exactly 1 warning. The snippets are:
-  - a lone `toBeDefined()`;
-  - a `test(...)` containing only `expect(() => f()).not.toThrow()`;
-  - a lone `resolves.toBeTruthy()`.
+- `linter`: an ESLint `Linter` constructed with `configType: 'flat'`.
+- `weakOnlyTests(code)`: runs `linter.verify` on a snippet with the candidates config, using a virtual filename (`sample.test.ts`) that is only a name passed to ESLint. It returns the number of messages with severity 1 (warnings), i.e. the count of weak-only tests.
+- `describe('test-honesty candidates config')` has two `it.each` tables:
+  - **Not flagged (count 0):**
+    - a test mixing `toBeDefined()` with a real `toBe(1)`;
+    - an async test with `rejects.toThrow('boom')` and `rejects.toEqual(e)`;
+    - an async test with only `rejects.toEqual(e)`.
+  - **Flagged (count 1):**
+    - `it` with only `toBeDefined()`;
+    - `test` with only `expect(() => f()).not.toThrow()`;
+    - an async `it` with only `resolves.toBeTruthy()`.
 
 ## Relationships
-- Imports the default export of `scripts/audit/test-honesty/eslint.candidates.config.ts` and uses it as the config under test when linting the snippets. The test file has no other project dependencies.
+- Imports the default export of `scripts/audit/test-honesty/eslint.candidates.config.ts` and runs it through ESLint's `Linter`. That config is the only code under test.
 
 ## Notes
-- Only severity-1 messages are counted, so errors and other rules' output are ignored. The config is expected to report weak-only tests as warnings.
-- `rejects.toEqual(e)` is treated as a real assertion, even though it is a bare equality check on a rejection.
-- `.not.toThrow()`, `toBeDefined()` and `resolves.toBeTruthy()` are treated as weak.
-- Tests use `describe`, `it` and `expect` as globals, with no imports.
+- Only severity-1 messages count, so the config is expected to report candidates as warnings. Other messages, such as parse errors, are ignored.
+- Both `it` and `test` call forms appear in the flagged cases.
+- `rejects.toEqual` counts as a real assertion, while `not.toThrow`, `toBeDefined` and `resolves.toBeTruthy` count as weak.

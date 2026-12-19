@@ -1,29 +1,32 @@
 ---
 source: docker/observability/validate-configs.sh
-generated_at: 2026-12-14T09:43:30.550109+00:00
+generated_at: 2026-12-19T05:59:02.346009+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/observability/validate-configs.sh
 
 ## Purpose
-A Bash script that validates the observability configs production runs (Loki, Alloy) and, if the `faro` profile exists, its Alloy config and nginx proxy snippet. Each config is checked with the image the repository pins, so an image version bump and a config the new version rejects can't land separately. Dev-only configs are skipped, since a bad one fails immediately on `compose up`. Run it with `bash docker/observability/validate-configs.sh`. It needs a container engine (`docker`, or the podman shim).
+A Bash script that checks the observability configs production runs (Loki, Alloy) against the container images the repository pins. If the optional `faro` profile exists, it also checks the Faro Alloy config and its nginx proxy snippet. Bumping an image and shipping a config the new version rejects can't land separately. Dev-only configs aren't checked, because a bad one fails right away on `compose up`.
+
+Run it with `bash docker/observability/validate-configs.sh`. It needs a container engine (`docker`, or the podman shim).
 
 ## Key elements
-- **`image_in file repository`**: uses `sed` to pull the first `image:` line matching `<repository>:<tag>` out of a compose file. It tolerates an optional registry-host prefix of `docker.io/`.
-- **`check label image docker-run-args...`**: fails with an error if the image is empty. Otherwise it prints `== label (image)` and runs `docker run --rm` with the `docker/observability` folder mounted read-only at `/obs`, discarding stdout.
-- **Loki check**: takes the `grafana/loki` image from the base compose file and runs it with `-config.file=/obs/loki.config.yaml -verify-config`. The path is inside the container, where `/obs` is the mounted `docker/observability` folder.
-- **Alloy production check**: takes the `grafana/alloy` image from the base compose file. It mounts the logs Alloy config as `/conf/logs.alloy` and runs `alloy validate /conf`.
-- **Faro checks**: run only if `docker/observability/alloy.faro.production.alloy` exists.
-  - Alloy Faro config: validated with `ALLOY_FARO_ALLOWED_ORIGINS=https://example.com` set, because the config reads that variable via `sys.env`.
-  - nginx snippet: the Faro proxy snippet in the `docker/proxy` folder is included from a minimal generated `nginx.conf` and tested with `nginx -t`.
+- **`image_in file repository`**: reads a compose file with `sed` and returns the first `image:` value matching `<repository>:<tag>`. An optional `docker.io/` prefix is accepted.
+- **`check label image args...`**: exits with an error if the image is empty. Otherwise it prints `== label (image)` and runs `docker run --rm` with the `docker/observability` folder mounted read-only at `/obs` in the container. The rest of the arguments are the `docker run` tail, and stdout is discarded.
+- **Loki check**: takes the `grafana/loki` image from `compose.yaml` and runs it with `-config.file=/obs/loki.config.yaml -verify-config`, where `/obs/loki.config.yaml` is the Loki config inside the mounted folder.
+- **Alloy production check**: takes the `grafana/alloy` image from `compose.yaml`. It mounts the logs Alloy config as `/conf/logs.alloy` and runs `alloy validate /conf`.
+- **Faro block**: runs only if `docker/observability/alloy.faro.production.alloy` exists.
+  - It validates that file with the same Alloy image, passing `ALLOY_FARO_ALLOWED_ORIGINS=https://example.com` because `alloy validate` evaluates `sys.env`.
+  - It then runs `nginx -t` on the Faro nginx snippet in `docker/proxy`. The snippet is included from a minimal generated `nginx.conf`.
+  - The nginx image is read from the `FROM ... AS docs` line in `docker/Dockerfile`.
+- Ends by printing `validate-configs: all configs accepted`.
 
 ## Relationships
-The graph lists no neighbors, so the script has no tracked dependencies on other files. It does read some files by path at run time: the base compose file (for the pinned Loki and Alloy images), `docker/Dockerfile` (for the pinned nginx image, taken from the `FROM ... nginx:... AS docs` line), and the config files it validates.
+The file has no graph neighbors, and no other file in the dependency graph interacts with it. It reads `compose.yaml` and `docker/Dockerfile` for image pins, and it mounts config files from `docker/observability` and `docker/proxy`, all as plain file paths rather than code dependencies.
 
 ## Notes
-- It runs `cd "$(dirname "$0")/../.."`, so paths are relative to the repo root wherever it is invoked from.
-- It uses `set -euo pipefail`. A missing image match aborts with `validate-configs: no image found for <label>`.
-- The `image_in` regex requires `image:` to be indented by at least one space.
-- The nginx image is matched by a strict `FROM ... AS docs` pattern, so changing that stage name or the registry prefix breaks the lookup.
-- The script prints `validate-configs: all configs accepted` only if every check passes.
+- The script runs `set -euo pipefail` and `cd`s to the repository root, so it works from any directory.
+- Image versions are never hardcoded. They come from `compose.yaml` and the `docs` stage of `docker/Dockerfile`.
+- The nginx image is found by the exact pattern `FROM docker.io/library/nginx:<tag> AS docs`. If that line changes shape, the image comes back empty and `check` fails with "no image found".
+- The `check` helper does not mount the faro Alloy file as part of `/obs`. Each Alloy check mounts its own config file under `/conf`.

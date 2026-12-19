@@ -1,40 +1,41 @@
 ---
 source: tests/replicas/support/round-robin.ts
-generated_at: 2026-12-14T13:21:28.080842+00:00
+source_sha256: d2a16309dabd8c0ddbcdf6ef178fe71a97712514d6f6466b5a5c74d426ecdb21
+context_sha256: 0acbf4c316000b255e95fd1f2b3db2ab1073fd939610b63c559853960178852f
+generated_at: 2026-12-19T06:31:17.495783+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/replicas/support/round-robin.ts
 
 ## Purpose
-A small in-test load balancer for the multi-copy replicas suite. It does per-request round robin over the copies whose `/readyz` answers 200, and it forwards over pooled keep-alive sockets. It is meant to behave like a real edge, so edge faults show up in tests. Two examples are a stopping copy that still receives traffic, and a reused socket that hits a closed one. See `docs/build/replicas-testing.md#the-multi-copy-suite`.
+A small in-test HTTP load balancer for the multi-copy replicas suite. It sends each request round-robin to the copies whose `/readyz` currently answers 200, over pooled keep-alive sockets. It mimics a real edge (such as one in front of Kubernetes) so edge-visible faults show up in tests. Examples are a stopping copy that still gets traffic, and a reused socket that hits a closed one.
 
 ## Key elements
-- `Target` is `{ name, port }`, one copy on `127.0.0.1`. The name is used in the spread report.
-- `RoundRobinProxy` is the handle returned to the test:
-  - `port` is the port clients talk to.
-  - `servedBy()` returns a `Map` of request counts per target name.
-  - `failures()` returns `{ badGateway, unavailable }`, the 502 and 503 counts the proxy itself produced.
-  - `readyNames()` lists the targets the last poll found ready.
-  - `stop()` shuts the proxy down.
-- `startRoundRobinProxy(targets)` starts the proxy. `targets` is a function that is re-read on every poll and every pick, so copies can be added or restarted without a new proxy.
-- `isReady(port)` is an internal helper. It does a `GET /readyz` with a 1s timeout and no agent. Only a 200 counts as ready, and any error or timeout counts as not ready.
-- `READINESS_POLL_MS` is 250 ms, the delay between polls.
-
-## Behavior
-- **Listening:** the proxy listens on port 0, so the OS assigns the port. The caller boots the copies afterwards, using that port, so no port is picked and then left free for a copy to race for.
-- **Polling:** `pollForever` polls all targets concurrently, waits, then polls again. The next poll starts only after the previous one finishes, so a slow answer can't overwrite a newer verdict and mark a stopping copy ready. A target that has never been polled counts as not ready.
-- **Picking:** `pick` filters the targets to the ready ones and advances a shared cursor once per request. If none are ready, the proxy answers 503 and increments `unavailable`.
-- **Forwarding:** the request is sent through one shared `http.Agent({ keepAlive: true })`. The `x-forwarded-for` header is extended with the client's remote address. The response is piped back unbuffered, so live streams arrive frame by frame.
-- **Failures:**
-  - An upstream request error increments `badGateway`. The proxy sends a 502 if headers haven't been sent yet, and otherwise just ends the response.
-  - A reset mid-body (`aborted` or `error` on the upstream response) increments `badGateway` once and destroys the client response.
-- **Counting:** `served` is incremented when the upstream response starts, not when it finishes.
-- **Stopping:** `stop()` sets a flag, clears the poll timer, destroys the agent, closes all connections and closes the server.
+- `Target` — `{ name, port }` for a copy on `127.0.0.1`. The name is used in the spread report.
+- `RoundRobinProxy` — the handle returned by the proxy:
+  - `port`: the port clients talk to.
+  - `servedBy()`: map of target name to the number of requests it answered.
+  - `failures()`: `{ badGateway, unavailable }` counts of 502 and 503 answers the proxy produced itself.
+  - `readyNames()`: names found ready by the last poll.
+  - `stop()`: stops polling, destroys the agent, closes all connections and the listener.
+- `startRoundRobinProxy(targets)` — the only function exported besides the types. It takes a `() => Target[]` getter and resolves to a `RoundRobinProxy` once the listener is bound.
+- `isReady(port)` — internal. It does a `GET /readyz` with `agent: false` and a 1000 ms timeout. Only a 200 counts as ready, and any error or timeout counts as not ready.
+- Internal `poll` / `pollForever` — refresh readiness for all targets concurrently, then wait `READINESS_POLL_MS` (250 ms) before polling again.
+- Internal `pick` — filters targets to those marked ready, advances a cursor and indexes `live[cursor % live.length]`.
 
 ## Relationships
-The neighbor `tests/replicas/support/copies.ts` is not imported here. This file only needs `{ name, port }` pairs from the `targets` callback, so the copies' lifecycle stays with that module. Based on the doc comments, copies are booted after the proxy and given its port.
+`copies.ts` is the graph neighbor. This file doesn't import it, so it only knows the `Target` shape (name and port). The `targets` getter is how the copy-management side feeds it. The getter is called on every poll and every pick, so a copy that is added or restarted joins without a new proxy.
 
 ## Notes
-- `servedBy()` and `failures()` return the live internal objects, not snapshots.
-- Because `stop()` destroys the agent and closes all connections, in-flight requests are cut off.
+- The proxy listens on port 0 and reports the OS-assigned port. The caller then boots the copies using that port, so no free port is chosen up front for a copy to race for.
+- Polls are serialized: the next one is scheduled only after the previous finishes. A slow answer therefore can't land after a newer verdict and mark a stopping copy ready.
+- A target that has never been polled is not ready.
+- With no ready target, the proxy answers 503 and increments `unavailable`.
+- An upstream request error answers 502 if headers haven't been sent, and increments `badGateway`.
+- A mid-body upstream reset (`aborted` or `error`) destroys the client response and counts once as `badGateway`, because `pipe` doesn't forward errors.
+- Responses are piped, not buffered, so live streams reach the client frame by frame.
+- `served` is incremented when upstream response headers arrive, not when the body finishes.
+- The proxy appends the client's address to `x-forwarded-for`.
+- `servedBy()` and `failures()` return the live internal objects, not copies.
+- Request lines are forwarded with the original `path` and `method`, and all incoming headers are passed through.

@@ -6,19 +6,19 @@ tags:
 type: module
 module: docs/understand/defences/
 files: 21
-updated: 2026-12-14T14:21:37.823298+00:00
+updated: 2026-12-19T06:41:29.522019+00:00
 ---
 
 # docs/understand/defences/
 
 ## Purpose
 
-This directory is the codebase's attack-and-defence catalogue. It has one page per family of web attacks. Each page explains the attack in general terms, then says how this boilerplate answers it. The answer is a named control and file, or an explicit "no surface", "not this layer", or "coming soon" marker. It is documentation only, with no code. Use it as a checklist when threat-modelling a feature, or as a lookup when you have an attack name.
+This module is the repository's attack-and-defence catalogue. It has one page per family of web attack. Each page first explains the attack in general terms, independent of this codebase. It then says how this boilerplate answers it, naming the code and tools. A row that says "no surface" gives the reason, and a row with nothing behind it yet is marked "coming soon". Use it as a checklist when threat-modelling a feature, or as a lookup when you have an attack name.
 
 ## Key parts
 
-- **`index.md`**: the entry point. It has the five-layer attack-surface diagram (human, browser, transport, application, data and infra), a recon → entry → escalation → impact chain diagram, and a table of every family with where the repo stands. It also explains how to read a row's status markers and lists external references (OWASP, CWE, CAPEC).
-- **`a-to-z.md`**: the only `reference` page. It is an alphabetical table mapping each individual attack to the family page and section that answers it.
+- **`index.md`**: the entry point. It has two diagrams, one of the five layers an attacker crosses (human, browser, transport, application, data and infrastructure) and one of how attacks chain (recon, entry, escalation, impact). It also has a table of every family with a one-line statement of where the repo stands.
+- **`a-to-z.md`**: a reference table mapping each individual attack to the page and section that answers it. It is the lookup route.
 - **Application-layer families**:
   - `injection.md`
   - `authentication.md`
@@ -28,47 +28,51 @@ This directory is the codebase's attack-and-defence catalogue. It has one page p
   - `ssrf.md`
   - `api-surface.md`
   - `email.md`
-- **Browser, transport and edge families**:
+- **Browser, transport and cache families**:
   - `client-side.md`
   - `http-and-caches.md`
-  - `denial-of-service.md`
   - `real-time.md`
-  - `automation-and-abuse.md`
 - **Data, platform and process families**:
   - `data-layer.md`
   - `infrastructure.md`
   - `runtime.md`
   - `supply-chain.md`
+- **Availability and abuse families**:
+  - `denial-of-service.md`
+  - `automation-and-abuse.md`
+- **Exposure and people families**:
   - `disclosure.md`
   - `human-and-social.md`
 
-The section follows one rule: a defence is written down once, at the attack it primarily answers. Other attacks that the same control closes link to that page with "Same answer as …".
-
 ## How it connects
 
-- **`docs/understand/`**: this is a subsection of the wider "understand" docs. Pages here link to sibling topic pages for the full explanation of a mechanism, such as `security.md`, `authorization.md`, `scaling.md`, `data-protection.md`, `idempotency.md`, `sessions.md` and `request-flow.md`. They do not restate those explanations.
-- **`src/`**: the pages cite concrete source locations as evidence for each control. Examples are `src/main.ts`, `src/kernel/staff-read.ts`, `src/infrastructure/security/hash-token.ts`, and files under `src/modules/account/`. The `infrastructure.md` page also names config files such as `infrastructure/config/define.ts` and `app/security.ts`.
-- **`src/infrastructure/adapters/`**: several pages point at adapters as the implementation of specific defences. The adapters referenced are `ssrf-guard.ts`, `pinned-https.ts`, `log-scrub.ts`, `image-signatures.ts`, `image.ts`, `filesystem.ts`, `queue.ts`, `mailer.ts` and `logger.ts`. These cover SSRF, image and file handling, log scrubbing, mail and queues.
+- **`docs/modules/`**: pages point to the module docs where a defence is implemented. Examples are `account.md` (password hashing), `account-sessions.md`, `account-two-factor.md`, `webhooks.md` and `access.md`.
+- **`docs/operate/`**: pages link here for the defences that belong to the deployment, not the code. Examples are TLS termination, network segmentation and egress filtering in `deployment-hardening.md`, plus `backups.md`, `backup-server.md`, `first-deploy.md`, `hosting.md`, `garage.md` and `configuration.md`.
+- **`docs/reference/`**: `supply-chain.md` links to `package-dependencies.md`.
+- **`docs/understand/` (parent)**: pages cross-reference sibling concept docs for the underlying design. Examples are `security.md`, `security-auth.md`, `request-flow.md`, `data-protection.md`, `sessions.md`, `idempotency.md`, `scaling.md` and `mongodb-mongoose.md`.
+- **Repository root and `docs/build/`**: some pages also link into `docs/build/`, such as `dependency-vetting.md` and `contract-fragmentation.md`. I did not check how this module relates to the repository root.
 
 ## Where to start
 
-- **`index.md`**: read it first for the mental model (the layer and chain diagrams), the family table, and how to interpret each row's status marker.
-- **`a-to-z.md`**: use it when you have a specific attack name and want the page that covers it. For a feature review, go to the matching family page, for example `authorization.md` or `files-and-uploads.md`.
+- **`index.md`**: it gives the layer and chain model and a table showing which family covers what and how far the repo has got.
+- **`a-to-z.md`**: use it when you already have an attack name and want the page and section that answers it.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_docs_understand_defences["docs/understand/defences/"]
+    m_docs_modules["docs/modules/<br/>22 files"]
+    m_docs_operate["docs/operate/<br/>38 files"]
+    m_docs_reference["docs/reference/<br/>21 files"]
     m_docs_understand["docs/understand/<br/>65 files"]
-    m_src["src/<br/>64 files"]
-    m_src_infrastructure_adapters["src/infrastructure/adapters/<br/>36 files"]
+    m_docs_understand_defences --- m_docs_modules
+    m_docs_understand_defences --- m_docs_operate
+    m_docs_understand_defences --- m_docs_reference
     m_docs_understand_defences --- m_docs_understand
-    m_docs_understand_defences --- m_src
-    m_docs_understand_defences --- m_src_infrastructure_adapters
     style m_docs_understand_defences stroke-width:3px
 ```
 
-[[target-repo_docs_understand|docs/understand/]] · [[target-repo_src|src/]] · [[target-repo_src_infrastructure_adapters|src/infrastructure/adapters/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_modules|docs/modules/]] · [[target-repo_docs_operate|docs/operate/]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand|docs/understand/]]
 
 ## Files
 - `docs/understand/defences/a-to-z.md` — type: reference

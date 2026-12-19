@@ -1,30 +1,32 @@
 ---
 source: tests/cross-cutting/identity-guards-follow-the-spec.test.ts
-generated_at: 2026-12-14T12:56:41.077977+00:00
+generated_at: 2026-12-19T06:29:15.806687+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/identity-guards-follow-the-spec.test.ts
 
 ## Purpose
-A commit-gate test that checks the route table and the bundled OpenAPI spec agree in both directions on which routes need a caller. A route whose spec `security` names a credential scheme must mount the guard for that scheme. A route that mounts an identity guard must be one the spec marks as needing a credential. It needs no database. It also runs under Stryker, which cannot see a dropped guard argument. Without this test, a route that loses its `isAuth` would just drop out of the authorization sweep's list instead of failing.
+A route-table-versus-contract test that enforces "deny by default" in both directions. A route the spec says needs a credential must mount the guard its scheme names, and a route that mounts an identity guard must be one the spec marks as needing a credential. It needs no database, so it runs in the commit gate and under Stryker, which cannot detect a guard dropped from a route. It also covers a gap in the authorization sweep, which selects routes by their guard. A route that loses its `isAuth` would drop out of that sweep instead of failing it.
 
 ## Key elements
-- `GUARDS_OF_SCHEME`: maps `cookieAuth` to `requirePermissionViaCookieGuard` or `requireSessionViaCookieGuard`, and `metricsBearer` to `isMetricsScraper`. Any one guard in a list satisfies its scheme.
-- `IDENTITY_SCHEMES`: `bearerAuth` and `apiKeyAuth`, which are checked by an identity guard.
-- `accessByOperation`: a map built from the root `openapi.yaml`, keyed `METHOD /spec/{path}` (get, post, put, patch and delete only). Each value is `{ optional, schemes }`. `optional` is true when `security` is `[]` or missing, or when any alternative is empty (`{}`). `schemes` holds every scheme named by any alternative.
-- `operationOf(route)`: converts a mounted route to the spec's key form. It turns `:param` into `{param}` and strips a trailing slash.
-- `APP_LEVEL_OPERATIONS`: `GET /`, `/config`, `/livez`, `/readyz` and the well-known security.txt path. These are answered in `src/app.ts` outside any router, so the route table cannot see them. All are public in the spec.
+- `spec`: the root `openapi.yaml`, parsed with `yaml` (read from `REPO_ROOT`).
+- `accessByOperation`: a map from `METHOD /spec/{path}` to an `Access` object. `optional` is true when `security` is `[]` or any alternative is empty (`{}`). `schemes` is the set of scheme names across all alternatives.
+- `GUARDS_OF_SCHEME`: maps `cookieAuth` to `requirePermissionViaCookieGuard` or `requireSessionViaCookieGuard`, and `metricsBearer` to `isMetricsScraper`. Any one guard from the list is enough.
+- `IDENTITY_SCHEMES`: `bearerAuth` and `apiKeyAuth`. These are checked by an identity guard.
+- `operationOf(route)`: converts a mounted route to its spec key. It rewrites `:param` to `{param}` and strips a trailing slash.
+- `APP_LEVEL_OPERATIONS`: `GET /`, `/config`, `/livez`, `/readyz` and the security.txt well-known path. The app answers these outside any module router (`src/app.ts`), and all are public in the spec.
 - `mounted`: every mounted route paired with its operation key.
-- Test 1: every mounted route has a spec operation. The only spec operations with no mounted route must be exactly `APP_LEVEL_OPERATIONS`. `mounted.length + APP_LEVEL_OPERATIONS.length` must equal the spec's operation count. This makes the walk exact, and an app-level route added without being listed fails.
-- Test 2 (`it.each` per route): the route mounts an identity guard exactly when the spec needs identity (not optional, and it names `bearerAuth` or `apiKeyAuth`). For each scheme in `GUARDS_OF_SCHEME`, the route mounts one of that scheme's guards exactly when the spec names the scheme, the operation is not optional, and no identity guard is needed.
+- Test 1: every mounted route must match a spec operation, and every spec operation must be mounted. The only unmounted operations allowed are `APP_LEVEL_OPERATIONS`. It also checks that the counts match exactly.
+- Test 2 (`it.each` over all routes): `identityGuardIndex(route.guards) >= 0` must equal "needs identity". Needs identity means not optional and naming `bearerAuth` or `apiKeyAuth`. For each scheme in `GUARDS_OF_SCHEME`, the matching guard must be mounted exactly when the scheme is named, the operation is not optional, and no identity guard is needed.
 
 ## Relationships
-- `tests/support/contract-routes.ts`: provides `everyMountedRoute()` and the `MountedRoute` type (method, path, guards).
-- `tests/support/paths.ts`: provides `REPO_ROOT`, used to locate the spec file.
-- `tests/support/routes.ts`: provides `identityGuardIndex`, which finds an identity guard in a route's guard list.
+- `tests/support/contract-routes.ts`: supplies `everyMountedRoute()` and the `MountedRoute` type, which provide the method, path and guards of each route.
+- `tests/support/paths.ts`: supplies `REPO_ROOT`, used to locate the spec file.
+- `tests/support/routes.ts`: supplies `identityGuardIndex`, which tells whether a route's guard list contains an identity guard.
 
 ## Notes
-- Guard expectations come from the spec's own scheme names, not from a second hand-kept list of routes.
-- Operations with `security: []`, or with an empty alternative that makes the credential optional, must mount none of the guards.
-- The cookie and metrics guard checks apply only when no identity guard is needed. An operation that names both identity and cookie schemes is therefore checked only for the identity guard.
+- Guard names are derived from the spec's scheme names, not from a separate route list.
+- A new app-level route fails the "exact" assertions until it is added to `APP_LEVEL_OPERATIONS`.
+- Only `get`, `post`, `put`, `patch` and `delete` operations are read from the spec.
+- An operation whose `security` is `[]` or contains an empty alternative must mount none of the guards.

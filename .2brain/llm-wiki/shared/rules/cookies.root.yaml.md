@@ -1,32 +1,31 @@
 ---
 source: shared/rules/cookies.root.yaml
-generated_at: 2026-12-14T10:22:29.309725+00:00
+source_sha256: 7026fbcf32d2554ba8f328b2a75d2208b01536a6f46a71341a326ed3aeece7fd
+context_sha256: a6ad2d03598f882db19ff6a78630576ff669261fe59850c840b8f1e35f2148db
+generated_at: 2026-12-19T06:10:16.543375+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/cookies.root.yaml
 
 ## Purpose
-Declares every cookie the backend sets that no module owns: the session cookie and the `isAuth` sign-in hint. Code that sets the cookies reads the name and lifetime from here, and the log scrubber reads the `secret` ones. Modules that set their own cookies declare them in their own `cookies.yaml`. The file is also linked from `docs/understand/data-protection.md`.
+Declares the cookies the backend sets that no module owns: the session cookie and the `isAuth` sign-in hint. It is the single source for each cookie's name, lifetime and secrecy. The code that sets the cookies reads it, and so does the log scrubber (for the `secret` ones). `docs/understand/data-protection.md` links to it, and the paired frontend uses the same format for what it stores itself.
 
 ## Key elements
-Each entry under `cookies:` is keyed by a camelCase row id, which is also the frontend's translation key for the purpose text. Fields: `name`, `setter`, `kind`, `purpose`, `necessity`, `secret`, `lifetime`.
+Each entry under `cookies:` is keyed by a camelCase row id, which is also the frontend's translation key for the purpose text. Fields used: `name`, `setter`, `kind`, `purpose`, `necessity`, `secret`, `lifetime`.
 
-- `session`
-  - Cookie name is `__Host-session`.
-  - It is httpOnly and holds the credential. In `jwt` mode it carries the refresh token. In `cookie` mode it carries the session id.
-  - It is `necessary` and `secret: true`, with lifetime `sessionTier`.
-  - The name doubles as the root contract's `cookieAuth.name`. A cross-cutting test keeps the two equal.
-- `isAuth`
-  - Cookie name is `isAuth`.
-  - It is a signed-in flag for the client and holds no credential. The frontend only reads it and clears it at sign-out.
-  - It is `necessary` and `secret: false`, with the same `sessionTier` lifetime as `session`.
+- **`session`**
+  - Name `__Host-session`, set by the backend, `necessary`, `secret: true`, lifetime `sessionTier`.
+  - It is httpOnly. In `jwt` mode it holds the refresh token, and in `cookie` mode it holds the session id.
+  - Its name is also the contract's `cookieAuth.name`, and a cross-cutting test keeps the two equal.
+- **`isAuth`**
+  - Name `isAuth`, `necessary`, `secret: false`, lifetime `sessionTier`.
+  - It is a signed-in flag, not a credential. It is set beside the session cookie with the same lifetime. The frontend only reads it and clears it at sign-out.
 
 ## Relationships
-- `shared/rules/cookies.generated.yaml`: the header says this file is the source of that file's `shared/rules/cookies.root.yaml` reference. Treat this file as the one to edit, not the generated one.
-- `src/modules/account/cookies.yaml`: a module-level cookie declaration that uses the same format. Module cookies live there, not here.
+- `src/modules/account/cookies.yaml`: a module that sets cookies declares them in its own `cookies.yaml`. This file holds only the rows no module owns. The header names this file as the source of the module-level format.
+- `shared/rules/cookies.generated.yaml`: the neighbor list shows it as related. Its contents aren't visible here, so this page doesn't describe how the two connect.
 
 ## Notes
-- Log redaction is `log-redaction.yaml` UNION the `secret: true` names here. The paired twin implementation must apply the same rule.
-- The paired frontend's own `browser-storage.yaml` uses the same format for what it stores itself.
-- `isAuth` is a hint only. Authentication does not rely on it.
+- Log redaction is `log-redaction.yaml` UNION every `secret: true` name here. The twin (the paired frontend/backend counterpart) must apply the same rule.
+- The session cookie's `cookieAuth` role means the kernel and the root contract read it.

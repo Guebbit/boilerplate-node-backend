@@ -1,28 +1,35 @@
 ---
 source: src/app/security-txt.ts
-generated_at: 2026-12-14T10:27:31.248294+00:00
+generated_at: 2026-12-19T06:11:41.542857+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/security-txt.ts
 
 ## Purpose
-Builds the body of the security.txt file (RFC 9116), served at the well-known path `/.well-known/security.txt`, as a pure function over already-parsed settings, so the route and the tests share one source. Publishing is opt-in: a fork never publishes the boilerplate author's contact, and the file is withheld once its `Expires` date has passed (RFC 9116 §2.5.5).
+Builds the body of the served `security.txt` document (RFC 9116, exposed under `/.well-known/`) as a pure function over parsed settings, so the route and the tests share one source. Publishing is opt-in: with no contact configured, a fork never publishes the boilerplate author's contact. The document is also withheld once its `Expires` date has passed, since RFC 9116 §2.5.5 says an expired file should not be trusted.
 
 ## Key elements
-- `SecurityTxtSettings` — interface of the variables read: `NODE_SECURITY_CONTACT`, `NODE_SECURITY_EXPIRES` (ISO date), `NODE_SECURITY_POLICY_URL`, and `NODE_URL` (the API's own origin, used for `Canonical`). All are optional.
-- `parseExpires` (module-private) — returns a `Date` for `NODE_SECURITY_EXPIRES`, or `undefined` if it is unset, blank, or not parseable.
-- `buildSecurityTxt(environment, now = new Date())` — returns the file text, or `undefined` when it should not be published.
-  - It returns `undefined` unless `Contact` is non-empty (after trimming) and `Expires` parses and is strictly in the future relative to `now`.
-  - Otherwise it emits these lines, newline-joined with a trailing newline: `Contact`, `Expires` (re-serialised via `toISOString()`), `Policy` (only if set), `Preferred-Languages: en`, and `Canonical` (only if `NODE_URL` is set).
+- `SecurityTxtSettings`: interface for the already-parsed variables the module reads. All four are optional strings: `NODE_SECURITY_CONTACT`, `NODE_SECURITY_EXPIRES` (ISO date), `NODE_SECURITY_POLICY_URL` and `NODE_URL`.
+- `parseExpires(raw)`: private helper. It returns a `Date`, or `undefined` if the value is unset, blank or not a parseable date.
+- `buildSecurityTxt(environment, now = new Date())`: returns the document text, or `undefined` when it should not be published. `now` is injectable so tests don't have to wait for a date.
+
+## Behavior of `buildSecurityTxt`
+- It returns `undefined` unless `NODE_SECURITY_CONTACT` is non-blank, `NODE_SECURITY_EXPIRES` parses, and the expiry is strictly after `now`. These are the two fields RFC 9116 requires.
+- Otherwise it emits these lines, joined by `\n` with a trailing newline:
+  - `Contact:`
+  - `Expires:`, re-serialised with `toISOString()`, so a bare date also works
+  - `Policy:`, only if `NODE_SECURITY_POLICY_URL` is set
+  - `Preferred-Languages: en`, always present
+  - `Canonical:`, only if `NODE_URL` is set. It is built with `new URL('/.well-known/security.txt', NODE_URL)`, so a trailing slash on `NODE_URL` doesn't matter.
 
 ## Relationships
-- `src/app/config.ts` — the doc comment says the settings come from `securityTxtSettings` there, already parsed.
-- `src/app/system-routes.ts` — the route that serves the result. The doc comments say it answers 404 when `undefined` is returned.
-- `tests/unit/app/security-txt.test.ts` — the unit test. The `now` parameter exists so tests can control the clock without waiting for a date.
+- `src/app/config.ts`: supplies the parsed settings. The doc comment names `config.ts#securityTxtSettings` as the source of `SecurityTxtSettings`.
+- `src/app/system-routes.ts`: serves the route. Per the module comments, an `undefined` result becomes a 404.
+- `tests/unit/app/security-txt.test.ts`: unit tests for `buildSecurityTxt`. The injectable `now` exists for them.
 
 ## Notes
-- Expiry is checked on every call, not at boot, because the server may run for months.
-- `Canonical` is built by resolving the well-known security.txt path against `NODE_URL` with `new URL`, which works whether or not `NODE_URL` has a trailing slash.
-- A bare date such as `2027-01-01` in `NODE_SECURITY_EXPIRES` is accepted because it is re-serialised to a full ISO 8601 date-time.
-- `Preferred-Languages` is hardcoded to `en`.
+- Eligibility is checked on every call, not at boot, so a long-running server stops publishing the document once `Expires` passes.
+- `Preferred-Languages` is hard-coded to `en`.
+- Contact, policy and expiry values are trimmed (except `NODE_URL`, which is passed straight to `new URL`). An invalid `NODE_URL` would make `new URL` throw. Nothing in this file guards against that.
+- See `docs/understand/security.md#reporting-a-vulnerability`.

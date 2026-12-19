@@ -1,42 +1,41 @@
 ---
 source: src/modules/audit-logs/repository.ts
 source_sha256: abf7e03ee84f5a45801b60f6564ae286142d6e97c098cd02d78024fdb80db069
-context_sha256: 3f32fd68593ee8f2b440cb6cf0213fea44243b6a079ffa92af5864a42894597c
-generated_at: 2026-12-14T11:50:41.535923+00:00
+context_sha256: cbb87fa830691ce2d0630f3bf3a1966f3958610353a52c7d26cff13a7f3827a5
+generated_at: 2026-12-19T06:21:05.041562+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/audit-logs/repository.ts
 
 ## Purpose
-Repository for the audit log collection. It is deliberately append-and-read only: there is no update or delete, because an audit trail editable from the application isn't an audit trail. Expiry is left to the TTL index on the model. The file also holds the audit-specific query helpers (time window, metadata flag, keyset pagination, consultation reads).
+Repository for the audit log collection. It is deliberately append-and-read only: there is no update or delete, so the application can't edit the trail. Expiry is left to the TTL index on the model. The file also holds the audit trail's own query helpers (scopes, keyset paging, consultation reads).
 
 ## Key elements
-- **`auditLogRepository`** (export): the public object. It spreads the `ledger` (`create`, `search`) and adds `windowScope`, `flagScope`, `ownEntriesPage`, `consultationsOf` and `consultationsPage`.
-- **`base`** (internal): built with `createRepository(auditLogModel, …)`, using `applyAuditLogTransform`. It declares exact-match searchable fields: `actor`→`actorUserId`, `action`, `outcome`, `target`→`targetId`, `subject`→`subjectId`, `credential`→`actorCredentialId`. These are matched verbatim, never as a regex, so `fail` can't match `failure`.
-- **`search`**: wraps `base.search`. It trims the `actor`, `target` and `subject` filters and passes them through `toStoredId`, so a typed id like `65DC…` finds `65dc…`.
-- **`ledger`**: typed as `AppendOnlyLedger`, so the type system refuses `save` and `deleteOne`.
-- **`AuditLogSearchFilters`** (export): the filter shape. It has actor, action, outcome (`success`/`failure`), `since` (exclusive), `until` (inclusive), target, subject, credential, flag, page and pageSize.
-- **`AUDIT_SORT`** (export): `{ timestamp: -1, _id: -1 }`, newest first with an `_id` tiebreaker.
-- **`windowScope(since, until)`**: builds a `(since, until]` `timestamp` fragment, or `{}` if neither bound is given.
-- **`flagScope(flag)`**: builds `{ "metadata.<flag>": true }`, or `{}` if no flag is given.
-- **`ownEntriesPage(actor, after, limit)`**: keyset-paged read of one actor's own entries, newest first. It returns `{ items, next }`. `next` is `undefined` on the last page. It uses no count and no skip.
-- **`OwnEntriesCursor`** (export): `{ timestamp, seen: ObjectId[] }`. `seen` holds the ids already returned at that timestamp. It is built by `cursorAfter`.
-- **`consultationsOf(subject, actions, since)`**: every consultation row for a subject, newest first, as the actor-free `ConsultationRow` projection.
-- **`consultationsPage(...)`**: a paged version of the same query. It returns `{ rows, meta }`, with `meta` from `buildPaginatedMeta`.
-- **`ConsultationRow`** (export): `{ timestamp, action, targetType, targetId }`.
+- **`auditLogRepository`** (export): the single exported object. It spreads the `ledger` (`create`, `search`) and adds `windowScope`, `flagScope`, `ownEntriesPage`, `consultationsOf` and `consultationsPage`.
+- **`AuditLogSearchFilters`** (export): the filter shape `search` accepts. Fields are `actor`, `action`, `outcome` (`'success' | 'failure'`), `since` (exclusive), `until` (inclusive), `target`, `subject`, `credential`, `flag`, `page` and `pageSize`.
+- **`base`** (internal): built with `createRepository(auditLogModel, …)`. Its `exact` search fields map `actor`→`actorUserId`, `action`, `outcome`, `target`→`targetId`, `subject`→`subjectId` and `credential`→`actorCredentialId`. All are matched verbatim, never as regexes.
+- **`search`** (internal, exposed via the ledger): wraps `base.search`. It runs `toStoredId` on the `actor`, `target` and `subject` filters after trimming, so a differently cased id still matches the stored one.
+- **`AUDIT_SORT`** (export): `{ timestamp: -1, _id: -1 }`, newest first with `_id` as the tiebreaker.
+- **`windowScope(since?, until?)`**: returns a scope fragment for `(since, until]`, using one shared `timestamp` key with `$gt`/`$lte`. It returns `{}` if neither bound is given.
+- **`flagScope(flag?)`**: returns `{ 'metadata.<flag>': true }`, or `{}` if no flag is given.
+- **`ownEntriesPage(actor, after, limit)`**: keyset-paginated read of one actor's own entries, used for the account data export. It returns `{ items, next }`. `OwnEntriesCursor` is `{ timestamp, seen[] }`, and `cursorAfter` builds it.
+- **`consultationsOf(subject, actions, since)`**: all rows naming `subject` with an action in `actions`, newest first. It uses the actor-free `CONSULTATION_SELECT` projection and returns `ConsultationRow[]`.
+- **`consultationsPage(...)`**: the same query, paged with `countDocuments`, skip and limit. It returns `{ rows, meta }`.
+- **`ledger`**: typed as `AppendOnlyLedger<AuditLogDocument, AuditEntryItem>`, so the type itself refuses `save` and `deleteOne`.
 
 ## Relationships
-- **`./model`**: supplies `auditLogModel`, `applyAuditLogTransform` and the `AuditLogDocument` type.
-- **`@infrastructure/persistence/create-repository`**: supplies `createRepository`, `toStoredId` and the `AppendOnlyLedger` type.
-- **`@infrastructure/persistence/search`**: supplies `normalizePagination`, `buildPaginatedMeta` and `PaginatedMeta`, used by `consultationsPage`.
-- **`@types`**: supplies `AuditEntryItem`, the item type of the repository.
-- **`service.ts`** is the consumer implied by the repository's role. The tests under `audit-logs/tests/` and the top-level `tests/` directories exercise it. I can't confirm from this file which functions each of them calls.
+- `model.ts`: provides `auditLogModel`, `applyAuditLogTransform` (used as the repository's transform) and the `AuditLogDocument` type.
+- `create-repository.ts`: provides `createRepository`, `toStoredId` and the `AppendOnlyLedger` type.
+- `search.ts`: provides `normalizePagination`, `buildPaginatedMeta` and `PaginatedMeta`, used by `consultationsPage`.
+- `src/types/index.ts`: provides `AuditEntryItem`.
+- `service.ts` and the controllers are the consumers. The comments mention `GET /observability/audit` and `GET /audit`.
+- The unit, integration and contract tests listed as neighbors exercise this repository and its behavior.
 
 ## Notes
-- `windowScope` puts both bounds under one `timestamp` key, because spreading two fragments would make the second overwrite the first. It is a scope fragment, merged after `buildWhere`, so the bounds reach Mongo as `Date`s. The spec's `ranges` would coerce them with `Number()`.
-- `AUDIT_SORT` replaces the shared `DEFAULT_SORT`, because the model sets `timestamps: false` and uses its own `timestamp` field.
-- `ownEntriesPage` sorts on `timestamp` only. The cursor is computed before `base.normalize` runs, because `normalize` rewrites rows in place (`timestamp` becomes a string and `_id` is removed).
-- `ownEntriesPage` reads the `{ actorUserId, timestamp }` index. The consultation reads use the `{ subjectId, timestamp }` index.
-- The consultation reads never select the actor, so it can't reach an answer.
-- The `flag` name is expected to be validated against the contract's `AuditFlag` enum upstream, by the controller's schema.
+- `AUDIT_SORT` is used instead of the shared `DEFAULT_SORT` because the model sets `timestamps: false` and uses its own `timestamp` field.
+- `windowScope` and `flagScope` results are merged into `scope` after `buildWhere`, so `Date` bounds reach Mongo uncoerced. The spec's `ranges` would apply `Number()` to them.
+- In `ownEntriesPage`, the cursor is computed before `base.normalize`, because normalizing rewrites rows in place (`timestamp` becomes a string and `_id` is removed).
+- `ownEntriesPage` avoids `countDocuments` and `skip`, and walks the `{ actorUserId, timestamp }` index. It sorts on `timestamp` only and uses `seen` ids to handle equal timestamps.
+- `consultationsOf` and `consultationsPage` never select the actor, so it can't reach the answer. They read the `{ subjectId, timestamp }` index.
+- `consultationFilter` uses an inclusive `$gte` for `since`. This differs from the exclusive `since` in `AuditLogSearchFilters`.
