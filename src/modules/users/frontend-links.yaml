@@ -1,0 +1,3 @@
+staffPages:
+    # The staff screen of one account; to-dos, tickets and mails that point staff at a person link here.
+    user: users/{id}

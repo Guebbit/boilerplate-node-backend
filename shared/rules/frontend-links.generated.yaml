@@ -39,4 +39,5 @@ staticPages:
 # backend. Not env-overridable: a staff screen is not a deployment's choice. A row is declared by
 # the module that owns its page, or else by the module that sends the notice.
 staffPages:
-    {}
+    # The staff screen of one account; to-dos, tickets and mails that point staff at a person link here.
+    user: users/{id}
