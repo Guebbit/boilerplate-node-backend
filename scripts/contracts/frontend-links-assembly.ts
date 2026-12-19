@@ -6,7 +6,8 @@
  * Merged: through the YAML AST (`yaml`'s `parseDocument`), not as text, so a row keeps the
  * comment written above it in its module.
  *
- * Owner:   the module that reads a row declares it; the root file keeps the rows no one module reads.
+ * Owner:   the module that owns a row's page declares it, else the module that reads it; the root file
+ *          keeps the rows no one module owns.
  * Refuses: a row or a static page declared twice, naming the file.
  *
  * @see docs/build/contract-fragmentation.md#the-seven-bundles
