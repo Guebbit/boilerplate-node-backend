@@ -170,7 +170,7 @@ export const readAuthorizationRolesFragment = (
 /** One section of a `frontend-links.yaml`: a path template per name. */
 const linkTemplates = z.record(z.string(), z.string().min(1)).default({});
 
-/** A `frontend-links.yaml`: the rows of the shared link file this module is the reader of. */
+/** A `frontend-links.yaml`: the rows of the shared link file whose page this module owns, else that it reads. */
 const frontendLinksFragmentSchema = z.strictObject({
     links: linkTemplates,
     staffPages: linkTemplates,
