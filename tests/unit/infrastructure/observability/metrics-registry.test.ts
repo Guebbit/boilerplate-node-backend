@@ -21,6 +21,12 @@ const withReadyState = (state: number) => {
 };
 
 describe('getPrometheusMetrics — standard families', () => {
+    // Without a pinned state the scrape reads whatever the shared connection was left in, and the
+    // job gauges then call the unmocked lease reader.
+    beforeEach(() => {
+        withReadyState(0);
+    });
+
     it('includes process_uptime_seconds', async () => {
         const metrics = await getPrometheusMetrics();
         expect(metrics).toContain('# HELP process_uptime_seconds');
