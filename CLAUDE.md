@@ -18,6 +18,19 @@ The only standing containers are the project's own compose stack, named after it
 unrelated projects, and a prune deletes their data with no undo. Remove only the items you created, by name.
 Anything else needs the user's yes for that exact item.
 
+## Temporary files
+
+Ignored files belong to the folder, not to the branch. A worktree reused for another tier keeps the
+previous tier's ignored state, and a tool that reads it works on the wrong tier.
+
+- **2brain** keeps its state ignored in `.2brain/`: `graphify-out/` (`graph.json`, `manifest.json`,
+  `.graphify_labels.json`), `repo-index.json`, `map/`, `view/`. Run it only where that state was
+  built from the same tier, or where there is none (then a full `graph .`). On another tier's graph,
+  `2brain .` and `--update` build on the wrong files and the wiki then prunes pages whose files exist.
+- **Never delete `graphify-out/cache/`**: it holds AI results already paid for, keyed by file content
+  and path, safe to reuse on any tier.
+- Commit with `git add -- .2brain`, never `-f`: the ignored files stay out of git.
+
 ## The gate
 
 ```sh
