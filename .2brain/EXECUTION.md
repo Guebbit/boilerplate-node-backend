@@ -139,7 +139,7 @@ Run pattern: `docker compose -f compose.override.yaml run --rm <service> <comman
     - `mongo-ca-dir:/ca-dir`
     - `./docker/mongo-entrypoint.sh:/mongo-entrypoint.sh:ro`
     - `./docker/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro`
-- **mongo-rs-init** — image `&mongo-image docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f`
+- **mongo-rs-init** — image `docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f`
   - mounts:
     - `./docker/mongo-rs-init.sh:/mongo-rs-init.sh:ro`
     - `mongo-ca-dir:/ca-dir:ro`
@@ -158,7 +158,7 @@ Run pattern: `docker compose -f compose.override.yaml run --rm <service> <comman
     - `backup-cache:/cache`
     - `backup-media:/media-mirror`
     - `backup-repo:/repo`
-- **restore-drill-db** — image `*mongo-image`
+- **restore-drill-db** — image `docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f`
 - **restore-drill-media** — image `docker.io/dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5`
   - mounts:
     - `./docker/garage.toml:/etc/garage.toml:ro`
@@ -204,7 +204,6 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
 - `npm run dev`
 - `npm run start`
 - `npm run lint`
-- `npm run check`
 - `npm run ts-check`
 - `npm run dev:docker`
 - `npm run dev:worker`
@@ -217,9 +216,10 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
 - `npm run lint:asyncapi:names`
 - `npm run lint:asyncapi:modules`
 - `npm run prettier:check`
-- `npm run check:generated`
-- `npm run test:unit`
-- `npm run test:cross-cutting`
+- `npm run check:contracts`
+- `npm run check:pairing`
+- `npm run check:docs-links`
+- `npm run check:architecture`
 
 ## Project Scripts
 ### package.json
@@ -248,7 +248,14 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
 - `prettier:check` → `prettier . --check`
 - `prettier:fix` → `prettier . --write`
 - `contracts:bundle` → `tsx scripts/contracts/build-bundles.ts`
-- `check` → `tsx scripts/regenerate-artifacts.ts --check && tsx scripts/contracts/check-asyncapi-breaking.ts && tsx scripts/pairing/check-spec-identity.ts && tsx scripts/docs/check-references.ts && depcruise src tests --output-type err && depcruise src/modules --config .dependency-cruiser.modules.cjs --output-type err && depcruise scripts/contracts/build-bundles.ts --config .dependency-cruiser.bootstrap.cjs --output-type err`
+- `check:contracts` → `tsx scripts/regenerate-artifacts.ts --check && tsx scripts/contracts/check-asyncapi-breaking.ts`
+- `check:pairing` → `tsx scripts/pairing/check-spec-identity.ts`
+- `check:docs-links` → `tsx scripts/docs/check-references.ts`
+- `check:architecture` → `depcruise src tests --output-type err && depcruise src/modules --config .dependency-cruiser.modules.cjs --output-type err && depcruise scripts/contracts/build-bundles.ts --config .dependency-cruiser.bootstrap.cjs --output-type err`
+- `check:workflows` → `tsx scripts/ci/check-workflows.mts`
+- `check:expiry` → `tsx scripts/ci/known-until.ts`
+- `check:unpushed` → `tsx scripts/ci/unpushed.ts`
+- `verify:consistency` → `npm run check:contracts && npm run check:pairing && npm run check:docs-links && npm run check:architecture && npm run check:workflows && npm run check:expiry && npm run check:unpushed`
 - `sync:frontend` → `tsx scripts/pairing/sync-to-frontend.ts`
 - `regenerate` → `tsx scripts/regenerate-artifacts.ts`
 - `check:generated` → `tsx scripts/hooks/check-generated-fresh.ts`
@@ -264,7 +271,6 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
 - `test:contract` → `tsx scripts/testing/run-suite.ts contract`
 - `test:fuzz` → `tsx scripts/testing/run-suite.ts fuzz`
 - `test:staged` → `tsx scripts/testing/run-staged-tests.ts`
-- `test:order-random` → `tsx scripts/testing/order-random.ts`
 - `mutation` → `tsx scripts/mutation/run-diff.ts`
 - `mutation:full` → `tsx scripts/mutation/run-shards.ts`
 - `mutation:check` → `tsx scripts/mutation/check-baseline.ts`
@@ -301,7 +307,7 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
 - `docs:build` → `vitepress build docs`
 - `docs:preview` → `vitepress preview docs`
 - `complete:static` → `npm run lint && npm run prettier:check && npm run complete:static:gates`
-- `complete:static:gates` → `npm run ts-check && npm run lint:openapi && npm run lint:openapi:modules && npm run lint:asyncapi && npm run lint:asyncapi:names && npm run lint:asyncapi:modules && npm run check`
+- `complete:static:gates` → `npm run ts-check && npm run lint:openapi && npm run lint:openapi:modules && npm run lint:asyncapi && npm run lint:asyncapi:names && npm run lint:asyncapi:modules && npm run verify:consistency`
 - `complete` → `npm run complete:static && npm run docs:build && npm run test`
 - `complete:fix` → `npm run lint:fix && npm run prettier:fix && npm run complete`
 - `complete:manual` → `npm run test:prism && npm run test:replicas && npm run test:broker && npm run test:storage`
@@ -319,6 +325,7 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
 - `.github/workflows/ci.yml` — CI
   - `run: if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then ⏎ npx commitlint --from "$BEFORE" --to "$AFTER" --verbose ⏎ elif [ "$BRANCH" = core ]; then ⏎ npx commitlint --from origin/main --to "$AFTER" --verbose ⏎ else ⏎ echo "::notice::No known previous commit on $BRANCH (first push or force push): nothing to lint." ⏎ fi`
   - `run: npm run lint`
+  - `run: npm run check:workflows`
   - `run: npm run prettier:check`
   - `run: npm run lint:openapi`
   - `run: npm run lint:asyncapi`
@@ -328,23 +335,21 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
   - `run: image=$(sed -n -E 's#^ +image: (docker\.io/)?(prom/prometheus:[^ ]+).*#\2#p' compose.yaml | head -1) ⏎ test -n "$image" || { echo "::error::no prom/prometheus image in compose.yaml"; exit 1; } ⏎ docker run --rm --entrypoint promtool \ ⏎ -v "$PWD/docker/observability:/obs:ro" \ ⏎ "$image" \ ⏎ check rules /obs/prometheus.infra-rules.yaml ⏎ docker run --rm --entrypoint promtool \ ⏎ -v "$PWD/docker/observability:/obs:ro" \ ⏎ "$image" \ ⏎ test rules /obs/prometheus.infra-rules.test.yaml`
   - `run: image=$(sed -n -E 's#^ +image: (docker\.io/)?(prom/prometheus:[^ ]+).*#\2#p' compose.yaml | head -1) ⏎ test -n "$image" || { echo "::error::no prom/prometheus image in compose.yaml"; exit 1; } ⏎ docker run --rm --entrypoint promtool \ ⏎ -v "$PWD/docker/observability:/obs:ro" \ ⏎ "$image" \ ⏎ check rules /obs/prometheus.alert-rules.yaml ⏎ docker run --rm --entrypoint promtool \ ⏎ -v "$PWD/docker/observability:/obs:ro" \ ⏎ "$image" \ ⏎ test rules /obs/prometheus.alert-rules.test.yaml`
   - `run: image=$(sed -n -E 's#^ +image: (docker\.io/)?(prom/alertmanager:[^ ]+).*#\2#p' compose.yaml | head -1) ⏎ test -n "$image" || { echo "::error::no prom/alertmanager image in compose.yaml"; exit 1; } ⏎ docker run --rm --entrypoint sh \ ⏎ -v "$PWD/docker/observability:/obs:ro" \ ⏎ "$image" \ ⏎ /obs/alertmanager-routes-test.sh`
-  - `run: bash docker/observability/loki-rules-test.sh`
 - `.github/workflows/codeql.yml` — CodeQL
+  - `run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"`
 - `.github/workflows/dependency-drill.yml` — Dependency drill
-  - `run: if test -d src/modules/locales && test -d src/modules/account; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi`
   - `run: npm run dependency:drill`
 - `.github/workflows/fuzz.yml` — Fuzz (spec-driven)
   - `run: npm run test:fuzz`
 - `.github/workflows/image-scan.yml` — Image scan (SBOM + vulnerabilities)
   - `run: # `gitdir`: the docs build reads `git log` for each page's "last updated" date. ⏎ matrix='[{"image":"runtime","build":"--file docker/Dockerfile --target runtime"}' ⏎ matrix="$matrix"',{"image":"backup","build":"--file docker/Dockerfile.backup"}' ⏎ matrix="$matrix"',{"image":"docs","build":"--file docker/Dockerfile --target docs --build-context gitdir=.git"}' ⏎ echo "matrix=${matrix}]" >> "$GITHUB_OUTPUT"`
+  - `run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"`
   - `run: # Unquoted on purpose: it is several flags, not one argument. ⏎ # shellcheck disable=SC2086 ⏎ docker build $BUILD_ARGS -t boilerplate-${{ matrix.image }}:scan .`
-  - `run: until=$(sed -n 's/^# known-until: //p' .github/grype/backup-known.yaml) ⏎ test -n "$until" || { echo "no known-until date in .github/grype/backup-known.yaml" >&2; exit 1; } ⏎ if [ "$(date -u +%F)" \> "$until" ]; then ⏎ echo "the known backup findings expired on $until: bump restic and mongo-tools, or renew the date on purpose" >&2 ⏎ exit 1 ⏎ fi`
   - `run: entries= ⏎ for file in compose.yaml compose.production.yaml compose.backup-server.yaml k8s/base/*.yaml; do ⏎ cat "$file" 2>/dev/null || true ⏎ done \ ⏎ | grep -oE '[a-z0-9./_-]+/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' \ ⏎ | sort -u > images.txt || true ⏎ while read -r image; do ⏎ slug=$(echo "${image%%@*}" | sed -E 's|.*/||; s|:|-|') ⏎ entries="$entries{\"image\":\"$image\",\"slug\":\"$slug\"}," ⏎ done < images.txt ⏎ echo "matrix=[${entries%,}]" >> "$GITHUB_OUTPUT"`
   - `run: { ⏎ echo "### ${IMAGE%%@*} (fixable findings)" ⏎ echo '```' ⏎ cat grype-report.txt ⏎ echo '```' ⏎ } >> "$GITHUB_STEP_SUMMARY"`
   - `run: digest=$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{.Manifest.Digest}}') ⏎ echo "ref=${IMAGE_REF%:*}@$digest" >> "$GITHUB_OUTPUT"`
   - `run: { ⏎ echo "### $REF (fixable findings)" ⏎ echo '```' ⏎ cat grype-report.txt 2>/dev/null || echo 'no report written' ⏎ echo '```' ⏎ } >> "$GITHUB_STEP_SUMMARY"`
 - `.github/workflows/k8s-rig.yml` — Kubernetes rig
-  - `run: if test -d src/modules/account; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi`
   - `run: curl -fsSL -o kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64" ⏎ echo "${KIND_SHA256}  kind" | sha256sum --check --strict ⏎ curl -fsSL -o kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" ⏎ echo "${KUBECTL_SHA256}  kubectl" | sha256sum --check --strict ⏎ sudo install -m 0755 kind kubectl /usr/local/bin/ ⏎ kind version ⏎ kubectl version --client`
   - `run: npm run k8s:rig -- run`
 - `.github/workflows/mutation-wave.yml` — Mutation wave
@@ -361,8 +366,6 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
   - `run: verdict=0 ⏎ if [ "$INCOMPLETE" != 0 ]; then ⏎ echo "::error::$INCOMPLETE file(s) could not be measured in any wave — listed in the run summary." ⏎ verdict=1 ⏎ fi ⏎ if [ "$CHECK" != 0 ]; then ⏎ echo "::error::A file scored below its recorded baseline — listed in the run summary." ⏎ verdict=1 ⏎ fi ⏎ exit "$verdict"`
   - `run: npm ci`
   - `run: npm run mutation -- --base=origin/${{ github.base_ref }}`
-- `.github/workflows/order-random.yml` — Order-random (twice a week)
-  - `run: SEED="$(date +%s)" ⏎ echo "order seed: ${SEED}" ⏎ npm run test:order-random -- --seed="${SEED}"`
 - `.github/workflows/outside-scan.yml` — Outside scan
   - `run: # A non-empty array of `https://host[:port]`, nothing else (no trailing newline, no leading `-`): ⏎ # the value reaches nmap and testssl below, where a leading `-` would read as an option. ⏎ if ! jq -e 'type == "array" and length > 0 and all(.[]; type == "string" and test("^https://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]+)?\\z"))' <<< "${TARGETS:-null}" > /dev/null; then ⏎ echo "::error::The repository variable OUTSIDE_SCAN_TARGETS is empty or not a JSON array of https://host URLs." ⏎ exit 1 ⏎ fi ⏎ echo "list=$(jq -c . <<< "$TARGETS")" >> "$GITHUB_OUTPUT"`
   - `run: authority="${TARGET#https://}" ⏎ { ⏎ echo "host=${authority%%:*}" ⏎ echo "hostport=${authority}" ⏎ echo "slug=${authority//:/-}" ⏎ } >> "$GITHUB_OUTPUT" ⏎ # Both containers run as a non-root user of their own and write here. ⏎ mkdir -m 777 reports`
@@ -371,9 +374,12 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
   - `run: sudo apt-get update -q ⏎ sudo apt-get install -y -q --no-install-recommends nmap ⏎ # -Pn: skip host discovery (a cloud firewall drops pings). -p-: all 65535 ports. -oN / -oX: text and XML reports. ⏎ # https://nmap.org/book/man.html ⏎ # --host-timeout: a slow host ends this step with the partial report, so testssl and the upload still run. ⏎ nmap -Pn -p- --host-timeout 20m -oN reports/nmap.txt -oX reports/nmap.xml "$HOST" ⏎ grep '/tcp' reports/nmap.txt || true`
   - `run: # --jsonfile / --htmlfile: reports under /out, mounted from reports/ (not /home/testssl: the script lives there). ⏎ # --warnings batch: never stop to ask a question. A bare host:port means TLS on that port; 443 by default. ⏎ # https://testssl.sh/doc/testssl.1.html ⏎ docker run --rm -v "$PWD/reports:/out:rw" "$TESTSSL_IMAGE" \ ⏎ --warnings batch --jsonfile /out/testssl.json --htmlfile /out/testssl.html "$HOSTPORT"`
 - `.github/workflows/pending-updates.yml` — Pending updates (weekly)
+  - `run: npx tsx scripts/ci/timeout-headroom.ts > timeout-headroom.md`
   - `run: bash scripts/security/pending-updates.sh`
 - `.github/workflows/pr-title.yml` — PR title
   - `run: printf '%s\n' "$PR_TITLE" | npx commitlint --verbose`
+- `.github/workflows/schedule-watchdog.yml` — Schedule watchdog (weekly)
+  - `run: npx tsx scripts/ci/schedule-watchdog.ts`
 
 ## Migrations
 - No migration directories or common migration tool files detected.

@@ -53,7 +53,7 @@ The dependency graph links this module to the repository root, `scripts/` (inclu
 flowchart LR
     m_src_infrastructure_config["src/infrastructure/config/"]
     m_scenarios["scenarios/<br/>29 files"]
-    m_scripts["scripts/<br/>35 files"]
+    m_scripts["scripts/<br/>40 files"]
     m_scripts_contracts["scripts/contracts/<br/>45 files"]
     m_scripts_docs["scripts/docs/<br/>19 files"]
     m_src["src/<br/>21 files"]

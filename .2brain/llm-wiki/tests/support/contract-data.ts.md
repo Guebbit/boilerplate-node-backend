@@ -1,43 +1,43 @@
 ---
 source: tests/support/contract-data.ts
-generated_at: 2026-12-14T08:46:21.994026+00:00
+generated_at: 2026-12-19T04:44:09.900954+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/contract-data.ts
 
 ## Purpose
-A Zod-schema-driven payload generator for request bodies. `tests/contract/request-contract.test.ts` uses it to check that the API honours its own contract for *any* legal input, rather than for one specific scenario. It is additive: deterministic tests should keep using the hand-written per-module factories (e.g. `src/modules/notes/factories.ts`). It walks Zod v4's `_zod.def` introspection surface with an in-repo walker and a hand-rolled seeded PRNG. The reasons given for this are that the available zod-mock libraries lag zod majors, and that `@faker-js/faker@10` is ESM-only and can't be loaded by this project's ts-jest CommonJS setup.
+A zod v4 schema-driven payload generator used by `tests/contract/request-contract.test.ts` to check that the API honours its own contract for *any* legal input. It complements the hand-written module factories (`src/modules/notes/factories.ts`), which stay in use for deterministic tests. It's an in-repo walker over zod's `_zod.def` rather than a library (`zod-fixture`, `@anatine/zod-mock`, which lag zod majors). It uses a hand-rolled PRNG rather than `@faker-js/faker`, which is ESM-only and can't be loaded by the project's ts-jest/CommonJS setup.
 
 ## Key elements
-- `validPayload(schema)` – the documented entry point that returns a payload satisfying the schema.
-- `invalidPayloads(schema)` – the documented entry point that returns payloads that each violate exactly one constraint. Both entry points are described in the header, but their definitions fall outside the visible part of the file.
-- `resolveContractDataSeed()` – exported. It returns `RANDOM_DATA_SEED` if that is a finite number, otherwise a fresh random integer below 1e9.
-- `createRandom(seed)` – a Mulberry32 PRNG that returns floats in [0, 1). It is not cryptographic.
-- `ensureSeeded()` – on first use it picks the seed, replaces the shared PRNG and prints `[contract-data] seed=… (rerun with RANDOM_DATA_SEED=… to reproduce)` via `console.log`.
-- Random helpers: `randomInt`, `randomAlpha`, `randomHex` and `randomWords` (3–6 words of 3–8 letters).
-- Zod v4 introspection:
-  - `ZodDef` and `ZodCheckDef` – typed slices of Zod's definitions.
-  - `defOf` – the single place that reaches `_zod.def`.
-  - `checksOf` – unwraps checks and also folds in a schema-level `pattern`.
-  - `isOptionalField` – true for `optional` and `default`, but not `nullable`.
-  - `unwrapField` – recursively strips optional, nullable and default wrappers.
-- `randomStringForFormat(format)` – generates strings for the `email`, `url`, `datetime`, `date`, `uuid`/`guid` formats. Anything else gets plain words. Emails rotate through `EMAIL_SHAPES`: a plus-tag, an 8+ character TLD and a subdomain.
-- `satisfyPattern(value, checks)` – replaces the value with a known sample when it fails a regex check. It throws if no sample exists.
-- `clampStringLength` – pads with `x` to the minimum length or cuts to the maximum.
+- `validPayload(schema)` — returns a payload that satisfies the schema.
+- `invalidPayloads(schema)` — returns payloads that each violate exactly one constraint. Both are documented in the header. Their definitions fall outside the visible part of the file.
+- `resolveContractDataSeed()` (exported) — reads `RANDOM_DATA_SEED` if it's a finite number, otherwise returns a fresh random value.
+- `createRandom(seed)` — Mulberry32 PRNG returning floats in [0, 1). It isn't cryptographic.
+- `ensureSeeded()` — runs once per process. It picks the seed and prints `[contract-data] seed=… (rerun with RANDOM_DATA_SEED=… to reproduce)` via `console.log`.
+- Random helpers: `randomInt`, `randomAlpha`, `randomHex`, `randomWords`.
+- `ZodCheckDef` / `ZodDef` — typed slices of zod v4's definition shape (`type`, `shape`, `element`, `innerType`, `valueType`, `format`, `pattern`, `checks`, `entries`, `values`, `options`).
+- `defOf(schema)` — the single place that reaches into zod's internal `_zod.def` (via `asStub`).
+- `checksOf(def)` — returns the unwrapped checks. A schema-level `pattern` is folded in as a `string_format` check.
+- `isOptionalField(schema)` — true for `optional` and `default` types, but not `nullable`.
+- `unwrapField(schema)` — recursively unwraps `optional`, `nullable` and `default`.
+- `EMAIL_SHAPES` — plus-tag, long-TLD and subdomain address generators; one is picked per call.
+- `randomStringForFormat(format)` — generates strings for `email`, `url`, `datetime`, `date`, `uuid`/`guid`. Any other format gets random words.
+- `satisfyPattern(value, checks)` — swaps in a known sample when a regex check fails. It throws if `sampleForPattern` has no sample for the pattern.
+- `clampStringLength` — pads with `x` to the minimum length or cuts to the maximum. The rest of its body is not shown.
 
 ## Relationships
-- `tests/support/stub.ts` – supplies `asStub`, which `defOf` uses to cast a `ZodType` to its internal `_zod.def` shape.
-- `tests/support/pattern-samples.ts` – supplies `sampleForPattern`. `satisfyPattern` looks up known-good values there, and the error message tells you to add missing patterns to `PATTERN_SAMPLES`.
-- `tests/contract/request-contract.test.ts` – the consumer that drives the generator against request schemas.
-- `tests/unit/support/contract-data.test.ts` – the unit tests for this file.
-- `scripts/mutation/ci/cli.ts` – a graph neighbour, but nothing visible in this file's content shows how the two interact.
+- `tests/contract/request-contract.test.ts` — the consumer of the generator.
+- `tests/support/stub.ts` — supplies `asStub`, used to type the `_zod.def` access.
+- `tests/support/pattern-samples.ts` — supplies `sampleForPattern`. Regex-constrained fields need an entry in its `PATTERN_SAMPLES`.
+- `tests/unit/support/contract-data.test.ts` — the unit tests for this file.
+- `scripts/mutation/ci/cli.ts` — a graph neighbor. Its interaction isn't visible in the shown portion. It may use `resolveContractDataSeed`, but that is unconfirmed.
 
 ## Notes
-- The PRNG is seeded once per process and not reseeded per call. Repeated calls in a test file therefore return different values that are still reproducible from the printed seed.
-- `RANDOM_DATA_SEED` deliberately shares its name with the paired frontend's forked `contract-data.ts`. The two repos use separate PRNG streams, so the same seed does not produce the same values. The shared name only means that a seed quoted in a failure report is interpreted the same way on both sides.
-- `default` fields count as optional. Treating them as required would make `invalidPayloads()` assert a 422 the API cannot return.
-- `nullable` fields are still required, so they keep their "missing required field" coverage.
-- A `pattern` with no registered sample makes generation throw. This is deliberate, so the generator never emits a value the contract forbids.
-- `datetime` and `date` values come from `new Date()`, so they depend on the current time and are not driven by the seed.
-- The seed log uses `console.log` with an eslint-disable, because it must reach the terminal even where the logger is mocked.
+- The PRNG is seeded once per process, not per call. Repeated calls in one test file therefore give different but reproducible values.
+- `RANDOM_DATA_SEED` deliberately shares its name with the paired frontend's own `contract-data.ts` under its `tests/support/unit/` directory. That file is a declared fork and is not kept in step, and the two sides use separate PRNG streams. The same seed does not give the same values, but a seed quoted in a failure report means the same thing in both repos.
+- `default` fields are treated as optional. Otherwise `invalidPayloads()` would assert a 422 for a missing field that the API accepts.
+- Nullable fields stay required, which preserves "missing required field" coverage.
+- A regex pattern with no registered sample throws instead of emitting an illegal value, so a generator gap can't look like an endpoint bug.
+- `datetime` and `date` values come from `new Date()`, so they vary with the current time and are not seeded.
+- Deterministic scenarios should keep using the hand-written factories. This generator is additive.

@@ -24,12 +24,12 @@ Artifacts describe commit `411d7d2f05bb1e4d78404ea10b0859c026d063e6`. Before rel
 ## Most-used code
 Change these with care — widely depended on:
 - `asStub()` (171 edges)
-- `scripts` (89 edges)
+- `scripts` (95 edges)
 - `Logger` (82 edges)
 - `setEnvironment()` (80 edges)
 - `rejectResponse()` (63 edges)
 - `t` (63 edges)
-- `file()` (58 edges)
+- `file()` (59 edges)
 - `setupTestDb()` (55 edges)
 - `REPO_ROOT` (47 edges)
 - `modulesWith()` (37 edges)
@@ -70,10 +70,10 @@ Change these with care — widely depended on:
 - Spectral house lint rules for OpenAPI contracts
 
 ## Index Metadata
-- Provider: `ollama`
-- Model: `qwen3.8:27b`
-- Index revision: `f55c66321efe4c419149a9783172af9ecc537ca30e70b26c3ef832cd045ea5ee`
-- Indexed chunks: `9292`
+- Provider: `claude-code`
+- Model: `claude-sonnet-5-5`
+- Index revision: `f112d3de0f79fe5b13c22acb8a4cb4c68fd016af73047e723cb9b4e8d6e3a216`
+- Indexed chunks: `9336`
 - Memory entries: `0`
 
 ## Query

@@ -1,30 +1,30 @@
 ---
 source: orval.config.ts
-generated_at: 2026-12-14T07:01:38.988225+00:00
+generated_at: 2026-12-19T04:23:42.478990+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # orval.config.ts
 
 ## Purpose
-Orval configuration that generates typed models and Zod validators from `openapi.yaml`. The project only consumes generated TS types and Zod schemas, with no in-repo HTTP client. The `zod` client is therefore the only one generated, and a single config block covers both needs.
+Orval configuration that generates TypeScript model types and Zod validators from `openapi.yaml`. The project only consumes generated types and Zod schemas, with no in-repo HTTP client, so a single `zod` client block covers both needs.
 
 ## Key elements
 - **Default export (`defineConfig`)**: contains one config entry, `zodSchemas`.
 - **`input`**: `./openapi.yaml`.
-- **`output.mode: 'single'`**: puts all Zod output in one file.
-- **`output.target`**: `./api.generated/schemas.zod.ts`, the path where Orval writes the Zod validators.
-- **`output.schemas`**: `./api.generated/models`, the raw TS model interfaces. Orval produces these regardless of the client choice.
-- **`output.client: 'zod'`**: generates schemas and types only, with no operation-calling functions. The inline comments list the other options (fetch, axios, react-query, hono, mcp, etc.) and say why each doesn't apply.
+- **`output.mode: 'single'`**: all generated Zod code goes in one file.
+- **`output.target`**: `./api.generated/schemas.zod.ts` (Zod validators, generated output).
+- **`output.schemas`**: `./api.generated/models` (raw TS model interfaces, emitted regardless of client choice).
+- **`output.client: 'zod'`**: generates schemas and types only, with no call functions. The comments explain why the other clients (fetch, axios, react-query, hono, mcp, etc.) are not used.
 - **`override.zod.strict`**: `{ query: true, body: true, response: true }`.
-- **`override.zod.generateEachHttpStatus: true`**: generates one schema per documented status code (e.g. `Login200Response`, `Login422Response`).
+  - Without it, Zod's plain `zod.object` silently strips unknown keys instead of rejecting them. That would make the validators weaker than the contract's `additionalProperties: false`.
+  - Strict `response` makes the contract judge an over-serialization guard.
+  - Strict `query` makes an undeclared query parameter return 422 instead of being dropped.
+- **`override.zod.generateEachHttpStatus: true`**: emits one schema per documented status (e.g. `Login200Response`, `Login422Response`) instead of one per operation.
 
 ## Relationships
-No graph neighbors. This file has no tracked dependencies on other files in the graph. It only references `openapi.yaml` as its input and writes generated output under `api.generated/`.
+The dependency graph lists no neighbors, so this file has no tracked interactions with other files. It is a standalone configuration file.
 
 ## Notes
-- **Why `strict` matters:** every fragment in the spec declares `additionalProperties: false`. Without `strict`, Zod's plain `object` silently strips unknown keys instead of rejecting them, so the validators would be weaker than the contract.
-  - `response: true` lets the contract test judge over-serialization.
-  - `query: true` means an undeclared query parameter (a typo or stale name) gets a 422. Otherwise it would be dropped and the caller might read the unfiltered results as filtered.
-- **Why `generateEachHttpStatus` matters:** without it, only the success branch gets a schema. The contract and fuzz tests also need to check error responses, such as a 401 or 422, against their declared shapes.
-- The generated output lives under `api.generated/` and is produced by Orval from `openapi.yaml`.
+- Generated output lives under `api.generated/`. Change this config and the OpenAPI spec, not the generated files.
+- The inline comments list the alternative `mode` and `client` options and why each was rejected. `hono` requires Hono, and this backend uses Express.

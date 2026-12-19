@@ -1,26 +1,28 @@
 ---
 source: scripts/hooks/check-generated-fresh.ts
-generated_at: 2026-12-14T07:19:43.872478+00:00
+source_sha256: 4922de2787bdc8d9380243cdbc2980c1a78c60584da08af58a2ef6b563781a6a
+context_sha256: f97a7b15ef260807422ca3cbce872a2de8c13dd19958dcdd2f7accae98489ffa
+generated_at: 2026-12-19T04:30:55.514257+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/hooks/check-generated-fresh.ts
 
 ## Purpose
-Pre-commit check (`npm run check:generated`, run by `.husky/pre-commit`) that refuses a commit when committed generated files are stale. It only checks: it never stages files and never writes into the working tree. It covers whatever `regenerate` writes that isn't gitignored: the shared-rules schemas, the `*.generated.yaml` files under `shared/`, `docker/crontab`, the tables in `docs/` and, on a tier with the `observability` module, the alert-rule files.
+A check-only script (`npm run check:generated`, run by `.husky/pre-commit`) that refuses a commit when committed generated files are stale. It never stages files and never writes into the working tree. It covers whatever `regenerate` writes that isn't gitignored: the shared-rules schemas, `shared/authorization-keys.generated.yaml`, the `shared/rules/*.generated.yaml` files (authorization-roles, frontend-links, cookies), `shared/scenarios/personas.generated.yaml`, `docker/crontab`, the tables inside `docs/`, and the alert-rule files on a tier that has the `observability` module.
 
 ## Key elements
-- `regenerateIn(tree)` — the `regenerate` callback handed to the core. It symlinks this checkout's `node_modules` into the scratch tree, then runs `npx tsx scripts/regenerate-artifacts.ts --no-sync` with `cwd: tree`. It uses `stdio: 'pipe'` so output is held back and shown only on failure. A non-zero exit throws.
-- `stale` — the result of `staleGeneratedFiles({ repo: REPO_ROOT, regenerate: regenerateIn })`: the files a regeneration would change in what is being committed.
-- Top-level script body — if `stale` is non-empty, it prints `[generated] N committed generated file(s) are stale in this commit:` followed by the file list and "Run `npm run regenerate` and stage them.", then exits with code 1. Otherwise it logs `[generated] every committed generated file is current.`
+- `regenerateIn(tree)`: links this checkout's `node_modules` into the scratch export of the index with a directory symlink. It then runs `npx tsx scripts/regenerate-artifacts.ts --no-sync` with `cwd` set to that tree. Output is piped and held back, and a non-zero exit throws.
+- `stale`: the result of `staleGeneratedFiles({ repo: REPO_ROOT, regenerate: regenerateIn })`, i.e. the files a regeneration would change in what is being committed.
+- Top-level flow: if `stale` is non-empty, it prints each file to stderr with the hint "Run `npm run regenerate` and stage them." and exits with code 1. Otherwise it logs that every committed generated file is current.
 
 ## Relationships
-- `scripts/hooks/stale-generated-files.ts` — supplies `staleGeneratedFiles`, the core logic. This file only provides the regeneration step (`regenerateIn`) and reports the result.
-- `scripts/git-base.ts` — supplies `gitEnvironment()`, used as the `env` for the regenerate subprocess.
-- `scripts/modules-on-disk.ts` — supplies `REPO_ROOT`, used as the repo to check and as the source of the `node_modules` symlink.
+- `scripts/hooks/stale-generated-files.ts`: provides `staleGeneratedFiles`, which holds the core comparison logic. This script supplies the repo root and the `regenerate` callback.
+- `scripts/git-base.ts`: provides `gitEnvironment()`, used as the `env` for the regeneration subprocess.
+- `scripts/modules-on-disk.ts`: provides `REPO_ROOT`, used as the repo to check and as the source of `node_modules` for the symlink.
 
 ## Notes
-- Regeneration runs in a scratch copy of the index, so it checks what is being committed rather than the working tree. The `tree` parameter is documented as the scratch copy of the index.
-- `--no-sync` skips the frontend sync.
-- The script executes at import time, with no exported API. Run it directly as a `tsx` script.
-- The scratch tree runs `scripts/regenerate-artifacts.ts`; the hook's rationale is documented in `docs/build/regenerating.md#the-pre-commit-hook`.
+- Regeneration runs with `--no-sync`, so the frontend is not synced.
+- The check runs against a scratch copy of the index (the committed state), not the working tree.
+- Dependencies are shared through the `node_modules` symlink rather than reinstalled.
+- The regeneration script it launches inside the scratch tree is `scripts/regenerate-artifacts.ts`.

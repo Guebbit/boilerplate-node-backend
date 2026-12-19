@@ -6,49 +6,53 @@ tags:
 type: module
 module: docs/understand/
 files: 58
-updated: 2026-12-14T09:36:43.194909+00:00
+updated: 2026-12-19T04:52:37.157730+00:00
 ---
 
 # docs/understand/
 
 ## Purpose
 
-`docs/understand/` is the conceptual layer of the documentation. It explains how the boilerplate backend is shaped and why: patterns and structure rather than product details. Pages are mostly `concept` pages. `mechanisms.md` and `extension-points.md` are `reference` pages. There is no code here. The pages describe, and link to, code in `src/`, `shared/` and `scenarios/`.
+`docs/understand/` is the conceptual documentation for the codebase. Its pages explain how the system is structured and why. They cover architecture and layers, how a request flows through the system, and the supporting infrastructure and cross-cutting concerns. Most pages are concept pages. `extension-points.md` and `mechanisms.md` are reference pages.
 
 ## Key parts
 
-- **Entry and orientation**: `start.md` is the map and topic index. `reading-path.md` lists the files to read in order. `tool-map.md`, `tools-explained*.md` and `layers-quick-map.md` give quick overviews.
-- **Structure**: `architecture.md`, `layers.md`, `modules*.md` (graph, tiers, template), `domain-layer*.md`, `strategic-ddd*.md`, `tactical-ddd*.md` and `branches-and-forks.md`. These cover the two axes the repo is divided on. Modules are the directories that decide where a file lives. Layers are what a file does between request and database.
-- **Request handling**: `request-flow*.md`, `request-input.md`, `write-methods*.md`, `api-standards.md`, `idempotency.md` and `runtime.md`.
-- **Security and access**: `security*.md`, `authorization*.md`, `data-protection.md`, `data-retention.md` and `tenancy.md`. The `defences/` subfolder has one page per web-attack family. Each page says what the attack is, then how this codebase answers it.
-- **Infrastructure and integrations**: `mongodb-mongoose.md`, the `redis-cache*.md` family, `rabbitmq*.md`, `outbox.md`, `external-services.md`, `email-and-rendering.md`, `image-processing.md`, `scaling.md`, `i18n.md`, `analytics.md`, `events-and-logging.md` and `observability-layer.md`.
-- **Cross-cutting rules**: `shared-rules.md` explains how rules that are really data are written once for both backends. `mechanisms.md` indexes the "module declares, a collector gathers" pairs. `extension-points.md` lists the unused plug-in points left for forks.
+- **Architecture and structure**: `architecture.md`, `layers.md`, `layers-quick-map.md`, `runtime.md`, `scaling.md`. The `modules*.md` pages (`modules.md`, `modules-graph.md`, `modules-tiers.md`, `modules-template.md`) describe how the code is split into modules.
+- **Domain layer**: `domain-layer.md` and `domain-layer-folder.md`.
+- **Request handling**: `request-flow.md`, `request-flow-strategies.md`, `request-flow-errors.md`, `request-input.md`, `api-standards.md`, `idempotency.md`.
+- **Security and data governance**: `authorization.md`, `authorization-model.md`, `data-protection.md`, `data-retention.md`. The `defences/` subdirectory is a separate module.
+- **Data stores and messaging**: `mongodb-mongoose.md`, the Redis cache pages (`redis-cache.md`, `redis-cache-keys.md`, `redis-cache-refresh.md`, `redis-cache-workers.md`), `rabbitmq.md`, `rabbitmq-usage.md`, `outbox.md`, `branches-and-forks.md`.
+- **Cross-cutting concerns**: `observability-layer.md`, `events-and-logging.md`, `analytics.md`, `i18n.md`, `email-and-rendering.md`, `image-processing.md`, `external-services.md`.
+- **Reference pages**: `extension-points.md` and `mechanisms.md`.
+- **Navigation**: `reading-path.md` gives a suggested order for reading the pages.
+
+About 18 further pages in the directory are not listed here.
 
 ## How it connects
 
-- **`docs/reference/`**: `reading-path.md` and `start.md` point to the Reference. It works in the opposite direction: you look up a folder or file and get a short description and a link.
-- **`docs/understand/defences/`**: a subfolder of this module with its own `index.md`. It holds the per-attack pages, and the security pages here link into it.
-- **`scripts/audit/`**: some pages cite audit skills there. `api-standards.md` is read by the `scripts/audit/api-*` audits, which report and never change files, and it points to `api-standards.yaml` and the `owasp-asvs` audit. `strategic-ddd-barrel.md` cites the `reachability` audit. `branches-and-forks.md` cites the `ddd-drift` audit.
+- **`docs/understand/defences/`**: a subdirectory of this module that holds more detailed pages. The security-related concept pages here sit alongside it.
+- **`docs/operate/`** and **`docs/reference/`**: sibling documentation sets linked in the dependency graph. These pages explain the concepts, `operate/` covers running the system, and `reference/` holds reference material.
+- **Repository root (`/`)**: the module is linked to the root in the dependency graph. The pages describe the codebase that lives there.
 
 ## Where to start
 
-- `start.md`: the one-screen map and the "where each topic lives" index.
-- `reading-path.md`: the first-hour order of files to read, and what to skip.
+- `reading-path.md`: the suggested order for working through the pages.
+- `architecture.md`, then `layers-quick-map.md`: a high-level overview of the system and a quick map of its layers.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_docs_understand["docs/understand/"]
+    m_docs_operate["docs/operate/<br/>34 files"]
     m_docs_reference["docs/reference/<br/>20 files"]
     m_docs_understand_defences["docs/understand/defences/<br/>20 files"]
-    m_scripts_audit["scripts/audit/<br/>30 files"]
+    m_docs_understand --- m_docs_operate
     m_docs_understand --- m_docs_reference
     m_docs_understand --- m_docs_understand_defences
-    m_docs_understand --- m_scripts_audit
     style m_docs_understand stroke-width:3px
 ```
 
-[[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand_defences|docs/understand/defences/]] · [[target-repo_scripts_audit|scripts/audit/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_operate|docs/operate/]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand_defences|docs/understand/defences/]]
 
 ## Files
 - `docs/understand/analytics.md` — type: concept

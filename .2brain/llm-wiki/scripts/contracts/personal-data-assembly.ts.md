@@ -1,33 +1,30 @@
 ---
 source: scripts/contracts/personal-data-assembly.ts
-generated_at: 2026-12-14T07:13:55.704562+00:00
+generated_at: 2026-12-19T04:28:55.917897+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/personal-data-assembly.ts
 
 ## Purpose
-
-Builds the schema for the data export (`POST /account/export`) from what each module declares about its own section. Modules declare sections under an `x-personal-data` key in their own `openapi.yaml`. This file adds one property per declared section to the stub `AccountExportResponse` in the owner module's (`account`) `openapi.yaml`. Removing a module therefore removes its section, with no hand-maintained list. The core logic is pure (text and declarations in, text out), and the caller owns the disk.
+Builds the schema for the `POST /account/export` data export from declarations that each module makes in its own `openapi.yaml` under `x-personal-data`. The account module's `openapi.yaml` holds only a stub of `AccountExportResponse` (`exportedAt`, `profile`). This file adds one property per declared section to the staged copy of that stub. Removing a module removes its section, so no hand-maintained list exists. The core logic is pure (text and declarations in, text out), and the caller handles disk I/O.
 
 ## Key elements
-
-- `PersonalDataSection` (interface): one declared section, with `module`, `key`, `required`, and `schema`. The schema's `$ref`s are still relative to the declaring module.
-- `readPersonalDataSections(modulesRoot, modules)`: reads each module's `openapi.yaml` through `readModuleFragment` and returns its `x-personal-data` entries as sections, in the order of `modules`. Modules without an `openapi.yaml` are skipped. `required` defaults to `true`. Schemas are passed through `retarget`.
-- `retarget` (internal): rewrites in-file `$ref`s (`#/...`) to `../<module>/openapi.yaml#/...` so they still resolve once copied into the owner's document. Cross-file refs are left unchanged.
-- `assemblePersonalData(ownerText, sections)`: parses the owner's YAML and adds each section to the `properties` of `components.schemas.AccountExportResponse`. Sections with `required` set are appended to that schema's `required` list. It returns the YAML string, written with 4-space indent and no line wrapping. It throws if the stub is missing, if `properties` or `required` is absent or the wrong type, or if two modules declare the same key.
-- `stageExportSchema(stagedModulesRoot, modulesRoot, modules)`: the single entry point used by the bundler. It reads declarations from the real modules and rewrites the `account` module's `openapi.yaml` in the staged copy. If the staged tree has no `account` module's `openapi.yaml`, it does nothing.
+- `PersonalDataSection` (interface): one declared section, with `module`, `key` (the property name), `required`, and `schema`. The schema's `$ref`s are already retargeted.
+- `readPersonalDataSections(modulesRoot, modules)`: reads each module's fragment from disk with `readModuleFragment`. It skips modules that have no `openapi.yaml`. It returns the `x-personal-data` entries in module order, and `required` defaults to `true`.
+- `assemblePersonalData(ownerText, sections)`: parses the owner's YAML and finds `components.schemas.AccountExportResponse`. It adds each section to `properties`, and also to `required` when the section is required. It returns the YAML with `lineWidth: 0` and `indent: 4`. It throws if the stub is missing, if `properties` or `required` is missing or the wrong type, or if two modules declare the same key.
+- `stageExportSchema(stagedModulesRoot, modulesRoot, modules)`: the entry point the bundler calls. It reads declarations from the real modules and rewrites the `account` module's `openapi.yaml` in the staged tree in place. It does nothing if the staged tree has no `account` file.
+- `retarget` (internal): rewrites in-file `$ref`s (`#/...`) to `../<module>/openapi.yaml#/...` so they still resolve after the schema is copied into the owner's document. Cross-file refs are left unchanged.
+- `EXPORT_OWNER` (`'account'`) and `EXPORT_SCHEMA` (`'AccountExportResponse'`): the constants that identify the stub.
 
 ## Relationships
-
-- `./fragments`: imports `readModuleFragment`, which parses a module's `openapi.yaml` and supplies the `x-personal-data` declarations.
-- `openapi-bundle.ts`: the doc comments identify the OpenAPI bundler as the caller of `stageExportSchema`.
+- `./fragments`: supplies `readModuleFragment`, which parses a module's `openapi.yaml` including its `x-personal-data` key.
+- `./openapi-bundle`: the bundler that calls `stageExportSchema`, after it has copied the fragments into a staged tree.
 - `tests/unit/scripts/contracts/personal-data-assembly.test.ts`: the unit test for this module.
 
 ## Notes
-
-- The owner module (`account`) and schema name (`AccountExportResponse`) are hard-coded constants.
-- Declarations are read directly from disk rather than via `redocly bundle`. The bundler follows only `$ref` chains and cannot see a top-level key that nothing references.
-- Section order in the export follows the order of the `modules` argument.
-- `retarget` relies on all fragments sitting at the same directory depth, which is why relative cross-file refs need no change.
-- The stub must already define `properties` and `required`. The `required` list is a YAML sequence.
+- Declarations are read directly from disk rather than through `redocly bundle`. Redocly only follows `$ref` chains, so it cannot see a top-level key that nothing references.
+- `retarget` assumes every fragment sits at the same depth, which is why relative cross-file refs need no rewriting.
+- Section order in the output follows the `modules` order.
+- `stageExportSchema` takes declarations from the real modules but writes only to the staged copy.
+- Parsing and re-serialising with `yaml`'s `parseDocument` keeps the document structure, and the output is re-indented to 4 spaces.

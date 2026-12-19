@@ -1,34 +1,34 @@
 ---
 source: tests/unit/scripts/contracts/client-collections-values.test.ts
-generated_at: 2026-12-14T09:21:05.325025+00:00
+source_sha256: 7341cf0395aea829d2f6f38967a7fa1c64901213177dd00eb3eb47ceab662600
+context_sha256: 87a43a849c402290b6f1359871ff045f10a0acb7d23a86256c6031f0709366e1
+generated_at: 2026-12-19T04:48:31.912848+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/client-collections-values.test.ts
 
 ## Purpose
-Unit test for the values that the generated API client collection (the `bruno` output) puts into a request. It checks that the foundation's own values come first and that each `scenarios/values/<module>.ts` file adds to them. The test builds a scratch repo root so that what appears in the generated document is exactly what the loader found.
+Unit test for the values that the generated API client collection puts in a request. It checks the foundation's own table first, then what each `scenarios/values/<module>.ts` file adds under it. The test goes through `collectionContent('bruno')` from `client-collections-bundle.ts`, so it exercises the loader only through its public entry point.
 
 ## Key elements
-- `roots` – list of scratch directories created during the run. `afterAll` removes them.
-- `ROOT_CONTRACT` – a one-path OpenAPI 3.1 document. `POST /samples` (`createSample`) requires a body with `sampleName` and `email`. The root document owns the path, so no module folder is needed.
-- `jest.mock('scripts/modules-on-disk')` – keeps the real module but overrides `REPO_ROOT` with a fresh temp directory (containing `shared/contracts`) and makes `modulesWith` return `[]`, so no module has probes.
-- `collection(files)` – helper that:
-  - resets the module registry, because the loader remembers what it found;
-  - re-imports `REPO_ROOT`, writes the contract to `shared/contracts/openapi.root.yaml` and `openapi.yaml`, and writes any given files into `scenarios/values/`;
-  - returns `collectionContent('bruno')`.
-- Test 1 – values files merge in name order, and a later file wins (in the test, the file sorted last overrides the earlier one for `sampleName`).
-  - A non-`.ts` file (`notes.md`) is ignored.
-  - The foundation answers `email` itself, so a module cannot override it.
-- Test 2 – with no values folder, the document holds only the foundation's values. It asserts the folder does not exist, `createSample` is present, and the foundation's email value is used.
+- `ROOT_CONTRACT`: a one-path OpenAPI 3.1 document. `POST /samples` (`createSample`) has a body that requires `sampleName` and `email`. The values decide what goes into those fields.
+- `jest.mock('.../scripts/modules-on-disk')`: keeps the real module but overrides `REPO_ROOT` with a fresh temp directory (`collection-values-*`) containing `shared/contracts`. It also overrides `modulesWith` to return `[]`, so no module has probes.
+- `collection(files)`: calls `jest.resetModules()`, re-imports the mocked `REPO_ROOT`, and records it in `roots`. It writes `ROOT_CONTRACT` to `shared/contracts/openapi.root.yaml` and `openapi.yaml`. If any files are given, it creates `scenarios/values/` and writes them there. It then imports the bundle and returns `collectionContent('bruno')`.
+- `roots` and `afterAll`: collect every scratch root and delete them after the run.
+- Test "merges the files in name order…": two values files, each exporting `collectionValues.byProperty`, and a non-`.ts` `notes.md` are written. It asserts that:
+  - The later file by name wins for `sampleName`, because later files override earlier ones.
+  - `email` still comes from the foundation, and a module cannot override it.
+  - The `.md` file is ignored.
+- Test "gives only the foundation's values when there is no values folder": asserts the folder is not created, and that the document still contains `createSample` and the foundation's `email` value.
 
 ## Relationships
-- `scenarios/subjects.ts` – supplies `SUBJECTS`, whose `user.email` is the foundation value the tests expect in the output.
-- `scripts/contracts/client-collections-bundle.ts` – the unit under test, reached only through `collectionContent`.
-- `scripts/modules-on-disk.ts` – partially mocked to redirect `REPO_ROOT` and return no modules.
-- `scripts/db/index-sync.ts` and `src/infrastructure/adapters/orphaned-images.ts` – graph neighbors that this file does not import or reference directly.
+- `scenarios/subjects.ts`: provides `SUBJECTS`, imported to supply the foundation `email` value the assertions expect to appear.
+- `scripts/contracts/client-collections-bundle.ts`: the module under test. It is dynamically imported after each reset, and only `collectionContent` is called.
+- `scripts/modules-on-disk.ts`: partly mocked, with `REPO_ROOT` and `modulesWith` replaced and everything else kept from the real file.
+- `scripts/db/index-sync.ts` and `src/infrastructure/adapters/orphaned-images.ts`: not imported or referenced in this file.
 
 ## Notes
-- Each case builds its own scratch root. `jest.resetModules()` plus dynamic imports give the bundle a fresh load each time.
-- Values files are plain TS text that exports `collectionValues` with a `byProperty` map.
-- Test 1 uses substring checks on the document: the winning value is present, the overridden value and the module's attempted email are absent.
+- The bundle's loader caches what it finds. That is why each case calls `jest.resetModules()` and re-imports it.
+- The `jest.mock` factory runs when the module is first loaded and creates one temp directory. `collection` then writes into that directory and tracks it for cleanup.
+- Each case writes into the `REPO_ROOT` of the freshly re-imported mocked module. The second test reads it back with `roots.at(-1)`.

@@ -22,7 +22,7 @@ flowchart LR
     m_docs_understand_defences["docs/understand/defences/<br/>20 files"]
     m_k8s["k8s/<br/>23 files"]
     m_scenarios["scenarios/<br/>29 files"]
-    m_scripts["scripts/<br/>35 files"]
+    m_scripts["scripts/<br/>40 files"]
     m_scripts_audit["scripts/audit/<br/>30 files"]
     m_scripts_contracts["scripts/contracts/<br/>45 files"]
     m_scripts_docs["scripts/docs/<br/>19 files"]
@@ -44,7 +44,7 @@ flowchart LR
     m_src_kernel["src/kernel/<br/>15 files"]
     m_src_modules_notes["src/modules/notes/<br/>52 files"]
     m_src_modules_site["src/modules/site/<br/>10 files"]
-    m_root["/ (repository root)<br/>489 files"]
+    m_root["/ (repository root)<br/>494 files"]
     m_scenarios --- m_scripts
     m_scenarios --- m_scripts_docs
     m_scenarios --- m_src
@@ -66,7 +66,6 @@ flowchart LR
     m_scripts --- m_src_infrastructure_persistence
     m_scripts --- m_src_infrastructure_runtime
     m_scripts --- m_src_kernel
-    m_scripts_audit --- m_src_infrastructure_adapters
     m_scripts_contracts --- m_src
     m_scripts_contracts --- m_src_infrastructure_adapters
     m_scripts_contracts --- m_src_infrastructure_config
@@ -77,6 +76,7 @@ flowchart LR
     m_scripts_docs --- m_src_infrastructure
     m_scripts_docs --- m_src_infrastructure_adapters
     m_scripts_docs --- m_src_infrastructure_config
+    m_scripts_docs --- m_src_infrastructure_http
     m_scripts_docs --- m_src_kernel
     m_src --- m_src_app
     m_src --- m_src_infrastructure
@@ -121,21 +121,21 @@ _49 lower-traffic connection(s) hidden to keep the diagram readable._
 
 ## Modules
 - [[target-repo_docker|docker/]] — 33 files, 2 connected modules
-- [[target-repo_docs_operate|docs/operate/]] — 34 files, 3 connected modules
-- [[target-repo_docs_reference|docs/reference/]] — 20 files, 2 connected modules
-- [[target-repo_docs_understand|docs/understand/]] — 58 files, 3 connected modules
-- [[target-repo_docs_understand_defences|docs/understand/defences/]] — 20 files, 2 connected modules
-- [[target-repo_k8s|k8s/]] — 23 files, 3 connected modules
+- [[target-repo_docs_operate|docs/operate/]] — 34 files, 5 connected modules
+- [[target-repo_docs_reference|docs/reference/]] — 20 files, 4 connected modules
+- [[target-repo_docs_understand|docs/understand/]] — 58 files, 4 connected modules
+- [[target-repo_docs_understand_defences|docs/understand/defences/]] — 20 files, 4 connected modules
+- [[target-repo_k8s|k8s/]] — 23 files, 2 connected modules
 - [[target-repo_scenarios|scenarios/]] — 29 files, 13 connected modules
-- [[target-repo_scripts|scripts/]] — 35 files, 16 connected modules
-- [[target-repo_scripts_audit|scripts/audit/]] — 30 files, 7 connected modules
+- [[target-repo_scripts|scripts/]] — 40 files, 16 connected modules
+- [[target-repo_scripts_audit|scripts/audit/]] — 30 files, 5 connected modules
 - [[target-repo_scripts_contracts|scripts/contracts/]] — 45 files, 12 connected modules
 - [[target-repo_scripts_docs|scripts/docs/]] — 19 files, 13 connected modules
 - [[target-repo_scripts_mutation|scripts/mutation/]] — 14 files, 4 connected modules
 - [[target-repo_scripts_scaffold|scripts/scaffold/]] — 10 files, 5 connected modules
 - [[target-repo_scripts_testing|scripts/testing/]] — 9 files, 3 connected modules
 - [[target-repo_shared_cases|shared/cases/]] — 12 files, 3 connected modules
-- [[target-repo_shared_contracts|shared/contracts/]] — 10 files, 6 connected modules
+- [[target-repo_shared_contracts|shared/contracts/]] — 10 files, 5 connected modules
 - [[target-repo_shared_rules|shared/rules/]] — 27 files, 4 connected modules
 - [[target-repo_src|src/]] — 21 files, 17 connected modules
 - [[target-repo_src_app|src/app/]] — 16 files, 13 connected modules
@@ -149,4 +149,4 @@ _49 lower-traffic connection(s) hidden to keep the diagram readable._
 - [[target-repo_src_kernel|src/kernel/]] — 15 files, 16 connected modules
 - [[target-repo_src_modules_notes|src/modules/notes/]] — 52 files, 14 connected modules
 - [[target-repo_src_modules_site|src/modules/site/]] — 10 files, 7 connected modules
-- [[target-repo_ROOT|/ (repository root)]] — 489 files, 26 connected modules
+- [[target-repo_ROOT|/ (repository root)]] — 494 files, 29 connected modules

@@ -1,33 +1,27 @@
 ---
 source: shared/rules/cookies.root.yaml
-generated_at: 2026-12-14T07:32:44.926313+00:00
+source_sha256: 7026fbcf32d2554ba8f328b2a75d2208b01536a6f46a71341a326ed3aeece7fd
+context_sha256: 55a14df07cd20a857b5d320f4220d773b7509b5b581ee6e2db8d8a020a479e9c
+generated_at: 2026-12-19T04:36:59.032105+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/cookies.root.yaml
 
 ## Purpose
-Single source of truth for the cookies the backend sets that no module owns: the session cookie and the sign-in hint cookie. The code that sets a cookie reads its name and lifetime from here, and the log scrubber reads the `secret` ones. `docs/understand/data-protection.md` links to this file.
+Declares the cookies the backend sets that no module owns, in one place. The code that sets each cookie reads its name and lifetime from here, and the log scrubber reads the `secret` ones. Docs (`docs/understand/data-protection.md`) link here. Modules that set their own cookies declare them in their own per-module cookie files.
 
 ## Key elements
-Top-level `cookies:` map. The key is the row id in camelCase, which is also the frontend's translation key for the purpose text. Each row has `name`, `setter`, `kind`, `purpose`, `necessity`, `secret` and `lifetime`.
+Each map key under `cookies:` is a camelCase row id. The frontend uses it as the translation key for the row's purpose text. Every row has `name`, `setter`, `kind`, `purpose`, `necessity`, `secret` and `lifetime`.
 
-- `session`
-  - Cookie name `__Host-session`.
-  - httpOnly credential. It holds the refresh token in `jwt` mode and the session id in `cookie` mode.
-  - `necessary`, `secret: true`, lifetime `sessionTier`.
-  - Its name is also the root contract's `cookieAuth.name`.
-- `isAuth`
-  - Cookie name `isAuth`.
-  - A signed-in flag for the client, not a credential. The frontend only reads it and clears it at sign-out.
-  - `necessary`, `secret: false`, lifetime `sessionTier`.
-  - Set beside the session cookie with the same lifetime.
+- **`session`** (`__Host-session`): the httpOnly credential. In `jwt` mode it holds the refresh token, and in `cookie` mode the session id. It is `necessary` and `secret: true`, with `lifetime: sessionTier`. Its name is also the contract's `cookieAuth.name`.
+- **`isAuth`** (`isAuth`): a signed-in flag for the client. It is not a credential. The frontend only reads it and clears it at sign-out. It is `necessary` and `secret: false`, with the same `sessionTier` lifetime, and is set beside the session cookie.
 
 ## Relationships
-- `shared/rules/cookies.generated.yaml` is the graph neighbor. The header comment names this file as its source, so treat the generated file as derived from this one and don't edit it by hand. Its contents are not shown here.
+- `shared/rules/cookies.generated.yaml` is the neighboring generated file. The header comment names this file as its source (`shared/rules/cookies.root.yaml` is this file's source), so edit here and not in the generated file.
+- Consumers named in the header comments: the kernel and the root contract's `cookieAuth` (which read the session cookie), the log scrubber, and the frontend shell (which reads the sign-in hint).
 
 ## Notes
-- Log redaction is `log-redaction.yaml` UNION the `secret: true` names here. The twin implementation must apply the same rule.
-- A cross-cutting test keeps the `session` cookie name equal to the contract's `cookieAuth.name`. Renaming one requires renaming the other.
-- Cookies owned by a module are declared in that module's own `cookies.yaml`, not here. The frontend's `browser-storage.yaml` uses the same format for what the frontend stores itself.
-- Lifetimes are symbolic (`sessionTier`), not durations.
+- Log redaction is `log-redaction.yaml` UNION the `secret: true` names here. The twin (paired) implementation must apply the same rule.
+- A cross-cutting test keeps the `session` name equal to the contract's `cookieAuth.name`. Renaming one means renaming the other.
+- `session` uses the `__Host-` prefix.

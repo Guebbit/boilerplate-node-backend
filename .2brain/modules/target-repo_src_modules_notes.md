@@ -6,66 +6,62 @@ tags:
 type: module
 module: src/modules/notes/
 files: 52
-updated: 2026-12-14T09:40:53.739510+00:00
+updated: 2026-12-19T04:56:25.506830+00:00
 ---
 
 # src/modules/notes/
 
 ## Purpose
 
-The `notes` module is a small, complete, standalone reference domain: a user-owned `Note` with a draft → published → archived lifecycle, a cover image, and a public read for published notes. It is documented as the template to copy when starting a new domain and as the anchor of the core tests. It depends on no module and no module depends on it. Each optional capability (upload, sitemap, webhooks, analytics, personal data, and so on) is one manifest entry plus its own files and can be deleted independently.
+The `notes` module is a small, self-contained reference domain: a note with an owner and a `draft` → `published` → `archived` life. It owns the HTTP API, persistence, lifecycle rules, and contract fragments for notes. It is also the template to copy when starting a new module, and the anchor of the core tests. Each optional capability (upload, webhooks, sitemap, analytics, audit and so on) is one manifest entry plus its own files, so each can be deleted on its own.
 
 ## Key parts
 
-- **Manifest and public surface**
-  - `module.ts` declares everything the module asks the app to do: routes, config, rate limits, webhook events, sitemap, image writeback, translations, personal data and locales.
-  - `index.ts` is the only barrel siblings may import from. It exports the note service, domain rules, the publish event and the model types.
-- **HTTP layer**
-  - `routes.ts` is the route table. One open route (`GET /notes/:id`) sits above a single `router.use(getAuth, isAuth)`, and everything below it requires sign-in. Each route is wired to its permission, caching, rate-limit, upload or idempotency middleware.
-  - `controllers/` holds thin controllers: create, read-one, search (`GET /notes` and `POST /notes/search`), update (PUT/PATCH), hand-written delete, the publish/archive/unarchive actions, and the cover upload.
-- **Domain rules**
-  - `domain/lifecycle.ts` holds the pure, I/O-free status table, which is checked at load by the generic `defineLifecycle`. It also holds the `publishedAt` stamping and body-length checks, re-exported through `domain/index.ts`.
-- **Services**
-  - `services/crud.ts` handles create, read, search, edit and delete.
-  - `services/transition.ts` handles status changes. It uses conditional updates so only one of two racing requests wins, and it fires audit, outbox and analytics side effects only for the winner.
-  - `services/cover.ts` applies an uploaded cover and deletes the one it replaced.
-  - `services/actions.ts` computes per-row `actions` for the caller.
-  - `services/present.ts` and `presenter.ts` shape documents into the contract's `Note` wire form.
-  - `services/personal-data.ts` provides account export and erasure.
-  - `services/index.ts` bundles these into `noteService`.
+- **Manifest and wiring**
+  - `module.ts` declares everything the module asks the app to do: routes, config, rate limits, webhook events, sitemap entries, image writeback, translations and personal data.
+  - `index.ts` is the public barrel and the only surface sibling modules may import.
+  - `routes.ts` is the route table. One open route (a published note is readable by anyone) sits above a single `getAuth, isAuth` gate, and everything below it requires sign-in.
+- **HTTP layer (`controllers/`)**
+  - Thin Express controllers: create, get-one, search (`GET /notes` and `POST /notes/search`), update (`PUT`/`PATCH`), hand-written delete, the `publish`/`archive`/`unarchive` actions, and the cover upload.
+  - Most are built from shared controller factories.
+- **Services (`services/`)**
+  - `crud.ts` handles create, read, search, edit and delete.
+  - `transition.ts` handles lifecycle moves. It uses conditional updates so only one of two racing requests wins, and it runs side effects (audit, outbox, analytics) only for the winner.
+  - `cover.ts` handles the upload capability.
+  - `actions.ts` and `present.ts` compute per-row `actions` and shape the wire `Note`.
+  - `personal-data.ts` handles account export and erasure.
+  - `index.ts` bundles these into `noteService`.
+- **Domain (`domain/`)**
+  - Pure, I/O-free lifecycle rules: statuses, the transition table, allowed actions, the `publishedAt` stamp and the body-length check.
+  - The table is fed to the shared `defineLifecycle` primitive.
 - **Persistence**
-  - `model.ts` is the Mongoose schema and the wire-shape serialization transform.
-  - `repository.ts` is the only data-access point. It builds on the shared CRUD/search factory and adds scoped lookup, erasure, conditional status moves, writebacks and sitemap queries.
-  - `factories.ts` provides test and seed fixtures. It is deliberately kept out of the barrel because it bypasses service rules.
-- **Declarative contracts and rules**
-  - `openapi.yaml` is the module's OpenAPI 3.1 contract.
-  - `asyncapi.domain-events.yaml` and `asyncapi.webhooks.yaml` are fragments for the `note.published` event. They are merged into the shared contracts.
-  - `authorization.yaml` and `authorization-roles.yaml` define the `Note` rules, rule sets and role grants.
-  - `rules.yaml` and `rules.schema.ts` hold the audit-action and analytics-event names as data. `npm run regenerate` turns them into TypeScript.
-  - `frontend-links.yaml` declares the public note page link.
+  - `model.ts` holds the Mongoose schema and the wire-shape transform.
+  - `repository.ts` is the single data-access point and is not imported outside the module.
+  - `presenter.ts` converts stored data to the contract shape.
+  - `factories.ts` builds test and seed fixtures. It is kept out of the barrel on purpose.
+- **Declarative contracts and rules (YAML plus generated types)**
+  - `openapi.yaml` is the API contract.
+  - `asyncapi.domain-events.yaml` and `asyncapi.webhooks.yaml` are fragments merged into the main contracts.
+  - `authorization.yaml` and `authorization-roles.yaml` define the rules and the role grants.
+  - `rules.yaml` and `rules.schema.ts` hold the audit and analytics names as data, which `npm run regenerate` turns into typed unions.
+  - `frontend-links.yaml` declares the frontend link templates.
 - **Cross-cutting declarations**
-  - `config.ts` has the typed env settings (max body length).
-  - `rate-limits.ts` limits note creation per account.
-  - `metrics.ts` is the notes-created Prometheus counter.
-  - `audit.ts` and `analytics.ts` register event names into the app-wide unions.
-  - `events.ts` defines the `note.published` event constant.
-  - `sitemap.ts` lists published notes only.
-  - `probes.ts` holds the extra API-client probe requests.
+  - `audit.ts`, `analytics.ts`, `events.ts` (the `note.published` event), `metrics.ts` (a created-notes counter), `rate-limits.ts` (a per-account create budget), `config.ts` (the max body length, validated at boot), `sitemap.ts` (published notes only) and `probes.ts` (requests the contract can't describe).
 - **Tests**
-  - `tests/contract/api.contract.test.ts` exercises every route against `openapi.yaml`. Other test files exist, but only the contract test is described here.
+  - `tests/contract/api.contract.test.ts` exercises every route over HTTP against `openapi.yaml`. More tests exist, including the integration suite that covers behavioural rules.
 
 ## How it connects
 
-- **`src/kernel/`**: services ask the kernel which authorization keys the caller holds, and those keys are compiled into queries, so a row the caller may not touch is treated as not found. The kernel's generic `defineLifecycle` primitive checks the lifecycle table.
-- **`src/infrastructure/`**: the module uses shared factories and infrastructure for HTTP, persistence, config, observability and adapters. These cover the item, update, search and delete controller factories, the repository factory, `buildRateLimiter`, the metrics registry, and the analytics port. The exact sub-module split is not shown in the file summaries.
-- **`shared/contracts/` and `shared/rules/`**: the AsyncAPI fragments merge into `shared/contracts/asyncapi.domain-events.yaml`. The role grants merge into `shared/rules/authorization-roles.generated.yaml`. `npm run regenerate` writes the generated rules code from `rules.yaml`.
-- **`scripts/contracts/`**: `probes.ts` follows the probe definition owned by `scripts/contracts/client-collections-bundle.ts`. See also `scripts/contracts/fragments.ts`.
-- **`account` and `users`**: they reach the module's personal-data export and erasure through the manifest's `personalData`, without importing `notes`.
+- **`src/kernel/`**: the services ask the kernel which authorization keys a caller holds. Those keys are compiled into queries, so a row the caller can't touch is treated as not found. The lifecycle is built on the shared `defineLifecycle` primitive.
+- **`src/infrastructure/*`**: the module uses the shared controller and repository factories, the rate limiter (`buildRateLimiter`), the metrics registry, the analytics port and the config convention. HTTP, persistence, observability, adapters and config are all infrastructure concerns.
+- **`shared/contracts/` and `shared/rules/`**: the AsyncAPI fragments merge into `shared/contracts/asyncapi.domain-events.yaml` and the main webhooks contract. Authorization grants merge into `shared/rules/authorization-roles.generated.yaml` via `npm run regenerate`. Deleting the module removes its events from the contract and from `GET /webhooks/events`.
+- **`scripts/contracts/`**: `probes.ts` is collected by the client-collections bundle, and fragment merging is handled in `fragments.ts`.
+- **Other modules**: the module depends on none and none depend on it. `account` and `users` reach its personal-data export and erasure through the manifest's `personalData` entry, not by importing it.
 
 ## Where to start
 
-- `module.ts`: the manifest shows every capability the module wires in and points to the files behind each.
-- `routes.ts`, then `services/index.ts`: these trace a request from endpoint to service. The lifecycle rules are in `domain/lifecycle.ts`.
+- `module.ts`: the manifest shows every capability the module registers and which files back each one.
+- `routes.ts`, then `services/transition.ts`: together they show how an endpoint passes through middleware, controller and service. They also show how the lifecycle rules in `domain/lifecycle.ts` are enforced.
 
 ## Connected modules
 ```mermaid
@@ -105,8 +101,8 @@ flowchart LR
 ## Files
 - `src/modules/notes/analytics.ts` — Declares the analytics event names the `notes` module fires and registers them with the analytics port's app-wide event-name union. The union grows with whichever modules are enabled. Per the file header, this module fires one event, `note_published`, when a publish lands. The header also says to delete the file if the module reports nothing to analytics, and to drop the `emitAnalyticsEvent` call along with it.
 - `src/modules/notes/asyncapi.domain-events.yaml` — An AsyncAPI fragment (not a standalone document) declaring the domain events the note module emits. Per its header comment, it is merged into the `domain-events` section of `shared/contracts/asyncapi.domain-events.yaml` and is backend-only.
-- `src/modules/notes/asyncapi.webhooks.yaml` — AsyncAPI fragment declaring the notes module's single webhook event, `note.published`. It is not a standalone document: it references `#/servers/subscriberEndpoint` and `#/components/schemas/WebhookHeaders`, which are declared elsewhere in the contract and not in this file. Because it lives inside the module, the event leaves the contract if the module is deleted.
-- `src/modules/notes/audit.ts` — Declares the audit actions emitted by the notes module (create, update, status change, delete and cover change of a note, as listed in `rules.yaml`). It registers them into the app-wide audit action union by TypeScript module augmentation, so the union grows only with the modules that are enabled.
+- `src/modules/notes/asyncapi.webhooks.yaml` — An AsyncAPI fragment declaring the notes module's single outbound webhook event, `note.published`. It is not a standalone document. It is merged into the `webhooks` section of the main contract only while the notes module exists, so deleting the module removes its events from the contract and from `GET /webhooks/events`.
+- `src/modules/notes/audit.ts` — Declares the audit actions the `notes` module emits. It adds them to the app-wide audit action union through TypeScript module augmentation, so the union only includes actions from modules that are enabled. The covered events are note create, update, status change, delete and cover change. They are listed in `rules.yaml`.
 - `src/modules/notes/authorization-roles.yaml` — Declares which authorization entries (grants) each role or audience holds from the notes module. Its contents are merged into `shared/rules/authorization-roles.generated.yaml` by `npm run regenerate`. The file's header points to `docs/understand/authorization-model.md` for the broader model.
 - `src/modules/notes/authorization.yaml` — Declares the authorization rules and rule sets for the `notes` module. It defines which actions can be performed on the `Note` subject and bundles those rules into named sets. Per the file's own comment, the rules and sets leave with the module if the file is deleted.
 - `src/modules/notes/config.ts` — Declares the environment variables the notes module reads, in one place, typed and validated at boot. Following the project convention noted in the file, no other file reads `process.env`. Here the only setting is the maximum length of a note body.
@@ -114,25 +110,25 @@ flowchart LR
 - `src/modules/notes/controllers/get-note.ts` — Defines the read-one controller for `GET /notes/:id`. It is a single call to the shared item controller factory, which handles the 404 response (an unknown id and a malformed id get the same answer). The route sits above the auth gate because a published note is open to anyone.
 - `src/modules/notes/controllers/get-notes.ts` — Controller for the notes search endpoints: `GET /notes` and `POST /notes/search`. It is thin wiring that decodes the request, calls the notes service, and shapes the response. Both endpoints are the same search, written in query-string and JSON-body (DTO) forms, and both are built on the shared search-controller factory.
 - `src/modules/notes/controllers/post-note-event.ts` — Defines the three note lifecycle action controllers: `POST /notes/:id/publish`, `/archive` and `/unarchive`. The controllers are thin. Each one validates the id, calls the matching `noteService` function, and sends the response. The rules about which transitions are allowed live in the service. The three endpoints differ only in which service function they call, so one factory builds all of them.
-- `src/modules/notes/controllers/post-note.ts` — Express controller for `POST /notes`. It validates the request body, asks the note service to create a draft owned by the caller, and replies `201 Created` with a `Location` header. It is the "create controller" instance of the module-wide pattern described in `docs/understand/request-flow.md`.
-- `src/modules/notes/controllers/put-note-cover.ts` — Express controller for `PUT /notes/:id/cover`. It reads the image that the upload middleware left on the request and passes it to the note service to replace the note's cover. It is the module's upload-controller template. The file's header says to delete it, along with `src/modules/notes/services/cover.ts`, the route and the contract path, if the module has no upload.
+- `src/modules/notes/controllers/post-note.ts` — Controller for `POST /notes`. It validates the request body, calls the note service to create a draft owned by the caller, and replies `201 Created` with a `Location` header. It follows the standard create-controller pattern used across modules.
+- `src/modules/notes/controllers/put-note-cover.ts` — Express controller for `PUT /notes/:id/cover`. It reads the image that the upload middleware left on the request and passes it to the note service, which replaces the note's cover. It is the notes module's example of an upload controller. The header says to delete it, along with `src/modules/notes/services/cover.ts`, the route and the contract path, if the module has no upload.
 - `src/modules/notes/controllers/update-note.ts` — Defines the HTTP controllers for `PUT /notes/:id` (replace) and `PATCH /notes/:id` (merge). Both are produced by the shared update controller factory, which handles the id check, `If-Match` and the `ETag`. This file supplies only the note-specific parts: the two body schemas and the service call.
 - `src/modules/notes/domain/index.ts` — Barrel file for the notes module's domain layer. The domain layer holds pure rules only. Lint guarantees it is free of Express, Mongoose and every tier. This file re-exports the status lifecycle and the two small facts that hang off it (published state and body length), so the rest of the module imports from `domain` instead of reaching into `lifecycle.ts`.
 - `src/modules/notes/domain/lifecycle.ts` — Pure, I/O-free rules for a note's life: statuses draft, published and archived, the events that move between them, what actions a caller may take, and two small facts (when to stamp `publishedAt`, body-length check). The transition graph is declared once here as a table and fed to the generic `defineLifecycle` primitive, which checks it at load.
-- `src/modules/notes/events.ts` — Declares the domain events the notes module emits. Currently it defines only the `note.published` event name as a typed constant. The event itself is specified in `./asyncapi.domain-events.yaml`, and it is also exposed as a public webhook through `module.ts`'s `publicEvents`. The file is a template-style example. Its header says to delete it if the module announces nothing to the rest of the app.
+- `src/modules/notes/events.ts` — Declares the domain events emitted by the `notes` module as typed constants. The module doc says this is the in-module counterpart of `./asyncapi.domain-events.yaml`, where events are declared. It currently holds only the `note.published` event, which `module.ts` also exposes as a public webhook via `publicEvents`. The file's own comment says to delete it if the module announces nothing to the rest of the app.
 - `src/modules/notes/factories.ts` — Test and seed fixture builder for the notes module. It produces a single draft note with every field defaulted, so callers only specify what matters to their case. It is reachable at `@modules/notes/factories` and deliberately kept out of the module barrel, because it writes rows directly and bypasses the rules a service enforces.
 - `src/modules/notes/frontend-links.yaml` — Declares frontend link (route) templates for the notes module. It currently defines a single link, for the public page of a published note.
 - `src/modules/notes/index.ts` — Public barrel of the `notes` module. It is the only surface sibling modules may import from, and it re-exports the note service, its domain rules, and the publish event, plus the model's types.
 - `src/modules/notes/metrics.ts` — Declares the Prometheus counters owned by the notes module and registers them on the shared metrics registry. Currently it holds a single counter that tracks how many notes have been created, which is used as a signal of whether the module is being used at all.
 - `src/modules/notes/model.ts` — Defines the Mongoose schema, model and document types for a note (owner, status, optional cover images) and the wire-shape serialization transform shared by the repository and presenter. It is the notes module's single collection definition.
-- `src/modules/notes/module.ts` — The `notes` module's manifest: a single default-exported object declaring everything the module asks the application to do for it (routes, config, rate limits, webhook events, sitemap, image writeback, translations, personal data, locales). It is documented as the template to copy when starting a new domain, and as the anchor of the core tests. Each optional capability is one manifest entry plus its own files and can be removed independently.
+- `src/modules/notes/module.ts` — The manifest for the `notes` module: a small note with an owner and a draft, published, archived life. It declares everything the module asks the application to do, including routes, config, rate limits, webhook events, sitemap entries, image writeback, translations, and personal-data handling. It is the template to copy when starting a new domain, and the anchor of the core tests. Each optional capability is one manifest entry plus its own files, so each can be deleted on its own.
 - `src/modules/notes/openapi.yaml` — OpenAPI 3.1 contract for the `notes` module (version `0.1.0`). Notes is described as the small, complete, standalone reference domain to copy when starting a new module, and the anchor of the core tests. It depends on no module and no module depends on it. The file declares the module's paths, error codes, schemas and its contribution to the account data export.
 - `src/modules/notes/presenter.ts` — Converts stored note data into the wire-shape `Note` declared by `openapi.yaml`, so every read and write returns the same thing. The only field a document cannot supply is `actions`. The caller's service decides it and passes it in; this file never computes it.
 - `src/modules/notes/probes.ts` — Declares the notes module's probe collection: requests the OpenAPI contract cannot describe, which the generated API client collection runs as probes. The definition of a probe is owned by `scripts/contracts/client-collections-bundle.ts`. The file is marked for deletion once every refusal the module has is reachable from its contract. See `scripts/contracts/fragments.ts`.
 - `src/modules/notes/rate-limits.ts` — Declares the notes module's rate-limit budgets as data and turns them into Express middleware using the shared `buildRateLimiter`. Currently it defines a single budget: a per-account limit on creating notes.
 - `src/modules/notes/repository.ts` — The single data-access point for the notes collection. It builds the standard CRUD and search repository from the shared factory, then adds the operations only notes need: scoped lookup, per-user erasure, conditional status moves, translatable-column and image writebacks, and sitemap queries. Per the module header, nothing outside the module imports it; the services are the door.
 - `src/modules/notes/routes.ts` — The route table for the notes module. It builds an Express `Router` and wires each note endpoint to its permission check, caching, rate-limit, upload or idempotency middleware, and controller. Which routes are public and which require sign-in is decided by position: the one open route sits above a single `router.use(getAuth, isAuth)`, and everything below it is signed-in.
-- `src/modules/notes/rules.schema.ts` — Defines the schema of the notes module's `rules.yaml` (audit action names and analytics event names, kept as data so the PHP twin can copy them) and the spec for what `npm run regenerate` writes from it. It is the notes module's instance of the shared-rules layout.
+- `src/modules/notes/rules.schema.ts` — Defines the schema of the notes module's `rules.yaml` and the spec for what `npm run regenerate` writes from it. `rules.yaml` holds the audit and analytics names as data, which the PHP twin copies. This file declares the notes module's two lists.
 - `src/modules/notes/rules.yaml` — Declares the note module's audit-action and analytics-event names as a YAML list. It is not read at runtime. According to its header comment, `npm run regenerate` generates a TypeScript module from it, so the strings can type the app-wide `AuditActionMap` / `AnalyticsEventMap` unions (a runtime-loaded list would widen to `string`).
 - `src/modules/notes/services/actions.ts` — Computes, on the server, what a caller may do to each note row, so clients don't re-derive it. It asks the kernel which of the keys stated in `authorization.yaml` (`update`, `delete`, own rows or all) the caller holds per row, then lets the domain layer add the lifecycle's moves. The module doc notes it can be deleted if the module has nothing a client must grey out per row.
 - `src/modules/notes/services/cover.ts` — Service for a note's cover image. It applies the output of the upload middleware to a note, hands a still-pending image to the digest pipeline, and deletes the cover it replaced. The header marks it as the module's upload capability, to be deleted along with the controller, route, contract path and manifest entry if the module has no upload.

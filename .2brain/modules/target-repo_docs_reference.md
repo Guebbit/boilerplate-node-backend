@@ -6,54 +6,47 @@ tags:
 type: module
 module: docs/reference/
 files: 20
-updated: 2026-12-14T09:36:28.332867+00:00
+updated: 2026-12-19T04:52:28.086618+00:00
 ---
 
 # docs/reference/
 
 ## Purpose
 
-`docs/reference/` is the look-it-up section of the docs. It is a map, not a theory section. It covers the repository's folders, the HTTP API's conventions, and the tooling lists an API reader or operator keeps open. Pages point to the `understand` and `build` sections for explanations instead of repeating them.
+`docs/reference/` is the lookup section of the documentation. Its pages are meant to be consulted for specific facts, not read start to finish. They cover the project's configuration, API contracts, data, errors, limits, vocabulary, and the layout of the source tree and tooling. The pages are typed `reference`, except `endpoints.md`, which is typed `concept`.
+
+I couldn't read the page contents (the directory isn't on disk in this environment). This page is based on the file names and their documented types only.
 
 ## Key parts
 
-- **Index:** `start.md` holds a mermaid map of the repo and three tables linking every other page. It also says that a commit adding, moving or removing a folder must update the matching row.
-- **Folder maps:**
-  - `root.md` covers the root-level configs and tool entry points.
-  - `src-app.md` covers `src/app/`, `src/kernel/` and the other entry and supporting directories of `src/`.
-  - `src-infrastructure.md` covers the bottom-tier substrate.
-  - `src-modules.md` explains the shared file shapes every domain module is built from.
-  - `data.md` covers `scripts/db/` and `scenarios/`. It splits schema from data: `db:sync` owns schema and `scenario:apply` owns data.
-  - `scripts.md` covers `scripts/` and the git hooks.
-  - `tests.md` lists the test suites.
-  - `ops.md` covers Docker images, CI, observability, templates and public files.
-- **API conventions:**
-  - `endpoints.md` is the only `concept` page. It explains why each domain's routes are shaped as they are.
-  - `config.md` covers `GET /config`, the public boot answer.
-  - `responses.md` covers success bodies, which have no wrapper.
-  - `errors.md` covers RFC 9457 problem details.
-  - `sorting.md` covers the `sort` parameter.
-  - `field-limits.md` covers the `maxLength` every string field declares.
-  - `contracts.md` covers how `openapi.yaml` and `asyncapi.yaml` are bundled from a root preamble plus one fragment per module.
-- **Vocabulary and tooling lookups:**
-  - `glossary.md` defines terms as each module uses them.
-  - `permission-vocabulary.md` covers the generated, closed permission lists.
-  - `package-scripts.md` groups every `npm run` by job.
-  - `package-dependencies.md` says what each dependency is for.
+- **API surface**
+  - `endpoints.md` is the one `concept` page.
+  - `contracts.md`, `responses.md`, `errors.md`, `sorting.md` and `field-limits.md` cover contracts, responses, errors, sorting and field limits.
+  - `permission-vocabulary.md` covers permission terms.
+- **Configuration and data**
+  - `config.md` covers configuration.
+  - `data.md` covers data.
+- **Source layout maps**
+  - `root.md` covers the repository root.
+  - `src-app.md`, `src-infrastructure.md` and `src-modules.md` cover parts of `src/`.
+  - `tests.md` covers the tests.
+- **Tooling and operations**
+  - `scripts.md` and `package-scripts.md` cover scripts.
+  - `package-dependencies.md` covers package dependencies.
+  - `start.md` and `ops.md` cover starting and operating the project.
+- **Shared language**
+  - `glossary.md` defines terms used across the docs.
 
 ## How it connects
 
-- **`docs/understand/`:** reference pages defer to it for the ideas behind the rows. `src-app.md` tells readers to read the Architecture page first, and `start.md` links to the Reading Path. Pages also link to `understand` topics such as runtime, RabbitMQ, security, MongoDB and the outbox.
-- **`docs/operate/`:** the operational pages are linked from the tooling and infrastructure lookups.
-  - `ops.md` links to `prometheus` and `backups`.
-  - `src-infrastructure.md` links to `winston`, `health-checks` and `configuration`.
-  - `package-scripts.md` links to `key-rotation`, `deploy-and-rollback`, `deployment-hardening`, `dependency-drill`, `health-checks`, `configuration` and `backups`.
-- **`docs/build/`:** this section is not in the listed dependencies, but it is the most-linked target. Examples are the testing, regenerating, contract-fragmentation and Docker pages.
+- **`/` (repository root):** `root.md`, the `src-*.md` pages, `tests.md`, `scripts.md`, `package-scripts.md` and `package-dependencies.md` describe things in the repository itself. They are reference-style maps of the root files and source tree.
+- **`docs/operate/`:** `ops.md`, `start.md` and `config.md` are the likely lookup counterparts to the operating guides there. This pairing is inferred from the names.
+- **`docs/understand/` and `docs/understand/defences/`:** `endpoints.md` (a concept page), `permission-vocabulary.md`, `errors.md` and `field-limits.md` probably support the explanatory material there, including the defences pages. This is also inferred from the names. The dependency graph shows the connection, but I haven't confirmed which pages link to which.
 
 ## Where to start
 
-- `start.md`: the index, with the repo map and links to every other page.
-- `src-modules.md`: next, if you are about to read code. It explains the file shapes that make up most of the repository.
+- `glossary.md`, for the project's terms before you read other pages.
+- `root.md`, for an orientation to the repository layout. Then follow into `src-app.md`, `src-infrastructure.md` and `src-modules.md` as needed.
 
 ## Connected modules
 ```mermaid
@@ -61,12 +54,14 @@ flowchart LR
     m_docs_reference["docs/reference/"]
     m_docs_operate["docs/operate/<br/>34 files"]
     m_docs_understand["docs/understand/<br/>58 files"]
+    m_docs_understand_defences["docs/understand/defences/<br/>20 files"]
     m_docs_reference --- m_docs_operate
     m_docs_reference --- m_docs_understand
+    m_docs_reference --- m_docs_understand_defences
     style m_docs_reference stroke-width:3px
 ```
 
-[[target-repo_docs_operate|docs/operate/]] · [[target-repo_docs_understand|docs/understand/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_operate|docs/operate/]] · [[target-repo_docs_understand|docs/understand/]] · [[target-repo_docs_understand_defences|docs/understand/defences/]]
 
 ## Files
 - `docs/reference/config.md` — type: reference

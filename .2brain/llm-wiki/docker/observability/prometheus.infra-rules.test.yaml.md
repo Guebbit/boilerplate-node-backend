@@ -1,34 +1,33 @@
 ---
 source: docker/observability/prometheus.infra-rules.test.yaml
-generated_at: 2026-12-14T06:54:19.030450+00:00
+generated_at: 2026-12-19T04:20:38.222972+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/observability/prometheus.infra-rules.test.yaml
 
 ## Purpose
-Unit tests for the alert rules in `prometheus.infra-rules.yaml`, run with `promtool test rules`. The header says CI runs it in the `alert-rules` job of `github/workflows/ci.yml`. Each alert has one firing case. The two alerts that read a counter also have a quiet case.
+Unit tests for the alert rules in `prometheus.infra-rules.yaml`, run with `promtool test rules`. The header says CI runs it in the `alert-rules` job of the `ci.yml` workflow. There is one firing case per alert, plus a quiet (no-alert) case for the two alerts that read a counter.
 
 Run locally: `promtool test rules docker/observability/prometheus.infra-rules.test.yaml`
 
 ## Key elements
-- **Setup:** `rule_files` loads `prometheus.infra-rules.yaml`, and `evaluation_interval` is `1m`. Every test uses `interval: 1m`.
-- **Watchdog:** no input series. At 1m it expects an alert with `severity: none` and the summary "Alerting pipeline heartbeat".
-- **AlertmanagerNotificationsFailing:**
-  - Firing case: the `alertmanager_notifications_failed_total{integration="email"}` counter rises from 0 to 5. At 6m it expects a `warning` alert labelled `integration: email`.
-  - Quiet case: the counter stays at 0 for 20 minutes. At 15m it expects no alerts.
-- **PrometheusRuleEvaluationFailures:**
-  - Firing case: the `prometheus_rule_evaluation_failures_total` counter rises, with a `rule_group` label naming a rule file path and group (`...alerts.yml;api.rules`). At 6m it expects a `warning` alert carrying that `rule_group` label. Its summary and description include the group name.
-  - Quiet case: the counter stays at 0. At 15m it expects no alerts.
-- **DiskAlmostFull** (`node_filesystem_avail_bytes` and `node_filesystem_size_bytes`, evaluated at 2h):
-  - Low free space: `/` on ext4 has 5 % free, so it fires.
-  - Trend: `/data` has 70 % free but loses 100 MB per minute, so it fires on the predicted fill within 24 hours.
-  - Quiet: `/` at 50 % steady, plus a `/run` tmpfs with 0 bytes available, gives no alerts.
+- **Setup**: `rule_files` points at `prometheus.infra-rules.yaml`. `evaluation_interval` is 1m, and every test uses `interval: 1m`.
+- **Watchdog**: has empty `input_series`. At 1m it expects an always-firing alert with `severity: none` and the summary "Alerting pipeline heartbeat".
+- **AlertmanagerNotificationsFailing**:
+  - Firing: `alertmanager_notifications_failed_total{integration="email"}` rises from 0 to 5. At 6m, a `warning` alert with `integration: email` is expected.
+  - Quiet: a flat 0 counter produces no alert at 15m.
+- **PrometheusRuleEvaluationFailures**:
+  - Firing: `prometheus_rule_evaluation_failures_total` for a sample `rule_group` value (an `alerts.yml;api.rules` path) rises from 0 to 5. At 6m, a `warning` alert carrying the `rule_group` label is expected.
+  - Quiet: a flat 0 counter produces no alert at 15m.
+- **DiskAlmostFull**: uses `node_filesystem_avail_bytes` and `node_filesystem_size_bytes` (job `node`, instance `node-exporter:9100`). All cases are evaluated at 2h.
+  - Low free space: `/` has 5% free (5 GB of 100 GB) and fires.
+  - Trend: `/data` has 70% free but shrinks by 100 MB per minute, and fires.
+  - Quiet: `/` is at 50% and steady, and a `/run` tmpfs with 0 available bytes is expected not to alert.
 
 ## Relationships
-Tests `prometheus.infra-rules.yaml` and depends on its alert names, labels, and annotation text. The `exp_annotations` are matched against the rule file's annotations, so editing the rule text or labels requires updating them here.
+Tests only `prometheus.infra-rules.yaml`, loaded through `rule_files`. The alert names, labels (`severity`, `integration`, `rule_group`, `mountpoint`, `fstype`) and annotation text asserted here must match that file's rules exactly. Changing a rule's thresholds, labels or annotations means updating these expectations.
 
 ## Notes
-- The comments say to feed samples every minute. A sample older than five minutes is stale, and `for` needs the series present throughout.
-- The `/run` tmpfs case shows the rule leaves out tmpfs mounts, since a full one produces no alert. The rule file defines the exact filter.
-- Firing cases supply `job`, `instance`, `mountpoint`, and `fstype` labels, and the expected alerts carry them.
+- Disk-alert inputs are supplied every minute. A sample older than five minutes is stale, and `for` needs the series present throughout.
+- The `DiskAlmostFull` description text, "under 10 % free, or will be full within 24 hours at the rate of the last 6 hours", shows the rule's two conditions: a low-free-space threshold and a trend prediction. The tmpfs quiet case shows that the rule is not meant to fire on tmpfs.

@@ -1,37 +1,37 @@
 ---
 source: tests/unit/support/file-sandbox.test.ts
-generated_at: 2026-12-14T09:34:35.608930+00:00
+generated_at: 2026-12-19T04:51:32.105186+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/support/file-sandbox.test.ts
 
 ## Purpose
-Unit tests for the file sandbox helper in `tests/support/file-sandbox.ts`. The sandbox keeps a test run from writing onto the developer's machine, so the tests check both halves: writes are redirected into a per-test-file directory, and leftover files are detected and attributed to the test that left them. The tests use real temp directories rather than a mocked `fs`.
+Unit tests for the test-support module `tests/support/file-sandbox.ts`. The sandbox keeps a test run from writing files onto the developer's machine. The tests check both halves: writes are redirected into a per-test-file sandbox, and any file left behind is found and attributed to the test file that wrote it. They use real temp directories rather than a mocked `fs`, because the question being tested is what ends up on disk.
 
 ## Key elements
-- `TEST_PATH`: a fake jest test path, a `.test.ts` file under `tests/integration/` built from `__dirname`, used as the input throughout. It does not need to exist on disk.
-- `touch(file)`: test helper that creates the parent directory, then writes a one-byte file.
-- `beforeEach` / `afterEach`: create a fresh temp root with `mkdtemp`, set `FILE_SANDBOX_ROOT_VARIABLE` to it via `setEnvironment`, and remove it afterwards.
-- `sandboxDirectory` tests: the directory is named after the repo-relative test path with separators flattened to `__` (for example `tests/integration/x.test.ts` becomes `tests__integration__x.test.ts`).
-- `applyFileSandbox` tests:
-  - `NODE_PUBLIC_PATH`, `NODE_QUARANTINE_PATH` and `NODE_UPLOAD_STAGING_PATH` are pointed into the test file's own sandbox, under `public`, `quarantine` and `uploads` respectively.
-  - It throws if the sandbox root variable is unset.
-  - It throws ("no test path") if jest reports no test path.
-- `emptyFileSandbox` tests:
-  - It deletes files written in all three directories.
-  - It rejects with "NODE_PUBLIC_PATH is outside" when a setting points outside the sandbox root, and deletes nothing there.
-- `leftoverFiles` tests:
-  - It returns `[]` for a missing root.
-  - It ignores empty directories.
-  - It groups nested files by sandbox, sorted by name, with paths relative to the sandbox.
-- `describeLeftovers` test: the message lists each offending test file by its real path (separators restored from the flattened sandbox name), followed by its indented files.
+- **`TEST_PATH`**: a fake jest test path (an `integration/uploads.test.ts` file inside the repository's `tests` directory) used as the test file being sandboxed.
+- **`touch(file)`**: helper that creates the parent directory, then writes a one-byte file.
+- **`beforeEach` / `afterEach`**: create a fresh `mkdtemp` root under the OS temp dir and expose it through `FILE_SANDBOX_ROOT_VARIABLE` using `setEnvironment`. They remove the root afterwards.
+- **`sandboxDirectory`**: the directory name is the repo-relative test path with path separators flattened into the directory name.
+- **`applyFileSandbox`**:
+  - Rewrites `NODE_PUBLIC_PATH`, `NODE_QUARANTINE_PATH` and `NODE_UPLOAD_STAGING_PATH` to `public`, `quarantine` and `uploads` inside the test file's sandbox directory.
+  - Throws if the sandbox root variable is unset, instead of falling back to real directories.
+  - Throws (`no test path`) if jest reports no test path.
+- **`emptyFileSandbox`**:
+  - Deletes the files written in all three directories.
+  - Rejects with `NODE_PUBLIC_PATH is outside…` when a setting points outside the sandbox root, and deletes nothing in that case.
+- **`leftoverFiles(root)`**:
+  - Returns `[]` for a missing root.
+  - Ignores empty directories, so only files count.
+  - Returns `{ sandbox, files }` entries sorted by name, with file paths relative to the sandbox.
+- **`describeLeftovers`**: formats leftovers into a message that lists each offending test file by its real path, then its files.
 
 ## Relationships
-- `tests/support/file-sandbox.ts`: the module under test. It supplies `FILE_SANDBOX_ROOT_VARIABLE`, `applyFileSandbox`, `describeLeftovers`, `emptyFileSandbox`, `leftoverFiles` and `sandboxDirectory`.
-- `tests/support/environment.ts`: supplies `setEnvironment`, used to set the sandbox root variable and the `NODE_*` settings.
-- `src/infrastructure/config/store.ts`: supplies `currentEnvironment()`, used to read back the redirected path settings after `applyFileSandbox` runs.
+- Tests `tests/support/file-sandbox.ts`, imported as `@tests/file-sandbox`. This covers `applyFileSandbox`, `emptyFileSandbox`, `sandboxDirectory`, `leftoverFiles`, `describeLeftovers` and `FILE_SANDBOX_ROOT_VARIABLE`.
+- Uses `setEnvironment` from `tests/support/environment.ts` (`@tests/environment`) to set the sandbox root and the `NODE_PUBLIC_PATH` setting.
+- Reads `currentEnvironment()` from `src/infrastructure/config/store.ts` to check that the path settings were rewritten.
 
 ## Notes
-- Tests rely on `emptyFileSandbox` and `applyFileSandbox` reading their configuration from the environment store, not from `process.env` directly, so each test's `setEnvironment` call takes effect.
-- The "outside the sandbox root" test creates a second temp directory and removes it manually at the end of the test. If an assertion fails first, that directory is left behind.
+- The tests that put a setting outside the sandbox root create an extra temp directory and remove it inline at the end of the test. If the assertions fail first, that directory is not cleaned up.
+- Test names state the behavior: refusing to run without a root or test path, and refusing to delete outside the root.

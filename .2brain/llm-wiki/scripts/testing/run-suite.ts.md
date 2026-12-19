@@ -1,44 +1,45 @@
 ---
 source: scripts/testing/run-suite.ts
-source_sha256: 5aacccc561846fd207e32c565a34bd5f137dac69545b9ee1e868a227fa8e01c0
-context_sha256: 347039d05e95102eb8f9596019a8c99d2e5ef6b8307bd7fe88fd3a40f164829c
-generated_at: 2026-12-14T07:27:30.897777+00:00
+source_sha256: 807297cb0b810053f125d08660c5d49283be1387afbbbca074da339bceaa439b
+context_sha256: 30559829caeba0a85d9fbe6740f8dedcb7389d92969a7720b1bf85f25aa981b4
+generated_at: 2026-12-19T04:34:14.583390+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/run-suite.ts
 
 ## Purpose
-A CLI wrapper (`#!/usr/bin/env tsx`) that runs one test layer (e.g. via `npm run test:integration`) as sequential jest processes. It exists to bound how much memory a layer holds at once on a low-memory machine, which no jest CLI flag does on its own. Jest keeps roughly 70 MB per test file in the process, so a large layer can hit Node's heap ceiling. Splitting the run into shards, where each process exits after N files, stops that climb.
+CLI wrapper that runs one test layer (`npm run test:integration` and similar) as sequential jest processes, so a large layer doesn't exhaust memory on a weak machine. Jest keeps roughly 70 MB per test file in the process, so the wrapper bounds that retention by sharding and capping workers and heap. It is the home for memory-aware jest invocation, in place of a bare `jest` call.
 
 ## Key elements
-- **Argument parsing**: `--unsharded` and `--keep-going` are stripped from `process.argv`. `splitSuiteNames` then takes the leading arguments that are keys of `SUITES` as suite names, and everything after them is passed through to jest.
-- **Unknown suite**: exits 2 when the first argument is not a known suite.
-- **`--unsharded` mode**:
-  - Runs every named suite's patterns in one `spawnSync('npx', ['jest', ...])` process with inherited stdio, then exits with jest's status.
-  - Used by coverage and the JSON report.
-  - Still bounds workers unless the caller passed `--runInBand` or `--maxWorkers*`. The worker count comes from `workerCount` using the largest `workerPeakMb` among non-serialized suites. It uses 1 worker if every suite is serialized.
-- **Sharded mode**: takes exactly one suite and exits 2 if given several. Several suites need `--unsharded`.
-- **`workerFlags(workers, recycleLimitMb)`**: returns `--runInBand` for 1 worker. Otherwise it returns `--maxWorkers=N --workerIdleMemoryLimit=…MB`.
-- **`recycleLimitFor(peakMb)`**: the recycle limit, floored at 1024 MB so workers are not recycled after nearly every file.
-- **`countTestFiles()`**: runs `jest <patterns> --listTests` and counts the listed lines that end in a test-file suffix. It uses jest's own resolver, so `testPathIgnorePatterns` applies. It returns 0 if the spawn fails.
-- **Budget and shard planning** (module-level values):
-  - `budgetMb`, `targetMb` and `perShard` come from the memory budget.
-  - `workers` is 1 for a serialized suite. Otherwise it comes from `workerCount`, with `JEST_WORKERS` as an override.
-  - `inBand` is true when the suite is serialized or has a single worker.
-  - `memoryShards` is the `JEST_SHARDS` override clamped to the file count, or `shardCount(fileCount, perShard)` for in-band suites, or 1 for parallel suites.
-  - `selector` comes from `JEST_SHARD=<i>/<n>` for CI matrix jobs. `plan` holds the total shard count and the shard indices this process runs. When the selector is set, `sliceShards` picks the slice.
-  - `recycleLimitMb` is the worker recycle limit.
-- **Env knobs read**: `JEST_PROCESS_BUDGET_MB`, `JEST_WORKERS`, `JEST_SHARDS` (via `environmentKnob`) and `JEST_SHARD` (parsed directly from `process.env`).
-- `--keep-going` is declared so that a red shard does not stop later shards, and the run exits with the first failing code. The shard loop that uses it is past the visible portion of the file.
+- **`unsharded` / `argumentsWithoutFlag`**: detect and strip the `--unsharded` flag from `process.argv`.
+- **`splitSuiteNames`**: splits argv into leading suite names (keys of `SUITES`) and the jest passthrough arguments that follow.
+- **`workerFlags(workers, recycleLimitMb)`**: returns `--runInBand` when workers is 1. Otherwise it returns `--maxWorkers=N` and `--workerIdleMemoryLimit=…MB`.
+- **Shuffle flags**: every run passes `--randomize`. It adds `--seed=<commitSeed()>` unless the caller supplied `--seed=`. The chosen order is logged as `[test] order …`.
+- **Usage errors**: exits 2 when no suite name is recognised. It also exits 2 when sharded mode is given more than one suite.
+- **`--unsharded` branch**: runs one `spawnSync('npx', ['jest', ...])` over the combined patterns of all named suites, then exits with jest's status.
+  - Intended for coverage and JSON-report runs, which set their own jest flags.
+  - It still bounds workers, unless the caller passed `--runInBand` or `--maxWorkers`.
+  - Worker count is computed from the non-serialized suites' `workerPeakMb`. It is 1 if every suite is serialized.
+- **Sharded mode** (exactly one suite):
+  - `countTestFiles()` runs `jest --listTests` over the suite's patterns and counts the listed lines that end in a test-file suffix. It returns 0 if the spawn fails.
+  - `budgetMb`, `targetMb`, `perShard` and `fileCount` come from the machine-budget helpers.
+  - `workers` is 1 for a serialized suite. Otherwise it comes from `workerCount` (`cpuReserve: 2`, `JEST_WORKERS` override).
+  - `inBand` is true for a serialized suite or when `workers === 1`.
+  - `memoryShards` is `clampShards(JEST_SHARDS, fileCount)` if that override is set. Otherwise it is `shardCount(fileCount, perShard)` for an in-band layer, or 1 for a parallel layer.
+  - `plan` honours a `JEST_SHARD=<i>/<n>` selector (a CI matrix slice) via `parseShardSelector` and `sliceShards`. Without a selector it runs every shard in order.
+  - `heapMb` is the `--max-old-space-size` for each spawned process. An in-band process gets the whole shard target. A parallel layer gets each worker's share of the budget.
 
 ## Relationships
-- **`./machine-budget`**: supplies all the sizing math: `availableMemoryMb`, `clampShards`, `environmentKnob`, `filesPerShard`, `heapCapMb`, `parseShardSelector`, `processBudgetMb`, `shardCount`, `sliceShards`, `shardTargetMb` and `workerCount`.
-- **`./suites`**: exports `SUITES`, keyed by suite name. Each entry provides `patterns`, `serialized` and `workerPeakMb`. This file is the single place that holds the test patterns.
-- **`../modules-on-disk`**: provides `REPO_ROOT`, used as `cwd` for every spawned jest process.
-- **`tests/unit/scripts/mutation/ci/merge.test.ts`**: a related graph neighbor. Nothing in the visible code shows a direct interaction.
+- `./machine-budget`: supplies the memory and worker arithmetic: `processBudgetMb`, `shardTargetMb`, `filesPerShard`, `workerCount`, `shardCount`, `clampShards`, `parseShardSelector`, `sliceShards`, `heapCapMb`, `availableMemoryMb`, `environmentKnob` and `RECYCLE_LIMIT_MB`.
+- `./suites`: `SUITES` maps layer names to jest `patterns`, `serialized` and `workerPeakMb`. It is the single source of patterns.
+- `./order-seed`: `commitSeed()` provides the deterministic per-commit shuffle seed.
+- `../modules-on-disk`: `REPO_ROOT` is the `cwd` for every spawned jest.
+- `tests/unit/scripts/mutation/ci/merge.test.ts` is listed as a graph neighbor. Nothing in the visible content shows a direct interaction.
 
 ## Notes
-- Only in-band layers are sharded. Parallel layers rely on `--workerIdleMemoryLimit` recycling instead, so sharding them would only add a `mongod` boot per shard. `JEST_SHARDS` can still force sharding on a parallel layer.
-- A layer narrowed to one worker (`JEST_WORKERS=1`) must get an explicit `--runInBand`. A CLI `--maxWorkers=1` cannot unset the config's idle-memory limit. Leaving one worker under that limit once left a 419-file unit run reporting nothing for 87 minutes.
-- Top-level code runs on import, so the file is an entry-point script, not a library.
+- Only in-band layers are sharded. Parallel layers rely on `--workerIdleMemoryLimit` recycling, since sharding them too would add `mongod` boots for no gain.
+- A layer narrowed to one worker (`JEST_WORKERS=1`) must use `--runInBand`. Jest's `--maxWorkers=1` cannot override the recycle limit set in config, and a 419-file unit run once reported nothing for 87 minutes in that state.
+- Environment knobs: `JEST_PROCESS_BUDGET_MB`, `JEST_WORKERS`, `JEST_SHARDS`, `JEST_SHARD`.
+- `JEST_SHARD` fixes the slice count, so it overrides both `JEST_SHARDS` and the memory-driven count.
+- The module header says `--unsharded` skips the budget math. The code does still compute a worker count from the budget unless the caller bounded workers.

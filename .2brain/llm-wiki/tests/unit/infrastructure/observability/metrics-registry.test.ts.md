@@ -1,42 +1,34 @@
 ---
 source: tests/unit/infrastructure/observability/metrics-registry.test.ts
-source_sha256: 0b9de8d9c9a6438cf46cfde42d1f6146f48ad3f153d7e43d7ffeacf28312f951
+source_sha256: 7b2a045a89b2ff4c9a14268ba2a76dca57e0622405ef9b418cbbfc9842897273
 context_sha256: 3e15fba19bc6fbfd9ceddba91c8381e1bffb05d406f1c22f85e7e9c65ce9b7ab
-generated_at: 2026-12-14T09:11:38.651053+00:00
+generated_at: 2026-12-19T04:47:27.293084+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/observability/metrics-registry.test.ts
 
 ## Purpose
-Unit tests for the Prometheus output of `getPrometheusMetrics()`. They check the standard metric families, the per-job lease gauges (`job_last_success_timestamp_seconds`, `job_last_run_timestamp_seconds`, `job_stale_after_seconds`), and the zero-initialised alert counters. No real database is opened.
+Unit tests for the Prometheus scrape output built by `getPrometheusMetrics()`. They check the standard metric families, the job-related gauges (last success, last run, stale threshold), and the labelled alert counters. The tests need no real database. The lease reader is mocked, and the Mongo connection state is set by hand.
 
 ## Key elements
-- **`mockedListLeaseSummaries`**: a `jest.mocked` handle on `listLeaseSummaries`. The `@infrastructure/persistence/lease` module is replaced wholesale with a `jest.fn()`.
-- **`withReadyState(state)`**: a helper that uses `Object.defineProperty` to override `connection.readyState`. It makes the registry believe Mongo is connected (`1`) or not (`0`).
-- **`getPrometheusMetrics — standard families`**: checks that the output includes `process_uptime_seconds` (via its `# HELP` line) and the prom-client default `nodejs_eventloop_lag_seconds`.
+- `mockedListLeaseSummaries`: a `jest.mocked` handle on the mocked `listLeaseSummaries`. Each job-gauge suite resets it in `afterEach`.
+- `withReadyState(state)`: overrides `connection.readyState` with `Object.defineProperty` (`configurable: true`). `0` means disconnected and `1` means connected.
+- **standard families**: `beforeEach` pins the state to `0`. Asserts the output contains `# HELP process_uptime_seconds` and `nodejs_eventloop_lag_seconds`, the prom-client default.
 - **`job_last_success_timestamp_seconds`**:
-  - When readyState is `0`, `listLeaseSummaries` is not called and no series is emitted.
-  - When connected, it emits one series per job that has a `lastSuccessAt`. For example, `reap:orders` is reported as `1767225600`. A job that never succeeded is omitted, not reported as `0`.
-  - If the query rejects, the scrape still resolves with the other metrics and no series for this gauge.
-- **`job_last_run_timestamp_seconds`**:
-  - It has the same disconnected-skip and query-failure behaviour as the success gauge.
-  - It reports a job that has run but never succeeded (`reap:quarantine`). That job has no `job_last_success_timestamp_seconds` series.
-- **`job_stale_after_seconds`**: after `setJobStaleThresholds`, it reports one series per job.
-  - A declared `staleAfter` is reported as given (`1800`).
-  - A job without `staleAfter` gets the default `172800`.
-  - `staleAfter: 'none'` is reported as `+Inf`.
-- **`labelled alert counters`**: after importing `security-events`, `security_events_total` is `0` for `security.api_key.revoked` and `security.token.invalid_signature`.
+  - Not connected: the lease query is skipped and no series appear.
+  - Connected: one `{task="..."}` series per job that has a `lastSuccessAt`, in epoch seconds. A job that never succeeded is left out, not set to `0`.
+  - Query rejects: the scrape still resolves with the other metrics, and the gauge has no series.
+- **`job_last_run_timestamp_seconds`**: same disconnected and query-failure behaviour. A job with `lastRunAt` but no `lastSuccessAt` appears here but not in the success gauge.
+- **`job_stale_after_seconds`**: uses `setJobStaleThresholds` to check three cases. A declared `staleAfter` is reported as given (`1800`). An unset one gets the default (`172800`). `'none'` is reported as `+Inf`.
+- **labelled alert counters**: after importing `security-events`, `security_events_total{event="security.api_key.revoked"}` and `{event="security.token.invalid_signature"}` are present at `0`. The comment says this lets an `increase()` alert see the first event after a restart.
 
 ## Relationships
-- **`src/infrastructure/observability/metrics-registry.ts`**: the module under test. The tests use `getPrometheusMetrics` and `setJobStaleThresholds`.
-- **`src/infrastructure/persistence/lease.ts`**: `listLeaseSummaries` is mocked here to supply or reject lease data. The test never runs the real implementation.
-- **`src/infrastructure/runtime/database.ts`**: the real `connection` export is imported and its `readyState` is overridden. The registry is expected to read that state to decide whether to query.
-- **`@infrastructure/observability/security-events`**: imported dynamically in the last test. It is not in the neighbor list.
+- `src/infrastructure/observability/metrics-registry.ts`: the module under test. It provides `getPrometheusMetrics` and `setJobStaleThresholds`.
+- `src/infrastructure/persistence/lease.ts`: its `listLeaseSummaries` export is replaced with a mock. The tests supply the job summaries and the failures.
+- `src/infrastructure/runtime/database.ts`: the shared `connection` is imported, and only its `readyState` is overridden. The registry's job gauges evidently depend on this state to decide whether to query.
 
 ## Notes
-- `withReadyState` redefines the property and no test restores it. Tests that don't call it (the standard-families tests) inherit whatever state a previous test left, or the default.
-- The `afterEach` `mockReset` exists only in the two lease-gauge `describe` blocks.
-- The assertions use `^…\{/m` regexes to check that no series exists, so a `# HELP` or `# TYPE` header for the gauge can still be present.
-- The expected values are Unix seconds. For example, `2026-01-01T00:00:00Z` is `1767225600`.
-- The counter test relies on the dynamic import of `security-events` to register the counters before scraping.
+- `readyState` is shared across tests. The standard-families suite pins it to `0` in `beforeEach`. Without that, a scrape would read whatever state an earlier test left, and the job gauges would call the unmocked lease reader.
+- The `job_stale_after_seconds` and alert-counter tests set `readyState` to `0` themselves and don't reset the lease mock.
+- Assertions on absent series use a line-anchored regex (`/^name\{/m`). This avoids matching the `# HELP` and `# TYPE` lines.

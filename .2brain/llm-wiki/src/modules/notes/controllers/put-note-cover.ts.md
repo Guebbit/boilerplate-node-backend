@@ -1,35 +1,35 @@
 ---
 source: src/modules/notes/controllers/put-note-cover.ts
-generated_at: 2026-12-14T08:13:08.443829+00:00
+generated_at: 2026-12-19T04:41:03.684716+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/controllers/put-note-cover.ts
 
 ## Purpose
-Express controller for `PUT /notes/:id/cover`. It reads the image that the upload middleware left on the request and passes it to the note service to replace the note's cover. It is the module's upload-controller template. The file's header says to delete it, along with `src/modules/notes/services/cover.ts`, the route and the contract path, if the module has no upload.
+Express controller for `PUT /notes/:id/cover`. It reads the image that the upload middleware left on the request and passes it to the note service, which replaces the note's cover. It is the notes module's example of an upload controller. The header says to delete it, along with `src/modules/notes/services/cover.ts`, the route and the contract path, if the module has no upload.
 
 ## Key elements
-- **`putNoteCover`**: a handler wrapped with `namedHandler('putNoteCover', ...)`. In order, it:
-  1. Validates the `:id` param with `requireId`, using the `notes.not-found` message. If the id is invalid it stops, since `requireId` has already handled the response.
-  2. Reads `imageUrl`, `thumbnailUrl` and `pendingImageKey` with `readUploadedImage(request)`.
-  3. Responds `422` with `t('notes.cover-missing')` if `imageUrl` is not a string. A body-only `imageUrl: null` cannot clear a cover through this endpoint.
-  4. Calls `noteService.setCover(id, { imageUrl, thumbnailUrl, pendingImageKey }, callerContextOf(request))`.
-  5. If the result is refused (`refused(response, result)`), returns without further action. Otherwise it calls `claimUpload(request)` and sends `successResponse(response, result.data, 200)`.
-  6. Maps any thrown error to a response with `catchAs(response, 'putNoteCover')`.
+- `putNoteCover`: the exported handler, wrapped in `namedHandler('putNoteCover', ...)`. Its steps:
+  1. Resolve the note id with `requireId`. If the id is missing, it returns without doing anything else. The not-found message key is `notes.not-found`.
+  2. Read `{ imageUrl, thumbnailUrl, pendingImageKey }` with `readUploadedImage(request)`.
+  3. If `imageUrl` is not a string, respond 422 with `t('notes.cover-missing')`. A body-only `imageUrl: null` cannot clear a cover through this route.
+  4. Call `noteService.setCover(id, { imageUrl, thumbnailUrl, pendingImageKey }, callerContextOf(request))`.
+  5. If `refused(response, result)` is true, stop. Otherwise call `claimUpload(request)` and send `result.data` with `successResponse(..., 200)`.
+  6. Route any rejection through `catchAs(response, 'putNoteCover')`.
 
 ## Relationships
-- **`src/infrastructure/http/controller.ts`**: provides `namedHandler`, `catchAs` and `refused`, which wrap the handler and handle service refusals and errors.
-- **`src/infrastructure/http/ids.ts`**: `requireId` validates the route id.
-- **`src/infrastructure/http/request.ts`**: `callerContextOf` builds the caller context passed to the service.
-- **`src/infrastructure/http/response.ts`**: `successResponse` and `rejectResponse` send the replies.
-- **`src/infrastructure/http/uploads.ts`**: `readUploadedImage` reads the upload state from the request. `claimUpload` marks the upload as kept.
-- **`src/infrastructure/i18n/index.ts`**: `t` translates the `notes.cover-missing` message.
-- **`src/modules/notes/services/index.ts`**: exports `noteService`, whose `setCover` method performs the actual write.
-- **`src/modules/notes/routes.ts`**: the route that mounts this handler, presumably after the upload middleware. The routes file is not shown here.
+- `infrastructure/http/controller`: supplies `namedHandler`, `catchAs` and `refused`.
+- `infrastructure/http/ids`: `requireId` validates the `:id` param.
+- `infrastructure/http/request`: `callerContextOf` builds the caller context passed to the service.
+- `infrastructure/http/response`: `rejectResponse` and `successResponse` write the 422 and 200 responses.
+- `infrastructure/http/uploads`: `readUploadedImage` reads the upload result. `claimUpload` marks the upload as kept.
+- `infrastructure/i18n` (`index`, `context`): `t` produces the `notes.cover-missing` message. `context` is a graph neighbor, but this file does not import it directly.
+- `modules/notes/services` (`index`): exports `noteService`, whose `setCover` method does the actual write.
+- `modules/notes/routes`: a graph neighbor. It presumably mounts this handler on the route, but the mounting is not visible in this file.
 
 ## Notes
-- Upload cleanup is the middleware's job, not this controller's. The upload stays unclaimed unless the write succeeds, and the middleware's close hook deletes an upload whose request ended 4xx/5xx. `claimUpload` is therefore called only on success, and no failure branch deletes anything.
-- No `If-Match` header is used. There is no GET on this URL, and a cover upload replaces the file whole.
-- The handler always returns a Promise, using `Promise.resolve()` on early exits.
-- Further detail is in `docs/understand/image-processing.md#architecture`, which the file header references.
+- **Upload cleanup:** the upload stays unclaimed unless the write succeeds. The upload middleware's close hook deletes uploads from requests that ended 4xx or 5xx, so no branch in this controller deletes anything. `claimUpload` is called only after a non-refused result.
+- **No `If-Match`:** there is no GET on this URL, and a cover upload replaces the file whole.
+- **Returns:** the handler always returns a Promise, using `Promise.resolve()` on the early exits.
+- **Docs:** see `docs/understand/image-processing.md#architecture`.

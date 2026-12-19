@@ -6,50 +6,50 @@ tags:
 type: module
 module: src/infrastructure/observability/
 files: 20
-updated: 2026-12-14T09:40:09.754083+00:00
+updated: 2026-12-19T04:55:55.595098+00:00
 ---
 
 # src/infrastructure/observability/
 
 ## Purpose
 
-This module is the service's observability layer. It covers four things: Prometheus metrics, OpenTelemetry span helpers, the security/audit trail, and product analytics. Each signal is kept separate. Metrics are alertable aggregates, audit rows record who did what, and analytics is a pluggable, consent-gated port. Trace and span IDs are shared across the signals so that logs, audit rows and analytics events can be correlated.
+This module holds the service's observability and accountability signals. It covers Prometheus metrics, OpenTelemetry tracing helpers, a security-oriented audit trail, and product analytics. Operational aggregates (metrics), per-request traces, audit records, and product analytics are kept as separate concerns. Each is deliberately distinct from plain application logging.
 
 ## Key parts
 
-- **Metrics registry and domain metrics**
-  - `metrics-registry.ts` owns the shared prom-client registry. It also holds the process-wide metrics: default runtime collectors, uptime, V8 heap ceiling, and the last-run/last-success outcome of each crontab job.
-  - `metrics-http.ts` defines and records HTTP request metrics: a request counter, a duration histogram, an error counter and an in-flight gauge.
-  - `metrics-cache.ts`, `metrics-database.ts`, `metrics-outbox.ts`, `metrics-queue.ts`, `metrics-rate-limit.ts` and `metrics-process.ts` each define the counters or gauges for one domain and register them on the shared registry.
-  - `metric-config.ts` turns generated metric definitions (from `shared/rules/metrics.yaml`) into prom-client constructor options. It handles the readonly-to-mutable `buckets` conversion and never touches a registry.
+- **Metrics registry and definitions**
+  - `metrics-registry.ts` owns the shared prom-client registry. It also holds process-wide metrics: default runtime collectors, uptime, V8 heap ceiling, and the last-run/last-success outcome of each crontab job.
+  - `metrics-http.ts`, `metrics-cache.ts`, `metrics-database.ts`, `metrics-outbox.ts`, `metrics-queue.ts`, `metrics-rate-limit.ts` and `metrics-process.ts` each define one domain's counters, gauges or histograms on that registry. They exist so failures that would otherwise only be a log line become alertable. One example is `metrics-database.ts`, whose counter for `maxTimeMS` timeouts separates "slow" from "down" in 5xx alerts.
+  - `metric-config.ts` turns metric entries from the generated data module (sourced from `shared/rules/metrics.yaml`) into prom-client constructor options. It handles the readonly-vs-mutable `buckets` gap and never touches a registry.
 - **Audit trail**
-  - `audit.ts` is the audit emitter. Entries go to an always-on `auditLogger`, and can optionally be persisted through a registered sink.
-  - `audit-changes.ts` builds the pure field-level diff for `*.updated` rows. Each audited field is assigned to one of two lists so personal data stays out of the append-only audit collection. A field in neither list is not audited.
-  - `forbidden.ts` writes the `security.forbidden` audit row for refusals a service makes on its own authority, which the guard cannot see.
-  - `security-events.ts` pairs attack-naming `security.*` audit actions with Prometheus counters. Both are emitted from one function, so the log and the metric cannot disagree.
+  - `audit.ts` is the emitter for "who did what to which resource, and did it work". It writes to a dedicated always-on `auditLogger` and can persist entries through an optionally registered sink.
+  - `audit-changes.ts` builds the field-level diff for `*.updated` rows. Because the audit collection is append-only and never scrubbed on erasure, each audited field is assigned to one of two lists. This keeps personal data out of the trail. A field in neither list is not audited.
+  - `forbidden.ts` writes the `security.forbidden` audit row when a service refuses on its own authority. This covers refusals the route guard cannot see, so they are not silent 403s.
+  - `security-events.ts` pairs each attack-naming `security.*` audit action with a Prometheus counter. Both are emitted from one function, so the log and the metric cannot disagree.
 - **Tracing**
-  - `tracer.ts` is a thin wrapper over `@opentelemetry/api` for custom spans. It is a no-op when no SDK is registered.
-  - `span-context.ts` exposes the active trace ID and span ID. It uses only relative imports and the OTel API, because the logger and jest `globalSetup` import it.
-- **Product analytics** (`analytics/`, configured by `config.ts`)
-  - `analytics/index.ts` defines the `AnalyticsProvider` port, the event types, the provider registry and the consent gate every event passes through.
-  - The providers are `umami.ts` (default, plain `fetch` to `/api/send`), `posthog.ts` (identity-shaped funnels, per-person erasure, bounded flush on shutdown) and `none.ts` (explicit no-op). The provider is selected with `NODE_ANALYTICS_PROVIDER`.
-  - `config.ts` declares the provider, consent and credential settings using the shared config framework.
+  - `tracer.ts` is a thin wrapper over `@opentelemetry/api` for creating custom spans. It is a no-op when no SDK is registered.
+  - `span-context.ts` exposes the active trace ID and span ID so logs, audit rows and analytics events can be correlated. It uses relative imports and depends only on the OTel API, because the logger imports it and it sits on jest `globalSetup`'s import chain.
+- **Product analytics** (`analytics/`)
+  - `index.ts` defines the `AnalyticsProvider` port, the event and payload types, and the registry of implementations.
+  - `umami.ts` is the default. It posts to a self-hosted Umami `/api/send` with plain `fetch`.
+  - `posthog.ts` suits identity-shaped funnels and supports erasing a person's data.
+  - `none.ts` is the explicit "collect nothing" choice.
+  - `config.ts` declares the analytics settings: the active provider, consent gating, and per-provider endpoints and credentials.
 
 ## How it connects
 
-The dependency graph links this module to `src/infrastructure/adapters/`, `config/`, `http/`, `persistence/` and `runtime/`, and to `src/kernel/`, `src/modules/notes/`, `src/app/` and `scripts/docs/`. The graph does not say what each link is. The files themselves show only these relationships:
+The provided evidence supports only these relationships.
 
-- `src/infrastructure/adapters/logger.ts` imports `span-context.ts`.
-- `config.ts` uses the shared config framework, which is presumably the `src/infrastructure/config/` area.
-- `metric-config.ts` consumes data generated from `shared/rules/metrics.yaml`.
-- `metrics-outbox.ts` points to `docs/understand/outbox.md`.
-- Several metrics files cover the cache, database, queue and rate-limit layers, plus crontab jobs and unhandled rejections. `metrics-database.ts` also separates mongod `maxTimeMS` timeouts from outages in 503 handling.
-- `forbidden.ts` complements the route guard, which already audits a missing route rule.
+- **`src/infrastructure/adapters/`**: the logger in `adapters/logger.ts` imports `span-context.ts`.
+- **Config**: `config.ts` is built with the shared config framework. That is probably the link to `src/infrastructure/config/`. The provider is picked via `NODE_ANALYTICS_PROVIDER`, with `NODE_POSTHOG_API_KEY` and `NODE_POSTHOG_HOST` for PostHog.
+- **Generated metric data**: `metric-config.ts` consumes a data module generated from `shared/rules/metrics.yaml`. The `scripts/docs/` dependency edge may relate to this, but the evidence doesn't say.
+- **Other infrastructure and domain code**: the cache, database, outbox, queue, rate-limit and HTTP metrics files are named for the layers they observe. The `metrics-outbox.ts` docs point to `docs/understand/outbox.md#operating-it`. `forbidden.ts` complements the route guard. The evidence doesn't say which modules (such as `http/`, `persistence/`, `runtime/`, `kernel/` or `modules/notes/`) import these files.
 
 ## Where to start
 
-- `metrics-registry.ts`, to see the shared registry that every `metrics-*.ts` file registers onto.
-- `audit.ts`, then `analytics/index.ts`, to understand the audit and analytics ports and how emission is gated.
+- `audit.ts`: it shows the audit emitter and the separation from application logging that the rest of the module builds on.
+- `metrics-registry.ts`: it holds the shared registry that every `metrics-*.ts` file registers onto.
+- If you're working on analytics, read `analytics/index.ts` for the port and provider selection.
 
 ## Connected modules
 ```mermaid
@@ -81,9 +81,9 @@ flowchart LR
 [[target-repo_ROOT|/ (repository root)]] · [[target-repo_scripts_docs|scripts/docs/]] · [[target-repo_src|src/]] · [[target-repo_src_app|src/app/]] · [[target-repo_src_infrastructure_adapters|src/infrastructure/adapters/]] · [[target-repo_src_infrastructure_config|src/infrastructure/config/]] · [[target-repo_src_infrastructure_http|src/infrastructure/http/]] · [[target-repo_src_infrastructure_persistence|src/infrastructure/persistence/]] · [[target-repo_src_infrastructure_runtime|src/infrastructure/runtime/]] · [[target-repo_src_kernel|src/kernel/]] · [[target-repo_src_modules_notes|src/modules/notes/]]
 
 ## Files
-- `src/infrastructure/observability/analytics/index.ts` — Defines the product analytics port (`AnalyticsProvider`), the event/payload types, and the registry of implementations behind it. Product analytics is distinct from metrics and tracing. The provider is chosen per deployment via `NODE_ANALYTICS_PROVIDER` (default `umami`; `posthog` or `none` are the alternatives). The file also holds the consent gate that every emitted event passes through.
+- `src/infrastructure/observability/analytics/index.ts` — Defines the product-analytics port (`AnalyticsProvider`), the event and payload types, and the registry of implementations behind it. It covers product questions, not operational metrics or tracing. The deployment picks the backend with `NODE_ANALYTICS_PROVIDER`. The default is `umami`. `posthog` suits identity-shaped funnels, and `none` collects nothing.
 - `src/infrastructure/observability/analytics/none.ts` — The no-op analytics provider. Selected with `NODE_ANALYTICS_PROVIDER=none`, it makes "collects nothing" an explicit choice rather than a side effect of blank credentials. The other two providers warn when selected but unconfigured, because that state is almost always an accident. This one stays silent because nothing is misconfigured.
-- `src/infrastructure/observability/analytics/posthog.ts` — PostHog implementation of the `AnalyticsProvider` port, an alternative to the default `umami` provider. It is meant for identity-shaped funnels, since PostHog stitches a user's timeline by `distinct_id`. It is selected with `NODE_ANALYTICS_PROVIDER=posthog` and needs `NODE_POSTHOG_API_KEY` and `NODE_POSTHOG_HOST`. It also supports per-person erasure and a bounded flush on shutdown.
+- `src/infrastructure/observability/analytics/posthog.ts` — PostHog implementation of the analytics provider port. It is the alternative to the default `umami`, chosen when identity-shaped funnels are needed (PostHog stitches a user's timeline by `distinct_id`). It is selected with `NODE_ANALYTICS_PROVIDER=posthog` and requires `NODE_POSTHOG_API_KEY` and `NODE_POSTHOG_HOST`. It also supports erasing a person's data.
 - `src/infrastructure/observability/analytics/umami.ts` — Default analytics provider that sends server-side events to a self-hosted Umami instance. It posts the same payload the browser tracking script sends to `/api/send`, so backend and frontend events for a shared funnel land in the same Umami database. No server SDK is needed, only an HTTP `fetch`.
 - `src/infrastructure/observability/audit-changes.ts` — Builds the field-level diff stored in the `metadata` of an `*.updated` audit row. It is pure: it compares a stored record with the change-set about to be applied and records nothing about who or when. Because the audit collection is append-only and never scrubbed on erasure, each audited field is assigned to one of two lists, which keeps personal data out of the audit trail. A field in neither list is not audited at all.
 - `src/infrastructure/observability/audit.ts` — Defines the audit trail emitter: the "who did what to which resource, and did it work" record. It is deliberately separate from application logging. Entries go to a dedicated always-on `auditLogger` with a stable, machine-readable field set, and can optionally be persisted through a registered sink.

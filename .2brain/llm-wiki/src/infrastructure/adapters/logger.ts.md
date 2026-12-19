@@ -1,38 +1,44 @@
 ---
 source: src/infrastructure/adapters/logger.ts
-generated_at: 2026-12-14T07:43:33.392555+00:00
+source_sha256: 121c31c0365b0cd6a341a5ed078414ff1ffa3a1102cfc415f72a53828842c95e
+context_sha256: 8883f1fbc5a5f71889cbbed0470ddeb7567bf2962ca30b7ee8e7f0eb8fb22143
+generated_at: 2026-12-19T04:38:20.069710+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/logger.ts
 
 ## Purpose
-Structured logging built on winston. It defines the narrow `Logger` port that the rest of the codebase depends on, instead of depending on winston directly. It also holds the redaction logic that scrubs credentials and personal data from log records before they reach a transport.
+Structured logging for the codebase, built on winston. It defines the narrow `Logger` port that other tiers depend on instead of winston itself. It also holds the redaction logic that scrubs credentials and personal data from log records before they reach a transport. See `docs/operate/winston.md#two-log-streams`.
 
 ## Key elements
-- **`LogFields`**: type alias for `Record<string, unknown>`, the object form of a log call.
-- **`Logger`** (interface): the logging port, with `debug`, `info`, `warn` and `error` taking `(input: string | LogFields, meta?)`. It also has `log(level, message, meta?)`, where the level is an explicit argument. `audit.ts` uses that form to pick a level per event.
-- **`PERSONAL_FIELDS`**: a set built from `redactionRules.personalFields`. It is deliberately separate from the credential list (`SENSITIVE_FIELDS` in `log-scrub.ts`), so credentials are only ever replaced and never hashed-and-kept.
-- **`resolvePersonalFieldMode()`**: returns `loggingConfig().NODE_LOG_PERSONAL_FIELDS`, one of `hash`, `redact` or `plain`. The default is `hash`.
-- **`redactSensitiveFields(input, ancestors?)`**: recursively copies a value. Sensitive keys become `[REDACTED]`, credential shapes inside strings are masked, and personal string fields get the mode treatment. It returns copies and does not mutate its input.
-- **`redactCredentials(input)`**: the same walk, but personal fields are left as they are. It is meant for stores such as the audit row that keep `ip` readable but must not hold secrets.
-- **`redactWalk` / `redactEntries`** (internal): the shared recursive walk. Errors are serialised first, arrays are handled before objects, and cycles become `[Circular]`.
+- **`LogFields`**: a `Record<string, unknown>` type for the object form of a log call.
+- **`Logger` interface**: the port. It has `debug`, `info`, `warn` and `error`, each taking `string | LogFields` plus optional `meta`. It also has `log(level, message, meta?)`, where the level is an explicit argument (`audit.ts` picks it per event).
+- **`PERSONAL_FIELDS`**: a `Set` built from `redactionRules.personalFields`. It is deliberately separate from the credential list in `log-scrub.ts`, because credentials are replaced and never hashed.
+- **`resolvePersonalFieldMode()`**: returns `loggingConfig().NODE_LOG_PERSONAL_FIELDS`. The modes are `hash` (the default), `redact` and `plain`.
+- **`applyPersonalFieldMode`** (internal): applies the resolved mode to a string. `hash` uses `correlationDigest`, a keyed hash (the code comment says it is truncated to 12 hex characters and prefixed `hmac:`), so a user's log lines stay correlatable. `redact` gives `[REDACTED]`. `plain` leaves the value as is.
+- **`redactSensitiveFields(input)`**: a recursive copy that redacts credentials and applies the personal-field mode. It is exported for unit tests.
+- **`redactCredentials(input)`**: the same walk with personal fields left alone. It is meant for stores such as the audit row that keep `ip` readable but must never hold secrets.
+- **`redactWalk` / `redactEntries`** (internal): the shared walk.
+  - `Error` instances are serialised first.
+  - Strings get credential shapes masked.
+  - Sensitive keys become `[REDACTED]`.
+  - Personal string fields get the mode treatment.
+  - Everything else is recursed into.
 - **`maskText`** (internal): masks credential shapes in message text. Unless the mode is `plain`, it also masks email and IP addresses via `maskMessage`.
-- **`applyPersonalFieldMode`** (internal): `plain` returns the value, `redact` returns `[REDACTED]`, and `hash` returns `correlationDigest(value)`. That digest is a keyed HMAC, truncated to 12 hex characters and prefixed `hmac:`.
-- **`identifyingFields`** (internal): keeps `code`, `errno`, `syscall` and `status` from an error, only when they are strings or numbers. This restores fields that `restoreSplatError` drops.
-- Error serialisation (`serializeError`, referenced but not visible in the shown portion): turns an `Error` into a plain object. Known data-quoting error classes (database, SMTP) keep only their identifying fields. Other errors keep their message with addresses and credential shapes masked. The stack is omitted in production, but its top app frame stays as `frame`.
+- **`identifyingFields`** (internal): keeps `code`, `errno`, `syscall` and `status` from an error when they are strings or numbers.
+- **Error serialisation** (`serializeError`): it turns non-enumerable `Error` properties into a plain object. Known data-quoting error classes keep only their identifying fields, and other errors keep a masked message. The stack is omitted in production, but its top app frame is kept as `frame`. The rest of the file is not shown here.
 
 ## Relationships
-- Imports `./top-app-frame` (`topAppFrame`), `./semantic-names` (`toSemanticNames`) and `./log-scrub` (`isSensitiveKey`, `maskCredentialShapes`, `maskMessage`, `normalizeKey`, `redactionRules`, `scrubError`) for the scrubbing and formatting helpers.
-- Imports config from `../runtime/config` (`isRelaxedEnvironment`, `loggingConfig`, `PERSONAL_FIELD_MODES`).
-- Imports `correlationDigest` from `../security/pseudonymise` for keyed hashing.
-- Imports `getActiveSpanContext` from `../observability/span-context`.
-- The `scenarios/*` files, `k8s/drill.ts` and the `scripts/*` files listed as graph neighbors are related through the dependency graph. Their exact use of this module is not visible in the shown portion. `scenarios/support/ephemeral-mongo.ts` is noted in the file's own comment as putting this file on `global-setup.ts`'s import chain.
+- **Imports** helpers from `./top-app-frame`, `./semantic-names` and `./log-scrub` (`isSensitiveKey`, `maskCredentialShapes`, `maskMessage`, `normalizeKey`, `redactionRules`, `scrubError`).
+- **Imports** `../runtime/config` (`isRelaxedEnvironment`, `loggingConfig`, `PERSONAL_FIELD_MODES`), `../security/pseudonymise` (`correlationDigest`) and `../observability/span-context` (`getActiveSpanContext`).
+- **`scenarios/support/ephemeral-mongo.ts`** is on the import chain that reaches this file from jest's global setup, according to the file's own comment.
+- The other listed scenario, k8s, docs and script files are graph neighbors. No interaction with them is visible in the shown code.
 
 ## Notes
-- The `top-app-frame` import is relative, not the `@infrastructure` alias. This file is on `global-setup.ts`'s import chain, which runs outside jest's normal module resolution, so an alias would resolve under `tsc` and `eslint` but fail at jest's globalSetup runtime.
-- The `hash` default is deliberate. Defaults are rarely revisited, so the private setting is the one that ships.
-- An unrecognised `NODE_LOG_PERSONAL_FIELDS` value is refused at boot by the config slice. It does not silently fall back.
-- A keyed hash is used because bare hashes of IPs or common emails can be brute-forced quickly.
-- Redaction is done on copies, because callers pass live request and domain objects. Only the current path is tracked for cycles, so an object reached twice by different routes is not marked circular.
-- A key listed as sensitive always wins over the personal-field treatment.
+- It uses **relative imports, not the `@infrastructure` alias**. The file is on jest `globalSetup`'s import chain, which runs outside jest's module resolution, so an alias would resolve at `tsc`/`eslint` time but fail at runtime.
+- The redaction functions return **copies**, never mutating the caller's live objects.
+- Cycles are replaced with `[Circular]`. Only the current ancestor path counts, so an object reached twice by different routes is not marked circular.
+- Credential keys always win over personal-field handling.
+- An unrecognised `NODE_LOG_PERSONAL_FIELDS` value is refused at boot by the config slice and does not fall back to a default.
+- The credential and personal-field lists are intentionally kept separate so that a credential is never hashed and kept.

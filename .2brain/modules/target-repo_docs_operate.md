@@ -6,47 +6,36 @@ tags:
 type: module
 module: docs/operate/
 files: 34
-updated: 2026-12-14T09:36:10.949969+00:00
+updated: 2026-12-19T04:52:18.280072+00:00
 ---
 
 # docs/operate/
 
 ## Purpose
 
-`docs/operate/` is the operations section of the documentation. It covers how to deploy, configure, monitor, back up, and maintain the application in production. It mixes step-by-step task guides (first deploy, deploy and rollback, restore drills, key rotation) with concept pages for the tools involved (Garage, Gatus, Loki, Prometheus, restic, and others) and reference pages on hosting and hardening.
+`docs/operate/` is the operator's handbook for running this app in production. It covers choosing a host, deploying for the first time, shipping and rolling back updates, configuring the environment, backing up and restoring, and monitoring a running stack. It is provider-neutral: it names what a host must offer and never recommends a vendor.
 
 ## Key parts
 
-- **Getting started and choosing a deployment path**
-  - `start.md` is the entry concept page for the section.
-  - `ways-to-deploy/` compares options: `docker-server.md`, `container-paas.md`, `kubernetes.md`, `managed-services.md` and `shared-hosting.md`, with `index.md` as the overview.
-  - `hosting.md` is a reference page.
-- **First deploy walkthrough**
-  - `first-deploy.md` is the main task.
-  - Companion pages cover `first-deploy-staging.md`, `first-deploy-proxy-and-storage.md`, `first-deploy-monitoring.md` and `first-deploy-after-launch.md`.
-  - `two-client-stacks.md` is a related task.
-- **Deploy lifecycle and hardening**
-  - `deploy-and-rollback.md` covers deploying and rolling back.
-  - `deployment-hardening.md` is a reference page.
-  - `configuration.md` explains configuration as a concept.
-  - `key-rotation.md` and `dependency-drill.md` are maintenance tasks.
-- **Backups**
-  - `backups.md` is the overview.
-  - `backup-server.md`, `backups-restoring.md` and `backups-restore-drill.md` are the task guides.
-  - Tool concept pages: `restic.md`, `rclone.md`, `mongodb-database-tools.md` and `garage.md`.
-- **Monitoring and observability**
-  - `health-checks.md` covers health checks.
-  - `gatus.md`, `prometheus.md`, `loki.md`, `opentelemetry.md` and `winston.md` describe the monitoring and logging tools.
-  - `add-monitoring-from-core.md` is the task for adding monitoring.
+- **Entry points**: `start.md` is the hub, with a "you want to… / read" table. `hosting.md` and `ways-to-deploy/` (`docker-server`, `container-paas`, `kubernetes`, `managed-services`, `shared-hosting`) say which kinds of host can run the app. The shipped Docker/Podman Compose path is the supported one. PaaS and managed services are "with changes", Kubernetes is not supported, and shared hosting can't run it.
+- **First deploy**: `first-deploy.md` is the main walkthrough, with `first-deploy-staging`, `-proxy-and-storage`, `-monitoring` and `-after-launch` as follow-on steps. It uses `compose.yaml` plus `compose.production.yaml`, which runs the built image, binds the API port to loopback, and puts optional features behind profiles such as `bundled`, `backup`, `restore-drill`, `monitoring` and `logs`.
+- **Day-2 operations**: `deploy-and-rollback.md`, `key-rotation.md`, `two-client-stacks.md` (two clients on one host), `dependency-drill.md` (what a down dependency does), and `add-monitoring-from-core.md`.
+- **Configuration and health**: `configuration.md` explains that env vars are read in one layer, validated once at boot, and exposed as a typed, frozen object. `health-checks.md` sets the rule of one container, one job, one check.
+- **Backups**: `backups.md` describes the opt-in `backup` service, which dumps the database and copies uploaded files into an encrypted restic repository. `backup-server.md`, `backups-restoring.md` and `backups-restore-drill.md` cover the destination, restores, and the restore drill.
+- **Tool concept pages**: `restic`, `rclone`, `garage`, `mongodb-database-tools` (backup and storage); `gatus`, `prometheus`, `loki`, `opentelemetry`, `winston` (monitoring, logs and telemetry).
+- **Hardening**: `deployment-hardening.md` has recipes for controls the code can't implement itself, such as TLS termination, email authentication (SPF/DKIM/DMARC), and supply-chain provenance (SBOM and signing).
 
 ## How it connects
 
-The module's listed dependencies are the repository root, `docker/` and `docs/reference/`. The pages here sit alongside those and describe the operational side of the project. Those links are in the dependency graph. The page lists don't show what each one references, so check the individual pages for specifics. The `docker-server.md` deployment option and the stack-oriented pages (such as `two-client-stacks.md`) are the likeliest to touch `docker/` and root-level configuration. `docs/reference/` is the natural place for deeper lookup material, while the `reference`-type pages here (`hosting.md`, `deployment-hardening.md`) stay operations-focused.
+- **`docker/`**: The pages describe the scripts and configs kept there. Examples are the backup image and scripts, the deploy and drill scripts (`deploy.sh`, `dependency-drill.sh`, `deploy-drill.sh`), `garage.toml`, and the proxy and observability config.
+- **Repository root**: The docs refer to `compose.yaml`, `compose.production.yaml`, `compose.override.yaml` and `.env-example`, which define the stack being operated.
+- **`docs/understand/defences/`**: `deployment-hardening.md` is the destination for rows in "Web Attacks & Defences" that say "Not this layer" or "the deployment's".
+- **`docs/understand/` and `docs/reference/`**: Operate pages link into these for background and lookup material, while staying focused on tasks.
 
 ## Where to start
 
-- `start.md` gives the orientation to the section.
-- `ways-to-deploy/index.md` helps you pick a deployment approach. After that, follow `first-deploy.md` for the walkthrough.
+- `start.md`: it maps every task to its page and groups all the pages.
+- `first-deploy.md`: it explains the production deployment shape and the compose profiles that the other pages build on.
 
 ## Connected modules
 ```mermaid
@@ -54,12 +43,16 @@ flowchart LR
     m_docs_operate["docs/operate/"]
     m_docker["docker/<br/>33 files"]
     m_docs_reference["docs/reference/<br/>20 files"]
+    m_docs_understand["docs/understand/<br/>58 files"]
+    m_docs_understand_defences["docs/understand/defences/<br/>20 files"]
     m_docs_operate --- m_docker
     m_docs_operate --- m_docs_reference
+    m_docs_operate --- m_docs_understand
+    m_docs_operate --- m_docs_understand_defences
     style m_docs_operate stroke-width:3px
 ```
 
-[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docker|docker/]] · [[target-repo_docs_reference|docs/reference/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docker|docker/]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand|docs/understand/]] · [[target-repo_docs_understand_defences|docs/understand/defences/]]
 
 ## Files
 - `docs/operate/add-monitoring-from-core.md` — type: task

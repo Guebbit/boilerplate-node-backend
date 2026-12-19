@@ -6,62 +6,57 @@ tags:
 type: module
 module: scenarios/
 files: 29
-updated: 2026-12-14T09:37:13.582836+00:00
+updated: 2026-12-19T04:53:12.178898+00:00
 ---
 
 # scenarios/
 
 ## Purpose
 
-`scenarios/` holds everything that puts the API into a known, named state for demos, e2e runs and API-client collections. It defines the seed data (named whole-database scenarios built from per-module fixtures), the runners and entry points that seed or serve the app (`apply`, `run-server`, `run-live`), and the test-only support code (control routes, clock, mail and payment doubles, ephemeral Mongo). Nothing under `src/` imports it, so a production image can omit the whole folder.
+`scenarios/` holds the seed data and test-support tooling that let the backend run as a demo or as a target for the paired frontend's e2e suite. It defines named whole-database states (`blank`, `furnished`), the runners that apply or serve them, the seed accounts and rate-limit overrides that scripted clients need, and the test doubles and `/__test/*` control routes that only exist outside production. Nothing under `src/` imports it, so a production image can omit the whole folder.
 
 ## Key parts
 
-- **Scenario registry and data**
-  - `index.ts` is the registry of named scenarios: `blank` plus each `<name>.scenario.ts` file, reached through `./scenarios.generated`.
-  - `module-fixtures.ts` is the per-module fixture table, and `blank.ts` and `furnished.scenario.ts` are both built from it.
-  - `blank.ts` seeds only `baseline` fixtures.
-  - `furnished.scenario.ts` seeds every fixture and is the default.
-  - `notes.ts` is the `notes` module's slice of the data.
-  - `seed.ts` is the insert-by-fixed-`_id`-if-absent primitive.
-  - `waves.ts` orders async seed steps by dependency and ignores dependencies on deleted modules.
-- **Accounts and personas**
-  - `personas-schema.ts` is the only reader of `shared/scenarios/personas.generated.yaml` and validates it with Zod.
-  - `accounts.ts` defines the admin and ordinary user seed accounts and builds the scenario-description JSON body.
-  - `subjects.ts` exposes the seeded ids and credentials to consumers that can't import module code.
-  - `config.ts` reads the seed passwords through the shared config layer, with demo fallbacks.
-  - `collection-values.ts` defines how each module contributes example values to the generated API client collections.
-- **Runners and entry points**
-  - `apply.ts` runs `npm run scenario:apply` and `scenario:apply:reset`. It boots the app in-process, enforces safety gates, runs `buildScenario`, then clears caches.
-  - `run-server.ts` runs `npm run demo` against an in-memory Mongo, with no Docker, Redis or broker.
-  - `run-live.ts` runs `npm run e2e:live` against real Mongo, Redis and RabbitMQ, builds the default scenario before listening and adds the reset routes.
-  - `rate-limits.ts` raises the rate-limit budgets for scripted drivers.
-- **`support/`: test-only machinery**
-  - `demo.ts` mounts the `/__test/*` control routes (restore, seeded data, mail, clock, jobs).
-  - `database-snapshot.ts` and `demo-clock.ts` back restore and time travel.
-  - `live-broker.ts` and `live-guards.ts` handle the live entry. The broker file waits for the queues to go quiet and drains them. The guards refuse to start the unauthenticated control surface unless started on purpose on loopback.
-  - `scripted-environment.ts` applies environment overrides as an import side effect.
-  - `ephemeral-mongo.ts` and `ephemeral-mongod.ts` pick or start the Mongo, shared with the test suites.
-  - `development-doubles.ts` and `doubles/` (`mail-log`, `mail-outbox`, `register`) register the fake mail transports and other doubles.
-- **`tools/generate-webhook-sink-tls.ts`** regenerates the committed TLS fixtures for the demo webhook sink (`npm run tool -- scenario:tls`).
+- **Scenario registry and fixtures**
+  - `index.ts` is the registry of named scenarios. It builds `blank` and `furnished` from `module-fixtures.ts` and picks up each `*.scenario.ts` file through `./scenarios.generated`.
+  - `module-fixtures.ts` holds the per-module starting rows. `blank.ts` seeds only the entries marked `baseline`. `furnished.scenario.ts` seeds every entry and is the default.
+  - `waves.ts` orders async seed steps by their dependencies. It ignores a dependency whose target has been deleted.
+  - `seed.ts` provides the insert-by-fixed-`_id`-if-absent primitive.
+  - `notes.ts` is the `notes` module's slice of the demo data.
+  - `collection-values.ts` defines the shape of a module's request-value contribution to the generated API client collections.
+- **Accounts and config**
+  - `accounts.ts` and `subjects.ts` expose the seeded admin and ordinary-user ids and logins.
+  - `personas-schema.ts` is the only reader of `shared/scenarios/personas.generated.yaml`.
+  - `config.ts` defines the seed-password config slice (`NODE_SEED_ADMIN_PASSWORD`, `NODE_SEED_USER_PASSWORD`).
+- **Runners**
+  - `apply.ts` backs `npm run scenario:apply`. It boots the app in-process, enforces safety gates and calls `buildScenario`.
+  - `run-server.ts` backs `npm run demo`. It uses an in-memory MongoDB and serves the default scenario.
+  - `run-live.ts` backs `npm run e2e:live`. It runs against real Mongo, Redis and RabbitMQ.
+  - `rate-limits.ts` and `support/scripted-environment.ts` set the environment that scripted drivers need. The environment file works as an import side effect.
+- **`support/`**
+  - `demo.ts` mounts the `/__test/*` control routes: restore, seeded data, emails, clock and jobs.
+  - `database-snapshot.ts` implements snapshot and restore, and `demo-clock.ts` provides the `Date`-only fake clock.
+  - `live-guards.ts` and `live-broker.ts` cover the live entry. The guards refuse unsafe starts. The broker helper waits for the queues to go quiet and can empty them.
+  - `ephemeral-mongo.ts` and `ephemeral-mongod.ts` choose or start the MongoDB used by the demo and tests.
+  - `development-doubles.ts` and `doubles/` (`register.ts`, `mail-log.ts`, `mail-outbox.ts`) register the test doubles for dev, demo and test processes.
+- **`tools/generate-webhook-sink-tls.ts`** regenerates the committed TLS fixtures for the demo webhook sink.
 
 ## How it connects
 
-- **`src/app`**: the entries call `createApp` with the `support/demo` extension, so the control routes are added without `src/` knowing about them. `run-live.ts` mirrors the boot order of `src/main.ts`.
-- **`src/infrastructure/*`** (config, adapters, http, runtime): config values go through the shared config layer, the doubles register into the adapter registries the app resolves from, and `database-snapshot.ts` was split out of `runtime/database.ts`. The dependency only runs one way, which is why `personas-schema.ts` lives here rather than in infrastructure.
-- **`src/modules/notes`**: `notes.ts` imports the module's repository, model and factories directly. Scenario files depend on modules, never the reverse.
-- **`scripts/` (including `contracts/` and `docs/`) and the repository root**: the `npm run` scripts and `regenerate` discover scenarios and generate API client collections that consume `subjects.ts`, `accounts.ts` and `collection-values.ts`. They also read `shared/scenarios/personas.generated.yaml`.
+- **`src/` (app, infrastructure, kernel):** the runners boot the real application through `createApp`. `run-server.ts` passes it the `./support/demo` extension, and `run-live.ts` mirrors the boot order of `src/main.ts`. The doubles are registered into the registries the app resolves from, namely the adapters and mail transports. The snapshot code was split out of `src/infrastructure/runtime/database.ts`. Config values go through the shared layer in `src/infrastructure/config/`. `src/` never imports back into `scenarios/`, and `personas-schema.ts` lives here because infrastructure must not import `scenarios/`.
+- **`src/modules/notes/`:** `notes.ts` seeds that module's data, and scenario files import a module's repository, model and factories directly.
+- **`scripts/` (including `contracts/` and `docs/`) and the repo root:** they supply the npm scripts (`scenario:apply`, `demo`, `e2e:live`, `tool`, `regenerate`) and the generators that produce `scenarios.generated` and the personas YAML. The API client collections consume `accounts.ts` and `subjects.ts`.
 
 ## Where to start
 
-- `index.ts`: the registry shows which scenarios exist and how they are assembled.
-- `support/demo.ts`: it shows what the paired frontend's e2e suite can drive through `/__test/*`. Read `run-server.ts` next for how an entry boots.
+- `scenarios/index.ts` for how scenarios are registered, together with `module-fixtures.ts` for what they contain.
+- `scenarios/support/demo.ts` for the `/__test/*` control surface that the demo and live entries expose to the e2e suite.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_scenarios["scenarios/"]
-    m_scripts["scripts/<br/>35 files"]
+    m_scripts["scripts/<br/>40 files"]
     m_scripts_contracts["scripts/contracts/<br/>45 files"]
     m_scripts_docs["scripts/docs/<br/>19 files"]
     m_src["src/<br/>21 files"]
@@ -103,7 +98,7 @@ flowchart LR
 - `scenarios/personas-schema.ts` — Defines the Zod schema for `shared/scenarios/personas.generated.yaml` (the demo login accounts, keyed by the names the paired frontend's journeys use) and is the single place that reads that file. It lives under `scenarios/` rather than `src/infrastructure/` because infrastructure must not import `scenarios/`.
 - `scenarios/rate-limits.ts` — Defines the rate-limit environment overrides that scripted drivers of this API need, as opposed to human browsing. `scenarios/run-server.ts` serves the paired e2e suite from one address within seconds, which every rung of the anti-automation ladder would refuse. A refusal lands on whatever request comes next, so it looks like "login is broken". The file raises every budget, not just the global one, because any budget left at its human default throttles a script. It is never meant for a deployment.
 - `scenarios/run-live.ts` — The entry point for the live e2e run (`npm run e2e:live`). It boots the real application against real Mongo, Redis and RabbitMQ, and adds the demo's reset control surface. It mirrors the boot order of `src/main.ts`, but builds the default scenario (`furnished`, else `blank`) before listening and mounts `POST /__test/restore` and the other control routes. A reset is then one request that replays rows from memory, not a process restart.
-- `scenarios/run-server.ts` — Entry point for the demo profile (`npm run demo`): boots the real API against an in-memory MongoDB, seeds it from the default scenario, and serves on `NODE_PORT`. It needs no Docker, Redis, or broker (cache and queue run `disabled`). It is what the paired frontend's dev server and e2e suite run against instead of a hand-written mock. It passes `createApp` an extension (`./support/demo`) that mounts the control surface and builds the first scenario before listening, so nothing under `src/` knows about it.
+- `scenarios/run-server.ts` — Entry point for the `npm run demo` profile. It boots the real API against an in-memory MongoDB, seeds it from the default scenario (`furnished`, else `blank`), and serves on `NODE_PORT`. No Docker, Redis or broker is needed, because cache and queue run `disabled`. The paired frontend's dev server and e2e suite run against it instead of a hand-written mock. It passes `createApp` an extension (`./support/demo`) that mounts the control surface and builds the first scenario before listening.
 - `scenarios/seed.ts` — The domain-agnostic seeding primitive that scenario modules use to write fixtures. It defines a minimal repository shape and a single helper that inserts a fixture by its fixed `_id` only if that row is not already present.
 - `scenarios/subjects.ts` — Exposes the seeded ids and login credentials of Core's two accounts (admin and ordinary user) for consumers that can't import module code but still need to target a specific seeded row. The main consumers are generated API client collections. It is deliberately free of any import from generated code.
 - `scenarios/support/database-snapshot.ts` — Restore machinery for the demo profile: empty the database, read it whole into memory, and write a copy back. It was split out of `src/infrastructure/runtime/database.ts` because connection lifecycle is a separate concern from taking and replaying a snapshot. Only `./demo` and `scenarios/apply.ts` use it.

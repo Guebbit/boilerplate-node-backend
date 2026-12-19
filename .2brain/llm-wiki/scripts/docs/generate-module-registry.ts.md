@@ -1,26 +1,24 @@
 ---
 source: scripts/docs/generate-module-registry.ts
-generated_at: 2026-12-14T07:17:17.408570+00:00
+generated_at: 2026-12-19T04:30:14.494055+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/docs/generate-module-registry.ts
 
 ## Purpose
-Executable script (`#!/usr/bin/env tsx`) behind `npm run regenerate`. It writes a generated module registry file (named `modules.generated.ts`, per the header comment), derived from the module folders on disk. With `--check`, it reports drift instead of writing.
+CLI entry script (run via `tsx`, wired to `npm run regenerate`) that generates a `modules.generated.ts` file from the module folders on disk. With `--check`, it reports drift between the generated file and what is on disk instead of writing.
 
 ## Key elements
-- **Single top-level call to `writeOrCheck(...)`**: the file exports nothing and has no functions of its own. The call is made with:
-  - Target path: `path.join(MODULES_ROOT, '..', 'modules.generated.ts')`, i.e. a `modules.generated.ts` file one directory above `MODULES_ROOT`.
+- **Top-level call to `writeOrCheck(...)`**: the script's only action. It has no exported functions or classes.
+  - Target path: `path.join(MODULES_ROOT, '..', 'modules.generated.ts')`, i.e. the file sits next to the modules root directory.
   - Content: `moduleRegistryFor(MODULES_ROOT)`.
-  - Description string: `'the module folders'`.
-  - Regenerate command string: `'npm run regenerate'`.
+  - Label `'the module folders'` (the source of the content) and command hint `'npm run regenerate'` (the command to run to fix drift).
 
 ## Relationships
-- `scripts/contracts/generated-file.ts`: provides `writeOrCheck`, which handles writing the file or checking for drift.
-- `scripts/docs/module-registry.ts`: provides `moduleRegistryFor`, which produces the generated file's contents from a modules root.
-- `scripts/modules-on-disk.ts`: provides `MODULES_ROOT`, the modules directory. It is used both as the input to `moduleRegistryFor` and to locate the output file.
+- `scripts/contracts/generated-file.ts`: provides `writeOrCheck`, which does the write-or-check-drift work. The `--check` handling is presumably inside it, since this script does not parse flags itself.
+- `scripts/docs/module-registry.ts`: provides `moduleRegistryFor`, which produces the generated file's contents for a given modules root.
+- `scripts/modules-on-disk.ts`: provides `MODULES_ROOT`, the directory of module folders. It is used both as the registry input and to locate the output path.
 
 ## Notes
-- The `--check` flag is documented in the header comment. This file does not parse it, so presumably `writeOrCheck` handles it. That is not visible here.
-- The last two arguments (`'the module folders'`, `'npm run regenerate'`) are presumably used in drift messages. That is inferred from their form, not shown in this file.
+- Never hand-edit the generated `modules.generated.ts`. Rerun `npm run regenerate`, or use `--check` to detect drift.

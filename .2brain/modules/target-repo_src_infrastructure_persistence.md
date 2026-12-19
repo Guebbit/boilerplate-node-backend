@@ -59,7 +59,7 @@ This module is the shared MongoDB/Mongoose layer that every feature module build
 ```mermaid
 flowchart LR
     m_src_infrastructure_persistence["src/infrastructure/persistence/"]
-    m_scripts["scripts/<br/>35 files"]
+    m_scripts["scripts/<br/>40 files"]
     m_src["src/<br/>21 files"]
     m_src_app["src/app/<br/>16 files"]
     m_src_infrastructure_adapters["src/infrastructure/adapters/<br/>36 files"]

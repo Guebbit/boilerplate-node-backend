@@ -6,65 +6,68 @@ tags:
 type: module
 module: docs/understand/defences/
 files: 20
-updated: 2026-12-14T09:36:52.399587+00:00
+updated: 2026-12-19T04:52:51.588893+00:00
 ---
 
 # docs/understand/defences/
 
 ## Purpose
 
-This module is the "defences" section of the understand docs. It holds conceptual pages that explain how the system is protected against different classes of security threat. An index page frames the section, and an A–Z reference gives a lookup view.
+This is the "Web attacks and defences" section of the docs. It lists the kinds of flaw a website can have and what this codebase does about each one. There is one page per attack family. Each page says what the attack is in theory, then how this boilerplate answers it, with the code and tools named. A row can also say "No surface", "Not this layer" or 🚧 "Coming soon", so gaps are stated openly.
 
 ## Key parts
 
-- **Entry points**
-  - `index.md` introduces the section.
-  - `a-to-z.md` is the one `reference` page, an alphabetical lookup. The other pages are `concept` pages.
-- **Application-layer defences**
+- **`index.md`** is the entry point. It has two diagrams, one of the attack surface (human, browser, transport, application, data and infrastructure) and one of an attack chain (recon, entry, escalation, impact). It also has the table of families with where the repo stands on each, a key for reading a row, and a list of standard references (OWASP, CWE, MITRE and others).
+- **`a-to-z.md`** is the lookup reference. It has one row per named attack and links to the family page and section that answers it.
+- **Application-layer families**:
   - `injection.md`
-  - `api-surface.md`
   - `authorization.md`
   - `business-logic.md`
-  - `client-side.md`
-  - `data-layer.md`
   - `files-and-uploads.md`
   - `ssrf.md`
-  - `http-and-caches.md`
+  - `api-surface.md`
   - `email.md`
   - `real-time.md`
-- **Abuse and availability**
-  - `automation-and-abuse.md`
+- **Browser, transport and cache families**:
+  - `client-side.md`
+  - `http-and-caches.md`
   - `denial-of-service.md`
-- **Platform and operations**
+  - `automation-and-abuse.md`
+- **Data, platform and process families**:
+  - `data-layer.md`
   - `infrastructure.md`
-  - `runtime.md`
   - `supply-chain.md`
-- **Information and people**
+  - `runtime.md`
   - `disclosure.md`
   - `human-and-social.md`
 
 ## How it connects
 
-- It sits inside `docs/understand/`, the parent section of conceptual documentation, and shares that section's page types (`concept`, `reference`).
-- The dependency graph also links it to `k8s/`. The infrastructure and runtime pages are the likely place where deployment-level protections are discussed. I couldn't open the pages, so I can't confirm which files in `k8s/` they refer to.
+- **`docs/understand/`**: This module sits inside it. `index.md` ends with "Read next" links to its sibling pages: `../security.md` (the tools, keys and budgets from the operator's side), `../authorization.md` (how permission rules, sets and roles are designed) and `../data-protection.md`.
+- **Repository root and code**: Rows name the file paths of the controls that close each attack. `index.md` warns that nothing enforces those paths structurally, so a moved file should update its row in the same commit.
+- **`docs/operate/` and `docs/reference/`**: The dependency graph links them to this module. The page text I read doesn't spell out the relationship, so check the individual family pages for specific links.
+- **Paired Vue frontend repo**: Browser-side rows live in that repo's own Web Attack Defences page. `client-side.md` marks the rows that need both halves as **shared**.
+- **Within the section**: Each defence is written down once, at the attack it mainly answers. Other pages link to it with "Same answer as …".
 
 ## Where to start
 
-- `index.md`, for how the defence topics are organised.
-- `a-to-z.md`, to find a specific defence quickly. After that, open the concept page for the threat area you care about.
+- **`index.md`**: Read it first. It explains how to read a row and how the families fit together, and its table links to every family page.
+- **`a-to-z.md`**: Use it when you have an attack name and want to know whether it is handled and where.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_docs_understand_defences["docs/understand/defences/"]
+    m_docs_operate["docs/operate/<br/>34 files"]
+    m_docs_reference["docs/reference/<br/>20 files"]
     m_docs_understand["docs/understand/<br/>58 files"]
-    m_k8s["k8s/<br/>23 files"]
+    m_docs_understand_defences --- m_docs_operate
+    m_docs_understand_defences --- m_docs_reference
     m_docs_understand_defences --- m_docs_understand
-    m_docs_understand_defences --- m_k8s
     style m_docs_understand_defences stroke-width:3px
 ```
 
-[[target-repo_docs_understand|docs/understand/]] · [[target-repo_k8s|k8s/]]
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_operate|docs/operate/]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand|docs/understand/]]
 
 ## Files
 - `docs/understand/defences/a-to-z.md` — type: reference

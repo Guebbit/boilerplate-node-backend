@@ -1,38 +1,34 @@
 ---
 source: tests/unit/scripts/scaffold/scenario-registry.test.ts
-generated_at: 2026-12-14T09:32:15.343911+00:00
+generated_at: 2026-12-19T04:50:49.692748+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/scaffold/scenario-registry.test.ts
 
 ## Purpose
-Jest unit tests for the scenario registry generator in `scripts/scaffold/scenario-registry.ts`. The generator scans a `scenarios/` tree and produces registry source files. The tests check which files are collected into each registry, what the generated text contains, and how the stale/write workflow behaves.
+Jest unit tests for `scripts/scaffold/scenario-registry.ts`, which generates registry files by scanning a `scenarios/` folder tree. Each test builds a throwaway checkout in a temp directory, renders the registries, and asserts on the generated text. The suite shows that registry entries come from the files on disk and that no registry text is edited by hand.
 
 ## Key elements
-- `identity`: a no-op formatter passed in place of Prettier, which cannot load under Jest. Registries are therefore compared exactly as generated.
-- `write(relative, content)`: creates a file, and its folder, under the throwaway root.
-- `rendered(file)`: calls `renderScenarioRegistries(root, identity)` and returns the content for one registry file, or `''` if it is not found.
-- `beforeEach` / `afterEach`: build a temp checkout with `mkdtempSync` and remove it afterwards. The temp checkout is synthetic and holds only made-up files created by the test (none of these are real repository files). It contains:
-  - two files exporting `moduleFixture` (`products.ts`, `api-keys.ts`) under the temp `scenarios/` folder.
-  - one file that does not export it (`accounts.ts`).
-  - one `<name>.scenario.ts` file exporting `scenario` (`shop.scenario.ts`).
-  - a `support/doubles/payments/` folder with a `register.ts` (`registerDouble`) and a `levers.ts` (`installLever`).
-  - a loose `support/doubles/mail.ts`.
-- Test cases, one `describe('scenario registries')`:
-  - **Fixtures:** a file is collected by its `moduleFixture` export, and the import alias is camel-cased (`api-keys` becomes `apiKeys`). Other files are ignored.
-  - **Scenarios:** `<name>.scenario.ts` files are collected into `scenarioFixtures`. A scenario file with no `scenario` export is rejected with an error naming the file.
-  - **Doubles:** each doubles folder with a `register.ts` contributes its `registerDouble` to the doubles list. A folder exporting `registerDevelopmentDouble` goes only into the development list.
-  - **Levers:** each doubles folder with a `levers.ts` contributes its `installLever`.
-  - **Partial folders:** a folder with only one of the two files appears only in the registry it has a file for. Output is alphabetical (`billingDouble, paymentsDouble`).
-  - **Persona IDs:** module files declaring `personaIds` are spread into `modulePersonaIds`. The output is an empty object when none do.
-  - **Deletion:** removing a source file or folder removes its entry on the next render, with no hand-edited text.
-  - **Stale/write:** the registries are stale before the first write. `writeScenarioRegistries` returns the six written files, after which both it and `staleScenarioRegistries` return `[]`.
+- `identity`: a formatter stub that returns content unchanged. Prettier can't load under Jest, so registries are compared as generated.
+- `root`, `write(relative, content?)`: the temp checkout path and a helper that writes a file under it, creating folders as needed. The default content is `export {};`.
+- `rendered(file)`: calls `renderScenarioRegistries(root, identity)` and returns the content for one registry file, or `''` if it isn't found.
+- `beforeEach` / `afterEach`: seed a fixture tree, then delete it. The tree holds the `products`, `api-keys`, `accounts`, `shop.scenario`, `payments` doubles (register and levers), and `mail` files.
+- The `scenario registries` suite covers these cases:
+  - **Fixtures:** a file is collected only if it exports `moduleFixture`. Names are camel-cased for the import (`api-keys` becomes `apiKeys`) and the original name is the key. `accounts.ts` is ignored.
+  - **Scenarios:** `<name>.scenario.ts` files are collected under their name. A scenario file that exports no `scenario` makes rendering reject, with an error naming the file.
+  - **Doubles:** `registerDouble` is collected from `doubles/<folder>/register.ts`. A folder that exports `registerDevelopmentDouble` from its `development.ts` file (the test writes `doubles/account/development.ts`) goes only in the development list, not the main one.
+  - **Levers:** `installLever` is collected from `doubles/<folder>/levers.ts`.
+  - **Partial folders:** a doubles folder with only one of its two files appears only in the registry for the file it has. Entries come out sorted by folder name.
+  - **Persona ids:** `personaIds` exports are spread into `modulePersonaIds`. The result is an empty object when no module declares any.
+  - **Deletion:** removing a source file or folder drops its entries from the output.
+  - **Write and stale:** `staleScenarioRegistries` lists all six registries before a write and nothing after. `writeScenarioRegistries` returns the files it changed, and returns `[]` when run again.
 
 ## Relationships
-- Imports from `scripts/scaffold/scenario-registry.ts`: the registry path constants (`FIXTURE_REGISTRY`, `SCENARIO_REGISTRY`, `PERSONA_IDS_REGISTRY`, `DOUBLES_REGISTRY`, `DEVELOPMENT_DOUBLES_REGISTRY`, `LEVERS_REGISTRY`) and the functions `renderScenarioRegistries`, `staleScenarioRegistries` and `writeScenarioRegistries`.
-- Each function is given the temp root and the `identity` formatter as its second argument.
+- Imports from `scripts/scaffold/scenario-registry.ts`: the registry path constants `FIXTURE_REGISTRY`, `SCENARIO_REGISTRY`, `PERSONA_IDS_REGISTRY`, `DOUBLES_REGISTRY`, `DEVELOPMENT_DOUBLES_REGISTRY` and `LEVERS_REGISTRY`, plus `renderScenarioRegistries`, `staleScenarioRegistries` and `writeScenarioRegistries`.
+- Nothing from that module is mocked. The tests run against a real temporary directory, and only the formatter argument is replaced by `identity`.
 
 ## Notes
-- The tests rely on exact string output, for example `{  }` for an empty object, and on the order of registry files returned: fixtures, scenarios, persona IDs, doubles, development doubles, levers.
-- Each test runs against a fresh temp directory under `os.tmpdir()`, so tests do not share state.
+- The order of the six registries in the stale and write results is asserted exactly: fixture, scenario, persona ids, doubles, development doubles, levers.
+- Several assertions match literal generated text, such as `= [paymentsDouble];` and `{  }` with two spaces for an empty object. Because the formatter is bypassed, changes to the generator's whitespace will break these tests.
+- Each test gets a fresh temp root, and `rmSync` cleans it up afterward.

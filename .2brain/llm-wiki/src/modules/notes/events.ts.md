@@ -1,22 +1,22 @@
 ---
 source: src/modules/notes/events.ts
-generated_at: 2026-12-14T08:13:44.945484+00:00
+generated_at: 2026-12-19T04:41:11.700533+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/events.ts
 
 ## Purpose
-Declares the domain events the notes module emits. Currently it defines only the `note.published` event name as a typed constant. The event itself is specified in `./asyncapi.domain-events.yaml`, and it is also exposed as a public webhook through `module.ts`'s `publicEvents`. The file is a template-style example. Its header says to delete it if the module announces nothing to the rest of the app.
+Declares the domain events emitted by the `notes` module as typed constants. The module doc says this is the in-module counterpart of `./asyncapi.domain-events.yaml`, where events are declared. It currently holds only the `note.published` event, which `module.ts` also exposes as a public webhook via `publicEvents`. The file's own comment says to delete it if the module announces nothing to the rest of the app.
 
 ## Key elements
-- `NOTE_PUBLISHED` — the string constant `'note.published'`, checked with `satisfies DomainEventName` (imported as a type from `@kernel/events`). This makes the compiler reject the value if it isn't a registered domain event name. The `note.published` channel in `asyncapi.domain-events.yaml` is the reference for its payload.
+- `NOTE_PUBLISHED` is the string constant `'note.published'`. It uses `satisfies DomainEventName`, so the compiler checks that the name is a valid kernel event name while the literal type is kept. It corresponds to the `note.published` channel in `asyncapi.domain-events.yaml`.
 
 ## Relationships
-- `src/kernel/events.ts` — supplies the `DomainEventName` type that `NOTE_PUBLISHED` is checked against (type-only import).
-- `src/modules/notes/module.ts` — per the header comment, its `publicEvents` turns `note.published` into a public webhook.
-- `src/modules/notes/services/transition.ts`, `src/modules/notes/index.ts`, and the integration and manifest tests are graph neighbors. The file content doesn't show how they use the constant.
+- `src/kernel/events.ts` supplies the `DomainEventName` type, which is imported as a type only. It is used to validate the constant.
+- `src/modules/notes/module.ts` is named in the module doc as the place where the `note.published` event becomes a public webhook through `publicEvents`.
+- `src/modules/notes/services/transition.ts`, `src/modules/notes/index.ts`, `src/modules/notes/tests/integration/service.test.ts` and `src/modules/notes/tests/unit/manifest.test.ts` are graph neighbors. The file content doesn't show how they use it, so check them directly for details.
 
 ## Notes
-- Use `NOTE_PUBLISHED` instead of the raw string when referring to the event, so the name stays tied to the kernel's event-name type.
-- The header links to `docs/understand/events-and-logging.md#the-domain-event-bus-and-what-it-is-not` for background on the domain event bus.
+- When you add an event, declare the channel in `asyncapi.domain-events.yaml` and add a matching constant here. The doc comment ties the two together.
+- See `docs/understand/events-and-logging.md#the-domain-event-bus-and-what-it-is-not` for background on the event bus.

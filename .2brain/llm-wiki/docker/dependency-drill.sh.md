@@ -1,38 +1,36 @@
 ---
 source: docker/dependency-drill.sh
-generated_at: 2026-12-14T06:50:10.784695+00:00
+source_sha256: 08385da83cda6b2f61198d63ee1a9876640479264dfaf893b7de7c34f5daf0e1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T04:19:35.466253+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/dependency-drill.sh
 
 ## Purpose
-An end-to-end drill that shows what the app does while one of its backing services is down. It runs on the real production compose file with a throwaway client. For `database`, `cache`, `queue` and `limits` (the rate-limit Redis), one at a time, it checks `/readyz`, a read (`GET /notes`) and a write (`POST /notes`) at baseline, while the service is stopped, and after it restarts. It then checks that the note-create budget still refuses with the rate-limit store down. Unexpected behavior is reported as a FINDING for the owner to review, never auto-fixed, and the script exits 1. Run it with `npm run dependency:drill`.
+An end-to-end drill that shows what the app does while one of its backing services is down. It runs against the real production compose stack with a throwaway client. For each of `database`, `cache`, `queue` and `limits` (the rate-limit Redis), it checks baseline, stops the service, checks behavior, then restarts it and checks recovery. It then checks that the note-create rate limit still refuses writes from in-process memory while the limits store is down. Unexpected behavior is recorded as a FINDING for the owner to card, never auto-fixed, and the script exits 1 if there are any. Run it with `npm run dependency:drill`. Docs are in `docs/operate/dependency-drill.md`.
 
 ## Key elements
-- **Setup**: `drill_make_client` creates a client under `clients/$PROJECT` (gitignored). It gets a generated admin key (`NODE_ADMIN_KEY`) and an SMTP host of `smtp.invalid`, so no mail leaves the drill. `drill_overlay` builds a compose overlay that adds the `crew=boilerplate` labels. `compose build app` builds the image, then `docker/deploy.sh` boots the stack.
-- `compose()`: runs `$ENGINE compose` with the client's `.env`, `compose.yaml`, `compose.production.yaml` and the overlay, under a per-PID project name.
-- `call` / `read_notes` / `write_note`: curl wrappers that send the admin key as a Bearer token. They set `status` and `millis`, and leave the response body in `$TMP/body` and the headers in `$TMP/headers`. A call that gets no answer in 30 s is status `000`.
-- `wait_readyz`: polls `/readyz` until it returns the wanted status. The default timeout is `RECOVERY_SECONDS`, 180 s unless overridden.
-- `expect_answer`: checks the status (`2xx` matches on the first digit) and that the call finished within `ANSWER_BUDGET_MS` (6000 ms). A mismatch records a finding.
-- `drill <service> <ready_down>`: runs baseline, stop, and start-again phases for one service. Baseline failures call `die`, which means the drill itself is broken. Failures after that become findings.
-  - **Database down**: expects `/readyz` 503, and 503 on both the read and the write.
-  - **Other services down**: expects `/readyz` 200 (after a 10 s wait), a 200 read and a 2xx write.
-- `drill_limit_holds`: appends `NODE_NOTE_RATE_LIMIT_MAX=3` to the client `.env` and force-recreates the app. It stops the limits container, then makes four note creates. Creates 1–3 must return 201 and create 4 must return 429 with a `Retry-After` header.
-- `finding` / `die` / `step`: output helpers. `finding` records and continues, and `die` aborts.
-- `cleanup` (EXIT trap): removes the stack, its volumes, the drill image and the temp and client directories. It prints `DEPENDENCY DRILL PASSED` only if the exit code is 0 and `PASS=1`. Otherwise it lists the findings or the exit code.
+- **Config/state**: `ENGINE` (`CONTAINER_ENGINE`, default `podman`), `PROJECT` (`boilerplate-dependency-drill-$$`), `PORT` (`DEPENDENCY_DRILL_PORT`, default 3997), `IMAGE`, a random hex `ADMIN_KEY`, `ANSWER_BUDGET_MS=6000`, `RECOVERY_SECONDS` (`DEPENDENCY_DRILL_RECOVERY_SECONDS`, default 180), plus `PASS`, `FINDINGS[]` and `WRITES` counters.
+- `step`, `die`, `finding`: print a heading. `die` fails because the drill itself is broken. `finding` records an app surprise and carries on.
+- `cleanup` (EXIT trap): removes the stack, its volumes, the project's containers, the image and the temp dir, then prints PASSED, the list of findings, or "DID NOT PASS". Setting `DEPENDENCY_DRILL_KEEP` skips the teardown.
+- `compose`: runs `$ENGINE compose` with `compose.yaml`, `compose.production.yaml` and the generated overlay, using the client's `.env`.
+- `container_of`: looks up a service's container id.
+- `call`, `read_notes`, `write_note`: curl the API with the bearer admin key, with a 30 s timeout (status `000` on no answer). They set `status` and `millis` and write the body and headers under `$TMP`.
+- `wait_readyz`: polls `/readyz` until it returns the wanted status, within a deadline.
+- `expect_answer`: checks the status (a `2xx` class is allowed) and that the answer came within the 6 s budget. Otherwise it records a finding.
+- `drill <service> <readyz-while-down>`: runs the baseline, stopped and restarted phases. Baseline failures `die`. Down-phase failures are findings.
+- `drill_limit_holds`: appends `NODE_NOTE_RATE_LIMIT_MAX=3` to the client `.env` and force-recreates `app`. It stops the limits store, then expects note creates to answer 201, 201, 201 and 429, with a `Retry-After` header on the 429.
+- Main flow: it refuses if the port is busy, creates the client, builds the app image, boots via `docker/deploy.sh`, then runs `drill database 503`, `drill cache 200`, `drill queue 200`, `drill limits 200` and `drill_limit_holds`.
 
 ## Relationships
-This file has no neighbors in the dependency graph. It is run on its own via `npm run dependency:drill`. Its helper functions (`drill_remove_project`, `drill_container_of`, `drill_make_client`, `drill_overlay` and `drill_assert_labelled`) come from a sourced `drill-lib.sh` file. It also calls a `deploy.sh` script in the same directory to bring the stack up, passing `DEPLOY_COMPOSE_OVERLAY` and `DEPLOY_TIMEOUT` (default 300).
+This file has no neighbors in the dependency graph. It is a standalone entry point that is run directly, for example through `npm run dependency:drill`. Its shell-level helpers and the stack it brings up are described in Key elements.
 
 ## Notes
-- Environment variables:
-  - `CONTAINER_ENGINE` (default `podman`)
-  - `DEPENDENCY_DRILL_PORT` (default 3997)
-  - `DEPENDENCY_DRILL_RECOVERY_SECONDS`
-  - `DEPLOY_TIMEOUT`
-  - `DEPENDENCY_DRILL_KEEP`: if set, skips cleanup and prints the project and tmp names instead.
-- The script dies up front if the port is already in use.
-- Project and image names include `$$` (the PID), so concurrent runs do not collide.
-- The rate-limit budget is read at app boot, so `drill_limit_holds` restarts the app. The 429 on create 4 comes from the in-memory fallback while Redis is down.
-- Pass/fail logic: the script exits 1 if any findings exist, and `PASS=1` is only set after that check.
+- Expected results: while the database is down, `/readyz`, `GET /notes` and `POST /notes` all answer 503. For cache, queue and limits, `/readyz` stays 200, reads answer 200 and writes answer 2xx.
+- For non-database services the script sleeps 10 s before checking `/readyz`, so a dropped connection has time to be noticed.
+- SMTP is set to `smtp.invalid` so no mail leaves the drill.
+- `PASS=1` is set only when the script ends with no findings. Findings make it exit 1 even if every step ran.
+- The drill relies on `openssl`, `curl`, `awk` and a compose-capable container engine.
+- It sources `docker/drill-lib.sh` for the client, overlay, container-lookup, project-removal and label-check helpers, and calls `docker/deploy.sh` to boot the stack. It also uses `compose.yaml` and `compose.production.yaml`. The client lives under the gitignored `clients/$PROJECT/` directory.

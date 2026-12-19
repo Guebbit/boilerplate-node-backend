@@ -1,37 +1,41 @@
 ---
-generated_at: 2026-12-14T09:35:38.432800+00:00
+generated_at: 2026-12-19T04:51:41.265333+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # Repository Overview
 
-This is a TypeScript application, with its operations tooling and documentation kept in the same repository. The evidence suggests a modular server-side app backed by MongoDB, deployed with Docker Compose. It is inferred from file names only, so confirm details in the README.
+This repository is a self-hosted, containerized application with a TypeScript backend, a module-based architecture, and extensive operations tooling. It is documented through a VitePress site. This overview is inferred from file names and the dependency graph, so details should be checked against the sources listed below.
+
+## What it appears to be
+
+- **Application code** is in `src/`, with a `src/infrastructure/` layer (adapters, HTTP, i18n) and shared types in `src/types/`.
+- **Feature modules** are documented under `docs/modules/` (for example `admin-key`, `notes`, `site`, `start`). `scripts/modules-on-disk.ts` is one of the most connected files, which suggests modules are discovered from disk and checked against the docs.
+- **Operations** are covered in depth: Docker Compose stacks, deploy and rollback, backups, restore drills, a dependency drill, and observability. The observability configs include Prometheus, Loki, Alertmanager, Gatus and Umami.
+- **Tests** are in `tests/`, with shared helpers in `tests/support/` (environment, stubs, test DB setup, paths). There is also mutation-testing tooling under `tests/unit/scripts/mutation/ci/`.
 
 ## Main areas
 
-| Area | What it contains |
+| Area | Contents |
 |---|---|
-| `src/` | Application code. Shared pieces include `src/infrastructure/adapters/logger.ts` (the most connected file, 112 links), `src/infrastructure/http/response.ts`, `src/infrastructure/i18n/index.ts` and `src/types/index.ts`. |
-| Modules | Feature modules are documented in `docs/modules/` (`admin-key`, `notes`, `site`, `start`). `scripts/modules-on-disk.ts` is linked from 64 files, so it appears to be the helper that discovers modules on disk. |
-| `tests/` | Shared test support is `tests/support/environment.ts`, `stub.ts`, `setup-test-db.ts` and `paths.ts`. Unit tests live under `tests/unit/`, including `scripts/mutation/ci/waves.test.ts`, which points to mutation testing run in CI in "waves". |
-| `docker/` and `compose*.yaml` | Compose files cover base, override, production and a separate backup server. `docker/` holds the deploy scripts (`deploy.sh`, `deploy-prune.sh`) and the Mongo setup (`mongo-entrypoint.sh`, `mongo-rs-init.sh`, `mongo-init.js`). It also holds the boot check, the e2e media rig and Hadolint config. |
-| `docker/backup/` | Backup, maintenance and restore-drill scripts. |
-| `docker/observability/` | Prometheus, Loki, Alertmanager and Gatus configs, the Umami init script, alert rules with their tests, and config validators. |
-| Drills | `deploy-drill.sh`, `dependency-drill.sh`, `restore-drill.sh` and `drill-lib.sh` suggest scripted rehearsals of deploys, dependency handling and restores. |
-| `docs/` | A VitePress site (`docs/.vitepress/`, with a Mermaid diagram component). `docs/operate/` is the operations section and covers backups, restore, the backup server, configuration, dependency drills, deploy and rollback, and monitoring. |
+| `src/` | Application source. The most connected files are `infrastructure/adapters/logger.ts` (112 files), `types/index.ts`, `infrastructure/i18n/index.ts` and `infrastructure/http/response.ts`. |
+| `tests/` | Unit and other tests. The most used helpers are `support/environment.ts`, `support/stub.ts`, `support/setup-test-db.ts` and `support/paths.ts`. |
+| `scripts/` | Repository tooling, such as `modules-on-disk.ts`. |
+| `docker/` | Operational shell scripts and configs: `deploy.sh`, `deploy-drill.sh`, `deploy-prune.sh`, `boot-check.sh`, `ensure-deps.sh` and `e2e-media-rig.sh`. It also holds the Mongo init and replica-set scripts, `backup/` (backup, restore drill, maintenance), `observability/` (configs, rules, validators) and `proxy/validate-configs.sh`. |
+| `compose*.yaml` | Compose files for the base, override, production and backup-server setups. |
+| `docs/` | VitePress site (`.vitepress/` with Mermaid diagram support) with `modules/` and `operate/` sections. The operate pages cover backups, restoring, the backup server, configuration, deploy and rollback, and monitoring. |
 
-## How the pieces relate
+## How the parts relate
 
-- Application modules sit on shared infrastructure for logging, HTTP responses, i18n and types.
-- Tests share common support code for environment setup, stubs and a test database.
-- The `docker/` scripts and Compose files deploy and run the app. The observability and backup tooling surrounds that deployment, and the `docs/operate/` pages describe those procedures.
+- The source code shares the logger, types, i18n and HTTP response helpers across modules.
+- Tests share the `tests/support/` helpers.
+- The Docker scripts and Compose files handle deployment, backup and monitoring. The `docs/operate/` pages describe them, and the drill scripts (`drill-lib.sh`, `restore-drill.sh`, `dependency-drill.sh`, `deploy-drill.sh`) exercise those procedures.
 
 ## Where to start reading
 
-1. `README.md`, then `INSTALL.md` for setup.
-2. `ARCHITECTURE.md` for the design overview.
-3. `CLAUDE.md` and `CONTRIBUTING.md` for conventions and workflow.
-4. `src/infrastructure/` and `src/types/index.ts` for the shared foundations that most files depend on.
-5. `docs/modules/*.md` for individual feature modules.
-6. `docs/operate/` and `compose.yaml` for deployment, backups and monitoring.
-7. `SECURITY.md` for security policy.
+1. `README.md` for the project summary, then `INSTALL.md` for setup.
+2. `ARCHITECTURE.md` for the structure. `CLAUDE.md` and `CONTRIBUTING.md` give conventions and workflow guidance for contributors and AI agents.
+3. `docs/index.md`, then `docs/modules/*` for the feature modules.
+4. `src/infrastructure/` and `src/types/index.ts` for the shared foundations.
+5. `docs/operate/*` and `compose.yaml` for running, deploying and backing up the system.
+6. `SECURITY.md` for security policy.

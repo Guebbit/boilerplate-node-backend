@@ -1,41 +1,43 @@
 ---
 source: docker/backup/restore-drill.sh
-generated_at: 2026-12-14T06:49:30.514778+00:00
+generated_at: 2026-12-19T04:19:17.056737+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/backup/restore-drill.sh
 
 ## Purpose
-A restore drill that proves the latest backup can actually be restored and reports how long that took (the "downtime on a bad day"). It restores into throwaway targets only and never touches a live database. It exits 0 only if every step passes. Design notes live in `docs/operate/backups.md#the-restore-drill`.
+
+A shell script that proves the latest backup can be restored and reports how long that took. It restores the newest database snapshot into a throwaway Mongo instance and checks collection counts against those saved at backup time. It also restores the files snapshot and, if that snapshot contains the media mirror, loads it into a throwaway bucket and compares the two. It finishes with a partial `restic check`. It exits 0 only if every step passes. It never touches a live database. The elapsed time is printed as the expected downtime on a bad day. The design is documented in `docs/operate/backups.md#the-restore-drill`.
 
 ## Key elements
-- **Config**: `DRILL_HOST`/`DRILL_PORT` (from `DRILL_MONGO_HOST`/`DRILL_MONGO_PORT`, default `restore-drill-db:27017`), `RESTORE_DIR` (`DRILL_RESTORE_DIR`, default `/restore`), and a temp `WORK` dir removed on exit.
-- `fail`: logs `DRILL FAILED: …` and exits 1.
-- `wait_for_throwaway`: polls the throwaway Mongo over TCP for up to 60 tries, one second apart.
-- `latest_snapshot <tag>`: returns the newest restic snapshot id for the host and tag, or empty.
-- `run_tag <snapshot>`: returns the snapshot's `run:` tag, which pairs a dump with its counts snapshot.
+
+- **Config variables**: `DRILL_MONGO_HOST` (default `restore-drill-db`), `DRILL_MONGO_PORT` (27017), `DRILL_RESTORE_DIR` (`/restore`). `WORK` is a temp dir removed on exit via `trap`.
+- `fail`: logs `DRILL FAILED: <reason>` and exits 1.
+- `wait_for_throwaway`: polls the throwaway Mongo over `/dev/tcp` for up to 60 tries, one second apart, and fails if it never answers.
+- `latest_snapshot <tag>`: returns the newest restic snapshot ID for the configured backup host and tag, or an empty string.
+- `run_tag <snapshot>`: extracts the snapshot's `run:` tag, which pairs a dump with its counts.
 - `compare_tables <what> <actual> <expected>`: an awk comparison of `name<TAB>count` files.
+  - It skips `local.*` names.
   - It allows drift of max(5, 1%) per name.
-  - It fails on a missing name, or on a count that dropped to 0 when a nonzero count was expected.
-  - It skips `local.*` names and exits nonzero on any miss.
-- `restore_database`: pipes `restic dump … mongodump.archive` into `mongorestore --archive --oplogReplay`.
-- `compare_counts`: dumps `counts.tsv` from the counts snapshot as the expected counts. It counts the restored copy by running `mongodump --archive=/dev/null` and parsing the output with `count_lines`, then compares the two.
-- `restore_files`: restores the latest `files` snapshot into `RESTORE_DIR` with `--verify`. It skips with a log message if there is no such snapshot.
-- `restore_media`: runs only if `DRILL_MEDIA_ENDPOINT` is set and the media mirror exists in the restored files. It uses `rclone sync` to load the mirror into a throwaway S3 bucket, then `rclone check` to compare. The key goes through a `umask 077` temp file.
-- `drill`: the orchestrator.
-  - It requires a non-empty repository setting (the script checks the `RESTIC_REPOSITORY` variable).
-  - **Database branch**: runs unless `BACKUP_DATABASE` is false. It finds the latest `db` snapshot, finds the matching `counts,<run>` snapshot, then waits for the throwaway Mongo, restores and compares counts.
-  - **Files branch**: runs unless `DRILL_RESTORE_FILES` is false. It runs `restore_files` and then `restore_media`.
-  - **Repository check**: always runs `restic check --read-data-subset` with `DRILL_CHECK_SUBSET` (default `10%`).
-- The last line logs `DRILL PASSED` with the elapsed time from bash's built-in `SECONDS` counter.
+  - A name that is missing, or that went from non-zero to zero, always fails.
+  - It prints per-name results and a summary line.
+- `restore_database`: streams `mongodump.archive` from `restic dump` into `mongorestore --archive --oplogReplay`.
+- `compare_counts`: dumps the counts file from the counts snapshot. It counts the restored copy by running `mongodump --archive=/dev/null` and parsing the output with `count_lines`. Then it calls `compare_tables`.
+- `restore_files`: restores the latest `files` snapshot into the restore directory with `--verify`. It skips with a log message if there is no such snapshot.
+- `restore_media`: runs only when `DRILL_MEDIA_ENDPOINT` is set and the restored files contain the media mirror directory (`MEDIA_MIRROR_DIR`). It uses `s3_rclone` to `sync` the mirror into the throwaway bucket named by `MEDIA_BUCKET`, then runs `rclone check` to compare. The throwaway key is written to a `umask 077` file.
+- `drill`: the orchestrator. It calls the steps above in order, then `restic check --read-data-subset`.
+- The script's last line logs `DRILL PASSED` with the elapsed time from the bash `SECONDS` counter.
 
 ## Relationships
-It sources a shared helper script, `common.sh`, from the backup library directory. That helper is expected to supply `log`, `restic_run`, `count_lines`, `s3_rclone`, `BACKUP_HOST`, `MEDIA_MIRROR_DIR`, `MEDIA_BUCKET` and the repository variable. Its contents are not shown here. No graph neighbors are listed for this file.
+
+It sources `/usr/local/lib/backup/common.sh`, which is not among its graph neighbors, so the dependency graph records no other file it interacts with. That file is expected to supply `log`, `restic_run`, `s3_rclone`, `count_lines`, `RESTIC_REPOSITORY`, `BACKUP_HOST`, `MEDIA_MIRROR_DIR` and `MEDIA_BUCKET`. Their definitions are not visible here. The script depends on snapshots tagged `db`, `files` and `counts,run:<id>`, which the backup side produces, and on the external tools `restic`, `jq`, `mongorestore`, `mongodump` and `rclone`.
 
 ## Notes
-- The throwaway Mongo is assumed to have no auth and no published port. The script comment says it must never be the live one.
-- Drift tolerance exists because the dump window and oplog replay can shift counts slightly.
-- In restic, tags joined in one `--tag a,b` are ANDed, while separate `--tag` flags are ORed. The script relies on the AND form to find the counts snapshot.
-- The throwaway bucket and key are constants of the throwaway Garage server (`restore-drill-media`), not the live one.
-- `wait_for_throwaway` is only a backstop for runs without a compose healthcheck.
+
+- Control flags: `BACKUP_DATABASE` (default true) gates the database and counts steps. `DRILL_RESTORE_FILES` (default true) gates the files and media steps. `DRILL_CHECK_SUBSET` (default `10%`) sets the `restic check` read-data slice.
+- The script fails up front if `RESTIC_REPOSITORY` is empty.
+- The throwaway Mongo is assumed to have no auth and no published port. It must be supplied by compose or `docker run`. The TCP wait only covers the case where no compose healthcheck exists.
+- The restic tag semantics are intentional. `--tag a,b` means AND, and separate `--tag` flags mean OR. That is why the counts snapshot is looked up with `counts,$run`.
+- Count drift is tolerated because a live dump window plus oplog replay can shift counts slightly.
+- The `restic dump` output goes to stdout, so the pipelines depend on `log` not writing to stdout.

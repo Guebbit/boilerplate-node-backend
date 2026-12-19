@@ -61,7 +61,7 @@ updated: 2026-12-14T09:39:02.770963+00:00
 flowchart LR
     m_src["src/"]
     m_scenarios["scenarios/<br/>29 files"]
-    m_scripts["scripts/<br/>35 files"]
+    m_scripts["scripts/<br/>40 files"]
     m_scripts_contracts["scripts/contracts/<br/>45 files"]
     m_scripts_docs["scripts/docs/<br/>19 files"]
     m_shared_contracts["shared/contracts/<br/>10 files"]

@@ -1,26 +1,30 @@
 ---
 source: k8s/base/networkpolicy.yaml
-generated_at: 2026-12-14T06:58:26.600868+00:00
+source_sha256: a2d1415dcf77247835feaa0d4fdef2a2c2dfdd9a8718f9425ac1ad0e7ff705fa
+context_sha256: 6258304c8b167a798435651de97e798cf7babd32219d22eb0503c7e2fc7c4670
+generated_at: 2026-12-19T04:22:33.017711+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/base/networkpolicy.yaml
 
 ## Purpose
-Defines the ingress-only NetworkPolicies for the namespace. It denies all pod-to-pod ingress by default, then allows specific workloads to reach Mongo, Redis (`cache`) and the media bucket. Egress is left open on purpose, because the app needs the SMTP host, OAuth providers and webhook subscribers. The file's header points to recipe 5 of `docs/operate/deployment-hardening.md` for default-deny egress.
+Defines the namespace's ingress firewall as Kubernetes `NetworkPolicy` objects: deny all pod-to-pod ingress by default, then allow specific workloads to reach Mongo, the cache and the media bucket. Egress is left open (the app needs SMTP, OAuth providers and webhook subscribers). The file points to recipe 5 of `docs/operate/deployment-hardening.md` for default-deny egress.
 
 ## Key elements
-- **`default-deny-ingress`**: selects every pod (`podSelector: {}`) with `policyTypes: [Ingress]` and no rules, so all ingress is refused.
-- **`allow-mongo`**: lets pods labelled `app.kubernetes.io/name` in `app, worker, worker-heavy, cron, setup, mongo-init, mongo` reach pods labelled `mongo` on TCP 27017. `mongo` is on the list because a one-member replica set connects to its own address. `setup` and `mongo-init` are the two Jobs that run before the app-code workloads.
-- **`allow-cache`**: lets `app, worker, worker-heavy, cron` reach `cache` (Redis) on TCP 6379.
-- **`allow-media`**: lets `app, worker, worker-heavy, cron, setup` reach `media` on TCP 3900, the S3 port. `setup` switches the bucket's website on and loads the fixture images.
+- **`default-deny-ingress`**: empty `podSelector` with `policyTypes: [Ingress]`, so every pod in the namespace refuses incoming connections unless another policy allows them.
+- **`allow-mongo`**: selects pods labeled `app.kubernetes.io/name: mongo`. Allows TCP 27017 from pods named `app`, `worker`, `worker-heavy`, `cron`, `setup`, `mongo-init` and `mongo`. Mongo is on the list because a one-member replica set connects to its own address.
+- **`allow-cache`**: selects pods labeled `app.kubernetes.io/name: cache` (Redis). Allows TCP 6379 from `app`, `worker`, `worker-heavy` and `cron`.
+- **`allow-media`**: selects pods labeled `app.kubernetes.io/name: media`. Allows TCP 3900 (the S3 port) from `app`, `worker`, `worker-heavy`, `cron` and `setup`. `setup` switches the bucket's website on and carries in the fixture images.
 
 ## Relationships
-- The selectors match the `app.kubernetes.io/name` label values `app`, `worker`, `worker-heavy`, `cron`, `setup`, `cache`, `media` and `mongo`, which correspond to the workloads in `app.yaml`, `worker.yaml`, `worker-heavy.yaml`, `cron.yaml`, `setup.yaml`, `cache.yaml`, `media.yaml` and `mongo.yaml`. The `mongo-init` value in the allow-mongo list names a Job that is not among the listed neighbors.
+- The `from` selectors match the workload names used by `app.yaml`, `worker.yaml`, `worker-heavy.yaml`, `cron.yaml` and `setup.yaml`. The targets are `mongo.yaml` (including the `mongo-init` Job), `cache.yaml` and `media.yaml`. Renaming a workload or adding one that needs one of these backends means editing the matching `values` list here.
 - `k8s/components/gateway/networkpolicy.yaml` opens the media web port (3902) to the Gateway. This file does not do that.
-- `kustomization.yaml` is in the same base directory and is a graph neighbour. The file content does not show how it is included.
+- `kustomization.yaml` is the base kustomization listed as a neighbor of this file.
 
 ## Notes
-- Policies only take effect on a CNI that enforces NetworkPolicy. On one that doesn't (for example flannel alone), the objects are accepted and do nothing. `k8s/drill.ts` checks that the rig's CNI actually drops the traffic.
-- Only pod-to-pod traffic is filtered. The kubelet's probes come from the node and are not filtered.
-- NetworkPolicies are additive, so a new workload that needs to reach Mongo, cache or media must be added to the matching `values` list. Without that it is blocked by the default deny.
+- The policies only take effect on a CNI that enforces `NetworkPolicy`. On one that doesn't (flannel alone, for example) the objects are accepted and do nothing. The file's header says `k8s/drill.ts` checks that the rig's CNI really drops the traffic.
+- Kubelet probes come from the node and are not filtered.
+- Only ingress is restricted, so egress stays open.
+- The policies are additive: any pod matched by one of the allow policies is reachable only from the sources it lists. No `allow-*` policy covers `app`, `worker`, `worker-heavy`, `cron` or `setup`, so the default deny applies to them. Any ingress they need comes from elsewhere, such as the gateway component.
+- Only TCP is allowed, and only on the ports listed: 27017, 6379 and 3900.

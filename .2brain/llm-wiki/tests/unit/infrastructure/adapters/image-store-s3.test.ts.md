@@ -1,43 +1,46 @@
 ---
 source: tests/unit/infrastructure/adapters/image-store-s3.test.ts
 source_sha256: a345cba2190f3af21583fa99076bc8535b934cf76e91a7ef08787cda01b50776
-context_sha256: 1a1831660fe9129749da6626a3167303b56f0191760fab2c354a050cf9d4cb16
-generated_at: 2026-12-14T08:58:12.940518+00:00
+context_sha256: 8bb85791c113fa6ae7a7a991b6e886f85418e2ce4fdf862816c1c7793d2e6785
+generated_at: 2026-12-19T04:46:30.036392+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/image-store-s3.test.ts
 
 ## Purpose
-Unit tests for the S3 image store's own logic: listing pagination, reporting a delete only when something existed, handling refused or failed deletes, and the driver switch (`local` vs `s3`). They run against an in-memory fake bucket. How a real S3 server behaves with the same calls is covered separately in `tests/storage/`.
+Unit tests for the S3 image store's own logic: listing pagination, the "delete only what exists" answer, grace-period reaping, and the driver switch. They run against an in-memory fake bucket instead of a real server. Behavior against a real S3 server is covered separately in `tests/storage/`.
 
 ## Key elements
-- `PAGE` — page size of 2 for the fake listing, so a few keys exercise paging.
-- `fakeBucket()` — in-memory bucket exposing `objects`, `sent` (every command received), `refused` (keys that `DeleteObjects` rejects), and a `client` stubbed with only `send`. It handles `PutObjectCommand`, `HeadObjectCommand` (404 `S3ServiceException` when missing), `DeleteObjectCommand`, `DeleteObjectsCommand` (refused keys returned in `Errors` as `AccessDenied` and left in place), and `ListObjectsV2Command`. Listing honours `Prefix`, `Delimiter: '/'` and a continuation token that is the last key returned. Any other command rejects.
-- `storeOver()` — builds `createS3ImageStore(client, 'media', filesystemImageStore)` over a fresh fake bucket, so the local store acts as the quarantine.
-- `anObject()` — a fake object dated at epoch 0, so no grace period spares it. It is declared after the first `describe` but only used inside tests.
+- `PAGE` — listing page size (2), small so a few keys exercise paging.
+- `fakeBucket()` — in-memory stand-in for `S3Client.send`. It handles Put, Head (404 `S3ServiceException` when the key is missing), Delete, DeleteObjects and ListObjectsV2.
+  - It exposes `objects`, `sent` (every command received), `refused` (keys that `DeleteObjects` reports in `Errors` as `AccessDenied` and keeps) and `client`.
+  - Listing honours `Prefix`, `Delimiter: '/'` and the continuation token. The token is the last key returned.
+- `storeOver()` — builds `createS3ImageStore(client, 'media', filesystemImageStore)` over a fake bucket, with the local store as quarantine.
+- `anObject()` — a fake object dated 1970, so no grace period spares it.
 - `describe('createS3ImageStore')` covers:
-  - Writes carry the mime type and `public, max-age=31536000, immutable`. Derivatives are stored at `images/thumbs/v1/<id>.webp` as `image/webp`.
-  - `remove` returns `false` and sends no `DeleteObjectCommand` for a missing image.
-  - `remove` returns `false`, and logs via the logger's `error` method ("Could not delete a stored image."), when the server fails.
-  - `reapUnreferenced` follows the continuation token across pages (5 checked, 4 reaped, the referenced one kept).
-  - `reapUnreferenced` spares objects younger than the grace period and objects with no age.
-  - A refused delete is not counted as reaped and is reported through the logger's `warn` method with its key and code.
-  - Listing with a delimiter keeps `images/seed/` and `images/system/` out of the candidates.
-  - The three quarantine methods (`quarantine`, `readQuarantined`, `removeQuarantined`) are delegated to the store passed in.
+  - Writes carry the mime type and `public, max-age=31536000, immutable`. `promote` writes a `.jpg` original under `images/`, and `putDerivative` writes a `.webp` thumbnail under `images/thumbs/`.
+  - `remove` returns `false` and sends no delete for a missing image.
+  - `remove` returns `false` and logs an error ("Could not delete a stored image.") when the server fails.
+  - `reapUnreferenced` follows the continuation token to the end of the listing and reports `originals: { checked, reaped }`.
+  - Objects younger than the grace period, or with no age, are spared.
+  - A refused delete is not counted and is logged as a warning (`key`, `code`).
+  - Listing with a delimiter keeps `images/seed/` and `images/system/` from being candidates.
+  - `quarantine`, `readQuarantined` and `removeQuarantined` are delegated to the store passed in.
 - `describe('imageStore, by driver')` covers:
-  - With the local driver, `imageStore.remove` delegates to `filesystemImageStore.remove`.
-  - With `NODE_MEDIA_DRIVER: 's3'` and no `NODE_MEDIA_S3_ENDPOINT`, building the store throws an error mentioning that variable.
+  - The local driver delegates to `filesystemImageStore`.
+  - Setting `NODE_MEDIA_DRIVER: 's3'` without `NODE_MEDIA_S3_ENDPOINT` throws an error naming that variable.
 
 ## Relationships
-- `src/infrastructure/adapters/image-store.ts` — the unit under test (`createS3ImageStore`, `filesystemImageStore`, `imageStore`, the `ImageStore` type).
-- `src/infrastructure/adapters/logger.ts` — the exported `logger` is spied on to check failure and refusal reporting.
+- `src/infrastructure/adapters/image-store.ts` — the code under test (`createS3ImageStore`, `filesystemImageStore`, `imageStore`, `ImageStore`).
+- `src/infrastructure/adapters/logger.ts` — the `logger` is spied on (error and warn) to check failure reporting.
 - `src/domain-primitives/time.ts` — `HOUR_MS` is the grace period passed to `reapUnreferenced`.
-- `tests/support/stub.ts` — `asStub` types the fake `send`-only S3 client.
-- `tests/support/environment.ts` — `setEnvironment` sets the driver and endpoint variables for the driver-switch tests.
-- `src/infrastructure/adapters/cache.ts` and `tests/unit/scripts/docs/document-facts.test.ts` — graph neighbors with no direct interaction visible in this file.
+- `tests/support/environment.ts` — `setEnvironment` switches the media driver settings.
+- `tests/support/stub.ts` — `asStub` types the partial `S3Client` fake.
+- `src/infrastructure/adapters/cache.ts`, `tests/unit/scripts/ci/known-until.test.ts` and `tests/unit/scripts/docs/document-facts.test.ts` are graph neighbors. This file shows no direct interaction with them.
 
 ## Notes
-- The fake's continuation token is the last key returned, as in S3, so deleting objects between pages does not shift the listing.
-- The imports use `@tests/environment` and `@tests/stub`, which resolve to the files under `tests/support/`.
-- The "server fails" test mocks the logger's `error` method and restores it manually. The refused-delete test does the same with `warn`.
+- `anObject` is a `const` defined after the first `describe` block. This works because the tests only run later.
+- The fake's listing filters by `key > after`, so a delete between pages shifts nothing. This mimics S3's key-based token.
+- In the unreferenced-reap tests, the set passed to `reapUnreferenced` holds bare filenames, while the fake bucket stores the keys under `images/`.
+- Spies are restored manually with `mockRestore()` at the end of each test.

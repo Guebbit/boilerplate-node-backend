@@ -6,57 +6,57 @@ tags:
 type: module
 module: src/infrastructure/
 files: 22
-updated: 2026-12-14T09:39:23.301000+00:00
+updated: 2026-12-19T04:55:17.018946+00:00
 ---
 
 # src/infrastructure/
 
 ## Purpose
 
-`src/infrastructure/` holds the cross-cutting plumbing the rest of the app builds on: request-scoped internationalisation, at-rest encryption and keyed hashing for sensitive data, and shared Express controller factories. Feature modules call into it instead of re-implementing these concerns.
+`src/infrastructure/` holds the cross-cutting technical plumbing that feature modules build on. It covers internationalisation (dictionary loading, per-request translation, an admin-editable database overlay, and the list of served languages). It also covers security primitives (encryption at rest with key rotation, keyed pseudonymisation, constant-time comparison) and shared Express controller factories for common endpoint shapes. A small `object-guards.ts` holds generic helpers that fit nowhere else.
 
 ## Key parts
 
-- **`i18n/`** – Translation stack, imported only through the `index.ts` barrel (never from `'i18next'` directly).
-  - `boot.ts` initialises the single global i18next instance. It is shared by `app.ts`, `scripts/ops/run-job.ts` and jest's global setup. Each caller supplies its own resolved locale directories.
-  - `catalog.ts` discovers dictionary files and merges the shared dictionary with per-module ones into the `resources` object.
+- **`i18n/`: translation**
+  - `boot.ts` initialises the single global i18next instance. It is shared by the app boot, `scripts/ops/run-job.ts` and jest's global setup. Each caller passes in its own resolved locale directories.
+  - `catalog.ts` finds and merges dictionary files per locale into the `resources` that i18next receives. It only reads files.
   - `config.ts` declares the default and fallback locales, the supported languages and the overlay refresh interval, all from environment variables.
-  - `context.ts` binds a `t` per language with `getFixedT` and carries it through the request via `AsyncLocalStorage`. Queues and boot-time callbacks must call `runWithLocale` explicitly.
-  - `overrides.ts` layers admin-edited copy from the database over the dictionary files. A single refresh also fills the on/off state of registered languages. Nothing is awaited on the request path.
-  - `served.ts` is the in-memory answer to "which languages are served now?". It is filled by the overrides refresh and holds only the deployed files until the first refresh lands.
-  - `locale-tag.ts` canonicalises BCP 47 tags. It is pure `Intl` with no imports, because `config/fields.ts` reads it near jest's global-setup chain.
-- **`security/`** – Secret handling.
-  - `versioned-secret.ts` is the shared AES-256-GCM primitive. Each ciphertext is stamped with a key-fingerprint version, so rotation keeps old rows readable.
-  - `pii-encryption.ts` wraps that primitive for GDPR-flagged PII, using its own key, `NODE_PII_ENCRYPTION_KEY`. The TOTP and webhook-secret rings use the same primitive with their own keys.
-  - `reencrypt.ts` moves a collection's stored secrets onto the newest key so an old key can be retired.
-  - `pseudonymise.ts` provides HMAC-SHA256 digests for log fields, rate-limit identities and idempotency fingerprints.
-  - `subkey.ts` is the single HKDF entry point for purpose-bound subkeys, which it caches.
-  - `constant-time.ts` is the primitive for comparing secrets, used in place of `===`.
-  - `config.ts` declares the root secret and the PII key ring.
-- **`surfaces/`** – Factories for shared Express controllers: list, search, item (read-one with ETag and 404), update (PUT and PATCH), delete (soft and hard) and restore. Each module supplies only what differs per entity, such as schemas, queries and i18n keys.
-- **`object-guards.ts`** – Small generic type guards and object helpers. i18n dictionary merging, locale key trees, HTTP request bodies and test factories all use them.
+  - `context.ts` provides request-scoped `t`. It binds a language with `getFixedT` and carries it through the async chain with `AsyncLocalStorage`. Queue and boot-time work must call `runWithLocale` explicitly.
+  - `index.ts` is the barrel. Code imports from `@infrastructure/i18n` and never from `'i18next'` directly.
+  - `locale-tag.ts` defines the canonical BCP 47 spelling and case-blind comparison. It is pure `Intl` with no imports, because `config/fields.ts` also reads it.
+  - `overrides.ts` is the database overlay of admin-edited copy and language on/off switches. One refresh fills both, and nothing is awaited on the request path.
+  - `served.ts` is the in-memory answer to "which languages are served now?". The overlay refresh fills it. Until the first refresh lands, only the deployed files are served, and the fallback language is always served.
+- **`security/`: secrets and PII**
+  - `versioned-secret.ts` is the shared AES-256-GCM primitive. Each ciphertext carries a key-fingerprint version label so old rows still decrypt after a rotation.
+  - `pii-encryption.ts` wraps that primitive for GDPR-flagged PII, using its own key (`NODE_PII_ENCRYPTION_KEY`). The TOTP and webhook secrets use the same primitive with their own keys.
+  - `reencrypt.ts` rewraps a collection's stored secrets onto the newest key so an old key can be retired. Owning modules describe where their encrypted fields live.
+  - `pseudonymise.ts` provides HMAC-SHA256 pseudonyms for log fields, rate-limit identities and idempotency fingerprints. `subkey.ts` is the single HKDF entry point that derives a subkey per purpose from one root secret.
+  - `constant-time.ts` is the repo's primitive for comparing secrets. It replaces `===` for credential checks.
+  - `config.ts` declares the config slices these helpers read: the root secret and the PII key ring.
+- **`surfaces/`: controller factories**
+  - `create-list-controller.ts`, `create-search-controller.ts`, `create-item-controller.ts`, `create-update-controller.ts` (PUT and PATCH), `create-delete-controller.ts` (soft and hard delete) and `create-restore-controller.ts`.
+  - Each module's own controller file calls one of these factories and supplies only what differs per entity: a schema, a query or search function, or an i18n key.
+- **`object-guards.ts`** holds small shared value guards. Callers include i18n dictionary merging, locale key trees, HTTP request bodies and test factories.
 
 ## How it connects
 
-- **`config/`**: the i18n and security `config.ts` files use the shared config system, and `config/fields.ts` imports `i18n/locale-tag.ts`.
-- **`scripts/`**: `scripts/ops/run-job.ts` calls `i18n/boot.ts` so it can render email copy outside the HTTP process.
-- **`src/app/`**: `app.ts` calls `i18n/boot.ts` at startup.
-- **`src/modules/notes/` and other feature modules**: these use the `surfaces/` factories, and each module keeps its own thin controller file that calls them.
-- **Test setup**: jest's global setup binds i18n to `en` through the same boot file.
-- **Sibling infrastructure** (`adapters/`, `http/`, `runtime/`) and **`src/kernel/`** appear in the dependency graph. The provided file summaries don't describe specific interactions with them.
+- **`config/`**: i18n's `config.ts` and the security config slices are built on the shared config system. `config/fields.ts` imports `i18n/locale-tag.ts` directly, which is why that file has no imports.
+- **`app/` and `scripts/`**: `app.ts` and `scripts/ops/run-job.ts` both call `i18n/boot.ts`, and jest's global setup does too (bound to `en`). `scripts/` also appears in the dependency list.
+- **`modules/notes/`**: feature modules use the controller factories in `surfaces/`, the `t` from `@infrastructure/i18n`, and the security helpers. The graph links this module to `modules/notes/`.
+- **`http/`, `adapters/`, `runtime/`, `kernel/`**: these are linked in the dependency graph. The controller factories build Express handlers, so `http/` is the natural neighbour. The provided file descriptions do not say how the other three are used.
 
 ## Where to start
 
-- `i18n/context.ts` and `i18n/index.ts` explain why `t` is request-scoped and how to use it.
-- `security/versioned-secret.ts` is the core of key rotation and the base for the other security wrappers.
-- For controllers, read `surfaces/create-list-controller.ts` to see the pattern the other factories follow.
+- `i18n/index.ts` and `i18n/context.ts` explain why `t` is request-scoped and how translations reach feature code.
+- `security/versioned-secret.ts` is the base for every encrypted-at-rest field and its key rotation. Read it before the PII, TOTP or re-encryption code.
+- For the controller side, `surfaces/create-search-controller.ts` shows the pipeline the other factories follow.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_src_infrastructure["src/infrastructure/"]
     m_scenarios["scenarios/<br/>29 files"]
-    m_scripts["scripts/<br/>35 files"]
+    m_scripts["scripts/<br/>40 files"]
     m_scripts_contracts["scripts/contracts/<br/>45 files"]
     m_scripts_docs["scripts/docs/<br/>19 files"]
     m_src["src/<br/>21 files"]
@@ -86,10 +86,10 @@ flowchart LR
 
 ## Files
 - `src/infrastructure/i18n/boot.ts` — Brings up the single global i18next instance shared by every entry point: the real app boot (`app.ts`), the ops script `scripts/ops/run-job.ts` (rendering email copy outside the HTTP process), and jest's global setup (bound to `en`). Each caller works out where its locale directories live; this file only takes the resolved list and initializes i18next.
-- `src/infrastructure/i18n/catalog.ts` — Defines where translations come from: it discovers dictionary files, merges the shared dictionary with per-module contributions, and builds the `resources` object that is handed to the i18n library at boot. It handles files only. The database overlay in `./overrides` layers on top of this output, in one direction. A project that moves its dictionaries edits only this file.
+- `src/infrastructure/i18n/catalog.ts` — Defines where translations come from: finding dictionary files, merging them per locale, and producing the `resources` that `i18next.init()` receives at boot. It reads files only. The database overlay in `./overrides` layers on top of this output, and the dependency never runs the other way. A project that moves its dictionaries edits only this file.
 - `src/infrastructure/i18n/config.ts` — Declares the locale configuration for a deployment: the default locale, the fallback locale, the set of supported languages, and how often the edited-copy overlay is refreshed. Values come from environment variables through the shared config system.
 - `src/infrastructure/i18n/context.ts` — Provides request-scoped translation. `i18next`'s default export is one global instance with one active language, so overlapping requests in different languages would interleave. This file binds a `t` per language with `getFixedT` and carries it down the request's async chain with `AsyncLocalStorage`. Out-of-band work (queues, boot-time callbacks) is outside that chain and must bind a locale explicitly with `runWithLocale`.
-- `src/infrastructure/i18n/index.ts` — Request-scoped i18n barrel. Code imports `t` and related helpers from `@infrastructure/i18n` and never from `'i18next'` directly. i18next's default export is one global instance with one active language, and this barrel keeps that global out of the request path (see `./context`). It contains no logic of its own and only re-exports from sibling modules.
+- `src/infrastructure/i18n/index.ts` — Request-scoped i18n barrel. Code imports `t` and the other i18n helpers from `@infrastructure/i18n` and never from `'i18next'` directly. The i18next default export is one global instance with one active language, and this barrel keeps that global out of the request path (see `./context`). The file only re-exports. It defines no logic of its own.
 - `src/infrastructure/i18n/locale-tag.ts` — Defines the single notion of "the same language tag" for the API. BCP 47 tags compare case-blind, and the canonical spelling (`pt-BR`, `zh-Hant-TW`) is what the API stores, returns and uses to name dictionary files. It is pure `Intl` with no imports, because `src/infrastructure/config/fields.ts` also reads it and that file sits near jest's global-setup import chain.
 - `src/infrastructure/i18n/overrides.ts` — Implements the database overlay for i18n: admin-edited copy layered on top of the deployed dictionary files, plus which registered languages are switched on or off. A single refresh fills both, so the copy and the served-language list always come from the same read. Nothing is awaited on the request path, and only languages with a deployed dictionary file can be overridden.
 - `src/infrastructure/i18n/served.ts` — Holds the single in-memory answer to "which languages does this deployment serve right now?", so negotiation, emails and stored snapshots all agree. A language is served if it is switched on (a deployed dictionary file or a registered row), and the fallback language always is. Switched-off languages are never selected; the fallback is used instead. State is filled by the database overlay's refresh (`./overrides`), never read from Mongo during a request. Until the first refresh lands it is empty, so only the deployed files are served.

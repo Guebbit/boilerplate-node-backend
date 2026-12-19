@@ -1,22 +1,25 @@
 ---
 source: tests/cross-cutting/cookie-inventory.test.ts
-generated_at: 2026-12-14T08:28:44.045282+00:00
+source_sha256: 70e2f164219d92d634335bc5663588e39c95f980be066856c0ac34f0558ec35c
+context_sha256: d77041d204eb8b97ac1dd8cedd06475c56150f39d49f1f3541168f88612e0ec0
+generated_at: 2026-12-19T04:42:09.767163+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/cookie-inventory.test.ts
 
 ## Purpose
-A cross-cutting test that checks the generated cookie inventory (`shared/rules/cookies.generated.yaml`, consumed through `@infrastructure/http/cookies.generated`) agrees with the places that must match it. Currently it covers one check: the session cookie name must equal the `cookieAuth` security scheme name in the OpenAPI contract.
+A cross-cutting test that checks the generated cookie inventory (derived from `shared/rules/cookies.generated.yaml`) against the places that must agree with it. At present it checks one thing: the session cookie's name must match the `cookieAuth` security scheme name in the OpenAPI contract.
 
 ## Key elements
-- `RootContract` (interface): the minimal shape of the parsed root contract this test reads, namely `components.securitySchemes.cookieAuth.name`.
-- `describe('the cookie inventory')` with a single test: reads and parses `shared/contracts/openapi.root.yaml` with `yaml`, then asserts `cookieData.session.name` equals `contract.components.securitySchemes.cookieAuth.name`.
+- `RootContract` (interface): the minimal shape of the root contract that the test reads, which is `components.securitySchemes.cookieAuth.name`.
+- `describe('the cookie inventory')` with one test, "names the session cookie as the contract's cookieAuth does":
+  - Reads and parses `shared/contracts/openapi.root.yaml` with `yaml`'s `parse`.
+  - Asserts that `cookieData.session.name` (from `@infrastructure/http/cookies.generated`) equals `contract.components.securitySchemes.cookieAuth.name`.
 
 ## Relationships
-- `tests/support/paths.ts`: supplies `REPO_ROOT` (imported via the `@tests/paths` alias), used to locate `shared/contracts/openapi.root.yaml` on disk.
+- `tests/support/paths.ts`: supplies `REPO_ROOT` (imported through the `@tests/paths` alias). The test uses it to locate the contract file on disk.
 
 ## Notes
-- The file header comment mentions `cookies.generated.yaml` as the inventory source, but the test imports the generated TypeScript module (`cookieData`) rather than reading the YAML directly.
-- The contract is read from the filesystem at test time, so the test depends on the repo layout under `REPO_ROOT`.
-- `describe`, `it` and `expect` are used as globals, with no import.
+- The test uses the global `describe`, `it` and `expect`, with no imports for them. It relies on the test runner providing these globals.
+- The header comment mentions `shared/rules/cookies.generated.yaml` as the source. The test itself reads only the generated TypeScript module (`cookieData`) and the OpenAPI root YAML.

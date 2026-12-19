@@ -1,6 +1,6 @@
 ---
 source: src/infrastructure/adapters/antibot-verdict.ts
-generated_at: 2026-12-14T07:39:32.127401+00:00
+generated_at: 2026-12-19T04:38:02.472460+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
@@ -10,11 +10,11 @@ model: claude-code:claude-sonnet-5-5
 Defines the single verdict type that every anti-automation "rung" returns: either the caller may proceed or is refused. It is shared so that rung 2 (`checkEmailPolicy`) and rung 3 (`HumanChallengeProvider.verify`) use one vocabulary for the same yes/no question instead of drifting apart.
 
 ## Key elements
-- `RungVerdict` — type alias `'ok' | 'refused'`. `'ok'` lets the caller proceed; `'refused'` refuses it.
+- `RungVerdict` — type alias, `'ok' | 'refused'`. `'ok'` lets the caller proceed. `'refused'` refuses the caller.
 
 ## Relationships
-The file's own doc comment names `checkEmailPolicy` (rung 2) and `HumanChallengeProvider.verify` (rung 3) as the intended consumers of this shape. The file imports nothing. Of its graph neighbors, `src/infrastructure/adapters/antibot.ts` and the provider modules `src/infrastructure/adapters/antibot-providers/altcha.ts`, `src/infrastructure/adapters/antibot-providers/turnstile.ts` and `src/infrastructure/adapters/antibot-providers/index.ts` sit in the same anti-bot area and are the likely users of this type. The file itself does not show which of them use it.
+The file's own content imports nothing and declares no dependencies. Its graph neighbors are `src/infrastructure/adapters/antibot.ts`, `src/infrastructure/adapters/antibot-providers/altcha.ts`, `src/infrastructure/adapters/antibot-providers/turnstile.ts` and `src/infrastructure/adapters/antibot-providers/index.ts`. The module doc says the type is meant for rung 2 (`checkEmailPolicy`) and rung 3 (`HumanChallengeProvider.verify`). The file doesn't show which neighbor implements which, so I can't say more about those links.
 
 ## Notes
-- The file is type-only, so it has no runtime code.
-- The verdict is a plain two-value string union, not a boolean or an object, so it carries no reason or detail.
+- It is a type-only module with no runtime code.
+- The verdict has only two values and carries no reason, score or metadata.

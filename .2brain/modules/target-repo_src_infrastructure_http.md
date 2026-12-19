@@ -6,51 +6,70 @@ tags:
 type: module
 module: src/infrastructure/http/
 files: 33
-updated: 2026-12-14T09:39:59.959489+00:00
+updated: 2026-12-19T04:55:44.549361+00:00
 ---
 
 # src/infrastructure/http/
 
 ## Purpose
 
-`src/infrastructure/http/` is the shared HTTP layer for the Express API. It holds the transport plumbing that every module's controllers and routes rely on. That covers reading and validating input, serialising success and RFC 9457 problem-details responses, and mapping database and infrastructure failures to HTTP statuses. It also holds the cross-cutting middleware for rate limiting, idempotency, caching, CSRF/origin checks, body guards, locale negotiation and logging. Domain-specific behaviour stays in the modules. Here, each module only supplies its own link kinds, rate-limit budgets and SSE stream contents.
+`src/infrastructure/http/` is the shared transport layer for the Express API. It binds and validates request input, serialises responses and errors (RFC 9457 problem details), and maps database and infrastructure failures to HTTP statuses. It also holds the cross-cutting middleware: rate limiting, idempotency, caching, CSRF origin checks, locale negotiation, body guards and uploads. Domain modules build on these pieces and do not rewrite them.
 
 ## Key parts
 
-- **Config and origins**: `config.ts` declares the environment-driven config slices (own addresses, rate-limit store, upload limits, cache bounds, idempotency retention, SSE caps) and a factory that turns rate-limit budgets into a slice. `origins.ts` is the single allowlist of browser origins that may call the API with credentials.
-- **Controller toolkit**: `controller.ts` (plain helpers for read, validate, call service, branch, catch), `request.ts` (`readInput`, which binds route params, query and body fields), `schemas.ts` (shared Zod scalars such as pagination and delete mode), `ids.ts` (one answer per position for malformed ids: 404 in a path, 422 in a body or query), `cookies.ts`, `validation-messages.ts` (a global Zod error map that localises messages).
-- **Responses and errors**: `response.ts` holds the only serialisers that write to the wire. `errors.ts` maps Mongo, Mongoose and Redis failures to statuses and provides helpers to log and send them. `preconditions.ts` is the HTTP half of conditional writes (`If-Match`, `ETag`, `Content-Location`).
-- **Request guards** (`middlewares/`):
-  - `content-type.ts` (415), `json-depth.ts` and `json-object.ts` (400 and 422 on bad JSON bodies).
-  - `origin.ts` (CSRF guard for cookie-only endpoints).
-  - `method-not-allowed.ts` (405 and `OPTIONS`, with `Allow` computed from the generated path table).
-  - `route-flag.ts` (turns URL spellings into route params).
-  - `locale.ts` (`Accept-Language` negotiation, request-scoped and ambient `t`).
-- **Rate limiting and anti-automation**:
-  - `rate-limit.ts` holds `buildRateLimiter` and the global, api-key and image-upload budgets.
-  - `rate-limit-store.ts` backs counters with the `limits` Redis, falling back to an in-process `MemoryStore`.
-  - `store-breaker.ts` is a circuit breaker so a dead Redis doesn't add a 1 s wait to every request.
-  - `human-challenge.ts` gates signup, reset and contact when an antibot provider is selected.
-  - `antibot-log.ts` is the shared log line and refusal shape for the anti-automation rungs.
-- **Idempotency and caching**: `idempotency.ts` and `idempotency-model.ts` implement `Idempotency-Key` handling with a Mongo ledger, deliberately not Redis, because Redis runs with `allkeys-lru`. `cache.ts` holds the response-cache envelope, TTL policy and size gate.
-- **Uploads, SSE and outbound calls**: `middlewares/upload.ts` is the multer write side and `uploads.ts` the read side. `sse.ts` is the shared plumbing for opening streams, enforcing caps, re-checking authorisation and tearing down. `read-capped-body.ts` reads third-party responses with a byte cap. `frontend-link.ts` builds links into the paired frontend from a template that the caller supplies.
-- **Lifecycle and observability**: `request-logger.ts` writes one access-log entry per request, with severity chosen from the status code. `connection-close.ts` sets `Connection: close` while the server drains for shutdown.
+- **Controller plumbing**
+  - `request.ts` (`readInput`) binds a value from route params, query or body.
+  - `schemas.ts` holds shared zod scalars such as pagination, delete mode and locale.
+  - `ids.ts` gives malformed ids one answer per position: 404 in the path, 422 in a body or query.
+  - `controller.ts` has plain helpers for read, validate, call a service, branch and catch.
+  - `response.ts` is the only code that writes success and problem responses to the wire.
+  - `errors.ts` maps Mongo, Mongoose and Redis failures to statuses.
+  - `validation-messages.ts` installs a localized global Zod error map.
+- **Config and addressing**
+  - `config.ts` declares the typed, validated env config slices and a factory for rate-limit budgets.
+  - `origins.ts` is the single allowlist of credentialed browser origins.
+  - `frontend-link.ts` builds links into the paired frontend from an already-resolved template.
+  - `cookies.ts` reads one named cookie from a request.
+- **Request guards** (`middlewares/`)
+  - `json-depth.ts`, `json-object.ts` and `content-type.ts` reject bad bodies with 400, 422 and 415.
+  - `origin.ts` is the CSRF guard for cookie-only endpoints.
+  - `method-not-allowed.ts` answers 405 and `OPTIONS`.
+  - `human-challenge.ts` and `antibot-log.ts` are the anti-automation gate and its shared log and refusal shape.
+- **Rate limiting** (`middlewares/`)
+  - `rate-limit.ts` has `buildRateLimiter` and the global, api-key and image-upload budgets.
+  - `rate-limit-store.ts` is the shared Redis counter store, with a `MemoryStore` fallback.
+  - `store-breaker.ts` is a circuit breaker around that Redis.
+- **Write safety and caching**
+  - `idempotency.ts` and `idempotency-model.ts` implement the `Idempotency-Key` ledger in Mongo.
+  - `preconditions.ts` handles `If-Match` and `ETag`.
+  - `middlewares/cache.ts` holds the response-cache envelope, TTL policy and size gate.
+- **Request lifecycle**
+  - `locale.ts` negotiates the language and exposes `request.t` and ambient `t`.
+  - `request-logger.ts` writes one access-log entry per request.
+  - `connection-close.ts` sets `Connection: close` while the server drains.
+  - `route-flag.ts` turns a URL suffix such as `/hard` into a route param.
+- **Uploads and streaming**
+  - `middlewares/upload.ts` is the multer write side.
+  - `uploads.ts` is the read side, covering image fields, undo and claiming.
+  - `sse.ts` opens Server-Sent Events streams, enforces caps, re-checks authorization and tears down.
+- **Outbound calls**
+  - `read-capped-body.ts` reads third-party response bodies up to a byte cap. It is used with `redirect: 'error'`.
 
 ## How it connects
 
-- **`src/infrastructure/adapters/`**: the cache middleware sits on top of the byte-only cache adapter, and the rate-limit store depends on the `limits` Redis.
-- **`src/infrastructure/persistence/`**: `preconditions.ts` opens the scope that the repository checks in `persistence/versioning.ts`. `idempotency-model.ts` is an infrastructure-owned Mongoose model.
-- **`src/infrastructure/config/`**: `config.ts` declares its slices with `defineConfig`.
-- **`src/infrastructure/observability/` and `runtime/`**: the middleware here emits logs, audit records and metrics. The shutdown-draining behaviour (`connection-close.ts`, SSE teardown) relates to the runtime's server lifecycle.
-- **`src/kernel/`**: shared names such as the refresh-token cookie (`@kernel/cookies`) are owned there. This module only provides the generic cookie reader.
-- **`src/modules/notes/`**: domain modules use these helpers in their controllers and build their budgets through `buildRateLimiter`. The route-flag example (`/notes/:id/hard`) comes from this use.
-- **`src/app/`**: the app wiring mounts this middleware and uses the generated path table.
-- **`scripts/docs/`, `scenarios/`**: these sit in the dependency graph. The code gives no details of how they use this module.
+- **`src/modules/notes/`:** the notes module is a consumer. Controllers use `readInput`, the shared schemas and the response helpers. Modules own their own `rate-limits.ts` budgets, built through `buildRateLimiter`, and their own frontend link kinds, passed in as resolved templates.
+- **`src/infrastructure/persistence/`:** `preconditions.ts` opens the scope that `persistence/versioning.ts` checks. `idempotency-model.ts` is an infrastructure-owned Mongoose model.
+- **`src/infrastructure/adapters/`:** the HTTP cache middleware sits on `adapters/cache.ts`, which stores opaque bytes. Rate-limit stores use the separate `limits` Redis.
+- **`src/infrastructure/config/` and `runtime/`:** the env-driven slices in `config.ts` and the shutdown-drain behaviour in `connection-close.ts` sit alongside these. Both modules are listed as dependencies, but the files provided don't show the exact wiring.
+- **`src/infrastructure/observability/`:** request logging, antibot logging, rate-limit audit and metrics belong to this area. The files provided don't show the exact interface.
+- **`src/kernel/`:** cookie names such as the refresh token come from `@kernel/cookies`. Callers decide which cookie counts as a credential.
+- **`src/app/`:** the app mounts these middlewares per route or globally. Some, such as idempotency, are explicitly per-route only.
+- **Generated contract and docs:** `method-not-allowed.ts` computes `Allow` from the generated path table. `schemas.ts` is checked against the orval-generated constants by `tests/cross-cutting/contract-scalars.test.ts`. `store-breaker.ts` points to `docs/understand/security.md`.
 
 ## Where to start
 
-- `request.ts` and `controller.ts`: together they show the standard controller flow of `readInput`, validate, call one service method, branch, catch.
-- `response.ts`: it shows how every outcome, success or failure, reaches the wire.
+- `request.ts`: the `readInput` binding rules, which every controller depends on.
+- `controller.ts`, then `response.ts`: the standard read, validate, call, respond and catch flow, and how results reach the wire. Read these before the middleware.
 
 ## Connected modules
 ```mermaid
@@ -86,7 +105,7 @@ flowchart LR
 [[target-repo_ROOT|/ (repository root)]] · [[target-repo_scenarios|scenarios/]] · [[target-repo_scripts_docs|scripts/docs/]] · [[target-repo_src|src/]] · [[target-repo_src_app|src/app/]] · [[target-repo_src_infrastructure|src/infrastructure/]] · [[target-repo_src_infrastructure_adapters|src/infrastructure/adapters/]] · [[target-repo_src_infrastructure_config|src/infrastructure/config/]] · [[target-repo_src_infrastructure_observability|src/infrastructure/observability/]] · [[target-repo_src_infrastructure_persistence|src/infrastructure/persistence/]] · [[target-repo_src_infrastructure_runtime|src/infrastructure/runtime/]] · [[target-repo_src_kernel|src/kernel/]] · [[target-repo_src_modules_notes|src/modules/notes/]]
 
 ## Files
-- `src/infrastructure/http/config.ts` — Declares the HTTP layer's environment-driven configuration as a set of named, typed config slices built with `defineConfig`. It covers this deployment's own addresses, the rate limiter's store, upload limits, response-cache bounds, idempotency retention, and SSE stream caps. It also exports a factory that turns rate-limit budgets into a config slice.
+- `src/infrastructure/http/config.ts` — Declares the HTTP layer's environment-driven configuration as typed, validated config slices: the deployment's own addresses, the rate limiter's store, upload limits, response-cache bounds, idempotency retention and SSE stream caps. It also provides a factory that turns rate-limit budgets into the same kind of slice.
 - `src/infrastructure/http/controller.ts` — Shared helpers for the steps every Express controller repeats: read input, validate it, call one service method, branch on the result, and catch errors. They are plain helpers and not a `defineController()` wrapper. A wrapper would add a stack frame, push the service result through a generic, and hide the `.catch()` call that the `controller-chain-must-catch` rule looks for in the AST.
 - `src/infrastructure/http/cookies.ts` — Provides a single helper for reading one named cookie from an incoming Express request. It is generic transport plumbing: deciding which cookie counts as a credential is left to callers (`@kernel/cookies` names the refresh token).
 - `src/infrastructure/http/errors.ts` — The single place where a database or infrastructure failure (Mongo, Mongoose, or an unreachable Redis) is mapped to an HTTP status, so every model answers a duplicate key, a bad ObjectId or an outage the same way. It also provides the helpers controllers and services use to log and send that answer. It deliberately has no "throw with a status from anywhere" facility. A middleware that already holds the `Response` calls `rejectResponse` directly instead.
@@ -94,7 +113,7 @@ flowchart LR
 - `src/infrastructure/http/ids.ts` — Gives a malformed id one answer per position in a request. An id in the URL path is refused with a 404, the same as an unknown id. An id in a body field or query filter is refused with a 422 `VALIDATION_ERROR` that names the field. A well-formed id is always returned in its lower-case stored spelling. "Malformed" means not this backend's own id (24 hex characters). The contract's shared `Id` schema is looser, so a value can pass it and still be rejected here.
 - `src/infrastructure/http/middlewares/antibot-log.ts` — Provides the single shared log line and the single HTTP-refusal shape used by every anti-automation rung. A `rung` field distinguishes a rate-limit refusal from an email-policy or human-challenge one in the same log stream, so each module doesn't write its own message format.
 - `src/infrastructure/http/middlewares/cache.ts` — HTTP response caching for the Express API: the stored envelope, the TTL policy and the per-entry size gate. The underlying adapter (`src/infrastructure/adapters/cache.ts`) only stores opaque bytes under a key. The response-specific concerns live here because this file is their only consumer.
-- `src/infrastructure/http/middlewares/connection-close.ts` — Express middleware that, once the server is draining for shutdown, makes every response carry `Connection: close`. Node keeps a connection alive on a response already in flight when `server.close()` runs, so a pooled client (e.g. a load balancer's upstream pool) could reuse a socket that is about to be cut. Telling the client to close makes it open a fresh connection, which a load balancer can route to another instance. See `docs/operate/health-checks.md#shutting-down-behind-a-load-balancer`.
+- `src/infrastructure/http/middlewares/connection-close.ts` — Express middleware that makes every response carry `Connection: close` while the server is draining for shutdown. Node keeps a connection alive on a response already in flight when `server.close()` runs, so a pooled client (e.g. a load balancer's upstream pool) could send its next request down a socket that is about to be cut. `Connection: close` makes the client open a fresh connection, which a load balancer can route to another copy.
 - `src/infrastructure/http/middlewares/content-type.ts` — Implements the 415 guard: an Express middleware that refuses a write request whose body is in a media type the operation does not declare. It exists because the JSON body parser only parses the types it is told to. Any other body arrives as `{}`, and an all-optional PATCH schema would accept that as a 200 that changed nothing. The honest answer is 415 Unsupported Media Type (RFC 9110 §15.5.16).
 - `src/infrastructure/http/middlewares/human-challenge.ts` — Express middleware that gates `signup`, `reset` and `contact` routes when a human-challenge (antibot) provider is selected. The caller must send a token the provider vouches for. With the default `none` provider, the gate does only a registry lookup and calls `next()`, with no header parsing and no network call.
 - `src/infrastructure/http/middlewares/idempotency-model.ts` — Defines the Mongoose schema and model for the idempotency ledger: one document per `(key, caller)` that stores a retried write's fingerprint and, once the handler has answered, its outcome. It is infrastructure-owned rather than belonging to a domain module, the same exception `rate-limit.ts`'s store has, because the collection belongs to no domain. The read/write flow built on it lives in `idempotency.ts`.

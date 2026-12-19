@@ -1,25 +1,25 @@
 ---
 source: src/modules/notes/audit.ts
-generated_at: 2026-12-14T08:11:55.261114+00:00
+source_sha256: f33b83f4f6569f0e3f4c0943525840f081cf3f35098270c2f8818d20fb9ee06f
+context_sha256: 7ba2b99c139553290754adc6b648f9d36e0428757b9c2a250fa02e792def5acb
+generated_at: 2026-12-19T04:40:40.630734+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/audit.ts
 
 ## Purpose
-Declares the audit actions emitted by the notes module (create, update, status change, delete and cover change of a note, as listed in `rules.yaml`). It registers them into the app-wide audit action union by TypeScript module augmentation, so the union grows only with the modules that are enabled.
+Declares the audit actions the `notes` module emits. It adds them to the app-wide audit action union through TypeScript module augmentation, so the union only includes actions from modules that are enabled. The covered events are note create, update, status change, delete and cover change. They are listed in `rules.yaml`.
 
 ## Key elements
-- `notesAuditActions`: re-exported from `./rules.generated`. This is the audit action vocabulary the module owns, generated from `rules.yaml`.
-- `AuditActionMap` augmentation: declared inside `@infrastructure/observability/audit`. It adds a `notes` key whose type is the union of the values of `notesAuditActions`.
+- `notesAuditActions`: re-exported from `./rules.generated`. It is the audit action vocabulary for this module, generated from `rules.yaml`.
+- `declare module '@infrastructure/observability/audit'`: augments `AuditActionMap` with a `notes` key. Its type is the union of the values of `notesAuditActions`.
 
 ## Relationships
-- `./rules.generated` (not a graph neighbor) supplies `notesAuditActions`, both for the re-export and for the augmentation type.
-- `@infrastructure/observability/audit` (not a graph neighbor) owns `AuditActionMap`, which this file extends. The module doc points there for the rationale.
-- The neighbors `src/modules/notes/services/cover.ts`, `src/modules/notes/services/crud.ts` and `src/modules/notes/services/transition.ts` correspond to the cover, create/update/delete and status-change actions listed above. The file content does not show how they import or use `notesAuditActions`.
-- `src/modules/notes/tests/integration/service.test.ts` and `src/modules/notes/tests/integration/capabilities.test.ts` are listed neighbors. The file content does not show how they relate to it.
+- `src/modules/notes/services/cover.ts`, `src/modules/notes/services/crud.ts` and `src/modules/notes/services/transition.ts` are graph neighbors. Their names match the actions described here (cover change, create/update/delete, status change). The file content doesn't show how they use this file.
+- `src/modules/notes/tests/integration/capabilities.test.ts` and `src/modules/notes/tests/integration/service.test.ts` are also graph neighbors. How they use this file isn't shown either.
 
 ## Notes
-- The file has no runtime logic of its own beyond the re-export. Its main effect is on the types.
-- Change the action list in `rules.yaml`, not in this file, because the vocabulary is generated.
-- Further documentation is at `docs/operate/winston.md#audit-events`.
+- The file has no runtime logic of its own. The only runtime effect is the re-export, and the augmentation exists only at type level.
+- To change the action list, edit `rules.yaml` and regenerate. Don't edit this file.
+- The module doc points to `docs/operate/winston.md#audit-events` and to the `AuditActionMap` documentation in `src/infrastructure/observability/audit.ts` for the rationale.

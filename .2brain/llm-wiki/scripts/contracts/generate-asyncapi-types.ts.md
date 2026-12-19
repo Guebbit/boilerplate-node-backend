@@ -1,44 +1,43 @@
 ---
 source: scripts/contracts/generate-asyncapi-types.ts
-generated_at: 2026-12-14T07:11:23.178983+00:00
+source_sha256: e5680835b9188e942f7061b75479f11cb8bb9d68d89b85fc2d8ae983bca0bbc5
+context_sha256: 995abe628e3d862e96749604af50b6d3b1b1fd9a360101fc201022927f1ec68c
+generated_at: 2026-12-19T04:28:02.868282+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-asyncapi-types.ts
 
 ## Purpose
-A CLI script (`tsx`) that generates the TypeScript realtime contract types from the bundled root AsyncAPI contract (`asyncapi.yaml` at the repo root) and writes them to the path given by `--out`. It exists as one of two hand-synced copies (backend and frontend). Both share the input format and the channel/message-naming machinery. The frontend copy also emits an inlined-JSON-Schema map for SSE-frame validation. This copy emits queue-payload Zod validators instead. With `--check` it writes nothing and exits 1 on a mismatch, so a repo cannot ship types for a contract it no longer has.
+A CLI script that generates the TypeScript realtime contract types (written to the path given by `--out`) from the bundled root AsyncAPI contract. It uses Modelina to build the TypeScript payload interfaces, and it emits channel/message constants and unions, plus SSE event name and payload maps. It also emits the domain-event name list, payload map and Zod validators, which only the backend uses. It exists so the repo's realtime types always match the contract. The script is a shared script that exists in two copies (frontend and backend), and the copies differ.
+
+Usage: `tsx scripts/contracts/generate-asyncapi-types.ts --out <path> [--check]`
 
 ## Key elements
-- **Input and output constants**
-  - `INPUT` is the root AsyncAPI contract file, resolved under `REPO_ROOT`.
-  - `OUTPUT` is the absolute `--out` path, from `requiredPath('out', REPO_ROOT)`.
-- **Document-shape interfaces** (`AsyncApiChannel`, `AsyncApiMessage`, `AsyncApiServer`, `JsonSchema`, `AsyncApiDocument`): minimal slices of AsyncAPI 3.0 and JSON Schema covering only the fields the generator reads.
-  - `AsyncApiChannel` carries `address`, `messages`, `servers`, and the vendor extension `x-transport` (`sse`, `outbox` or `in-process`).
-- **`toPascalCase`**: sanitizes contract names into PascalCase identifiers.
-- **`lastRefSegment`**: returns the raw last path segment of a `$ref`.
-- **`refToTypeName`**: turns a `$ref` into a PascalCase TS type name.
-- **`resolveMessagePayloadType`**: resolves a message key to its real payload type name. It returns `'unknown'` if the message is undeclared or has no payload `$ref`. Both the alias declarations and the SSE payload map go through it.
-- **`collectChannelMessageEntries`**: builds sorted `{channelName, messageType}` entries for channels chosen by a caller-supplied `select` predicate. It uses `channel.address` when present, otherwise the channel key, and reads each channel's first message.
-- **`channelProtocols`**: lists the protocols of the servers a channel explicitly binds to.
-- **`channelPayloadSchemaNames`**: lists every resolved payload schema name for a channel, dropping `'unknown'`.
-- **`renderLiteralArray`**: renders a readonly literal string array export. Its body is cut off in the supplied source.
-- **Imports**: Modelina (`TypeScriptGenerator`, `TS_DESCRIPTION_PRESET`, `typeScriptDefaultModelNameConstraints`, `OutputModel`), `yaml`'s `parse`, and `readFileSync`.
-
-The header documents what the full script emits:
-- Payload interfaces and message aliases.
-- Per-namespace channel constants and unions.
-- SSE event name and payload maps.
-- Backend only: the domain events' name list, payload map and validators. These come from channels tagged `x-transport: outbox | in-process`, keyed by `address`.
+- `INPUT`: absolute path to the root AsyncAPI YAML contract under `REPO_ROOT`. It is always the bundled root contract, never a module fragment.
+- `OUTPUT`: the target file, taken from `--out` via `requiredPath`.
+- Document-slice interfaces (`AsyncApiChannel`, `AsyncApiMessage`, `AsyncApiServer`, `JsonSchema`, `AsyncApiDocument`): describe only the parts of the AsyncAPI 3.0 document the generator reads. They include the `x-transport` extension (`sse`, `outbox` or `in-process`).
+- `toPascalCase`: turns contract names into PascalCase identifiers.
+- `lastRefSegment`: returns the raw last segment of a `$ref`.
+- `refToTypeName`: returns the PascalCase TS type name for a `$ref`.
+- `resolveMessagePayloadType`: finds the real payload type a message carries, or `'unknown'` if the message isn't declared. The alias declarations and the SSE payload map both use it.
+- `collectChannelMessageEntries`: builds sorted `{ channelName, messageType }` entries for the channels a caller-supplied `select` predicate picks. The channel name is `address` when present, otherwise the channel key.
+- `channelProtocols`: lists the protocols of the servers a channel explicitly binds to. A channel with no `servers` gives an empty result.
+- `channelPayloadSchemaNames`: lists the payload schema names a channel's messages resolve to, leaving out `'unknown'`.
+- `renderLiteralArray`: renders a readonly literal string array export. The source shown ends partway through this function.
 
 ## Relationships
-- `scripts/cli.ts`: supplies `requiredPath`, which resolves the `--out` argument into `OUTPUT`.
-- `scripts/modules-on-disk.ts`: supplies `REPO_ROOT`, used to locate the contract input and to resolve the output path.
-- `scripts/contracts/generated-file.ts`: supplies `writeOrCheck`, which is imported for writing the output or, under `--check`, comparing it. Its call site is beyond the shown portion of the file.
+- `../cli`: supplies `requiredPath` to read `--out`.
+- `../modules-on-disk`: supplies `REPO_ROOT`, which locates the root contract and resolves the output path.
+- `./generated-file`: supplies `writeOrCheck`, which writes the output or, under `--check`, compares it and fails on a mismatch.
+- External libraries: `@asyncapi/modelina` (TypeScript model generation, with the description preset) and `yaml` (parsing).
 
 ## Notes
-- Input differs by repo: the backend generates from the whole contract, the frontend from the public subset, so only the backend output carries queue payloads.
-- A schema the bundler copied in from the REST contract (`x-openapi-schema: <Name>`) is imported from the REST models rather than redeclared. That marker alone decides.
-- Transports are identified from channel data (`x-transport`, server bindings), never from channel names. A channel with no `servers` would bind to every server in AsyncAPI 3.0, so `channelProtocols` returns an empty list for it and the channel is excluded.
-- Lookups into `components.messages` and `servers` use `Object.hasOwn` instead of optional chaining. Index access on a `Record` reads as always-present, which `no-unnecessary-condition` would flag, and an undeclared `$ref` target would otherwise throw a TypeError.
-- Any fix to the shared half must be applied by hand to both repo copies.
+- The backend generates from the whole contract and the frontend from the public subset. Only the backend output carries queue payloads.
+- The frontend copy also emits an inlined JSON Schema map for runtime SSE-frame validation. The backend copy emits Zod queue-payload validators instead. Fixes to the shared channel and message-naming code must be applied by hand to both copies.
+- A schema is imported from the REST models instead of redeclared only when it carries the `x-openapi-schema: <Name>` marker.
+- Channels are classified by declared data, either `x-transport` or their server bindings. They are never classified by a name prefix.
+- Domain events are channels tagged `x-transport: outbox | in-process`, keyed by `address`.
+- `--check` writes nothing and exits 1 on a mismatch.
+- Lookups use `Object.hasOwn` guards on `Record` indexes. Those lookups return `'unknown'` or `undefined` for an undeclared name, not a TypeError, and the guards satisfy `no-unnecessary-condition`.
+- Exports the repo doesn't use are harmless: they are tree-shaken in the frontend and type-only in the backend.

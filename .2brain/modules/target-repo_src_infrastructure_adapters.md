@@ -6,71 +6,72 @@ tags:
 type: module
 module: src/infrastructure/adapters/
 files: 36
-updated: 2026-12-14T09:39:37.542865+00:00
+updated: 2026-12-19T04:55:31.912375+00:00
 ---
 
 # src/infrastructure/adapters/
 
 ## Purpose
 
-This module holds the infrastructure adapters: the code that talks to the outside world or to the operating system on behalf of the rest of the app. That covers mail, the RabbitMQ queue and its durable fallback, Redis (cache and non-evictable limits), image storage and processing, outbound HTTPS with SSRF protection, anti-automation checks, and logging. Each adapter hides its library or backend behind a narrow port. Swapping a backend, or running with an optional dependency absent or down, stays a local change.
+`src/infrastructure/adapters/` holds the boundary code between the application and the outside world: Redis, RabbitMQ, SMTP, image storage and processing, outbound HTTPS, anti-automation checks, and logging. Other tiers depend on narrow ports from this module, such as `Logger`, the image store, the job dispatcher, and the human-challenge provider. They don't depend on the underlying libraries (winston, sharp, amqplib, nodemailer). Optional dependencies fail open: an unconfigured or unreachable Redis or broker degrades the app instead of turning requests into errors.
 
 ## Key parts
 
-- **Anti-automation ladder** (`antibot.ts`, `antibot-verdict.ts`, `antibot-providers/`)
-  - `antibot.ts` is rung 2: an email-domain policy, off by default.
-  - `antibot-providers/` is rung 3: the `HumanChallengeProvider` port, selected by `NODE_ANTIBOT_PROVIDER`.
-  - Implementations are `none` (the default no-op), `turnstile` (Cloudflare), and `altcha` (self-hosted proof-of-work). `altcha-store.ts` makes each solved ALTCHA challenge single-use.
-  - Both rungs return the shared verdict type from `antibot-verdict.ts`.
-- **Redis** (`redis.ts`, `managed-connection.ts`, `cache.ts`, `limits-redis.ts`)
-  - `redis.ts` holds the shared URL and client options.
-  - `managed-connection.ts` defines the lifecycle for an optional connection. Unconfigured or unreachable must never turn a request into an error, and recovery happens on demand.
-  - `cache.ts` is a fail-open, tag-invalidated byte cache.
-  - `limits-redis.ts` is a separate `noeviction` instance for rate-limit counters and single-use claims.
-- **Queue and jobs** (`queue.ts`, `job-dispatch.ts`, `job-drain.ts`, `job-kinds.ts`)
+- **Background jobs**
+  - `job-dispatch.ts` is the single entry point for producers. It publishes to the broker, or holds the job in a durable fallback queue if the broker is down.
   - `queue.ts` is the `amqplib` adapter. It is a no-op when no broker is configured.
-  - `job-dispatch.ts` is the producers' entry point. It publishes to the broker, or holds the job in a durable fallback queue when the broker is down.
-  - `job-drain.ts` is the worker-side loop that runs held jobs through the same handlers.
-  - `job-kinds.ts` splits channels into `light`, `external` and `heavy`, and maps each kind to a worker role.
-- **Mail** (`mailer.ts`, `mail-transports.ts`, `smtp-transport.ts`, `template-registry.ts`, `email.worker.ts`)
-  - `mailer.ts` renders EJS and delivers it through the transport named by `NODE_MAIL_TRANSPORT`. Controllers call `enqueueEmail`.
-  - `mail-transports.ts` is the transport registry. Production registers only `smtp`.
-  - `smtp-transport.ts` and `template-registry.ts` are split out so early loaders never import `nodemailer` or `ejs`.
-  - `email.worker.ts` is the queue consumer that sends one job.
-- **Images** (`image-store.ts`, `image.ts`, `image-signatures.ts`, `image.worker.ts`, `media-bucket.ts`, `orphaned-images.ts`, `remote-image.ts`, `filesystem.ts`)
-  - `image-store.ts` is the single port for storing, reading and deleting images, with a local-disk or S3 backend chosen by `NODE_MEDIA_DRIVER`.
-  - `image-signatures.ts` identifies uploads by magic bytes instead of the client's `Content-Type`.
+  - `job-drain.ts` drains the fallback queue on the worker side.
+  - `job-kinds.ts` maps the channel kinds `light`, `external` and `heavy` to worker roles.
+- **Mail**
+  - `mailer.ts` has `enqueueEmail` and `sendTemplatedEmail`.
+  - `email.worker.ts` is the queue consumer.
+  - `mail-transports.ts` is the transport registry, and `smtp-transport.ts` is the `smtp` sender.
+  - `template-registry.ts` resolves EJS template paths.
+  - The last three are kept free of `nodemailer` and `ejs` imports where needed, so jest mocks stay effective.
+- **Images**
+  - `image-store.ts` is the only port for storing, reading and deleting images, with a local-disk backend and an S3-compatible one (`NODE_MEDIA_DRIVER`).
   - `image.ts` wraps `sharp`.
-  - `image.worker.ts` promotes a quarantined upload to an original plus a thumbnail.
-  - `remote-image.ts` re-hosts a provider-supplied picture through the same pipeline.
-  - `media-bucket.ts` does one-time bucket preparation.
-  - `orphaned-images.ts` is the sweep behind the nightly orphan-reaping job.
-  - `filesystem.ts` holds shared disk helpers.
-- **Outbound request safety** (`ssrf-guard.ts`, `ssrf-exemptions.ts`, `pinned-https.ts`)
-  - `ssrf-guard.ts` resolves, validates, then pins the address.
-  - `pinned-https.ts` is the single outbound HTTPS path, used for webhooks and avatar download.
-  - `ssrf-exemptions.ts` is an origin set that is empty in production.
-- **Logging** (`logger.ts`, `log-scrub.ts`, `semantic-names.ts`, `top-app-frame.ts`)
-  - `logger.ts` is the winston-backed `Logger` port, with redaction.
-  - `log-scrub.ts` scrubs errors and free text.
+  - `image-signatures.ts` checks magic bytes.
+  - `image.worker.ts` promotes quarantined uploads and makes thumbnails.
+  - `remote-image.ts` re-hosts remote pictures.
+  - `orphaned-images.ts` sweeps unreferenced images.
+  - `media-bucket.ts` prepares the bucket.
+  - `filesystem.ts` holds the shared disk helpers.
+- **Redis**
+  - `redis.ts` has the shared URL and client options.
+  - `managed-connection.ts` defines the lifecycle for optional connections.
+  - `cache.ts` is the tag-invalidating response cache, which fails open.
+  - `limits-redis.ts` connects to the separate `noeviction` instance used for rate-limit counters and single-use claims.
+- **Anti-automation** (`antibot.ts`, `antibot-verdict.ts`, `antibot-providers/`)
+  - `antibot.ts` is rung 2, an email-domain policy that is off by default.
+  - `antibot-providers/` is rung 3, the `HumanChallengeProvider` port. `index.ts` selects the provider by `NODE_ANTIBOT_PROVIDER`.
+  - The providers are `none` (the default), self-hosted `altcha` with single-use tracking in `altcha-store.ts`, and Cloudflare `turnstile`.
+  - Both rungs return the verdict type from `antibot-verdict.ts`.
+- **Outbound safety**
+  - `ssrf-guard.ts` resolves DNS, validates the addresses and pins the connection.
+  - `pinned-https.ts` is the single outbound HTTPS path for webhooks and avatar downloads.
+  - `ssrf-exemptions.ts` is a dependency-free allow set that is empty in production.
+- **Logging**
+  - `logger.ts` is the winston-backed `Logger` port with redaction.
+  - `log-scrub.ts` masks sensitive keys and free text.
   - `semantic-names.ts` renames fields to OpenTelemetry names.
-  - `top-app-frame.ts` extracts the first in-repo stack frame.
-- **Configuration** (`config.ts`): one `defineConfig` slice per adapter, so invalid values are reported under the adapter they belong to.
+  - `top-app-frame.ts` extracts the first repo-owned stack frame.
+- **`config.ts`** declares a separate `defineConfig` slice for each adapter (mail, RabbitMQ, Redis, media, outbound requests, antibot).
 
 ## How it connects
 
-- `image.worker.ts` sits below `@kernel` and `@modules` and cannot import them. Writing results back onto the document goes through an inverted port registered at boot.
-- The adapters' configuration slices (`config.ts`) sit alongside the shared config in `src/infrastructure/config/`.
-- Test setup and development doubles depend on the early-loading files (`mail-transports.ts`, `template-registry.ts`, `ssrf-exemptions.ts`, `smtp-transport.ts`). The pretend mail transports live in `scenarios/support/doubles/` and register themselves.
-- Producers outside this module use the ports (`enqueueEmail`, `job-dispatch.ts`, `image-store.ts`, `Logger`). Worker roles consume jobs through `queue.ts` and `job-drain.ts`.
-- `job-drain.ts` reads held jobs from the `jobs` store, which sits in the persistence layer.
-- `log-scrub.ts` is pinned by `shared/cases/log-redaction.cases.yaml`, which the PHP twin also runs.
-- `ssrf-guard.ts` points to `docs/understand/defences/ssrf.md` for range rationale.
+- **`src/infrastructure/config/`**: `config.ts` defines the adapter config slices. This is where values such as `NODE_MEDIA_DRIVER`, `NODE_MAIL_TRANSPORT` and `NODE_ANTIBOT_PROVIDER` are read and validated.
+- **`src/infrastructure/persistence/`**: `job-drain.ts` claims held jobs from the `jobs` store. The image worker writes URLs back onto the waiting document.
+- **`src/kernel/` and `src/modules/`** (`notes`, `site`): `image.worker.ts` sits below `@kernel` and `@modules` and cannot import them. The document writeback is an inverted port registered at boot. Controllers and modules call the ports here, such as `enqueueEmail`, the image store and the job dispatcher.
+- **`src/infrastructure/observability/`**: the logging files here supply the `Logger` port, redaction and OpenTelemetry-style field names that observability code uses.
+- **`src/infrastructure/http/`, `runtime/` and `src/app/`**: these tiers sit alongside or above the adapters. The adapters expose the response cache, rate-limit Redis, antibot verdicts and worker consumers. Callers decide what a refused verdict means for their endpoint.
+- **`scenarios/` and `tests/`**: development and test doubles register themselves with the mail transport and SSRF exemption registries. Those registry files are deliberately import-light so they can load before a test's mocks.
+- **`scripts/`, `shared/rules/`, `k8s/`**: `shared/cases/log-redaction.cases.yaml` pins the log masks, and the PHP twin runs the same cases. The `reap:orphaned-images` job calls the sweep in `orphaned-images.ts`. `k8s/` hosts the worker roles and Redis instances these adapters assume. I inferred that last link from the `worker`, `worker-heavy` and `limits` descriptions, so treat it as less certain.
 
 ## Where to start
 
-- `job-dispatch.ts`, with `queue.ts`: it shows the broker-or-fallback-or-inline pattern that the mail and image pipelines build on.
-- `managed-connection.ts`: it defines the "optional dependency fails open" convention that the Redis adapters follow.
+- `job-dispatch.ts`: it shows the pattern used across the module, which is a port with a broker path, a durable fallback and an inline path. Read `queue.ts` and `job-kinds.ts` after it.
+- `image-store.ts`: it is the clearest example of an opaque-handle port that hides its backend. `managed-connection.ts` is the second file to read, for the fail-open rule that applies to every Redis-backed adapter.
 
 ## Connected modules
 ```mermaid
@@ -78,7 +79,7 @@ flowchart LR
     m_src_infrastructure_adapters["src/infrastructure/adapters/"]
     m_k8s["k8s/<br/>23 files"]
     m_scenarios["scenarios/<br/>29 files"]
-    m_scripts["scripts/<br/>35 files"]
+    m_scripts["scripts/<br/>40 files"]
     m_scripts_audit["scripts/audit/<br/>30 files"]
     m_scripts_contracts["scripts/contracts/<br/>45 files"]
     m_scripts_docs["scripts/docs/<br/>19 files"]
@@ -132,7 +133,7 @@ flowchart LR
 - `src/infrastructure/adapters/job-kinds.ts` — Defines what kind of work each job channel carries (`light`, `external`, `heavy`) and which worker role takes which kind. It exists because a single process can't be sized for all three. The standard `worker` handles cheap, I/O-bound jobs with many in flight. `worker-heavy` handles CPU- or memory-heavy jobs one at a time under a memory cap, so a burst of uploads can't starve mail delivery.
 - `src/infrastructure/adapters/limits-redis.ts` — Manages the connection to the `limits` Redis instance, which holds data that must not be evicted: rate-limit counters and single-use claims (e.g. a spent ALTCHA solution). Eviction is per Redis instance, and the response cache runs `allkeys-lru`, so these keys live on a separate `noeviction` instance. A flood of cache keys can't reset a budget or make a solution replayable.
 - `src/infrastructure/adapters/log-scrub.ts` — Decides what of an error and of a message text may reach a log line or a span. It holds the sensitive-key lists, scrubs known error classes (database, SMTP) of data-bearing messages, and masks email/IP addresses and credential-shaped strings in free text, which key-name redaction never reads. The masks are pinned by `shared/cases/log-redaction.cases.yaml`, which the PHP twin also runs. The regular expressions themselves are not shared between backends.
-- `src/infrastructure/adapters/logger.ts` — Structured logging built on winston. It defines the narrow `Logger` port that the rest of the codebase depends on, instead of depending on winston directly. It also holds the redaction logic that scrubs credentials and personal data from log records before they reach a transport.
+- `src/infrastructure/adapters/logger.ts` — Structured logging for the codebase, built on winston. It defines the narrow `Logger` port that other tiers depend on instead of winston itself. It also holds the redaction logic that scrubs credentials and personal data from log records before they reach a transport. See `docs/operate/winston.md#two-log-streams`.
 - `src/infrastructure/adapters/mail-transports.ts` — The mail transport registry: it decides how an email leaves the process, selected by the `NODE_MAIL_TRANSPORT` config value. Production registers only `smtp`. Pretend transports (`log`, `outbox`) are test doubles that live in `scenarios/support/doubles/` and register themselves. The file is deliberately light: it imports no `nodemailer` or `ejs` at runtime, because the jest setup and the development doubles load it before the application.
 - `src/infrastructure/adapters/mailer.ts` — The mail adapter. It renders an EJS template into a nodemailer envelope and delivers it through the transport named in config. It can send inline or go through the job queue. Controllers call `enqueueEmail`. The queue worker and the inline fallback path use `sendTemplatedEmail`.
 - `src/infrastructure/adapters/managed-connection.ts` — Defines the lifecycle for one optional Redis connection (and similar optional dependencies), shared by the cache adapter and the rate-limit store. An unconfigured dependency is a supported deployment and an unreachable one is a degraded one. Neither may turn a request into an error. The module holds the shared pieces so adapters supply only what is specific to them: a memoised handle, a shared in-flight connect, a warn-once latch, a non-rejecting getter, a status reader, and a close. It deliberately does not retry on a timer. Recovery happens on demand, when the next caller asks for the handle.
@@ -145,7 +146,7 @@ flowchart LR
 - `src/infrastructure/adapters/semantic-names.ts` — Renames the camelCase fields that code logs (`actorUserId`, `statusCode`) to OpenTelemetry semantic-convention names (`user.id`, `http.response.status_code`) just before the line is written. Collectors such as Loki or a SIEM then see standard names, so dashboards and alerts written against the standard work unchanged. Fields with no standard name go under an `app.*` namespace.
 - `src/infrastructure/adapters/smtp-transport.ts` — Implements the sender for the `smtp` mail transport: a nodemailer SMTP client that is built on first use and then reused. It lives in its own file so that `./mail-transports` (loaded early by the jest setup and the development doubles) never imports nodemailer. This keeps a test's own `jest.mock('nodemailer')` effective.
 - `src/infrastructure/adapters/ssrf-exemptions.ts` — Holds the set of origins that the SSRF guard (`./ssrf-guard`) allows to resolve to a private address. The set is empty in production: nothing in `src/` registers an origin. A development or demo process may register its own sink before the application loads. The file has no imports, so development doubles and the jest setup can register an origin without loading the guard and its DNS imports before a test's own DNS mock is in place.
-- `src/infrastructure/adapters/ssrf-guard.ts` — SSRF guard for outbound requests the server makes on someone else's behalf (today: outbound webhooks and avatar re-hosting). It enforces **resolve, then validate, then pin**, so a second DNS lookup can never return a different answer once a target is chosen (the DNS-rebinding TOCTOU). It lives in infrastructure because it does DNS I/O. Range rationale and what is left to callers (redirects, timeouts) are documented in `docs/understand/defences/ssrf.md`.
+- `src/infrastructure/adapters/ssrf-guard.ts` — SSRF guard for outbound requests the server makes on someone else's behalf, such as a user-supplied webhook URL or an avatar re-host. It resolves DNS first, then validates every resolved address, then pins the connection to the validated address. A second DNS lookup therefore can't return a different answer (DNS-rebinding TOCTOU). It lives in infrastructure because it does DNS I/O. Range rationale and what is left to the caller (redirects, timeouts) are documented in `docs/understand/defences/ssrf.md`.
 - `src/infrastructure/adapters/template-registry.ts` — Resolves an EJS template name (e.g. `<module>.<mail-name>`) to the absolute path of its `.ejs` file. It was split out of `mailer.ts` and deliberately imports neither `ejs` nor `nodemailer`. `tests/support/setup.ts` calls it from jest's `setupFiles`, which runs before a test file's `jest.mock('nodemailer', …)` is hoisted. Importing `mailer.ts` there would load a real, un-mockable `nodemailer`.
 - `src/infrastructure/adapters/top-app-frame.ts` — Extracts the first stack frame that belongs to the repository's own code and returns it as a small structured object (file, line, function). Production log lines carry no stack, and the first line of a stack repeats the unmasked message. The top app frame names no data, yet it answers which line failed when a 500 occurs.
 
