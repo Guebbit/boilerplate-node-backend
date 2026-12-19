@@ -53,11 +53,11 @@ in `src/kernel` that names `orders` is true on the shop tier and false on the ot
 Known module names, by the first tier that has them. This is the one list; a new module is added by
 hand, and a stale entry costs a missed hint, not a wrong finding:
 
-| Tier  | Modules                                                                                                                                                                                                                     |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| empty | `admin-key` (empty only), `notes`, `site`                                                                                                                                                                                   |
-| core  | `access`, `account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `users`, `webhooks`                                                                                                                   |
-| shop  | `addresses`, `browser`, `cart`, `delivery`, `inventory`, `invoicing`, `notifications`, `orders`, `payments`, `products`, `returns`, `shop`, `shop-tasks`, `sitemap`, `stats`, `stock-alerts`, `tasks`, `wishlist`, `zammad` |
+| Tier  | Modules                                                                                                                                                                                                                                                   |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| empty | `admin-key` (empty only), `notes`, `site`                                                                                                                                                                                                                 |
+| core  | `access`, `account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `users`, `webhooks`                                                                                                                                                 |
+| shop  | `account-tasks`, `addresses`, `browser`, `cart`, `delivery`, `inventory`, `invoicing`, `notifications`, `orders`, `payments`, `products`, `returns`, `shop`, `shop-tasks`, `sitemap`, `stats`, `stock-alerts`, `tasks`, `tax-rules`, `wishlist`, `zammad` |
 
 "A module this tier lacks" is a name in that table that `ls src/modules` does not show.
 
