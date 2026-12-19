@@ -275,6 +275,8 @@ const neutralGet = async (locale: string, cached?: string) => {
 describe('setCache', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        // clearAllMocks keeps implementations: without this a case that never set one leans on whichever ran before it.
+        mockedCache.getCacheValue.mockResolvedValue(undefined);
         // No cap: these cases are about the key and the headers, not about clamping.
         setEnvironment({ NODE_REDIS_CACHE_DEV_TTL_MAX: '0' });
     });
