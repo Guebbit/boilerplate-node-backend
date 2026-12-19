@@ -20,12 +20,6 @@ import { membershipsOf, rolesOfMany } from './memberships';
 export const ROLE_PROTECTED_REASON = 'role_protected';
 
 /**
- * The reasons the tenant's own rules write on a `security.forbidden` row — tenant business, which the
- * platform operator's incident view leaves out.
- */
-export const TENANT_REFUSAL_REASONS: readonly string[] = [ROLE_PROTECTED_REASON];
-
-/**
  * Does this person hold a staff role, in the site or over the installation? Read fresh from the
  * membership rows rather than from a session, because it is asked about the OWNER of an account —
  * somebody who is not making this request.
@@ -109,7 +103,9 @@ export const roleProtectedRefusal = (
         auditForbidden(context, {
             targetType: 'user',
             targetId: accountId,
-            metadata: { reason: ROLE_PROTECTED_REASON }
+            // `tenantRule` marks a refusal that is the tenant's own business: the platform operator's
+            // incident view (audit-logs) leaves such rows out, keying on this marker and not on `reason`.
+            metadata: { reason: ROLE_PROTECTED_REASON, tenantRule: true }
         });
 
         return roleManagementRequired();

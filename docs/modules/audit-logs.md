@@ -11,7 +11,7 @@ An auditable action writes one JSON line on `auditLogger` and, for most, a row i
 
 ::: tip At a glance
 **Owns** — the queryable audit trail, kept for `NODE_AUDIT_RETENTION_DAYS` (180 by default), which its TTL index enforces.
-**Depends on** — [`access`](./access.md), only for the refusal reasons its read side lists. Nothing, for the write side: nothing imports this module, it installs a sink instead.
+**Depends on** — nothing. Nothing imports this module for the write side, it installs a sink instead, and its read side keys on a marker on the row (`metadata.tenantRule`), not on anything `access` exports.
 **Breaks if you change** — the retention window (`NODE_AUDIT_RETENTION_DAYS`) on the `timestamp` index. It is the only thing deleting old entries.
 :::
 
@@ -28,17 +28,15 @@ graph cannot see._
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
 flowchart LR
     audit_logs["audit-logs<br/><i>this module</i>"]
-    access["access"]
     observability["observability"]
 
     observability --> audit_logs
-    audit_logs --> access
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class access,observability generic;
+    class observability generic;
     class audit_logs centre;
 ```
 
@@ -202,8 +200,8 @@ flowchart LR
 `searchIncidents`, which ANDs the operator's own filters with an allow-list (`INCIDENT_SCOPE` in
 `service.ts`): the `security.*` actions, a refused sign-in, a failed second-factor
 challenge or provider sign-in, a reused refresh token and an auto-disabled webhook. The one
-`security.forbidden` it drops is the tenant's own refusal of a staff account (`metadata.reason` is
-`role_protected`): staff refused an account that holds a role is the tenant's business and names an
+`security.forbidden` it drops is the tenant's own refusal of a staff account (the row carries
+`metadata.tenantRule: true`, which the refusing module writes): staff refused an account that holds a role is the tenant's business and names an
 account. Notes and successful sign-ins stay on the tenant's own `GET /audit`, and every address
 is returned as a keyed digest (`hmac:…`): the operator can correlate "this address, three
 incidents" and never read the address. An operator watching an installation needs the incidents,

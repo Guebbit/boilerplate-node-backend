@@ -139,7 +139,7 @@ describe('the protection of staff accounts', () => {
                 outcome: 'failure',
                 targetType: 'user',
                 targetId: owner.id,
-                metadata: expect.objectContaining({ reason: 'role_protected' })
+                metadata: expect.objectContaining({ reason: 'role_protected', tenantRule: true })
             })
         );
     });

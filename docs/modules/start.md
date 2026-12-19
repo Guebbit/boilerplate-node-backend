@@ -62,7 +62,6 @@ flowchart TD
     api_keys --> access
     api_keys --> account
     api_keys --> users
-    audit_logs --> access
     observability --> audit_logs
     users --> access
 
@@ -74,19 +73,19 @@ flowchart TD
     class antibot,locales,notes,site,webhooks isolated;
 ```
 
-|                 | Reaches                | Reached by                           |
-| --------------- | ---------------------- | ------------------------------------ |
-| `access`        | —                      | account, api-keys, audit-logs, users |
-| `account`       | access, users          | api-keys                             |
-| `api-keys`      | access, account, users | —                                    |
-| `users`         | access                 | account, api-keys                    |
-| `audit-logs`    | access                 | observability                        |
-| `observability` | audit-logs             | —                                    |
-| `antibot`       | —                      | —                                    |
-| `locales`       | —                      | —                                    |
-| `notes`         | —                      | —                                    |
-| `site`          | —                      | —                                    |
-| `webhooks`      | —                      | —                                    |
+|                 | Reaches                | Reached by               |
+| --------------- | ---------------------- | ------------------------ |
+| `access`        | —                      | account, api-keys, users |
+| `account`       | access, users          | api-keys                 |
+| `api-keys`      | access, account, users | —                        |
+| `users`         | access                 | account, api-keys        |
+| `audit-logs`    | —                      | observability            |
+| `observability` | audit-logs             | —                        |
+| `antibot`       | —                      | —                        |
+| `locales`       | —                      | —                        |
+| `notes`         | —                      | —                        |
+| `site`          | —                      | —                        |
+| `webhooks`      | —                      | —                        |
 
 <!-- module-graph:end -->
 

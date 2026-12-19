@@ -12,7 +12,6 @@ import type { AuditLogSearchFilters, ConsultationRow, OwnEntriesCursor } from '.
 import type { PaginatedResult } from '@infrastructure/persistence/create-repository';
 import type { PaginatedMeta } from '@infrastructure/persistence/search';
 import type { AuditAction, AuditEntry } from '@infrastructure/observability/audit';
-import { TENANT_REFUSAL_REASONS } from '@modules/access';
 import type { AuditLogDocument } from './model';
 import type { AuditEntryItem } from '@types';
 import { DAY_MS } from '@domain-primitives/time';
@@ -85,7 +84,7 @@ const INCIDENT_ACTIONS = [
  * below is a decision.
  *
  * - `security.*`: forbidden, a rate limit hit, a step-up demanded, a forged or malformed token, a
- *   revoked key — except the tenant's own rank refusals ({@link TENANT_REFUSAL_REASONS}), which are
+ *   revoked key — except the tenant's own rank refusals (rows marked `metadata.tenantRule: true`), which are
  *   the tenant admin's business. `security.unauthorized` is not stored (a request with no credential,
  *   or a stale one, is a log line and a counter), so no 401 appears here;
  * - `auth.login` only when it FAILED, and the three other signs of an attack on a credential:
@@ -96,7 +95,7 @@ const INCIDENT_ACTIONS = [
  * `GET /audit`.
  */
 const INCIDENT_SCOPE: Record<string, unknown> = {
-    $nor: [{ action: 'security.forbidden', 'metadata.reason': { $in: TENANT_REFUSAL_REASONS } }],
+    $nor: [{ action: 'security.forbidden', 'metadata.tenantRule': true }],
     $or: [
         { action: { $regex: /^security\./ } },
         { action: 'auth.login', outcome: 'failure' },
