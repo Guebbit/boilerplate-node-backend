@@ -71,7 +71,8 @@ Each line holds in every change. The page linked says why.
   merged by hand.
 - A new dependency is written down in the same change.
   [Dependency vetting](docs/build/dependency-vetting.md)
-- This repository edits only itself; `npm run sync:frontend` is the one standing exception.
+- This repository edits only itself, with the exceptions in
+  [CLAUDE.md](CLAUDE.md#what-this-repository-will-not-do).
 
 ## Where to go next
 
