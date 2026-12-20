@@ -966,7 +966,7 @@ jobs:
         # the `node` user unable to write under `src/`. `container-gate` above builds the dev/test
         # image, so nothing else here ever boots the production one.
         #
-        # Not in `image-scan.yml`: that workflow is path-filtered and Monday-only, and a boot
+        # Not in `image-scan.yml`: that workflow is path-filtered (push to main and core, plus the weekly re-scan), and a boot
         # check that skips most pushes proves little. The same script runs on a laptop:
         # `docker build -f docker/Dockerfile --target runtime -t boot-check . && docker/boot-check.sh boot-check`.
         # Not in the `ci` job's `needs:` until its first real run on GitHub has passed.
@@ -1252,7 +1252,7 @@ jobs:
         # Needs `ci` (the whole merge gate) and `boot` (the production image starts). Runbook:
         # docs/operate/deploy-and-rollback.md#with-a-registry
         # Image: `<registry>/<repository name>`; tags `<sha>` (immutable in practice) and the moving `latest`,
-        # which the Monday re-scan in image-scan.yml reads. Chromium is in the image where the `browser` module is: the Dockerfile tests for its folder.
+        # which the weekly re-scan in image-scan.yml reads. Chromium is in the image where the `browser` module is: the Dockerfile tests for its folder.
         # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red.
         # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
         # (alert, never gate: this repo publishes on every push to `main` and has no release to hold back).
@@ -1324,7 +1324,7 @@ jobs:
                   create-storage-record: false
 
             # Report only: the table lands in the run's summary and never fails the job. A finding in a
-            # base-image package must not block the merge that published it; the Monday re-scan in
+            # base-image package must not block the merge that published it; the weekly re-scan in
             # image-scan.yml opens the issue. Grype pulls the digest from the registry (`registry:`),
             # using the login above.
             # https://github.com/anchore/scan-action

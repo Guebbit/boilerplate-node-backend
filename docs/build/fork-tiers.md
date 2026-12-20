@@ -17,7 +17,7 @@ This page is only what CI does in each repository.
 | Trigger                                                          | Where it runs                                                                                                                                                       |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Push (`ci`, `codeql`)                                            | `main` and `core` of the repository pushed.                                                                                                                         |
-| Push (`image-scan`)                                              | `main` of the repository pushed.                                                                                                                                    |
+| Push (`image-scan`)                                              | `main` and `core` of the repository pushed.                                                                                                                         |
 | Pull request                                                     | Its own head. `resolve-frontend` pairs it by tier, below.                                                                                                           |
 | `audit`, `codeql`, `image-scan`, `pending-updates` cron (Friday) | First cron: `main` of the repository the schedule runs in. Second cron: `core`, only where `vars.SCHEDULE_CORE` is `true`.                                          |
 | `publish-image` (`ci`)                                           | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`.            |
@@ -39,7 +39,7 @@ have no `core` branch, so the core cron runs only where `vars.SCHEDULE_CORE` is 
 | Setting                  | Where it is set              | What it does                                                                                                                                                      |
 | ------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `vars.SPEC_SIBLING_REPO` | every repository             | The paired repository, as `owner/repo` (this repository's frontend, or its backend). Each repository pairs with its own.                                          |
-| `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the Monday re-scan read what it pushed. `boilerplate-*` (empty and core) publishes nothing.                                  |
+| `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the weekly re-scan read what it pushed. `boilerplate-*` (empty and core) publishes nothing.                                  |
 | `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets core's second crons run (`audit`, `codeql`, `dependency-drill`, `fuzz`, `image-scan`, `k8s-rig`, `mutation`, `pending-updates`); elsewhere they skip. |
 | `vars.IMAGE_REGISTRY`    | where an image is published  | The registry `publish-image` pushes to, as in [deploy and rollback](../operate/deploy-and-rollback.md#with-a-registry).                                           |
 
@@ -71,6 +71,7 @@ job starts to need a module. Chromium is not an output: both image stages (`dev`
 ## Security alerts
 
 Each repository's default branch is the only branch its Dependabot alerts and updates read, so they cover
-`main`; `core` gets no Dependabot and no weekly audit of its own, and takes its updates through the merge up from
-`main`. The weekly `audit.yml` runs `npm audit --omit=dev --audit-level=moderate` there and opens its tracking
-issue when one fails (and closes it when the next run is green).
+`main`; `core` gets no Dependabot and takes its updates through the merge up from `main`. The weekly
+`audit.yml` runs `npm audit --omit=dev --audit-level=moderate` on `main` and, with its core cron
+(`'42 1 * * 5'`), on `core` where `vars.SCHEDULE_CORE` is `true`; it opens its tracking issue when one fails
+(the next green run closes it). The shop's repositories have no `core`, so theirs audits the shop on its own day.
