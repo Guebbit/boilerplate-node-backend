@@ -153,7 +153,7 @@
         "knip": "^6.45.1",
         "lint-staged": "^17.6.1",
         "mermaid": "^12.3.0",
-        "minimatch": "^11.0.9",
+        "minimatch": "^11.0.11",
         "mongodb-memory-server": "^11.3.0",
         "nodemon": "^3.1.14",
         "openapi-types": "^12.1.3",
