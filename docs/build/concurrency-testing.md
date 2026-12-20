@@ -111,6 +111,27 @@ A race test that never actually races is a green test that measured nothing. Eac
 
 When the window is too narrow to hit over HTTP, force it instead: pin the race deterministically by running the competing step inside a wrapped write of the other one, so the interleaving is the test's, not the scheduler's.
 
+## Example
+
+`src/modules/notes/tests/integration/service.test.ts`, two publishes of one draft:
+
+```ts
+it('announces once, and refuses the loser, when two requests publish the same draft', async () => {
+    const { user, context } = aCustomer();
+    const seen = collectPublished();
+    const mine = await createNote({ userId: user.id, title: 'Race' });
+    const publish = () => noteService.publishById(String(mine._id), context);
+
+    const settled = await Promise.all([publish(), publish()]);
+    await settleOutboxNudges();
+
+    // Exactly one racer lands; the other is told the move is no longer open.
+    expect(settled.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+    expect(await outboxEventModel.countDocuments({ name: NOTE_PUBLISHED })).toBe(1);
+    expect(seen).toHaveLength(1);
+});
+```
+
 ## File map
 
 | Path                                                       | Contents                                                                                                                                              |

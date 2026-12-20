@@ -14,18 +14,20 @@ This page is only what CI does in each repository.
 
 ## What runs where
 
-| Trigger                                   | Where it runs                                                                                                                                            |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Push (`ci`, `codeql`)                     | `main` and `core` of the repository pushed.                                                                                                              |
-| Push (`image-scan`)                       | `main` of the repository pushed.                                                                                                                         |
-| Pull request                              | Its own head. `resolve-frontend` pairs it by tier, below.                                                                                                |
-| `audit`, `codeql`, `image-scan` cron      | `main` of the repository the schedule runs in.                                                                                                           |
-| `publish-image` (`ci`)                    | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`. |
-| `dependency-drill`, `k8s-rig`, `mutation` | `main` of the repository the schedule runs in. Core gets no sweep; `mutation-diff` runs on every PR, those into `core` included.                         |
-| `fuzz` first cron (Tuesday and Friday)    | `main` of the repository the schedule runs in.                                                                                                           |
-| `fuzz` second cron (the same days)        | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
-| `pending-updates` cron                    | `main` of the repository it runs in: it reads that repository's own pins.                                                                                |
-| Dependabot version updates                | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                              |
+| Trigger                                                          | Where it runs                                                                                                                                                       |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Push (`ci`, `codeql`)                                            | `main` and `core` of the repository pushed.                                                                                                                         |
+| Push (`image-scan`)                                              | `main` of the repository pushed.                                                                                                                                    |
+| Pull request                                                     | Its own head. `resolve-frontend` pairs it by tier, below.                                                                                                           |
+| `audit`, `codeql`, `image-scan`, `pending-updates` cron (Friday) | First cron: `main` of the repository the schedule runs in. Second cron: `core`, only where `vars.SCHEDULE_CORE` is `true`.                                          |
+| `publish-image` (`ci`)                                           | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`.            |
+| `dependency-drill`, `k8s-rig` cron (Tuesday)                     | First cron: `main`. Second cron: `core`, only where `vars.SCHEDULE_CORE` is `true`.                                                                                 |
+| `mutation` sweep (monthly)                                       | `main` on the 1st; `core` on the 4th, only where `vars.SCHEDULE_CORE` is `true`; the shop on the 9th. `mutation-diff` runs on every PR, those into `core` included. |
+| `fuzz` first cron (Tuesday and Friday)                           | `main` of the repository the schedule runs in.                                                                                                                      |
+| `fuzz` second cron (the same days)                               | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                                       |
+| Dependabot version updates                                       | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                                         |
+
+The shop's days are its own files', not the empty tier's, and the shop has no core cron. Every day and hour is on [the CI calendar](./ci-calendar.md).
 
 A cron schedule runs the workflow file of the default branch, so core's runs are a second cron in the same file
 on `main`, and the job checks out `core` when that cron fired (`github.event.schedule`). The shop's repositories
@@ -34,12 +36,12 @@ have no `core` branch, so the core cron runs only where `vars.SCHEDULE_CORE` is 
 
 ## Repository settings
 
-| Setting                  | Where it is set              | What it does                                                                                                                     |
-| ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `vars.SPEC_SIBLING_REPO` | every repository             | The paired repository, as `owner/repo` (this repository's frontend, or its backend). Each repository pairs with its own.         |
-| `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the Monday re-scan read what it pushed. `boilerplate-*` (empty and core) publishes nothing. |
-| `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets core's Tuesday and Friday crons run; elsewhere they skip.                                                            |
-| `vars.IMAGE_REGISTRY`    | where an image is published  | The registry `publish-image` pushes to, as in [deploy and rollback](../operate/deploy-and-rollback.md#with-a-registry).          |
+| Setting                  | Where it is set              | What it does                                                                                                                                                      |
+| ------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vars.SPEC_SIBLING_REPO` | every repository             | The paired repository, as `owner/repo` (this repository's frontend, or its backend). Each repository pairs with its own.                                          |
+| `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the Monday re-scan read what it pushed. `boilerplate-*` (empty and core) publishes nothing.                                  |
+| `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets core's second crons run (`audit`, `codeql`, `dependency-drill`, `fuzz`, `image-scan`, `k8s-rig`, `mutation`, `pending-updates`); elsewhere they skip. |
+| `vars.IMAGE_REGISTRY`    | where an image is published  | The registry `publish-image` pushes to, as in [deploy and rollback](../operate/deploy-and-rollback.md#with-a-registry).                                           |
 
 The workflows still fall back to `boilerplate-*`'s frontend, `Guebbit/boilerplate-vue-frontend`, when
 `SPEC_SIBLING_REPO` is unset. That fallback is right for one repository only, so each repository sets the

@@ -413,6 +413,7 @@ export default defineConfig({
                             link: '/build/testing-and-docs-not-done'
                         },
                         { text: 'CI across the tier repositories', link: '/build/fork-tiers' },
+                        { text: 'The CI calendar', link: '/build/ci-calendar' },
                         { text: 'Unit Testing', link: '/build/unit-testing' },
                         { text: 'Integration Testing', link: '/build/integration-testing' },
                         {
@@ -427,6 +428,14 @@ export default defineConfig({
                         { text: 'Property-Based Testing', link: '/build/property-testing' },
                         { text: 'Concurrency Testing', link: '/build/concurrency-testing' },
                         { text: 'Broker testing', link: '/build/broker-testing' },
+                        { text: 'Cross-cutting tests', link: '/build/cross-cutting-testing' },
+                        { text: 'Storage testing', link: '/build/storage-testing' },
+                        { text: 'Image scan', link: '/build/image-scan' },
+                        { text: 'CodeQL', link: '/build/codeql' },
+                        { text: 'Dependency audit', link: '/build/dependency-audit' },
+                        { text: 'Outside scan', link: '/build/outside-scan' },
+                        { text: 'Image gates', link: '/build/image-gates' },
+                        { text: 'Static gates', link: '/build/static-gates' },
                         { text: 'Replicas testing', link: '/build/replicas-testing' },
                         { text: 'Kubernetes testing', link: '/build/kubernetes-testing' },
                         { text: 'Load testing', link: '/build/load-testing' },

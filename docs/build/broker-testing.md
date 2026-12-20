@@ -6,11 +6,11 @@ audience: [developer]
 # Broker testing
 
 `npm run test:broker` runs the queue adapter (`src/infrastructure/adapters/queue.ts`) against a
-**real RabbitMQ**. About 20 seconds, and it needs a broker.
+**real [RabbitMQ](https://www.rabbitmq.com/docs)**. About 20 seconds, and it needs a broker.
 
 ## Why the unit suite is not enough
 
-`tests/unit/infrastructure/adapters/queue.test.ts` mocks `amqplib`. It proves the arguments we pass
+`tests/unit/infrastructure/adapters/queue.test.ts` mocks [`amqplib`](https://amqp-node.github.io/amqplib/). It proves the arguments we pass
 (`x-delivery-limit`, a TTL, a dead-letter target) and never what RabbitMQ does with them. Every
 case in the broker suite (`tests/broker/`) is one only a broker can answer:
 
@@ -80,6 +80,21 @@ broker.
 | a fresh module copy per adapter                                 | `queue.ts` keeps its channel in module state; two copies are two processes                               |
 | `NODE_ENV=development` for the reconnect case                   | under `test` the adapter's recovery gets `maxRetries: 0` (`RECOVERY_OPTIONS`) and would never reconnect  |
 | crashing consumers are raw `amqplib`                            | the adapter cannot "die"; a channel closed without an ack is what a dead worker looks like to the broker |
+
+## Example
+
+`tests/broker/worker-shutdown.test.ts`, the header of the case that spawns a real worker:
+
+```ts
+/**
+ * What a worker does with the job it is running when SIGTERM arrives: finish it, ack it, leave
+ * nothing behind on the broker, and exit 0 inside the grace period.
+ *
+ * `src/worker.ts` is spawned as a real process, the way a kubelet runs it, because the thing under
+ * test is the signal handler, `stop` and `process.exit` together: none of them runs under jest.
+ * …
+ */
+```
 
 ## Why it is not in `complete`
 

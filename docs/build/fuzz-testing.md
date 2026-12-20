@@ -48,7 +48,7 @@ A hand-maintained list rots. Somebody adds `PATCH /notes/{id}`, nobody adds it t
 
 `listOperations()` reads the spec. Add a route to `openapi.yaml` and it is fuzzed on the next run.
 
-That auto-discovery is what an off-the-shelf contract fuzzer offers. It is assembled here instead, because this is a **boilerplate**: every project derived from it would inherit a Python toolchain alongside Node, for a capability that can be assembled from four things the repo already has — the spec, `fast-check`, `supertest`, and the orval-generated, per-status Zod schemas `tests/support/response-contract.ts` judges a response against.
+That auto-discovery is what an off-the-shelf contract fuzzer offers. It is assembled here instead, because this is a **boilerplate**: every project derived from it would inherit a Python toolchain alongside Node, for a capability that can be assembled from four things the repo already has — the spec, [`fast-check`](https://fast-check.dev/), [`supertest`](https://github.com/ladjs/supertest), and the orval-generated, per-status Zod schemas `tests/support/response-contract.ts` judges a response against.
 
 ## Spec-valid, but hostile
 
@@ -196,6 +196,27 @@ The limiters stay mounted, with budgets raised in `tests/support/setup-environme
 credential address bucket takes about 29 failures per `TEST_FUZZ_RUNS`, so the 10000 there lasts to
 roughly 300. Past that, raise the credential budgets too: a 429 is declared by every operation, so
 it passes the oracle, but it locks `authenticateAs` out and the fuzzing quietly turns shallow.
+
+## Example
+
+`tests/fuzz/endpoints.fuzz.test.ts`, the property that draws a body and a query for one operation:
+
+```ts
+    const url = buildUrl(operation, world);
+    const ids = Object.values(world);
+    return fc.assert(
+        fc.asyncProperty(
+            fc.tuple(
+                bodyArbitraryFor(variant.schema, ids) ?? NO_BODY,
+                queryArbitraryFor(operation.queryParameters, ids)
+            ),
+            async ([body, query]: Draw) => {
+                const target = query ? `${url}?${query}` : url;
+                const request = api()
+                    [operation.method](target)
+                    .set('Accept-Language', 'en')
+                    .set(requiredHeadersOf(operation));
+```
 
 ## File map
 
