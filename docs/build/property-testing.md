@@ -52,7 +52,7 @@ A function whose only "invariant" is its exact return value for one input is not
 
 ## Two rules, both about determinism
 
-**Seed every run.** `fast-check` defaults to a random seed. That makes a failure irreproducible and, worse, makes a test that fails one run in fifty look like flake — and flake teaches a team to press retry. Every property file here fixes a seed at the top.
+**Seed every run.** [fast-check](https://fast-check.dev/) defaults to a random seed. That makes a failure irreproducible and, worse, makes a test that fails one run in fifty look like flake — and flake teaches a team to press retry. Every property file here fixes a seed at the top.
 
 **Commit every counterexample.** When generation finds a failure, the property stays as the general rule and the specific input becomes an ordinary example with its seed in a comment. The property states what must be true; the example remembers what once was not.
 
@@ -81,6 +81,18 @@ That second one is worth internalising: a property that fails on your own assert
 ## Running budget
 
 `numRuns` is deliberately modest. These execute on the pre-commit path, and a property that needs ten thousand cases to find its bug belongs in a nightly, not a commit hook. Raise it while hunting something specific, not as a default.
+
+## Example
+
+`tests/cross-cutting/serialize.property.test.ts`, the fixed seed and a generator:
+
+```ts
+/** Property-test settings: a fixed seed so a failure replays, and stop at the first one. */
+const RUN = { seed: 20_260_809, numRuns: 300, endOnFailure: true } as const;
+
+const documentLike = () =>
+    fc.dictionary(documentKey(), fc.jsonValue(), { maxKeys: 8 }).map((body) => ({ ...body }));
+```
 
 ## File map
 

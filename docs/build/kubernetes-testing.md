@@ -22,11 +22,11 @@ flowchart LR
 
 ## What it is, and what it is not
 
-| It is                                               | It is not                                                     |
-| --------------------------------------------------- | ------------------------------------------------------------- |
-| kind (Kubernetes in a container) on rootless podman | A deployment target: the manifests in `k8s/base` are a start  |
-| The proof that a rolling restart drops no request   | Part of `npm run complete` or `ci.yml`: minutes and ~3 GB     |
-| `k8s/base` + `k8s/overlays/kind` (Kustomize)        | Multi-node, TLS, autoscaling, a Helm chart or a managed Mongo |
+| It is                                                                            | It is not                                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [kind](https://kind.sigs.k8s.io/) (Kubernetes in a container) on rootless podman | A deployment target: the manifests in `k8s/base` are a start  |
+| The proof that a rolling restart drops no request                                | Part of `npm run complete` or `ci.yml`: minutes and ~3 GB     |
+| `k8s/base` + `k8s/overlays/kind` (Kustomize)                                     | Multi-node, TLS, autoscaling, a Helm chart or a managed Mongo |
 
 ## Set it up once
 

@@ -85,6 +85,14 @@ flowchart LR
     sweep --> module["module contract file: only what checks more than the status"]
 ```
 
+## The Prism smoke test
+
+`npm run test:prism` boots [Prism](https://docs.stoplight.io/docs/prism) against `openapi.yaml` and asks it for one
+route (`/` by default, `PRISM_PROBE` overrides it). Prism serves the spec's own examples, so a 2xx proves the
+document is complete enough to mock: it tests the contract, not the app. It binds a real port (`PRISM_PORT`,
+default 4010), so it is outside the commit gate and in `complete:manual`. `scripts/testing/run-prism-smoke-test.ts`
+owns the process it starts.
+
 ## File map
 
 **A module's contract suite is co-located with the module**, one file per domain, so it is deleted

@@ -205,12 +205,12 @@ fix is **installable**, not when the advisory is published: a fix younger than `
 (7 days) is not installable yet, so a critical or high fix may be installed with
 `npm install <pkg> --min-release-age=0`. Nothing else overrides that setting.
 
-| Severity       | Fixed within                            | How                                                                         |
-| -------------- | --------------------------------------- | --------------------------------------------------------------------------- |
-| critical, high | 7 days of the fix being installable     | `--min-release-age=0` allowed for this one case                             |
-| moderate       | 30 days                                 | the normal install                                                          |
-| low            | 90 days                                 | the normal install                                                          |
-| no fix exists  | a written exception with an expiry date | like Grype's `known-until`: the entry names the advisory, why, and the date |
+| Severity       | Fixed within                            | How                                                                                                             |
+| -------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| critical, high | 7 days of the fix being installable     | `--min-release-age=0` allowed for this one case                                                                 |
+| moderate       | 30 days                                 | the normal install                                                                                              |
+| low            | 90 days                                 | the normal install                                                                                              |
+| no fix exists  | a written exception with an expiry date | like [Grype](https://github.com/anchore/grype)'s `known-until`: the entry names the advisory, why, and the date |
 
 - Severity is the advisory's own (`npm audit`, GitHub). GitHub's "moderate" is the "medium" of the
   [deployer's windows](../operate/deploy-and-rollback.md#remediation-windows).

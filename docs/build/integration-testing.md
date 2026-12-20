@@ -73,6 +73,17 @@ what any test runner happens to execute. See
 [Mutation Testing → why a naming rule](./mutation-testing.md#one-ruler) for the
 mutation-specific cost this boundary also happens to avoid.
 
+## Example
+
+`tests/integration/malformed-ids.test.ts`, a rule whose routes come from the spec:
+
+```ts
+/**
+ * A malformed id has one answer per position, on every route the spec declares.
+ * …
+ */
+```
+
 ## File map
 
 | Path                                 | Contents                                                    |
