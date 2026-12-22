@@ -13,6 +13,7 @@ import type { ResponseSuccess, ResponseReject } from '@infrastructure/http/respo
 import type { CallerContext } from '@types';
 import { accessService } from '@modules/access';
 import { withTransaction } from '@infrastructure/runtime/database';
+import { announceWithin, nudgeOutbox } from '@kernel/outbox';
 import { recordAudit } from '@infrastructure/observability/audit';
 import { usersAuditActions } from '../audit';
 import type { ClientSession } from 'mongoose';
@@ -20,6 +21,7 @@ import type { UserDocument } from '../model';
 import { update, type SaveHook } from './update';
 import { remove, erase } from './remove';
 import { userRepository } from '../repository';
+import { USER_DELETION_SCHEDULED } from '../events';
 import { markSessionsEnded } from './credentials';
 import { addressesOf, erasureSubjectOf } from './personal-data-subject';
 
@@ -94,7 +96,7 @@ export const eraseInactive = (user: UserDocument, context: CallerContext): Promi
 /**
  * Lock the caller's own account and promise its erasure at `purgeAt`: one save that stamps
  * `deletedAt`, `deletedBy: 'owner'` and `purgeAt` and moves the session epoch, so every token the
- * account holds dies with it. It does not go through {@link remove}, which would audit an admin
+ * account holds dies with it; `user.deletion_scheduled` commits with it. It does not go through {@link remove}, which would audit an admin
  * action; the account's caller records the owner's own.
  *
  * @param user - the loaded account, the caller's own
@@ -114,14 +116,22 @@ export const scheduleOwnDeletion = (
     user.purgeAt = purgeAt;
     markSessionsEnded(user, requestedAt);
     return withTransaction((session) =>
-        userRepository
-            .save(user, session)
-            .then((saved) =>
-                (alsoInTransaction ? alsoInTransaction(session) : Promise.resolve()).then(
-                    () => saved
-                )
-            )
-    );
+        announceWithin(
+            session,
+            () => userRepository.save(user, session),
+            (saved) => ({
+                name: USER_DELETION_SCHEDULED,
+                payload: { userId: String(saved._id) },
+                aggregateId: String(saved._id)
+            })
+        ).then((saved) =>
+            (alsoInTransaction ? alsoInTransaction(session) : Promise.resolve()).then(() => saved)
+        )
+    ).then((saved) => {
+        // After the commit, never inside: the relay reads what the transaction wrote.
+        nudgeOutbox();
+        return saved;
+    });
 };
 
 /**

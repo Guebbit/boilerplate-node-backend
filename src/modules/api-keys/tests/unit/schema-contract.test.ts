@@ -9,9 +9,8 @@ import { apiKeySchema } from '@modules/api-keys/model';
 import { indexOptionSpecs, indexSpecs, optionsOf, requiredPaths } from '@tests/schema';
 
 describe('apiKeySchema', () => {
-    it('requires everything a credential needs to be looked up and floored', () => {
+    it('requires everything a credential needs to be looked up, and no owner: an erased one leaves none', () => {
         expect(requiredPaths(apiKeySchema)).toEqual([
-            'createdByUserId',
             'expiresAt',
             'hash',
             'name',

@@ -32,7 +32,12 @@ import {
     exportFailedEmail,
     exportReadyEmail
 } from '@modules/account/emails';
-import { apiKeyMintedEmail, apiKeysRevokedEmail } from '@modules/api-keys/emails';
+import {
+    apiKeyMintedEmail,
+    apiKeyReplaceEmail,
+    apiKeyRevokedByManagerEmail,
+    apiKeysRevokedEmail
+} from '@modules/api-keys/emails';
 
 /**
  * Every case in this file renders against the real collection, the same one `app.ts` builds at
@@ -107,6 +112,8 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
     ),
     'api-keys.minted': apiKeyMintedEmail(locale, 'ci', 'sk_abcd1234', 'October 13, 2026'),
     'api-keys.revoked': apiKeysRevokedEmail(locale, 'logout-all', ['ci (sk_abcd1234)']),
+    'api-keys.replace': apiKeyReplaceEmail(locale, 'owner-demoted', 'ci (sk_abcd1234)'),
+    'api-keys.revoked-by-manager': apiKeyRevokedByManagerEmail(locale, 'ci (sk_abcd1234)', 'ada'),
     'account.export-failed': exportFailedEmail(locale, 'Ada'),
     'account.export-ready': exportReadyEmail(locale, 'Ada', 7)
 });

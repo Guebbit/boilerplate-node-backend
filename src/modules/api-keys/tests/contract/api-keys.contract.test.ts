@@ -11,6 +11,9 @@ import { api, authenticateAsRole } from '@tests/http';
 import { accessService, DEPLOYMENT_TENANT_SLUG } from '@modules/access';
 import { freezeDate, advanceDate } from '@tests/clock';
 import { reauthWindowSeconds } from '@kernel/config';
+import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
+import { apiKeyRepository } from '@modules/api-keys/repository';
+import { mintApiKey } from '@modules/api-keys/credentials';
 
 setupTestDb();
 
@@ -71,6 +74,36 @@ describe('GET /api-keys', () => {
         expect(new Date(response.body.maxExpiresAt).getTime()).toBeGreaterThan(
             Date.now() + 364 * 24 * 3_600_000
         );
+    });
+
+    it('names the account that created each key, and none once that account was erased', async () => {
+        const { bearer, user } = await authenticateAsRole('admin');
+        await api()
+            .post('/api-keys')
+            .set('Authorization', bearer)
+            .send({
+                name: 'owned',
+                permissions: ['read:WebhookSubscription'],
+                expiresAt: IN_A_WEEK()
+            });
+        const { publicPrefix, hash } = mintApiKey();
+        // A key whose owner was erased keeps no owner id: nothing to name.
+        await apiKeyRepository.create({
+            tenant: DEPLOYMENT_TENANT_ID,
+            name: 'ownerless',
+            publicPrefix,
+            hash,
+            permissions: ['read:WebhookSubscription'],
+            expiresAt: new Date(Date.now() + 3_600_000)
+        });
+
+        const response = await api().get('/api-keys').set('Authorization', bearer);
+
+        const byName = (name: string) =>
+            response.body.items.find((item: { name: string }) => item.name === name);
+        expect(byName('owned').owner).toEqual({ id: String(user._id), username: user.username });
+        expect(byName('ownerless')).toBeDefined();
+        expect(byName('ownerless').owner).toBeUndefined();
     });
 
     it('takes a comma-separated sort and refuses a field outside the enum', async () => {

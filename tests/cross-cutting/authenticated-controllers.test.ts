@@ -118,7 +118,7 @@ describe('every controller reading the caller is mounted behind isAuth', () => {
  * authorizations.ts`): every guard behind it asks for a tenant-scoped rule. A platform rule is
  * refused to a credential whatever it holds, which is real breakage the first time a credential
  * reaches the route — not a policing rule. An owner condition is fine: a key's `caller.id` is its
- * owner's id, so `$caller.id` resolves for a key as for a session.
+ * own id, so `$caller.id` resolves for a key as for a session.
  */
 describe('every requirePermission behind isAuthOrCredential asks for a tenant rule', () => {
     it('finds no rule pinned to the platform', () => {

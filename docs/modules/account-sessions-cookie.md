@@ -181,8 +181,8 @@ means adding a row, and the compiler asks for its test trigger.
 
 `deletion-scheduled` is the row for `DELETE /account` ([scheduled deletion](./account.md#scheduled-deletion)):
 the epoch rides `users`' own save, the pending links (reset, verification, email change, login challenges)
-are purged, nothing is announced to `api-keys` (the keys are suspended by the resolver, not revoked, and
-come back on restore), and the caller is not re-minted. The `account-restore` link is minted after
+are purged, nothing is announced to `api-keys` from here (the keys keep working; `api-keys` hears `users`'
+`user.deletion_scheduled` and mails the key managers), and the caller is not re-minted. The `account-restore` link is minted after
 this purge, and is deliberately not among the links it kills.
 
 **Where the epoch is written.** In the credential's own write, so a second write failing cannot

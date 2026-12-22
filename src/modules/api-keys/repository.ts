@@ -11,10 +11,11 @@ import { apiKeyModel, applyApiKeyTransform, type ApiKeyDocument } from './model'
 import type { ApiKey } from '@types';
 
 /**
- * A stored credential as the wire carries it, minus `status`: whether the minter can still sign
- * in is a fact about ANOTHER collection, so `services/api-keys.ts` adds it to a row after the read.
+ * A stored credential as the wire carries it, minus `status` and `owner`: whether the owner is
+ * banned, and who they are, are facts about ANOTHER collection, so `services/api-keys.ts` adds
+ * them to a row after the read.
  */
-export type StoredApiKey = Omit<ApiKey, 'status' | 'actions'>;
+export type StoredApiKey = Omit<ApiKey, 'status' | 'actions' | 'owner'>;
 
 /** The shared factory's CRUD, scoped to `apikeys`. The admin list has no free-text filter, only an order. */
 const base = createRepository<ApiKeyDocument, StoredApiKey>(apiKeyModel, {
@@ -66,30 +67,36 @@ const touchLastUsed = (id: string): Promise<void> =>
         .then(() => undefined);
 
 /**
- * Delete every credential this user minted — what a hard account deletion owes this collection.
- * `createdByUserId` is stored as a plain string (never `toObjectId`d — see `./model`), so it's
- * matched as-is.
+ * Forget who owns every credential this user created: what an erasure owes this collection for the
+ * keys it leaves working. `createdByUserId` is stored as a plain string (never `toObjectId`d —
+ * see `./model`), so it's matched as-is.
  */
-const deleteByUserId = (userId: string, session?: ClientSession): Promise<void> =>
+const clearOwner = (userId: string, session: ClientSession): Promise<void> =>
     apiKeyModel
-        .deleteMany({ createdByUserId: userId }, session ? { session } : undefined)
+        .updateMany({ createdByUserId: userId }, { $unset: { createdByUserId: 1 } }, { session })
         .exec()
         .then(() => {
             // explicit void return
         });
 
 /**
- * Every credential this user minted that is still live — not revoked. An expired one is left out:
+ * Every credential this user created that is still live — not revoked. An expired one is left out:
  * it is already dead, and listing it in a "these were revoked" notice would be untrue.
  *
+ * @param userId - the account that created the keys
+ * @param session - the caller's transaction, when the read joins one
  */
-const findActiveByMinter = (userId: string): Promise<ApiKeyDocument[]> =>
+const findActiveByOwner = (userId: string, session?: ClientSession): Promise<ApiKeyDocument[]> =>
     apiKeyModel
-        .find({
-            createdByUserId: userId,
-            revokedAt: null,
-            $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }]
-        })
+        .find(
+            {
+                createdByUserId: userId,
+                revokedAt: null,
+                $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }]
+            },
+            null,
+            session ? { session } : undefined
+        )
         .exec();
 
 /**
@@ -98,43 +105,55 @@ const findActiveByMinter = (userId: string): Promise<ApiKeyDocument[]> =>
  *
  * @param ids - the credentials' ids
  * @param at - the revocation time
+ * @param session - the caller's transaction, when the revoke must commit with other writes
  * @returns how many were still live, and so are now revoked by this call
  */
-const revokeMany = (ids: readonly string[], at: Date): Promise<number> =>
+const revokeMany = (ids: readonly string[], at: Date, session?: ClientSession): Promise<number> =>
     apiKeyModel
-        .updateMany({ _id: { $in: ids }, revokedAt: null }, { $set: { revokedAt: at } })
+        .updateMany(
+            { _id: { $in: ids }, revokedAt: null },
+            { $set: { revokedAt: at } },
+            session ? { session } : undefined
+        )
         .exec()
         .then((result) => result.modifiedCount);
 
 /**
- * Who minted each of these credentials. The wire shape leaves `createdByUserId` out, so the list
- * asks for it here when it needs to know which minters can still sign in.
+ * Who owns each of these credentials. The wire shape leaves `createdByUserId` out, so the list
+ * asks for it here when it needs the owners' names and ban state. An erased owner has no entry.
  *
  * @param ids - credential ids
- * @returns credential id → minter's user id
+ * @returns credential id → owner's user id
  */
-const mintersOf = (ids: readonly string[]): Promise<Map<string, string>> =>
+const ownersOf = (ids: readonly string[]): Promise<Map<string, string>> =>
     apiKeyModel
-        .find({ _id: { $in: ids } }, { createdByUserId: 1 })
+        .find({ _id: { $in: ids }, createdByUserId: { $exists: true } }, { createdByUserId: 1 })
         .exec()
-        .then((rows) => new Map(rows.map((row) => [String(row._id), row.createdByUserId])));
+        .then(
+            (rows) =>
+                new Map(
+                    rows.flatMap((row) =>
+                        row.createdByUserId ? [[String(row._id), row.createdByUserId] as const] : []
+                    )
+                )
+        );
 
 /** Explicit annotation: same TS7056 reason as every other module's repository — see `webhooks/repository.ts`. */
 export const apiKeyRepository: Repository<ApiKeyDocument, StoredApiKey> & {
     findActiveByPrefix: typeof findActiveByPrefix;
     findAnyByPrefix: typeof findAnyByPrefix;
     touchLastUsed: typeof touchLastUsed;
-    deleteByUserId: typeof deleteByUserId;
-    findActiveByMinter: typeof findActiveByMinter;
+    clearOwner: typeof clearOwner;
+    findActiveByOwner: typeof findActiveByOwner;
     revokeMany: typeof revokeMany;
-    mintersOf: typeof mintersOf;
+    ownersOf: typeof ownersOf;
 } = {
     ...base,
     findActiveByPrefix,
     findAnyByPrefix,
     touchLastUsed,
-    deleteByUserId,
-    findActiveByMinter,
+    clearOwner,
+    findActiveByOwner,
     revokeMany,
-    mintersOf
+    ownersOf
 };

@@ -144,11 +144,11 @@ organisation. That split earns its keep regardless of how many organisations exi
 
 Collections still carry an explicit column where a fork adds one, and each earns it:
 
-| Collection                                  | Why it stays                                                                                                                  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `roles`, `memberships`                      | The platform-vs-organisation split — not tenancy scaffolding, the authorization model itself                                  |
-| `webhooksubscriptions`, `webhookdeliveries` | Silo doesn't remove the concept of "whose subscription this is," it just means there's one site's worth                       |
-| `apikeys`                                   | The minter's CURRENT roles are re-derived from memberships stored under this id on every check — load-bearing, not decoration |
+| Collection                                  | Why it stays                                                                                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `roles`, `memberships`                      | The platform-vs-organisation split — not tenancy scaffolding, the authorization model itself                                                 |
+| `webhooksubscriptions`, `webhookdeliveries` | Silo doesn't remove the concept of "whose subscription this is," it just means there's one site's worth                                      |
+| `apikeys`                                   | The key managers are found by the memberships stored under this id, and the key's rules are fixed at creation — load-bearing, not decoration |
 
 None of them is on either public API contract — keeping the column costs nothing outside the backend,
 and removing it would be a two-module refactor with no functional gain.

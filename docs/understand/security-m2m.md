@@ -16,8 +16,8 @@ flowchart LR
     G -->|no| JWT["verify as a JWT<br/><i>a person signed in</i>"]
     G -->|yes| CR["CredentialResolver<br/><i>filled by api-keys</i>"]
     CR --> H["sha256 digest lookup<br/><i>constant-time compare</i>"]
-    H --> F["floor: the minter's permissions<br/><i>re-derived now</i> ∩ the key's snapshot"]
-    F --> OK["caller with a subset of the minter's reach"]
+    H --> F["owner banned?<br/><i>the only thing re-read</i>"]
+    F --> OK["caller: the key's own id, the rules fixed at creation"]
 ```
 
 A JWT proves a PERSON signed in; a partner integration or a webhook consumer calling back into the
@@ -41,15 +41,15 @@ so the ~100ms they would cost on every authenticated request buys nothing. Compa
 constant-time (`constantTimeEqual`, `infrastructure/security/constant-time.ts` — the same helper
 `isMetricsScraper` uses, see below), never `===`.
 
-**A key holds a subset of the minter's permissions, floored TWICE.** Once at MINT time
-(`api-keys/services/api-keys.ts`), against what the requesting caller holds right then; again on
-EVERY SUBSEQUENT USE (`api-keys/services/resolver.ts`, registered by `module.ts`), by re-deriving the minter's
-CURRENT permissions and intersecting them against the key's stored snapshot. The second floor is
-the one that matters after the fact: demoting the person who minted a key shrinks every key they
-ever minted, and banning or soft-deleting them suspends every one (an unban or a restore brings them back),
-without the credential document itself ever being touched — the
-same defensive shape as `kernel/permissions.ts`'s own caller flooring (never trust a cached
-permission list; re-derive from the authoritative source on every check).
+**A key holds a subset of its creator's permissions, floored ONCE, and then acts as itself.** The
+subset is checked at CREATION (`api-keys/services/api-keys.ts`), against what the requesting caller
+holds right then. After that the key holds exactly those rules (`api-keys/services/resolver.ts`,
+registered by `module.ts`) and its caller id is its own: nothing about its creator is re-derived
+per request, so a demotion, a deletion request or a removal leaves the key working and the people
+who manage keys are mailed to replace it. Only a ban suspends it (an unban brings it back), without
+the credential document itself ever being touched. Why: a program built on a key must not stop
+because a person changed jobs, and a key that follows its creator makes whoever created it the
+program's single point of failure.
 
 **A key can never hold a step-up permission.** `isMintable` refuses any permission that carries a
 `stepUp` tier (`delete:User`, for one) with a 422 at mint time. A credential has no
@@ -68,10 +68,10 @@ silo (one organisation per stack) and every real use case is tenant-level.
 **Which routes a credential may reach, and how that is kept honest.** Two identity guards, and a
 route mounts exactly one:
 
-| Guard                | Admits                              | For                                                                                                                                                                                                                                      |
-| -------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isAuth`             | a human session only                | routes whose subject is the CALLER'S OWN SESSION — cart, wishlist, addresses, `account/*`, and `orders`' customer routes, which narrow their reads through `callerScope(authContext)`                                                    |
-| `isAuthOrCredential` | a session OR an `sk_...` credential | routes whose subject is DATA, not a session — the tenant's (`users`, `audit-logs`, `webhooks`, the write halves of `locales`) or rows the caller owns (`notes`: a key carries its owner's id as `caller.id`, so `$caller.id` narrows it) |
+| Guard                | Admits                              | For                                                                                                                                                                                                                                           |
+| -------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isAuth`             | a human session only                | routes whose subject is the CALLER'S OWN SESSION — cart, wishlist, addresses, `account/*`, and `orders`' customer routes, which narrow their reads through `callerScope(authContext)`                                                         |
+| `isAuthOrCredential` | a session OR an `sk_...` credential | routes whose subject is DATA, not a session — the tenant's (`users`, `audit-logs`, `webhooks`, the write halves of `locales`) or rows the caller owns (`notes`: a key's `caller.id` is its own id, so `$caller.id` narrows to the key's rows) |
 
 This is a split rather than one widened guard because a credential resolves to `request.caller`
 with NO `authContext`, and roughly a hundred reads across the modules assume one is present — many

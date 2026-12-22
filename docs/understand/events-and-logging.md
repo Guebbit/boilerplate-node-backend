@@ -147,6 +147,7 @@ helper that takes the target as a runtime parameter.
 | `api-keys`       | `ADMIN_API_KEY_MINTED`                      | `admin.api_key.minted`                      | `api_key`              |
 | `api-keys`       | `ADMIN_API_KEY_REVOKED`                     | `admin.api_key.revoked`                     | `api_key`              |
 | `api-keys`       | `SYSTEM_API_KEYS_REVOKED_ON_COMPROMISE`     | `system.api_keys.revoked_on_compromise`     | `user`                 |
+| `api-keys`       | `SYSTEM_API_KEYS_REVOKED_ON_ERASURE`        | `system.api_keys.revoked_on_erasure`        | `user`                 |
 | `infrastructure` | `SECURITY_API_KEY_REVOKED`                  | `security.api_key.revoked`                  | —                      |
 | `infrastructure` | `SECURITY_FORBIDDEN`                        | `security.forbidden`                        | —                      |
 | `infrastructure` | `SECURITY_RATE_LIMIT_HIT`                   | `security.rate_limit_hit`                   | —                      |

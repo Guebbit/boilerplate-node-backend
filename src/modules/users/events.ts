@@ -26,3 +26,12 @@ export const USER_ERASED = 'user.erased' satisfies DomainEventName;
 
 /** See the `user.profile_changed` channel in `asyncapi.domain-events.yaml`. */
 export const USER_PROFILE_CHANGED = 'user.profile_changed' satisfies DomainEventName;
+
+/** See the `user.role_changed` channel in `asyncapi.domain-events.yaml`. */
+export const USER_ROLE_CHANGED = 'user.role_changed' satisfies DomainEventName;
+
+/** See the `user.deletion_scheduled` channel in `asyncapi.domain-events.yaml`. */
+export const USER_DELETION_SCHEDULED = 'user.deletion_scheduled' satisfies DomainEventName;
+
+/** See the `user.removed` channel in `asyncapi.domain-events.yaml`. */
+export const USER_REMOVED = 'user.removed' satisfies DomainEventName;

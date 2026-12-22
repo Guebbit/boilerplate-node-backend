@@ -80,8 +80,9 @@ export const REVOCATION = {
         modes: 'both'
     },
     /**
-     * `users` moves the epoch in `scheduleOwnDeletion`'s save. Nobody is announced to: the owner
-     * asked for this, and the keys it suspends come back with the account.
+     * `users` moves the epoch in `scheduleOwnDeletion`'s save. Nobody is announced to from here:
+     * the owner asked for this, and their keys keep working (`api-keys` hears `users`' own
+     * `user.deletion_scheduled`).
      */
     'deletion-scheduled': {
         epoch: 'with-write',

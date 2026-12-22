@@ -23,8 +23,8 @@ customers only: a moderator who may erase accounts erases customers, never the a
 Five details carry the rule:
 
 - **Your own account is not exempt.** A staff member without `assign:Role` changes their own
-  profile at `/account`, not at `/users/{id}`. An API key shares its minter's id, so a key acting
-  on the account that minted it is refused the same way.
+  profile at `/account`, not at `/users/{id}`. An API key acts as itself, never as its creator,
+  so a key acting on the staff account that created it meets the same rule as on any other.
 - **A role is only a list of sets.** There is no `level`, no rank between staff roles, and no
   "outranks": what a role can do is exactly the rules its sets bundle.
 - **An API key never manages staff.** `assign:Role` is `credential: false`, so no key can be minted

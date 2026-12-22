@@ -30,8 +30,8 @@
 # granted: it is computed per request — no session is `guest`, a session without `verifiedAt` is
 # `unverified`, one with it is `customer` — and unioned with the staff role the account holds. So
 # a staff member reads their own data exactly like anyone else; a staff role only ADDS the staff
-# rules. An API key gets the `guest` rules and what it was minted with, never the audience of its
-# minter.
+# rules. An API key acts as itself: the `guest` rules plus its own fixed rules, never the audience of
+# the account that created it.
 #
 # Every role below is a demo persona, run against every screen, except
 # `admin`, the one superuser account rather than a job. Reusing the others means the permission

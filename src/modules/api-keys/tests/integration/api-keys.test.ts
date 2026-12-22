@@ -1,10 +1,8 @@
 /**
- * The two halves of "a credential holds a subset of the minter's permissions, never more":
- * enforced at MINT time (`services/api-keys.ts#isMintable`, against what the request's own caller
- * holds) and RE-CHECKED at every subsequent USE (`services/resolver.ts`'s `CredentialResolver`, against what
- * the minter holds NOW) — a mocked repository can prove the first; only a real database, a real
- * role change and the real `resolveCredential` path can prove the second actually re-reads rather
- * than trusting the snapshot it minted.
+ * "A credential holds a subset of the minter's permissions, never more" is checked ONCE, at MINT
+ * time (`services/api-keys.ts#isMintable`, against what the request's own caller holds). The key
+ * then acts as itself with exactly those rules, fixed (`services/resolver.ts`): a real role change
+ * and the real `resolveCredential` path prove it is never re-floored against its owner.
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
@@ -18,15 +16,25 @@ import { resolveCredential } from '@kernel/authentication';
 import { credentialOf } from '@tests/credentials';
 import { armAuthenticator } from '@tests/authenticator';
 import apiKeysModule from '@modules/api-keys/module';
-import { mint, revoke } from '@modules/api-keys/services/api-keys';
+import { get, mint, revoke } from '@modules/api-keys/services/api-keys';
 import { apiKeyRepository } from '@modules/api-keys/repository';
 import { mintApiKey } from '@modules/api-keys/credentials';
 import { logger } from '@infrastructure/adapters/logger';
 import { registerModules } from '@kernel/registry';
 import { resetDomainEvents, emitDomainEvent } from '@kernel/events';
 import { ACCOUNT_SESSIONS_REVOKED } from '@modules/account';
+import { observePort } from '@tests/ports';
+import * as auditPort from '@infrastructure/observability/audit';
 import { enabledModules } from '../../../../modules';
 import { seedMembership } from '@modules/access/tests/factories';
+
+/**
+ * See `tests/support/ports.ts`: the namespace import above must resolve a plain `jest.fn()`, for
+ * `observePort` to be able to hand it out.
+ */
+jest.mock('@infrastructure/observability/audit', () =>
+    jest.requireActual<typeof import('@tests/ports')>('@tests/ports').auditPortMock()
+);
 
 /**
  * Every mail the app queued, newest last. Named `mock*` because `jest.mock` is hoisted above the
@@ -70,8 +78,8 @@ const createRealUser = (id: string) =>
     });
 
 /**
- * Makes `userId` a tenant admin who can also lend that role to a key: a staff role grants nothing
- * until an authenticator app is armed, and a key borrows the minter's staff rules only while one is.
+ * Makes `userId` a tenant admin who can mint a key with staff rules: a staff role grants nothing
+ * until an authenticator app is armed.
  */
 const makeArmedAdmin = (userId: string) =>
     seedMembership(userId, TEST_TENANT_ID, 'tenant', 'admin').then(() => armAuthenticator(userId));
@@ -88,6 +96,12 @@ const contextFor = (userId: string, permissions: readonly string[]): TenantCalle
     },
     analyticsConsent: false
 });
+
+/** Polls until `done` holds, up to two seconds — for a side effect the code under test does not await. */
+const eventually = async (done: () => boolean): Promise<void> => {
+    for (let attempt = 0; attempt < 40 && !done(); attempt++)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+};
 
 describe('mint — the subset boundary', () => {
     it('refuses a permission the caller does not hold', async () => {
@@ -190,7 +204,7 @@ describe('an own-rows rule is not a staff rule', () => {
         expect(result.success).toBe(false);
     });
 
-    it('shrinks a minted readAll:Locale to nothing once its minter holds no staff role', async () => {
+    it('keeps a minted readAll:Locale after its minter loses the staff role', async () => {
         const user = await createRealUser('wide-then-narrow');
         const userId = String(user._id);
         await makeArmedAdmin(userId);
@@ -203,12 +217,12 @@ describe('an own-rows rule is not a staff rule', () => {
         await accessService.revokeRole(userId, TEST_TENANT_ID, 'tenant', callerContextAs('admin'));
 
         const resolved = await credentialOf(minted.data.secret);
-        expect(resolved?.caller.permissions).not.toContain('readAll:Locale');
+        expect(resolved?.caller.permissions).toContain('readAll:Locale');
     });
 });
 
-describe('the credential-resolve path — re-floored at every use, not just at mint', () => {
-    it("shrinks a key's reach the moment its minter is demoted, with the document never touched", async () => {
+describe('the credential-resolve path — fixed at creation, never re-floored', () => {
+    it('keeps its fixed rule after its minter is demoted, with its stored rules untouched', async () => {
         const user = await createRealUser('demoted-minter');
         const userId = String(user._id);
         await makeArmedAdmin(userId);
@@ -231,18 +245,32 @@ describe('the credential-resolve path — re-floored at every use, not just at m
         await accessService.revokeRole(userId, TEST_TENANT_ID, 'tenant', callerContextAs('admin'));
 
         const afterDemotion = await credentialOf(minted.data.secret);
-        /**
-         * Still a real, resolvable credential (not revoked, not expired) — just holding nothing
-         * now, which is the point: the DOCUMENT never changed, only what it re-floors against did.
-         */
-        expect(afterDemotion?.caller.permissions).not.toContain('read:WebhookSubscription');
+        // The key holds what it was created with: its owner's role was never part of the check.
+        expect(afterDemotion?.caller.permissions).toContain('read:WebhookSubscription');
+        const stored = await apiKeyRepository.findById(minted.data.id);
+        expect(stored?.permissions).toEqual(['read:WebhookSubscription']);
+    });
+
+    it("acts as itself: the caller id is the key's own id, never its creator's", async () => {
+        const user = await createRealUser('acts-as-itself');
+        const userId = String(user._id);
+        const minted = await mint(
+            { name: 'program', permissions: ['read:WebhookSubscription'], expiresAt: IN_A_WEEK },
+            contextFor(userId, ['read:WebhookSubscription'])
+        );
+        if (!minted.data) throw new Error('setup failed: mint was refused');
+
+        const resolved = await credentialOf(minted.data.secret);
+
+        expect(resolved?.caller.id).toBe(minted.data.id);
+        expect(resolved?.caller.id).not.toBe(userId);
     });
 
     /**
      * A ban is the one way to switch a key off without touching it: the key is refused as
      * `suspended`, and an unban brings it back, since nothing on the document changed.
      */
-    it('refuses a key whose minter was deactivated, and the key itself is untouched', async () => {
+    it('refuses a key whose owner was banned, and the key itself is untouched', async () => {
         const user = await createRealUser('banned-minter');
         const userId = String(user._id);
         await makeArmedAdmin(userId);
@@ -353,6 +381,45 @@ describe('revoke across administrators', () => {
     });
 });
 
+describe('revoking a key mails the people it concerns', () => {
+    it('mails the owner and every other key manager, never the revoker, and audits the revoker', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        const owner = await createRealUser('mail-owner');
+        const revoker = await createRealUser('mail-revoker');
+        const other = await createRealUser('mail-other');
+        for (const user of [owner, revoker, other]) await makeArmedAdmin(String(user._id));
+        const minted = await mint(
+            { name: 'leaked', permissions: ['read:WebhookSubscription'], expiresAt: IN_A_WEEK },
+            contextFor(String(owner._id), keysInScope('admin', 'tenant', 'customer'))
+        );
+        if (!minted.data) throw new Error('setup failed: mint was refused');
+        mockOutbox.length = 0;
+
+        await revoke(
+            minted.data.id,
+            contextFor(String(revoker._id), keysInScope('admin', 'tenant', 'customer'))
+        );
+        const mailed = () =>
+            mockOutbox.filter((mail) => mail.template === 'api-keys.revoked-by-manager');
+        await eventually(() => mailed().length >= 2);
+
+        expect(
+            mailed()
+                .map((mail) => mail.to)
+                .toSorted()
+        ).toEqual(['mail-other@example.com', 'mail-owner@example.com']);
+        expect(String(mailed()[0].data.body)).toContain('mail-revoker');
+        expect(mailed()).toHaveLength(2);
+        // The audit port is handed the caller the act was made as: the revoker, not the owner.
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: 'admin.api_key.revoked',
+                actorUserId: String(revoker._id)
+            })
+        );
+    });
+});
+
 describe('an expired credential', () => {
     it('is unresolvable past its expiry, with no revoke needed', async () => {
         const { plaintext, publicPrefix, hash } = mintApiKey();
@@ -428,7 +495,7 @@ describe('why a credential was refused', () => {
         await expect(resolveCredential(plaintext)).resolves.toStrictEqual({ miss: 'expired' });
     });
 
-    it('answers revoked, not suspended, for a revoked key whose minter is also banned', async () => {
+    it('answers revoked, not suspended, for a revoked key whose owner is also banned', async () => {
         const user = await createRealUser('revoked-and-banned');
         const userId = String(user._id);
         await makeArmedAdmin(userId);
@@ -451,36 +518,75 @@ describe('why a credential was refused', () => {
     });
 });
 
-describe('a hard-deleted user takes their credentials with them', () => {
+/** An armed admin who owns one key, and an armed admin who manages keys. */
+const ownerAndManager = async (id: string) => {
+    const owner = await createRealUser(`${id}-owner`);
+    const manager = await createRealUser(`${id}-manager`);
+    for (const user of [owner, manager]) await makeArmedAdmin(String(user._id));
+    const minted = await mint(
+        { name: 'program', permissions: ['read:WebhookSubscription'], expiresAt: IN_A_WEEK },
+        contextFor(String(owner._id), keysInScope('admin', 'tenant', 'customer'))
+    );
+    if (!minted.data) throw new Error('setup failed: mint was refused');
+    mockOutbox.length = 0;
+    return { owner, manager, minted: minted.data };
+};
+
+/** The replace mails the managers got, once at least one has landed. */
+const replaceMails = async () => {
+    await eventually(() => mockOutbox.some((mail) => mail.template === 'api-keys.replace'));
+    return mockOutbox.filter((mail) => mail.template === 'api-keys.replace');
+};
+
+describe('a hard-deleted owner leaves their keys ownerless', () => {
     /**
      * `subscribe()` (this listener) and `onRegistered` (the credential resolver) are both
      * manifest hooks that only run through `registerModules` — the top-level `import
      * '@modules/api-keys/module'` above installs neither by itself.
      */
     beforeEach(() => {
+        mockOutbox.length = 0;
         resetDomainEvents();
         registerModules(enabledModules);
     });
 
-    it('erases every credential the user minted', async () => {
-        const user = await createRealUser('erased-owner');
-        const context = contextFor(String(user._id), ['read:WebhookSubscription', 'create:ApiKey']);
-        const first = await mint(
-            { name: 'first', permissions: ['read:WebhookSubscription'], expiresAt: IN_A_WEEK },
-            context
-        );
-        const second = await mint(
-            { name: 'second', permissions: ['read:WebhookSubscription'], expiresAt: IN_A_WEEK },
-            context
-        );
-        if (!first.data || !second.data) throw new Error('setup failed: mint was refused');
+    it('keeps the key working with no owner, and mails the managers naming only the key', async () => {
+        const { owner, manager, minted } = await ownerAndManager('erased');
 
-        await userService.removeById(String(user._id), true, callerContextAs('admin'));
+        await userService.removeById(String(owner._id), true, callerContextAs('admin'));
 
-        expect(await credentialOf(first.data.secret)).toBeUndefined();
-        expect(await credentialOf(second.data.secret)).toBeUndefined();
-        expect(await apiKeyRepository.findById(first.data.id)).toBeNull();
-        expect(await apiKeyRepository.findById(second.data.id)).toBeNull();
+        const stored = await apiKeyRepository.findById(minted.id);
+        expect(stored?.createdByUserId).toBeUndefined();
+        expect(stored?.revokedAt).toBeUndefined();
+        const resolved = await credentialOf(minted.secret);
+        expect(resolved?.caller.id).toBe(minted.id);
+        const mails = await replaceMails();
+        expect(mails.map((mail) => mail.to)).toEqual([`${manager.username}@example.com`]);
+        expect(String(mails[0].data.body)).toContain('was erased');
+        expect(String(mails[0].data.body)).toContain('program');
+        expect(JSON.stringify(mails[0].data)).not.toContain(owner.username);
+        const listed = await get(minted.id, contextFor(String(manager._id), ['read:ApiKey']));
+        expect(listed.data?.owner).toBeUndefined();
+    });
+
+    it("revokes a banned owner's key at the erasure, audited, and says so to the managers", async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        const { owner, minted } = await ownerAndManager('erased-banned');
+        await userRepository.updateMany({ _id: String(owner._id) }, { active: false });
+
+        await userService.removeById(String(owner._id), true, callerContextAs('admin'));
+
+        const stored = await apiKeyRepository.findById(minted.id);
+        expect(stored?.revokedAt).toBeInstanceOf(Date);
+        expect(stored?.createdByUserId).toBeUndefined();
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: 'system.api_keys.revoked_on_erasure',
+                targetId: String(owner._id)
+            })
+        );
+        const mails = await replaceMails();
+        expect(String(mails[0].data.body)).toContain('banned and then erased');
     });
 
     it('leaves another user unaffected', async () => {
@@ -504,7 +610,8 @@ describe('a hard-deleted user takes their credentials with them', () => {
 
         await userService.removeById(String(doomed._id), true, callerContextAs('admin'));
 
-        expect(await apiKeyRepository.findById(survivor.data.id)).not.toBeNull();
+        const row = await apiKeyRepository.findById(survivor.data.id);
+        expect(row?.createdByUserId).toBe(String(kept._id));
     });
 });
 
@@ -538,11 +645,8 @@ describe('touchLastUsed', () => {
         const user = await createRealUser('touch-fails');
         const userId = String(user._id);
         /**
-         * Resolve re-floors against what the minter holds NOW (`currentCallerOf`), not the mint
-         * context's own claimed permissions — needs a real membership row, same as the
-         * demoted-minter case above.
+         * A real owner row, so the resolver's ban check has an account to read.
          */
-        await makeArmedAdmin(userId);
         const context = contextFor(userId, ['read:WebhookSubscription']);
         const minted = await mint(
             {
@@ -569,12 +673,6 @@ describe('touchLastUsed', () => {
     });
 });
 
-/** Polls until `done` holds, up to two seconds — for a side effect the code under test does not await. */
-const eventually = async (done: () => boolean): Promise<void> => {
-    for (let attempt = 0; attempt < 40 && !done(); attempt++)
-        await new Promise((resolve) => setTimeout(resolve, 50));
-};
-
 /** Mint two keys for a real user, return the id and the context. */
 const mintTwo = async (id: string) => {
     const user = await createRealUser(id);
@@ -589,7 +687,7 @@ const mintTwo = async (id: string) => {
 
 /** How many of this user's credentials are still live. */
 const liveCount = (userId: string): Promise<number> =>
-    apiKeyRepository.findActiveByMinter(userId).then((keys) => keys.length);
+    apiKeyRepository.findActiveByOwner(userId).then((keys) => keys.length);
 
 describe('a credential outlives a session, so ending sessions wholesale ends credentials', () => {
     beforeEach(() => {

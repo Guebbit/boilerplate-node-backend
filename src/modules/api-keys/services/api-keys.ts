@@ -1,6 +1,7 @@
 /**
  * @module
- * Credential CRUD: list, mint (validates the subset, mints, audits), revoke (soft, audits).
+ * Credential CRUD: list, mint (validates the subset, mints, audits), revoke (soft, audits, mails),
+ * and what an owner's erasure does to their keys.
  * Tenant-scoped throughout — every read and write narrows to `context.caller.tenantId`, which any
  * `<action>:ApiKey` caller always carries (every `ApiKey` rule is `scope: tenant` in
  * `shared/authorization-keys.generated.yaml`, and `Caller.tenantId` is null only in platform scope).
@@ -23,6 +24,7 @@ import { userService } from '@modules/users';
 import type { TenantCallerContext } from '@types';
 import { readAll, MAX_CONFIGURED_PAGE_SIZE } from '@infrastructure/persistence/search';
 import { heldRules } from '@kernel/ability';
+import type { AfterErase, PersonalDataSubject } from '@kernel/registry';
 import { findRule, systemCallerContext } from '@kernel/permissions';
 import type { Caller } from '@types';
 import type {
@@ -38,6 +40,7 @@ import { apiKeysAuditActions } from '../audit';
 import { ERROR_CODES } from '@api/error-codes';
 import { apiKeyStatus, presentApiKey } from '../presenter';
 import { actionsForRows } from './actions';
+import { notifyReplace, notifyRevokedByManager } from './notices';
 import { apiKeyMintedEmail, apiKeysRevokedEmail, type KeysRevokedReason } from '../emails';
 import type { ApiKeyDocument } from '../model';
 
@@ -52,7 +55,8 @@ import type { ApiKeyDocument } from '../model';
  * routes are session-only), and actually HELD by the minter right now.
  *
  * `heldRules` is the literal rules the ability was built from, so a minter holding the own-rows
- * `read:Note` cannot mint a credential for the staff `readAll:Note` they lack.
+ * `read:Note` cannot mint a credential for the staff `readAll:Note` they lack. Checked once, at
+ * creation: the key then holds exactly these rules, fixed.
  */
 const isMintable = (id: string, caller: Caller): boolean => {
     const declared = findRule(id);
@@ -126,7 +130,7 @@ const notifyMinted = (minterId: string, apiKey: ApiKeyDocument): void => {
 };
 
 /**
- * Every credential this account minted, newest first — for the account's own data export.
+ * Every credential this account created, newest first — for the account's own data export.
  * Metadata only, never a secret — the same transform the admin list already applies
  * (`model.ts#applyApiKeyTransform` omits `hash`) drops the secret here too; nothing
  * module-specific to redact beyond what the wire shape already never carries. Unpaginated on
@@ -135,7 +139,7 @@ const notifyMinted = (minterId: string, apiKey: ApiKeyDocument): void => {
  * @param userId - the caller's own id
  */
 export const findOwnApiKeys = (userId: string): Promise<ExportApiKey[]> =>
-    // The subject is exporting their own data, so their keys' minter can sign in (`true`).
+    // The subject is exporting their own data, so they are not banned (`false`).
     readAll(
         (page) =>
             apiKeyRepository
@@ -146,38 +150,87 @@ export const findOwnApiKeys = (userId: string): Promise<ExportApiKey[]> =>
                 )
                 .then((result) => result.items),
         MAX_CONFIGURED_PAGE_SIZE
-    ).then((rows) => rows.map((row) => ({ ...row, status: apiKeyStatus(row, true) })));
+    ).then((rows) => rows.map((row) => ({ ...row, status: apiKeyStatus(row, false) })));
 
 /**
  * What a hard account deletion owes this collection — the `personalData.erase` hook (see
  * `module.ts`'s manifest), joining the caller's own hard-delete transaction.
+ *
+ * A key outlives its owner's departure, so an erased account's keys lose their owner and keep
+ * working; only a BANNED owner's live keys are revoked (the ban said they should not act), in the
+ * same transaction. After the commit, the key managers are told which keys need replacing, naming
+ * keys only, never the person.
+ *
+ * @param subject - who is erased; `active` tells a ban from a departure
+ * @param session - the erasure's transaction
  */
-export const apiKeysDeleteByUserId = (userId: string, session: ClientSession): Promise<void> =>
-    apiKeyRepository.deleteByUserId(userId, session);
+export const eraseOwnedKeys = (
+    subject: PersonalDataSubject,
+    session: ClientSession
+): Promise<AfterErase | undefined> =>
+    apiKeyRepository.findActiveByOwner(subject.userId, session).then((live) => {
+        const banned = !subject.active;
+        const revoke = banned
+            ? apiKeyRepository.revokeMany(
+                  live.map((key) => String(key._id)),
+                  new Date(),
+                  session
+              )
+            : Promise.resolve(0);
+
+        return revoke
+            .then(() => apiKeyRepository.clearOwner(subject.userId, session))
+            .then(() =>
+                live.length === 0
+                    ? undefined
+                    : () => {
+                          if (banned)
+                              recordAudit(systemCallerContext('ApiKey'), {
+                                  action: apiKeysAuditActions.SYSTEM_API_KEYS_REVOKED_ON_ERASURE,
+                                  outcome: 'success',
+                                  targetType: 'user',
+                                  targetId: subject.userId,
+                                  metadata: { count: live.length }
+                              });
+                          return Promise.all(
+                              live.map((key) =>
+                                  notifyReplace(
+                                      key,
+                                      banned ? 'owner-erased-banned' : 'owner-erased'
+                                  )
+                              )
+                          ).then(() => undefined);
+                      }
+            );
+    });
 
 /**
- * Gives each stored row its `status`. A minter who can no longer sign in suspends their keys, and
- * that is a fact about the users collection: one lookup per DISTINCT minter, not per row.
+ * Gives each stored row its `status` and `owner`: whether the owner is banned, and who they are,
+ * are facts about the users collection — one lookup per DISTINCT owner, not per row.
  *
  * @param rows - the stored credentials of one page
  * @param context - the caller, whose keys decide each row's `actions`
  */
 const withStatus = (rows: StoredApiKey[], context: TenantCallerContext): Promise<ApiKey[]> =>
-    apiKeyRepository.mintersOf(rows.map((row) => row.id)).then((minterOf) =>
+    apiKeyRepository.ownersOf(rows.map((row) => row.id)).then((ownerOf) =>
         Promise.all(
-            [...new Set(minterOf.values())].map((minterId) =>
-                userService
-                    .findAuthenticatableById(minterId)
-                    .then((user) => [minterId, user !== null] as const)
+            [...new Set(ownerOf.values())].map((ownerId) =>
+                userService.getById(ownerId).then((user) => [ownerId, user] as const)
             )
         ).then((entries) => {
-            const canSignIn = new Map(entries);
+            const owners = new Map(entries);
             const actionsFor = actionsForRows(context);
-            return rows.map((row) => ({
-                ...row,
-                status: apiKeyStatus(row, canSignIn.get(minterOf.get(row.id) ?? '') ?? false),
-                actions: actionsFor(row)
-            }));
+            return rows.map((row) => {
+                const owner = owners.get(ownerOf.get(row.id) ?? '');
+                return {
+                    ...row,
+                    ...(owner
+                        ? { owner: { id: String(owner._id), username: owner.username } }
+                        : {}),
+                    status: apiKeyStatus(row, owner?.active === false),
+                    actions: actionsFor(row)
+                };
+            });
         })
     );
 
@@ -216,9 +269,9 @@ export const get = (
 
 /**
  * Mint a credential. `body.permissions` must be a non-empty subset of what the minter currently
- * holds — enforced here, at mint time; re-checked again on every request the key later makes
- * (`services/resolver.ts`), so a minter demoted after the fact cannot leave a
- * key behind that still reaches further than they now can.
+ * holds — checked here, once, at creation. The key then holds exactly those rules, fixed: a minter
+ * demoted afterwards leaves a key that keeps working, and the key managers are mailed to replace it
+ * (`./owner-changes.ts`).
  *
  * @returns a 422 on `expiresAt` when it is not in the future or is more than a year ahead, and a
  *   422 naming the offending keys when `permissions` asks for anything the minter doesn't hold,
@@ -296,7 +349,8 @@ export const mint = (
  *
  * Not protected like a staff account: revoking only takes access away, so an administrator may
  * revoke a fellow administrator's leaked key. Stripe and GitHub let any org admin do the same.
- * The route's own key and the tenant check are the whole gate.
+ * The route's own key and the tenant check are the whole gate. A revoke that changed the row
+ * mails the key's owner and the other key managers (`./notices.ts#notifyRevokedByManager`).
  */
 export const revoke = (
     id: string,
@@ -309,7 +363,7 @@ export const revoke = (
 
         // Guarded update: stamps only a still-live key, so a request that lost the race changes 0.
         return apiKeyRepository.revokeMany([id], new Date()).then((changed) => {
-            if (changed > 0)
+            if (changed > 0) {
                 recordAudit(context, {
                     action: apiKeysAuditActions.ADMIN_API_KEY_REVOKED,
                     outcome: 'success',
@@ -317,6 +371,9 @@ export const revoke = (
                     targetId: id,
                     metadata: { credential: displayIdOf(apiKey.publicPrefix) }
                 });
+                // Fire-and-forget: the revoke already holds.
+                if (context.caller.id) notifyRevokedByManager(apiKey, context.caller.id);
+            }
             return generateSuccess(undefined);
         });
     });
@@ -360,15 +417,15 @@ const notifyRevoked = (
 /**
  * Revoke every live credential a person minted — what `account` asks for when their sessions are
  * ended wholesale (logout everywhere, a password reset, an email change undone: each means "I may
- * be compromised"), or when a staff member's last authenticator app is removed. A key outlives
- * every session. Audited as the system's act, then the owner is mailed the list.
- * A person with nothing live gets neither.
+ * be compromised"). A key outlives every session. Audited as the system's act, then the owner is
+ * mailed the list and the key managers are asked to replace each key. A person with nothing live
+ * gets neither.
  *
  * @param userId - the minter
  * @param reason - which `account` event asked for this
  */
 export const revokeAllMintedBy = (userId: string, reason: KeysRevokedReason): Promise<void> =>
-    apiKeyRepository.findActiveByMinter(userId).then((live) => {
+    apiKeyRepository.findActiveByOwner(userId).then((live) => {
         if (live.length === 0) return undefined;
 
         return apiKeyRepository
@@ -384,6 +441,9 @@ export const revokeAllMintedBy = (userId: string, reason: KeysRevokedReason): Pr
                     targetId: userId,
                     metadata: { count: live.length, reason }
                 });
-                return notifyRevoked(userId, reason, live);
+                return Promise.all([
+                    notifyRevoked(userId, reason, live),
+                    ...live.map((key) => notifyReplace(key, 'owner-compromised'))
+                ]).then(() => undefined);
             });
     });

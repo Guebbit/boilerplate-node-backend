@@ -4,8 +4,9 @@
  * `sk_...` bearer token authenticate a request the way a JWT does.
  *
  * Owns:        the `apikeys` collection, outright — no other module reads or writes it.
- * Listens:    `account.sessions_revoked` and `account.authenticator_removed` — revokes what a person
- *              minted on a possible compromise, or when a staff member's last authenticator app goes.
+ * Listens:    `account.sessions_revoked` (revokes what a person created on a possible
+ *              compromise) and the owner's `users` events (role change, ban, deletion request,
+ *              removal: the key managers are mailed to replace the key, which keeps working).
  * Reaches far: registers `kernel/authentication.ts`'s `CredentialResolver` port from its own
  *              `onRegistered` hook, the same "module fills a kernel port" shape
  *              `account/module.ts`'s `registerAuthResolver` already establishes.
@@ -18,9 +19,16 @@ import type { AppModule } from '@kernel/registry';
 import { registerCredentialResolver } from '@kernel/authentication';
 import { router } from './routes';
 import { fromBearerToken } from './services/resolver';
-import { findOwnApiKeys, apiKeysDeleteByUserId, revokeAllMintedBy } from './services/api-keys';
+import { findOwnApiKeys, eraseOwnedKeys, revokeAllMintedBy } from './services/api-keys';
+import { ownerLeft, ownerRoleChanged } from './services/owner-changes';
 import { onDomainEvent } from '@kernel/events';
-import { ACCOUNT_AUTHENTICATOR_REMOVED, ACCOUNT_SESSIONS_REVOKED } from '@modules/account';
+import { ACCOUNT_SESSIONS_REVOKED } from '@modules/account';
+import {
+    USER_DEACTIVATED,
+    USER_DELETION_SCHEDULED,
+    USER_REMOVED,
+    USER_ROLE_CHANGED
+} from '@modules/users';
 
 /**
  * The resolver as one object for the module's lifetime: registering it again is a no-op, a
@@ -51,10 +59,13 @@ export default {
         onDomainEvent(ACCOUNT_SESSIONS_REVOKED, ({ userId, reason }) =>
             revokeAllMintedBy(userId, reason)
         );
-        // A staff member's authenticator app is gone, so the keys minted under it go too.
-        onDomainEvent(ACCOUNT_AUTHENTICATOR_REMOVED, ({ userId }) =>
-            revokeAllMintedBy(userId, 'authenticator-removed')
+        // The owner's own changes never touch a key: the managers are told, the key keeps its rules.
+        onDomainEvent(USER_ROLE_CHANGED, ({ userId }) => ownerRoleChanged(userId));
+        onDomainEvent(USER_DEACTIVATED, ({ userId }) => ownerLeft(userId, 'owner-banned'));
+        onDomainEvent(USER_DELETION_SCHEDULED, ({ userId }) =>
+            ownerLeft(userId, 'owner-deletion-requested')
         );
+        onDomainEvent(USER_REMOVED, ({ userId }) => ownerLeft(userId, 'owner-removed'));
     },
     locales: path.join(__dirname, 'locales'),
     templates: path.join(__dirname, 'templates'),
@@ -63,13 +74,10 @@ export default {
             section: 'apiKeys',
             collect: (subject) => findOwnApiKeys(subject.userId),
             /**
-             * A destroyed account takes its minted credentials with it, inside the same
-             * transaction — the same hook other modules each
-             * declare on their own collection. Without this, an erased user's keys stayed live:
-             * the credential resolver refuses them once the user is gone, but the rows themselves
-             * outlived the account.
+             * A destroyed account's keys lose their owner and keep working, unless the account was
+             * banned: those are revoked, inside the same transaction (`services/api-keys.ts`).
              */
-            erase: ({ userId }, session) => apiKeysDeleteByUserId(userId, session)
+            erase: (subject, session) => eraseOwnedKeys(subject, session)
         }
     ]
 } satisfies AppModule;

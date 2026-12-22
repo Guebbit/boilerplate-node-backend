@@ -366,7 +366,9 @@ describe('requestExport', () => {
         const { user } = await requestFor({ verifiedAt: undefined });
         await settleInlineExports();
 
-        expect(seen).toEqual([{ userId: user.id, email: user.email, emailVerified: false }]);
+        expect(seen).toEqual([
+            { userId: user.id, email: user.email, emailVerified: false, active: true }
+        ]);
     });
 
     it('mails a link to the account and never the data', async () => {

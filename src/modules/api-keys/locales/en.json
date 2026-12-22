@@ -17,8 +17,27 @@
             "body-logout-all": "You signed out of every device, so the API keys you created were revoked:",
             "body-password-reset": "Your password was reset, so the API keys you created were revoked:",
             "body-email-change-undo": "You reported an email change as not yours, so the API keys you created were revoked:",
-            "body-authenticator-removed": "Your authenticator app was removed, so the API keys you created were revoked:",
             "advice": "Create new keys once you are sure the account is yours."
+        },
+        "email-replace": {
+            "subject": "An API key needs replacing",
+            "meta-title": "API key to replace",
+            "greeting": "Hello!",
+            "body-owner-demoted": "The account that created the API key {{key}} no longer holds every permission the key has. The key still works with the permissions it was created with.",
+            "body-owner-banned": "The account that created the API key {{key}} was banned, so the key is refused until the ban is lifted.",
+            "body-owner-deletion-requested": "The account that created the API key {{key}} asked for its deletion. The key still works for now.",
+            "body-owner-removed": "The account that created the API key {{key}} was removed. The key still works.",
+            "body-owner-compromised": "The account that created the API key {{key}} may be compromised, so the key was revoked.",
+            "body-owner-erased": "The account that created the API key {{key}} was erased. The key still works, with no owner.",
+            "body-owner-erased-banned": "The account that created the API key {{key}} was banned and then erased, so the key was revoked.",
+            "advice": "To replace it, create a new key with only what it needs, put it in the program that uses this one, then revoke this one."
+        },
+        "email-revoked-by-manager": {
+            "subject": "An API key was revoked",
+            "meta-title": "API key revoked",
+            "greeting": "Hello!",
+            "body": "The API key {{key}} was revoked by {{revoker}}.",
+            "advice": "If a program still uses it, create a new key, put it in that program and check it works."
         }
     },
     "validation": {

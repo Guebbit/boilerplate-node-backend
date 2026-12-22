@@ -118,7 +118,7 @@ type CredentialKind = 'session' | 'api_key';
  * The attack a refusal names, or `undefined` when a customer plausibly holds the credential.
  * A bad signature and a malformed value are forgeries; a revoked `sk_` key is a retired secret
  * still in circulation. An expired or revoked session JWT is only a stale tab, and so is a
- * `suspended` key: its holder's minter will have it back, so it is a counter and a line.
+ * `suspended` key: its owner's ban may be lifted, so it is a counter and a line.
  */
 const securityActionFor = (
     kind: CredentialKind,
@@ -351,8 +351,7 @@ const continueWithCookie = (request: Request, response: Response, next: NextFunc
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * The 401 for an `sk_...` key that does not resolve (unknown, revoked, expired, its minter gone or
- * suspended).
+ * The 401 for an `sk_...` key that does not resolve (unknown, revoked, expired, its owner banned).
  * A key is a credential somebody chose to present, so a bad one is told so — as GitHub and Stripe
  * do — instead of quietly browsing as anonymous. `WWW-Authenticate` per RFC 6750 §3.1.
  * https://www.rfc-editor.org/rfc/rfc6750#section-3.1
@@ -521,8 +520,8 @@ const isCredentialCaller = (request: Request): boolean =>
  * nothing else.
  *
  * A route whose subject is data rather than the caller's session mounts
- * {@link isAuthOrCredential} instead, including rows the caller owns: a key carries its owner's id
- * as `caller.id`, so an own-rows condition still narrows it.
+ * {@link isAuthOrCredential} instead, including rows the caller owns: a key acts as itself, its
+ * `caller.id` is its own id, so an own-rows condition narrows it to the rows it owns.
  *
  * @see docs/understand/security.md#machine-to-machine-credentials
  * @param request - must already carry `authContext`, set upstream by `getAuth`

@@ -57,21 +57,22 @@ paths:
             description: |
                 Mints `sk_<prefix>_<secret>` and returns it in plaintext, once — the only response
                 that ever carries it. `permissions` must be a non-empty subset of the CALLER's own
-                currently-held tenant permissions: a key can never reach further than the person
-                who minted it, and that floor is re-checked on every request the key later makes,
-                not just at mint time — see `docs/understand/security.md#machine-to-machine-credentials`.
-                A key whose minter is banned, soft-deleted or erased is refused with 401 like a
-                revoked one; an unban or a restore brings it back.
+                currently-held tenant permissions, checked once, at creation: a key can never be
+                given more than the person who creates it holds. The key then acts as itself, with
+                exactly those rules, fixed: it keeps working when its owner leaves or is demoted
+                (the people who manage keys are mailed to replace it), and it is refused with 401
+                only while its owner is banned; an unban brings it back. To change what a key may
+                do, create a new one and revoke the old one — see
+                `docs/understand/security.md#machine-to-machine-credentials`.
                 A permission no credential can use is refused with 422 too: one that demands a freshly
                 proved session, and one whose routes are session-only (the key
                 list itself), which would grant nothing while looking like it grants something.
 
                 Minting needs a critically fresh session (`401 REAUTH_REQUIRED`): a key outlives the
                 session that made it. `expiresAt` is required, in the future and at most one year ahead, or the
-                request is refused with 422. The minter is mailed that a key was created, and every
-                key a person minted is revoked (and listed to them by mail) when they log out
-                everywhere, reset their password or report an email change as not theirs. The keys a staff
-                member minted are revoked the same way when they lose their last authenticator app.
+                request is refused with 422. The person who created it is mailed that a key was created, and every
+                key a person created is revoked (and listed to them by mail) when they log out
+                everywhere, reset their password or report an email change as not theirs.
             operationId: createApiKey
             x-error-codes:
             security:
@@ -121,7 +122,8 @@ paths:
             description: |
                 A soft state change, not a delete: `revokedAt` is stamped and every future
                 presentation of the credential is refused, but its row (and audit history) stays
-                readable. Immediate — there is no grace window.
+                readable. Immediate — there is no grace window. The key's owner and the other people who
+                manage keys are mailed that it was revoked and by whom, so the program using it can be replaced.
             operationId: revokeApiKey
             security:
                 - bearerAuth: ['delete:ApiKey']
@@ -151,9 +153,8 @@ components:
             enum: [active, expired, revoked, suspended]
             description: >-
                 Whether the credential works right now, decided by the server. `revoked` and
-                `expired` are final. `suspended` means the person who minted it can no longer sign
-                in (banned, soft-deleted or erased): the key is refused with 401 and comes back
-                by itself if they do. Checked in that order, so a revoked key never reads as
+                `expired` are final. `suspended` means its owner is banned: the key is
+                refused with 401 and comes back by itself if the ban is lifted. Checked in that order, so a revoked key never reads as
                 `suspended`.
 
         ApiKey:
@@ -170,11 +171,22 @@ components:
                     description: The credential's non-secret prefix, e.g. `a1b2c3d4` — shown in a list so an operator can recognise which key is which.
                 status:
                     $ref: '#/components/schemas/ApiKeyStatus'
+                owner:
+                    type: object
+                    additionalProperties: false
+                    required: [id, username]
+                    description: The account that created the key. Absent once that account was erased.
+                    properties:
+                        id:
+                            $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                        username:
+                            type: string
                 permissions:
                     type: array
                     items: { type: string }
                     minItems: 1
-                    description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`read:User`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
+                    description: >-
+                        The permission rules this credential holds, each spelled `<action>:<Subject>` (`read:User`). Fixed at creation, never re-floored against its owner's permissions afterwards.
                 lastUsedAt:
                     type: string
                     format: date-time

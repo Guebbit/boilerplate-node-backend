@@ -26,6 +26,7 @@ export const personalDataSubjectOf = (
     userId: String(user._id),
     email: user.email,
     emailVerified: Boolean(user.verifiedAt),
+    active: user.active ?? true,
     ...(erasedAt ? { erasedAt } : {})
 });
 

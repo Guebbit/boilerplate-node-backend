@@ -13,7 +13,7 @@
 import '@tests/contract';
 import { api, authenticateAsRole } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
-import { credentialHolding, credentialOf } from '@tests/credentials';
+import { credentialHolding, ownerOfCredential } from '@tests/credentials';
 import { userRepository } from '@modules/users/tests/factories';
 import { PRESET_ROLES } from '@kernel/permissions';
 import {
@@ -168,7 +168,7 @@ describe('an API key holds exactly the keys it was minted with', () => {
         ]);
     });
 
-    // A key carries its minter's id: it must not be taken for the minter, whatever it holds.
+    // A key is refused the role protection of the account that created it, whatever it holds.
     it.each(
         PROTECTION_ROWS.flatMap((row) =>
             KEY_MINTABLE.has(row.key)
@@ -184,10 +184,8 @@ describe('an API key holds exactly the keys it was minted with', () => {
         )
     )('is refused its own minter on $route', async ({ row, inCapitals }) => {
         const secret = await credentialHolding([row.key]);
-        const resolved = await credentialOf(secret);
-        const minterId = resolved?.caller.id;
-        const minter = await userRepository.findById(minterId ?? '');
-        if (!minter) throw new Error('the key resolved to no minter');
+        const minter = await userRepository.findById(await ownerOfCredential(secret));
+        if (!minter) throw new Error('the key has no minter');
 
         const owner = { user: minter, role: 'admin' };
         const request = row.prepare(owner);

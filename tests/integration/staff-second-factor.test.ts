@@ -2,7 +2,7 @@
  * @module
  * A staff role grants nothing until an authenticator app is armed: the account keeps the customer's
  * powers and can enrol, the staff-only door says so in its own code, enrolling unlocks the role on
- * the next request, and losing the app takes the keys minted under it away.
+ * the next request, and a key created under the role keeps its fixed rule when the app is lost.
  */
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { settleOutboxNudges } from '@kernel/outbox';
@@ -156,7 +156,7 @@ const managerWithKey = async () => {
 };
 
 describe('losing the authenticator app', () => {
-    it('revokes the keys the staff member minted under it', async () => {
+    it('leaves the key working with its fixed staff rule', async () => {
         const { bearer, secret } = await managerWithKey();
         expect(await credentialOf(secret)).toBeDefined();
 
@@ -167,18 +167,7 @@ describe('losing the authenticator app', () => {
             .expect(200);
         await settleOutboxNudges();
 
-        expect(await credentialOf(secret)).toBeUndefined();
-    });
-
-    it('lets a key minted by an account with no app hold no more than a customer does', async () => {
-        const { user, secret } = await managerWithKey();
-        await userRepository.updateMany(
-            { _id: user.id },
-            { $unset: { authenticatorEnabledAt: '', twoFactorMethods: '', twoFactorEnabledAt: '' } }
-        );
-
         const resolved = await credentialOf(secret);
-
-        expect(resolved?.caller.permissions).not.toContain('read:WebhookSubscription');
+        expect(resolved?.caller.permissions).toContain('read:WebhookSubscription');
     });
 });

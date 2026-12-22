@@ -34,7 +34,6 @@ flowchart LR
     users -. "user.deactivated" .-> account
     users -. "user.deletion_canceled" .-> account
     users -. "user.setup_requested" .-> account
-    account -. "account.authenticator_removed" .-> api_keys
     account -. "account.sessions_revoked" .-> api_keys
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;

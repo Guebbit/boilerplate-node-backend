@@ -13,8 +13,8 @@ channels:
         address: user.deactivated
         description:
             'An admin banned an account (`active: true` → `false`), committed with the save that
-            ended its sessions. `account` owns the one-time links, so it is the subscriber that
-            purges them.'
+            ended its sessions. `account` owns the one-time links, so it purges them; `api-keys`
+            tells the people who manage the keys the account created.'
         x-transport: outbox
         messages:
             UserDeactivatedDomainEvent:
@@ -51,6 +51,36 @@ channels:
         messages:
             UserProfileChangedDomainEvent:
                 $ref: '#/components/messages/UserProfileChangedDomainEvent'
+    domain.user.role_changed:
+        address: user.role_changed
+        description:
+            'An account was given a staff role or lost one, committed with the write that moved it.
+            `api-keys` is the subscriber: a key keeps the rules it was created with, so it tells the
+            people who manage keys when its owner no longer holds them.'
+        x-transport: outbox
+        messages:
+            UserRoleChangedDomainEvent:
+                $ref: '#/components/messages/UserRoleChangedDomainEvent'
+    domain.user.deletion_scheduled:
+        address: user.deletion_scheduled
+        description:
+            'An account owner asked for their own deletion, committed with the save that locked the
+            account. `api-keys` is the subscriber: the keys keep working through the grace, and the
+            people who manage them are told the owner is leaving.'
+        x-transport: outbox
+        messages:
+            UserDeletionScheduledDomainEvent:
+                $ref: '#/components/messages/UserDeletionScheduledDomainEvent'
+    domain.user.removed:
+        address: user.removed
+        description:
+            'An account was soft-deleted by staff or by the inactivity reaper, committed with the save
+            that stamped it. `api-keys` is the subscriber: the keys keep working, and the people who
+            manage them are told the owner is gone.'
+        x-transport: outbox
+        messages:
+            UserRemovedDomainEvent:
+                $ref: '#/components/messages/UserRemovedDomainEvent'
 operations:
     domainUserSetupRequested:
         action: send
@@ -94,6 +124,27 @@ operations:
         summary: A personal-data field of an account was rectified, committed with the save that moved it.
         messages:
             - $ref: '#/channels/domain.user.profile_changed/messages/UserProfileChangedDomainEvent'
+    domainUserRoleChanged:
+        action: send
+        channel:
+            $ref: '#/channels/domain.user.role_changed'
+        summary: An account was given a staff role or lost one, committed with the write that moved it.
+        messages:
+            - $ref: '#/channels/domain.user.role_changed/messages/UserRoleChangedDomainEvent'
+    domainUserDeletionScheduled:
+        action: send
+        channel:
+            $ref: '#/channels/domain.user.deletion_scheduled'
+        summary: An account owner asked for their own deletion, committed with the save that locked the account.
+        messages:
+            - $ref: '#/channels/domain.user.deletion_scheduled/messages/UserDeletionScheduledDomainEvent'
+    domainUserRemoved:
+        action: send
+        channel:
+            $ref: '#/channels/domain.user.removed'
+        summary: An account was soft-deleted, committed with the save that stamped it.
+        messages:
+            - $ref: '#/channels/domain.user.removed/messages/UserRemovedDomainEvent'
 components:
     messages:
         UserSetupRequestedDomainEvent:
@@ -121,6 +172,21 @@ components:
             title: User profile changed
             payload:
                 $ref: '#/components/schemas/UserProfileChangedDomainEventPayload'
+        UserRoleChangedDomainEvent:
+            name: UserRoleChangedDomainEvent
+            title: User role changed
+            payload:
+                $ref: '#/components/schemas/UserRoleChangedDomainEventPayload'
+        UserDeletionScheduledDomainEvent:
+            name: UserDeletionScheduledDomainEvent
+            title: User deletion scheduled
+            payload:
+                $ref: '#/components/schemas/UserDeletionScheduledDomainEventPayload'
+        UserRemovedDomainEvent:
+            name: UserRemovedDomainEvent
+            title: User removed
+            payload:
+                $ref: '#/components/schemas/UserRemovedDomainEventPayload'
     schemas:
         UserSetupRequestedDomainEventPayload:
             type: object
@@ -176,4 +242,28 @@ components:
                             - phone
                             - website
                             - imageUrl
+            additionalProperties: false
+        UserRoleChangedDomainEventPayload:
+            type: object
+            required:
+                - userId
+            properties:
+                userId:
+                    type: string
+            additionalProperties: false
+        UserDeletionScheduledDomainEventPayload:
+            type: object
+            required:
+                - userId
+            properties:
+                userId:
+                    type: string
+            additionalProperties: false
+        UserRemovedDomainEventPayload:
+            type: object
+            required:
+                - userId
+            properties:
+                userId:
+                    type: string
             additionalProperties: false

@@ -8,9 +8,9 @@
 
 /**
  * The protection rule itself, as a pure question: may a caller change this account? Yes when the
- * account holds no staff role, or the caller holds `assign:Role`. The caller's own account is not
- * a case: a key shares its minter's id, so "own" would let a key act on its minter. The one
- * place the rule is written: `services/protection.ts`'s `canChangeAccount` asks it after a lookup, and `users` asks it
+ * account holds no staff role, or the caller holds `assign:Role`. The rule has no own-account
+ * exemption at all, so nobody, a key acting on the account that created it included, is let
+ * through for being "own". The one place the rule is written: `services/protection.ts`'s `canChangeAccount` asks it after a lookup, and `users` asks it
  * of a whole page of rows after one batched lookup.
  *
  * @param caller - who is asking: whether they hold `assign:Role`

@@ -24,11 +24,13 @@ import {
     type ResponseSuccess
 } from '@infrastructure/http/response';
 import { withTransaction } from '@infrastructure/runtime/database';
+import { announceWithin, nudgeOutbox } from '@kernel/outbox';
 import { ERROR_CODES, type ErrorCode } from '@api/error-codes';
 import type { CallerContext } from '@types';
 import { accessService, roleManagementRequired } from '@modules/access';
 import type { UserDocument } from '../model';
 import { userRepository } from '../repository';
+import { USER_ROLE_CHANGED } from '../events';
 import { roleRefusalReject } from './role-refusal';
 
 /**
@@ -51,7 +53,7 @@ const conflict = (code: ErrorCode, messageKey: string): ResponseReject =>
 /**
  * The write half of both doors, in one transaction: the account's stamp moves (the role lives in
  * the membership, which Mongoose would never see change, so its `editRevision` would stay put
- * while the role moved) and `membership` runs beside it.
+ * while the role moved), `user.role_changed` commits with it, and `membership` runs beside it.
  *
  * @internal Behind the doors' checks. Unpublished: a sibling could re-role an account without
  * asking whether the caller may.
@@ -65,9 +67,19 @@ const writeRole = (
 ): Promise<UserDocument> =>
     withTransaction((session) => {
         user.markModified('updatedAt');
-        return userRepository
-            .save(user, session)
-            .then((saved) => membership(session).then(() => saved));
+        return announceWithin(
+            session,
+            () => userRepository.save(user, session),
+            (saved) => ({
+                name: USER_ROLE_CHANGED,
+                payload: { userId: String(saved._id) },
+                aggregateId: String(saved._id)
+            })
+        ).then((saved) => membership(session).then(() => saved));
+    }).then((saved) => {
+        // After the commit, never inside: the relay reads what the transaction wrote.
+        nudgeOutbox();
+        return saved;
     });
 
 /**

@@ -100,7 +100,7 @@ The shared [security page](./security.md) describes the limiter every build has.
 A bad credential is recorded one of two ways, by whether somebody could have sent it by accident.
 
 - **An attack** — a forged signature, a malformed value, a revoked `sk_` key — is a stored audit row, a log line and a `security_events_total` count. A revoked key's row names the key (`actorCredentialId`, the public `sk_` + 8 characters), since its secret was right.
-- **Everything else** — an expired, revoked or idle session, an expired key, a key whose minter cannot sign in (`suspended`), or no credential at all on a protected route — is a structured log line (`security.unauthorized`, with the reason, route, method and address, never the token) and, for a stale one, an `auth_stale_credentials_total` count. No row. The line of a suspended person's key says which key it was; it comes back with the person, so it is not an attack.
+- **Everything else** — an expired, revoked or idle session, an expired key, a key whose owner is banned (`suspended`), or no credential at all on a protected route — is a structured log line (`security.unauthorized`, with the reason, route, method and address, never the token) and, for a stale one, an `auth_stale_credentials_total` count. No row. The line of a banned owner's key says which key it was; it comes back when the ban is lifted, so it is not an attack.
 
 So the operator's incident feed does not list 401s: a signed-in person's expired tab and an anonymous
 `GET` are routine, and a row each would be a write any caller chooses to make. Find them in the
@@ -157,9 +157,8 @@ exit address (a corporate NAT, an automation service) get 120 each, and a fake `
 earns no refund, so anonymous and fake-key traffic stays at 100 per address. "Resolved" is the
 test, not the status code.
 
-**What a key over its limit costs.** Three reads per refused request (the key, its minter, the
-minter's roles), because the limiter runs after the credential is resolved; at most one stamp of
-the key's `lastUsedAt` a minute and one of the minter's activity a day; one stored audit row per
+**What a key over its limit costs.** Two reads per refused request (the key and its owner), because the limiter runs after the credential is resolved; at most one stamp of
+the key's `lastUsedAt` a minute and one of the owner's activity a day; one stored audit row per
 key and window (`audited: first`), the first refusal; every other refusal is an audit log line and
 a count in `rate_limit_refusals_total`. The credential budgets above store every refusal.
 

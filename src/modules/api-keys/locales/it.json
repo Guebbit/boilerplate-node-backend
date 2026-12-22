@@ -17,8 +17,27 @@
             "body-logout-all": "Ti sei disconnesso da ogni dispositivo, quindi le chiavi API che hai creato sono state revocate:",
             "body-password-reset": "La tua password è stata reimpostata, quindi le chiavi API che hai creato sono state revocate:",
             "body-email-change-undo": "Hai segnalato un cambio di email come non tuo, quindi le chiavi API che hai creato sono state revocate:",
-            "body-authenticator-removed": "La tua app di autenticazione è stata rimossa, quindi le chiavi API che hai creato sono state revocate:",
             "advice": "Crea nuove chiavi quando sei sicuro che l'account sia tuo."
+        },
+        "email-replace": {
+            "subject": "Una chiave API va sostituita",
+            "meta-title": "Chiave API da sostituire",
+            "greeting": "Ciao!",
+            "body-owner-demoted": "L'account che ha creato la chiave API {{key}} non ha più tutti i permessi della chiave. La chiave funziona ancora con i permessi con cui è stata creata.",
+            "body-owner-banned": "L'account che ha creato la chiave API {{key}} è stato bloccato, quindi la chiave è rifiutata finché il blocco non viene tolto.",
+            "body-owner-deletion-requested": "L'account che ha creato la chiave API {{key}} ha chiesto di essere eliminato. Per ora la chiave funziona ancora.",
+            "body-owner-removed": "L'account che ha creato la chiave API {{key}} è stato rimosso. La chiave funziona ancora.",
+            "body-owner-compromised": "L'account che ha creato la chiave API {{key}} potrebbe essere compromesso, quindi la chiave è stata revocata.",
+            "body-owner-erased": "L'account che ha creato la chiave API {{key}} è stato cancellato. La chiave funziona ancora, senza proprietario.",
+            "body-owner-erased-banned": "L'account che ha creato la chiave API {{key}} è stato bloccato e poi cancellato, quindi la chiave è stata revocata.",
+            "advice": "Per sostituirla, crea una nuova chiave con solo ciò che serve, mettila nel programma che usa questa, poi revoca questa."
+        },
+        "email-revoked-by-manager": {
+            "subject": "Una chiave API è stata revocata",
+            "meta-title": "Chiave API revocata",
+            "greeting": "Ciao!",
+            "body": "La chiave API {{key}} è stata revocata da {{revoker}}.",
+            "advice": "Se un programma la usa ancora, crea una nuova chiave, mettila in quel programma e controlla che funzioni."
         }
     },
     "validation": {

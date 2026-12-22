@@ -16,8 +16,8 @@ channels:
         address: account.authenticator_removed
         description:
             "A staff member's last authenticator app was removed: their role grants nothing from
-            now on, and `api-keys` revokes what they minted under it. Not a compromise, so it is not
-            a session revocation."
+            now on. Not a compromise, so it is not a session revocation. Nothing subscribes to it
+            on core."
         x-transport: outbox
         messages:
             AccountAuthenticatorRemovedDomainEvent:
@@ -66,7 +66,7 @@ operations:
             $ref: '#/channels/domain.account.authenticator_removed'
         summary:
             "A staff member's last authenticator app was removed: their role grants nothing from now
-            on, and `api-keys` revokes what they minted under it."
+            on. Nothing subscribes to it on core."
         messages:
             - $ref:
                   "#/channels/domain.account.authenticator_removed/messages/AccountAuthenticatorRemovedDomainEv\

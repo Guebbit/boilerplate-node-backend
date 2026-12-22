@@ -24,7 +24,7 @@ import type { UserDocument } from '../model';
 import { userRepository } from '../repository';
 import { personalDataErasers } from '../erasure-registry';
 import { usersAuditActions } from '../audit';
-import { USER_DELETION_CANCELED, USER_ERASED } from '../events';
+import { USER_DELETION_CANCELED, USER_ERASED, USER_REMOVED } from '../events';
 import { markSessionsEnded } from './credentials';
 import { withClearedAccount } from './cleared-account';
 import { addressesOf, erasureSubjectOf } from './personal-data-subject';
@@ -158,7 +158,14 @@ export const remove = (
     markSessionsEnded(user);
     // Only the reaper's own soft delete may later be hard-deleted by it.
     if (context?.caller.system) user.deletedBy = 'reaper';
-    return userRepository.save(user).then((saved) => {
+    return announceInTransaction(
+        (session) => userRepository.save(user, session),
+        (saved) => ({
+            name: USER_REMOVED,
+            payload: { userId: String(saved._id) },
+            aggregateId: String(saved._id)
+        })
+    ).then((saved) => {
         recordAudit(context, {
             action: context?.caller.system
                 ? usersAuditActions.SYSTEM_USER_SOFT_DELETED

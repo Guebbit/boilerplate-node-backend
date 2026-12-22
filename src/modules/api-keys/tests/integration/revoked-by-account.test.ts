@@ -1,7 +1,8 @@
 /**
  * @module
  * The real doors into `account.sessions_revoked`: logout everywhere and a password reset, driven
- * over HTTP, each taking the keys the person minted with them. The event handling itself is covered
+ * over HTTP, each taking the keys the person minted with them. A key waits out a scheduled
+ * deletion of its owner instead: only a ban suspends it. The event handling itself is covered
  * in `api-keys.contract.test.ts`; this proves `account` actually emits it where the epoch moves.
  */
 
@@ -10,7 +11,6 @@ import { cookieHeader } from '@tests/cookies';
 import { setupTestDb } from '@tests/setup-test-db';
 import { setEnvironment } from '@tests/environment';
 import { credentialOf } from '@tests/credentials';
-import { resolveCredential } from '@kernel/authentication';
 import apiKeysModule from '@modules/api-keys/module';
 import { mint } from '@modules/api-keys/services/api-keys';
 import {
@@ -24,6 +24,22 @@ import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { permissionsOfRole } from '@kernel/permissions';
 import type { TenantCallerContext } from '@types';
 import { plantToken, sessionRowsOf } from '@modules/account/tests/factories';
+import { armAuthenticator } from '@tests/authenticator';
+
+/** Every mail the app queued, newest last (named `mock*` for `jest.mock`'s hoisting). */
+const mockOutbox: { to?: string; template: string; data: Record<string, unknown> }[] = [];
+
+jest.mock('@infrastructure/adapters/mailer', () => ({
+    ...jest.requireActual<typeof import('@infrastructure/adapters/mailer')>(
+        '@infrastructure/adapters/mailer'
+    ),
+    enqueueEmail: jest.fn(
+        (envelope: { to?: string }, template: string, data: Record<string, unknown> = {}) => {
+            mockOutbox.push({ to: envelope.to, template, data });
+            return Promise.resolve();
+        }
+    )
+}));
 
 setupTestDb();
 
@@ -70,9 +86,15 @@ const adminWithKey = async () => {
 };
 
 describe('keys end with the sessions that may be compromised', () => {
-    it('logging out everywhere revokes the keys the person minted', async () => {
+    it('logging out everywhere revokes the keys the person minted, and the key managers are asked to replace them', async () => {
         const { bearer, secret } = await adminWithKey();
+        const manager = await createUser(
+            { email: 'key-manager@example.com', username: 'key-manager' },
+            'admin'
+        );
+        await armAuthenticator(manager.id);
         expect(await credentialOf(secret)).toBeDefined();
+        mockOutbox.length = 0;
 
         const response = await api().delete('/account/sessions').set('Authorization', bearer);
 
@@ -81,6 +103,9 @@ describe('keys end with the sessions that may be compromised', () => {
 
         expect(response.status).toBe(204);
         expect(await credentialOf(secret)).toBeUndefined();
+        const replace = mockOutbox.filter((mail) => mail.template === 'api-keys.replace');
+        expect(replace.map((mail) => mail.to)).toEqual(['key-manager@example.com']);
+        expect(String(replace[0].data.body)).toContain('may be compromised');
     });
 
     it('a completed password reset revokes them too', async () => {
@@ -159,21 +184,20 @@ describe('keys end with the sessions that may be compromised', () => {
 });
 
 describe('keys wait out a scheduled account deletion', () => {
-    it('are refused while the account is locked, and work again once it is restored', async () => {
+    it('keep working while the owner waits for it, and after it is restored', async () => {
         const { user, bearer, secret } = await adminWithKey();
 
         const scheduled = await api().delete('/account').set('Authorization', bearer);
         await settleOutboxNudges();
 
-        // Suspended, not revoked: nothing announced, the resolver just refuses a locked minter.
+        // Not suspended, not revoked: only a ban switches a key off.
         expect(scheduled.status).toBe(202);
-        expect(await credentialOf(secret)).toBeUndefined();
-        await expect(resolveCredential(secret)).resolves.toMatchObject({ miss: 'suspended' });
+        expect(await credentialOf(secret)).toBeDefined();
 
-        await plantToken(user.id, 'account-restore', 'restore-brings-keys-back');
+        await plantToken(user.id, 'account-restore', 'restore-leaves-keys-working');
         const restored = await api()
             .post('/account/restore')
-            .send({ token: 'restore-brings-keys-back' });
+            .send({ token: 'restore-leaves-keys-working' });
 
         expect(restored.status).toBe(204);
         expect(await credentialOf(secret)).toBeDefined();

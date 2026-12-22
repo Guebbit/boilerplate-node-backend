@@ -87,9 +87,8 @@ const PENDING_AUTHENTICATOR_TTL_MS = 10 * MINUTE_MS;
 
 /**
  * Write a removal of factors and announce, in the SAME transaction, that a staff member's
- * authenticator app is gone, so `api-keys` revokes what they minted under it (the way a GitHub org
- * cuts such a member's tokens). Said only when the LAST app of an account that holds a staff role
- * went; any other removal leaves their keys alone.
+ * authenticator app is gone. Said only when the LAST app of an account that holds a staff role
+ * went. Nothing subscribes on core: the keys they created keep their fixed rules.
  *
  * The roles are read BEFORE the update, inside the callback, and the loaded copy is adopted only
  * after the commit: a retried callback plans the same write again and finds the copy unsettled.

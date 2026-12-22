@@ -264,7 +264,7 @@ It declares no `mounts`, so it publishes no routes of its own: the one shape of 
 ## Read next
 
 - [`account`](./account.md) — resolves a bearer token into an `AuthContext` via `rolesOf`
-- [`api-keys`](./api-keys.md) — re-derives a minted key's current role at check time
+- [`api-keys`](./api-keys.md) — asks who manages keys, and the owner's role when it checks a key after a role change
 - [`users`](./users.md) — writes a membership on create and on a role change (`services/create.ts`, `services/role.ts`), and runs `eraseMemberships` in a hard delete
 - [Authorization](../understand/authorization.md) — the whole model, kernel half and module half together
 - [Tenancy](../understand/tenancy.md) — why one deployment pins one tenant id

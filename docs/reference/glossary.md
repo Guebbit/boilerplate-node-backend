@@ -75,7 +75,7 @@ idea has the rest.
 | Term                    | What it means here                                                                                                                                                                           |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **API key**             | A machine-to-machine credential, `sk_...`, that authenticates a request the way a JWT does — minted, listed and revoked here, the only module that reads or writes the `apikeys` collection. |
-| **Mint**                | Issue a new key. Its permissions are always a SUBSET of the minter's own, re-checked at mint time and at every use — never a caller-chosen superset.                                         |
+| **Mint**                | Issue a new key. Its permissions are always a SUBSET of the creator's own, checked once at creation; the key then holds them fixed and acts as itself — never a caller-chosen superset.      |
 | **Credential resolver** | The `kernel/authentication.ts` port this module fills, so an `sk_...` bearer resolves to a caller the same way a refresh session does.                                                       |
 
 ## `audit-logs`

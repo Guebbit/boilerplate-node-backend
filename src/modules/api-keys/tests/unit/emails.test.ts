@@ -1,10 +1,17 @@
 /**
  * @module
- * The two notices this module mails: every part of the content is present, in the recipient's
- * language, and the revoked notice names the event that caused it.
+ * The four notices this module mails: every part of the content is present, in the recipient's
+ * language, and each notice names the event that caused it.
  */
 
-import { apiKeyMintedEmail, apiKeysRevokedEmail } from '../../emails';
+import { translator } from '@infrastructure/i18n';
+import {
+    apiKeyMintedEmail,
+    apiKeyReplaceEmail,
+    apiKeyRevokedByManagerEmail,
+    apiKeysRevokedEmail,
+    type KeysReplaceReason
+} from '../../emails';
 
 describe('the minted notice', () => {
     it('says which key, its public id and when it stops working', () => {
@@ -46,5 +53,54 @@ describe('the revoked notice', () => {
             advice: 'Create new keys once you are sure the account is yours.'
         });
         expect(mail.data.footer).not.toBe('');
+    });
+});
+
+describe('the replace notice', () => {
+    const reasons: KeysReplaceReason[] = [
+        'owner-demoted',
+        'owner-banned',
+        'owner-deletion-requested',
+        'owner-removed',
+        'owner-compromised',
+        'owner-erased',
+        'owner-erased-banned'
+    ];
+
+    it.each(['en', 'it'])('has a text for every reason in %s, naming the key', (locale) => {
+        for (const reason of reasons) {
+            const mail = apiKeyReplaceEmail(locale, reason, 'program (sk_abc123)');
+
+            expect(mail.template).toBe('api-keys.replace');
+            expect(String(mail.data.body)).toContain('program (sk_abc123)');
+            expect(mail.data.advice).not.toBe('api-keys.email-replace.advice');
+            expect(mail.subject).not.toBe('api-keys.email-replace.subject');
+        }
+    });
+
+    it('says how to replace the key', () => {
+        const mail = apiKeyReplaceEmail('en', 'owner-demoted', 'program (sk_abc123)');
+
+        expect(mail.data.advice).toBe(
+            'To replace it, create a new key with only what it needs, put it in the program that uses this one, then revoke this one.'
+        );
+    });
+});
+
+describe('the revoked-by-manager notice', () => {
+    it.each(['en', 'it'])('names the key and who revoked it in %s', (locale) => {
+        const mail = apiKeyRevokedByManagerEmail(locale, 'program (sk_abc123)', 'ada');
+        const t = translator(locale);
+
+        expect(mail.template).toBe('api-keys.revoked-by-manager');
+        expect(mail.subject).toBe(t('api-keys.email-revoked-by-manager.subject'));
+        expect(mail.data.body).toBe(
+            t('api-keys.email-revoked-by-manager.body', {
+                key: 'program (sk_abc123)',
+                revoker: 'ada'
+            })
+        );
+        expect(String(mail.data.body)).toContain('ada');
+        expect(mail.data.advice).not.toBe('api-keys.email-revoked-by-manager.advice');
     });
 });

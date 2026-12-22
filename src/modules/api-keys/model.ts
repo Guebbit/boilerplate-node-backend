@@ -18,7 +18,7 @@ export interface ApiKeyDocument extends Document {
     publicPrefix: string;
     hash: string;
     permissions: string[];
-    createdByUserId: string;
+    createdByUserId?: string;
     lastUsedAt?: Date;
     expiresAt: Date;
     revokedAt?: Date;
@@ -65,9 +65,9 @@ export const apiKeySchema = new Schema<ApiKeyDocument, ApiKeyModel>(
                 message: 'A credential must hold at least one permission.'
             }
         },
+        // Absent once the owner's account was erased: the key keeps working, ownerless.
         createdByUserId: {
-            type: String,
-            required: true
+            type: String
         },
         lastUsedAt: {
             type: Date

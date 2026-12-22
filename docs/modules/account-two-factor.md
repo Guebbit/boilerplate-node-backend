@@ -318,24 +318,24 @@ flowchart LR
   hold the rule once enrolled; anyone else gets the plain refusal.
 - **The `abilities` on `GET /account` carry `secondFactorRequired`**, so a client shows an "enrol to use
   your staff tools" prompt instead of a staff menu the server will refuse.
-- **Taking the app away revokes the keys the staff member minted** (`account.authenticator_removed`,
-  written in the SAME transaction as the removal, so it exists exactly when the app is gone; a
-  failing insert aborts the removal, a transient failure retries both; `api-keys` revokes). A key also never holds more than its minter
-  does now: a minter with no app lends it no staff rule. API keys themselves still carry no second
-  factor, by design.
+- **Taking the app away announces it** (`account.authenticator_removed`, written in the SAME
+  transaction as the removal, so it exists exactly when the app is gone; a failing insert aborts the
+  removal, a transient failure retries both). Nothing on core subscribes to it. The keys the staff
+  member created keep the rules they were created with: a key acts as itself and is never
+  re-floored against its creator. API keys themselves carry no second factor, by design.
 - **The system actor is no person** and is never gated.
 
 ## Mails, notices and audit actions
 
-| What                                                                                                    | Sent or recorded when                                                                                   | Who is told                    |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `account.two-factor-code`                                                                               | a login with the email factor, setting it up, or "Confirm it's you" with an emailed code (neutral copy) | the account owner              |
-| `account.two-factor-changed`                                                                            | a method is added or replaced, removed, 2FA is turned off, or the backup codes are replaced             | the account owner              |
-| `account.two-factor-locked`                                                                             | the tenth wrong code of a window, after a real miss; carries the wait, and a stop line at 100           | the account owner              |
-| `account.two-factor-backup-code-used`                                                                   | a backup code signs someone in, or confirms it is them for a guarded action, with the count left        | the account owner              |
-| `auth.two_factor.setup`                                                                                 | a setup was started: success, wrong code, locked, no code                                               | the audit trail                |
-| `auth.two_factor.enrolled` / `disabled` / `code_sent` / `challenge_failed` / `backup_codes_regenerated` | the action of that name                                                                                 | the audit trail                |
-| `account.authenticator_removed`                                                                         | the last app of an account holding a staff role goes (same transaction as the removal; outbox)          | `api-keys`, which revokes keys |
+| What                                                                                                    | Sent or recorded when                                                                                   | Who is told           |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------- |
+| `account.two-factor-code`                                                                               | a login with the email factor, setting it up, or "Confirm it's you" with an emailed code (neutral copy) | the account owner     |
+| `account.two-factor-changed`                                                                            | a method is added or replaced, removed, 2FA is turned off, or the backup codes are replaced             | the account owner     |
+| `account.two-factor-locked`                                                                             | the tenth wrong code of a window, after a real miss; carries the wait, and a stop line at 100           | the account owner     |
+| `account.two-factor-backup-code-used`                                                                   | a backup code signs someone in, or confirms it is them for a guarded action, with the count left        | the account owner     |
+| `auth.two_factor.setup`                                                                                 | a setup was started: success, wrong code, locked, no code                                               | the audit trail       |
+| `auth.two_factor.enrolled` / `disabled` / `code_sent` / `challenge_failed` / `backup_codes_regenerated` | the action of that name                                                                                 | the audit trail       |
+| `account.authenticator_removed`                                                                         | the last app of an account holding a staff role goes (same transaction as the removal; outbox)          | no subscriber on core |
 
 A backup code that proves a sign-in, a re-check, a setup, a removal, a turn-off or a regeneration
 leaves `factor: 'backup-code'` in the audit row's metadata (not `backupCode`: the audit scrubber

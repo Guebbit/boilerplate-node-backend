@@ -2,17 +2,28 @@
  * @module
  * The copy of every email this module sends, resolved into finished strings — same rule as
  * `@modules/account/emails`: language is an argument, the output is finished text, a template
- * only interpolates. Two mails: one to the person who just minted a credential, one when their
- * credentials were revoked because the account may be compromised, or a staff member's last
- * authenticator app was removed.
+ * only interpolates. Four mails: to the person who just minted a credential; to them when their
+ * credentials were revoked because the account may be compromised; to the people who manage keys
+ * when a key's owner left or lost rights (`replace`); and when one of them revoked a key
+ * (`revoked-by-manager`).
  */
 
 import type { EmailContent } from '@infrastructure/adapters/mailer';
 import { translator } from '@infrastructure/i18n';
 import type { SessionsRevokedReason } from '@modules/account';
 
-/** Why a person's keys were revoked wholesale: their sessions were ended, or their staff authenticator app went. */
-export type KeysRevokedReason = SessionsRevokedReason | 'authenticator-removed';
+/** Why a person's keys were revoked wholesale: their sessions were ended. */
+export type KeysRevokedReason = SessionsRevokedReason;
+
+/** Why the people who manage keys are asked to replace one: what happened to the account that created it. */
+export type KeysReplaceReason =
+    | 'owner-demoted'
+    | 'owner-banned'
+    | 'owner-deletion-requested'
+    | 'owner-removed'
+    | 'owner-compromised'
+    | 'owner-erased'
+    | 'owner-erased-banned';
 
 /**
  * Sent to the minter the moment a credential is created: a stolen session that mints a key is
@@ -68,6 +79,61 @@ export const apiKeysRevokedEmail = (
             body: t(`api-keys.email-revoked.body-${reason}`),
             list: credentials.join(', '),
             advice: t('api-keys.email-revoked.advice'),
+            footer: t('email.footer')
+        }
+    };
+};
+
+/**
+ * Sent to the people who manage keys when the account behind a key left, lost rights or was
+ * compromised: the key is theirs to replace. Names the key, never the person.
+ *
+ * @param locale - the recipient's own locale
+ * @param reason - what happened to the owner
+ * @param key - the key's label and public display id
+ */
+export const apiKeyReplaceEmail = (
+    locale: string,
+    reason: KeysReplaceReason,
+    key: string
+): EmailContent => {
+    const t = translator(locale);
+    return {
+        template: 'api-keys.replace',
+        subject: t('api-keys.email-replace.subject'),
+        data: {
+            locale,
+            pageMetaTitle: t('api-keys.email-replace.meta-title'),
+            greeting: t('api-keys.email-replace.greeting'),
+            body: t(`api-keys.email-replace.body-${reason}`, { key }),
+            advice: t('api-keys.email-replace.advice'),
+            footer: t('email.footer')
+        }
+    };
+};
+
+/**
+ * Sent to a key's owner and the other people who manage keys when one of them revokes it.
+ *
+ * @param locale - the recipient's own locale
+ * @param key - the key's label and public display id
+ * @param revoker - the username of whoever revoked it
+ */
+export const apiKeyRevokedByManagerEmail = (
+    locale: string,
+    key: string,
+    revoker: string
+): EmailContent => {
+    const t = translator(locale);
+    return {
+        template: 'api-keys.revoked-by-manager',
+        subject: t('api-keys.email-revoked-by-manager.subject'),
+        data: {
+            locale,
+            pageMetaTitle: t('api-keys.email-revoked-by-manager.meta-title'),
+            greeting: t('api-keys.email-revoked-by-manager.greeting'),
+            body: t('api-keys.email-revoked-by-manager.body', { key, revoker }),
+            advice: t('api-keys.email-revoked-by-manager.advice'),
             footer: t('email.footer')
         }
     };

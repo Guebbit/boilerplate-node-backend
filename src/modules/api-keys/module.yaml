@@ -2,6 +2,6 @@ summary: 'Long-lived programmatic credentials, scoped to the same permission mod
 subdomain: generic
 tags: [tier:core]
 dependsOn:
-    - access # rolesOf, to re-derive the minter's current role at check time
+    - access # who manages keys (membersHolding), and the owner's role for the demotion check
     - account # the sessions-revoked event it listens to, never anything else
-    - users # the minter's current permissions at check time, last-use stamping; also runs the erase hook
+    - users # the owner's name and ban state, the owner's events, last-use stamping; also runs the erase hook

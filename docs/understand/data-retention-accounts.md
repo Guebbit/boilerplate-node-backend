@@ -72,13 +72,13 @@ stateDiagram-v2
 The grace is `NODE_ACCOUNT_DELETION_GRACE_DAYS` (30 by default, 1 to 31). `purgeAt` is **stored**, not
 derived, so changing the knob never moves a date already promised (the AIP-164 `purge_time`).
 
-| While the account is locked | What happens                                            |
-| --------------------------- | ------------------------------------------------------- |
-| sessions, refresh           | dead at once (the session epoch moves in the same save) |
-| API keys                    | suspended, back on restore, erased at the purge         |
-| optional mails              | none (the note notice)                                  |
-| password reset              | still works; it does not restore by itself              |
-| signup with the same email  | refused until the purge                                 |
+| While the account is locked | What happens                                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| sessions, refresh           | dead at once (the session epoch moves in the same save)                                                                    |
+| API keys                    | keep working; a ban during the wait suspends them, and the purge revokes them; otherwise the owner is cleared at the purge |
+| optional mails              | none (the note notice)                                                                                                     |
+| password reset              | still works; it does not restore by itself                                                                                 |
+| signup with the same email  | refused until the purge                                                                                                    |
 
 Three ways back, all conditional on `purgeAt > now`: the mailed link, signing in (the answer is a
 `DeletionPending` claim check, redeemed at `POST /account/login/restore`), and staff

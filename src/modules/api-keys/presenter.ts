@@ -11,18 +11,18 @@ import type { StoredApiKey } from './repository';
 
 /**
  * Whether a credential works right now, in the order the resolver refuses them: revoked and
- * expired are final, a minter who cannot sign in suspends it (an unban brings it back).
+ * expired are final, a banned owner suspends it (an unban brings it back).
  *
  * @param key - the stored row
- * @param minterCanSignIn - the minter is neither banned, soft-deleted nor erased
+ * @param ownerBanned - the owner's account is banned
  */
 export const apiKeyStatus = (
     key: Pick<StoredApiKey, 'revokedAt' | 'expiresAt'>,
-    minterCanSignIn: boolean
+    ownerBanned: boolean
 ): ApiKey['status'] => {
     if (key.revokedAt) return 'revoked';
     if (new Date(key.expiresAt) <= new Date()) return 'expired';
-    return minterCanSignIn ? 'active' : 'suspended';
+    return ownerBanned ? 'suspended' : 'active';
 };
 
 /**

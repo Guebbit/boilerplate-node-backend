@@ -8,7 +8,7 @@ import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { auditLogRepository, AUDIT_SORT } from '@modules/audit-logs/repository';
-import { credentialHolding, credentialOf } from '@tests/credentials';
+import { credentialHolding, ownerOfCredential } from '@tests/credentials';
 import { settleInlineExports } from '@modules/account/services/export';
 import { requestAndDownloadExport } from '@tests/account-export';
 import { emptyFileSandbox } from '@tests/file-sandbox';
@@ -108,8 +108,7 @@ describe('GET /users/{id}', () => {
 
     it('records a key opening the account of the person who minted it', async () => {
         const secret = await credentialHolding(['read:User']);
-        const resolved = await credentialOf(secret);
-        const minterId = resolved?.caller.id;
+        const minterId = await ownerOfCredential(secret);
         auditSpy.mockClear();
 
         const response = await api()

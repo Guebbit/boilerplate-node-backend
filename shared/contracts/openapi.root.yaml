@@ -1272,7 +1272,7 @@ components:
                 What the requesting caller may do to this account, one flag per endpoint. Each is the
                 route's permission key AND the protection of staff accounts: an account that holds a
                 staff role is `false` for all of them unless the caller holds `assign:Role`, the
-                caller's own account and an API key's minter included. A flag also reads the account's
+                caller's own account included (an API key is never the account it acts on). A flag also reads the account's
                 state, so a control never offers a move the server would refuse with a 409.
             properties:
                 update:

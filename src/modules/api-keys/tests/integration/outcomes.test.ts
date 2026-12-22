@@ -300,6 +300,23 @@ describe('listing', () => {
         expect(statusOf(paused.id)).toBe('suspended');
     });
 
+    it('calls a key active while its owner waits for deletion or is soft-deleted, and names the owner', async () => {
+        const lister = await createRealUser('status-owner-lister');
+        const leaving = await createRealUser('status-leaving-owner');
+        const mine = contextFor(String(lister._id));
+        const waiting = await mintKey(contextFor(String(leaving._id)), 'waiting');
+        await userRepository.updateMany(
+            { _id: leaving._id },
+            { deletedAt: new Date(), deletedBy: 'owner', purgeAt: new Date(Date.now() + 1_000_000) }
+        );
+
+        const listed = await list(mine, {});
+
+        const row = listed.items.find((item) => item.id === waiting.id);
+        expect(row?.status).toBe('active');
+        expect(row?.owner).toEqual({ id: String(leaving._id), username: 'status-leaving-owner' });
+    });
+
     it('does not call a revoked key suspended when its minter is banned too', async () => {
         const user = await createRealUser('revoked-and-banned');
         const context = contextFor(String(user._id));
@@ -531,7 +548,9 @@ describe('revoking everything a person minted', () => {
             reason: 'password-reset'
         });
 
-        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'Could not mail the owner of revoked API keys.' })
+        );
         expect(mockOutbox.filter(({ template }) => template === 'api-keys.revoked')).toHaveLength(
             0
         );

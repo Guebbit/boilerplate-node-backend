@@ -3,6 +3,7 @@
  *
  * Through the real `mint`, not a fixture: the secret has to be one `resolveCredential` will
  * actually recognise, and the minter has to really hold the keys — `mint` refuses a superset.
+ * The key acts as itself: the minter is only the account `ownerOfCredential` names.
  */
 
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
@@ -10,6 +11,8 @@ import { resolveCredential, type ResolvedCredential } from '@kernel/authenticati
 import type { TenantCallerContext } from '@types';
 import { createUser } from '@modules/users/tests/factories';
 import { mint } from '@modules/api-keys/services/api-keys';
+import { apiKeyRepository } from '@modules/api-keys/repository';
+import { parseApiKeyToken } from '@modules/api-keys/credentials';
 import { armAuthenticator } from './authenticator';
 import { DAY_MS } from '@domain-primitives/time';
 
@@ -27,12 +30,7 @@ export const credentialHolding = async (permissions: string[]): Promise<string> 
     const context: TenantCallerContext = {
         caller: {
             id: String(user._id),
-            /**
-             * `DEPLOYMENT_TENANT_ID`, not `TEST_TENANT_ID`: `createUser` writes the minter's
-             * membership under the former, and `resolveCredential` re-reads what the minter holds
-             * NOW rather than trusting the snapshot. A mismatch here mints fine and then resolves
-             * to no permissions at all, which reads as a 403 and looks like a guard bug.
-             */
+            // `DEPLOYMENT_TENANT_ID`, not `TEST_TENANT_ID`: `createUser` writes the minter's membership under it.
             tenantId: DEPLOYMENT_TENANT_ID,
             scope: 'tenant',
             permissions,
@@ -65,3 +63,34 @@ export const credentialOf = (secret: string): Promise<ResolvedCredential | undef
     resolveCredential(secret).then((resolution) =>
         'ok' in resolution ? resolution.ok : undefined
     );
+
+/**
+ * The stored row of the key behind `secret`, read from the collection and not through the resolver,
+ * so a test can compare what the resolver answered with what is stored.
+ */
+const rowOf = (secret: string) =>
+    apiKeyRepository.findAnyByPrefix(parseApiKeyToken(secret)?.publicPrefix ?? '').then((row) => {
+        if (!row) throw new Error('the key has no row');
+        return row;
+    });
+
+/**
+ * The account that created the key behind `secret`: its row's owner, never its caller id (a key
+ * acts as itself).
+ *
+ * @param secret - the plaintext `sk_...` credential
+ * @throws {Error} when the key has no row or no owner
+ */
+export const ownerOfCredential = (secret: string): Promise<string> =>
+    rowOf(secret).then((row) => {
+        if (!row.createdByUserId) throw new Error('the key has no owner');
+        return row.createdByUserId;
+    });
+
+/**
+ * The id of the key behind `secret`, from its stored row: what its caller id must equal.
+ *
+ * @param secret - the plaintext `sk_...` credential
+ */
+export const idOfCredential = (secret: string): Promise<string> =>
+    rowOf(secret).then((row) => String(row._id));

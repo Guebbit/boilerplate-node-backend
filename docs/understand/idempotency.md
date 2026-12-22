@@ -83,7 +83,7 @@ cached reply merely by guessing or observing their key.
 
 Send a random id, such as a UUID, and a new one for every new write. A retry sends the same one again.
 
-The memory belongs to the caller, not to the credential: everything that signs in as one person is one caller.
+The memory belongs to the caller, not to the credential: everything that signs in as one person is one caller. An API key is its own caller (never its creator), so two keys never share a memory.
 Two programs of one person that both send `job-42` collide:
 
 | The second program sends                                                                                                            | It gets                                                                                          |

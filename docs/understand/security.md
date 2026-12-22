@@ -110,9 +110,9 @@ Requests still in flight, and requests cut off before their response finishes (t
 refunds on `finish` only), count too. The raise is `NODE_RATE_LIMIT_MAX`. Default
 `NODE_API_KEY_RATE_LIMIT_MAX=120`.
 
-**What a key over its limit costs.** Three reads per refused request (the key, its minter, the
-minter's roles), because the limiter runs after the credential is resolved; at most one stamp of
-the key's `lastUsedAt` a minute and one of the minter's activity a day; one stored audit row per
+**What a key over its limit costs.** Two reads per refused request (the key and its owner's ban
+state, no roles), because the limiter runs after the credential is resolved; at most one stamp of
+the key's `lastUsedAt` a minute and one of the owner's activity a day; one stored audit row per
 key and window (`audited: first`), the first refusal; every other refusal is an audit log line and
 a count in `rate_limit_refusals_total`.
 Every budget above, as declared data (`RateLimitBudget` on the owning module's manifest, or

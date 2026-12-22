@@ -40,8 +40,8 @@ router.get('/:id', getAuth, previewDraftLanguage, privateNoCache, getNote);
 
 /**
  * Everything below is signed-in, and POSITIONAL: the guard covers routes under it, not above.
- * `isAuthOrCredential`: an API key carries its owner's id as the caller, so the own-rows rules
- * narrow a key to its owner's notes the same way they narrow a session.
+ * `isAuthOrCredential`: an API key acts as itself, so the own-rows rules narrow it to the notes it
+ * owns, the same way they narrow a session to its own.
  */
 router.use(getAuth, isAuthOrCredential);
 

@@ -544,8 +544,9 @@ export const assertDeclared = (action: string, subject: string): DeclaredRule =>
  *           privilege confusion the two-scope split exists to prevent — an operator administers
  *           the installation and reads no site's rows.
  *
- * Exported for a credential module's own floor check — re-deriving a minter's CURRENT permissions is
- * the same "never trust a cached list" shape this file's own callers already need.
+ * Exported for a credential module's own checks — the one at creation and the one after its
+ * owner's role changes: both re-derive what the role grants rather than trust a cached list, the
+ * same "never trust a cached list" shape this file's own callers already need.
  *
  * @param roleName - the staff role held in this scope, or `null` for none
  * @param scope - which world the rules are for

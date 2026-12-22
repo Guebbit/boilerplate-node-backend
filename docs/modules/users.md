@@ -34,6 +34,10 @@ flowchart LR
     users -. "user.deactivated" .-> account
     users -. "user.deletion_canceled" .-> account
     users -. "user.setup_requested" .-> account
+    users -. "user.deactivated" .-> api_keys
+    users -. "user.deletion_scheduled" .-> api_keys
+    users -. "user.removed" .-> api_keys
+    users -. "user.role_changed" .-> api_keys
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
@@ -295,6 +299,18 @@ sessions died. A repeat is a conflict, not a second success: `409 USER_ALREADY_I
 
 A hard erasure also writes `user.erased` in its transaction; this module's own subscriber asks the
 analytics provider to forget the id ([PostHog erasure](../understand/analytics.md#erasure-in-posthog)).
+
+## The events it announces for `api-keys` {#events-for-api-keys}
+
+Three more outbox events, each written in the transaction of the change it announces and carrying
+only `{ userId }`. `api-keys` is their subscriber: a key keeps working when its owner changes, and
+the people who manage keys are mailed to replace it ([who is told](./api-keys.md#who-is-told)).
+
+| Event                     | Written by                                                              |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `user.role_changed`       | a role granted or taken away (`writeRole`, with the account's stamp)    |
+| `user.deletion_scheduled` | the owner's own deletion request (`scheduleOwnDeletion`, with the lock) |
+| `user.removed`            | a soft delete, by staff or by the inactivity reaper                     |
 
 ## The doors a sibling module may use {#the-doors-a-sibling-module-may-use}
 
