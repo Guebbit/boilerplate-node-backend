@@ -166,6 +166,12 @@ barrel may not export and a module importing its own barrel. The full rules and 
   a legal document, is not handled by the code on its own. The app notices it, opens a to-do for
   the staff who can act, says what happened and what to do, and gives them the tool to do it.
   Automate a case only once it is frequent and its handling is known.
+- **Deadlines:** no timezone or end-of-day edge may cut a legal time limit. A window the customer
+  holds gets extra time (the withdrawal window is 30 days for the legal 14); a duty the shop owes is
+  due at least one day before the limit.
+- **Legal text:** placeholders (a first line saying what the text must cover, then lorem ipsum) only
+  for real legal documents an expert must write: policies, terms, privacy notice. Explanations of a
+  rule (how not to pay twice, what a simple law asks) are written as normal text.
 
 ## Tiers
 
