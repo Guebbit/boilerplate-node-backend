@@ -1,9 +1,8 @@
 /**
  * @module
- * Using an API key is proof of life for the account that minted it: the inactivity reaper reads
- * `lastApiKeyUseAt`, so a key-only account is never mistaken for an idle one. Both stamps are
- * throttled — the key's `lastUsedAt` to a minute, the minter's to a day — so a busy key does not
- * write on every request.
+ * Using an API key is the key's own activity, nobody else's: it stamps the key's `lastUsedAt`, at
+ * most once a minute so a busy key does not write on every request, and never counts as its
+ * creator being active, so the inactivity reaper treats the creator's account on its own schedule.
  */
 
 import { advanceDate, freezeDate } from '@tests/clock';
@@ -24,9 +23,6 @@ setupTestDb();
 
 // Installs the credential resolver, as a real boot does once the module is enabled.
 apiKeysModule.onRegistered?.();
-
-/** The stamp on the account, read straight from the collection. */
-const stampOf = (id: string) => userRepository.findById(id).then((user) => user?.lastApiKeyUseAt);
 
 /** The key's own stamp, read straight from the collection. */
 const keyStampOf = (id: string) =>
@@ -67,56 +63,40 @@ describe('an api key in use', () => {
         jest.useRealTimers();
     });
 
-    it('stamps its minter as active', async () => {
-        const { user, secret } = await mintedKey();
-        expect(await stampOf(user.id)).toBeUndefined();
-
-        const resolution = await resolveCredential(secret);
-
-        expect(resolution).toHaveProperty('ok');
-        // The stamp is fire-and-forget: give the write a moment to land.
-        let stamp: Date | undefined;
-        await eventually(() =>
-            stampOf(user.id).then((value) => {
-                stamp = value;
-                return stamp !== undefined;
-            })
-        );
-        expect(stamp).toBeInstanceOf(Date);
-    });
-
-    it('writes each stamp at most once inside its throttle, and again once it has passed', async () => {
+    it("is not its creator's activity: the creator stays a candidate for the inactivity warning", async () => {
         freezeDate();
         const { user, keyId, secret } = await mintedKey();
+        const created = Date.now();
+        advanceDate(3 * DAY_MS);
+
+        const resolution = await resolveCredential(secret);
+        // The key's own stamp is fire-and-forget: once it landed, any stamp on the creator would have too.
+        await eventually(() => keyStampOf(keyId).then((stamp) => stamp !== undefined));
+        const idleSince = new Date(created + DAY_MS);
+        const candidates = await userRepository.findInactiveUnwarned(idleSince);
+
+        expect(resolution).toHaveProperty('ok');
+        expect(candidates.map((candidate) => candidate.id)).toContain(user.id);
+    });
+
+    it('stamps its own last use at most once a minute, and again once the minute has passed', async () => {
+        freezeDate();
+        const { keyId, secret } = await mintedKey();
         const keyWrites = jest.spyOn(apiKeyRepository, 'touchLastUsed');
-        const minterWrites = jest.spyOn(userRepository, 'touchApiKeyUse');
-        const writes = () => [keyWrites.mock.calls.length, minterWrites.mock.calls.length];
-        /** Waits for both detached stamps of a resolve, so no late write lands after the next step. */
-        const stampsLandedAt = (keyAt: number, minterAt: number) =>
-            eventually(async () => {
-                const [key, minter] = [await keyStampOf(keyId), await stampOf(user.id)];
-                return key?.getTime() === keyAt && minter?.getTime() === minterAt;
-            });
         const start = Date.now();
 
         await resolveCredential(secret);
-        await stampsLandedAt(start, start);
+        await eventually(() => keyStampOf(keyId).then((stamp) => stamp?.getTime() === start));
         await resolveCredential(secret);
 
-        expect(writes()).toEqual([1, 1]);
+        expect(keyWrites).toHaveBeenCalledTimes(1);
 
-        // A minute later: the key is stamped again, its minter (a day's throttle) is not.
         advanceDate(61_000);
         await resolveCredential(secret);
-        await stampsLandedAt(start + 61_000, start);
+        await eventually(() =>
+            keyStampOf(keyId).then((stamp) => stamp?.getTime() === start + 61_000)
+        );
 
-        expect(writes()).toEqual([2, 1]);
-
-        // A day later: both.
-        advanceDate(DAY_MS);
-        await resolveCredential(secret);
-        await stampsLandedAt(start + 61_000 + DAY_MS, start + 61_000 + DAY_MS);
-
-        expect(writes()).toEqual([3, 2]);
+        expect(keyWrites).toHaveBeenCalledTimes(2);
     });
 });

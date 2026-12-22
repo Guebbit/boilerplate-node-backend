@@ -17,7 +17,7 @@ A sibling reaches `users` through two objects, and the second is for one module 
 | `accountUserService` | `@modules/users/friends/account` (`@internal`) | `account` only (and tests)                     |
 
 `userService` holds what other modules really use: `search`, `getById`, `staffContacts`,
-`findAuthenticatableById`, `touchApiKeyUse`, the staff admin writes (`create`, `updateById`, `activate`, `deactivate`,
+`findAuthenticatableById`, the staff admin writes (`create`, `updateById`, `activate`, `deactivate`,
 `removeById`, `restoreById`, `assignUserRole`,
 `revokeUserRole`, which check role or grant protection themselves) and the shapers `toAccount`,
 `toUserContract`, `toUserListItems`. `accountUserService` holds every step `account` calls (the doors

@@ -54,12 +54,12 @@ const CREDENTIAL_FIELDS =
 
 /**
  * A user's last proof of life, as an aggregation `$expr`: `lastActiveAt` (stamped on every session
- * mint and refresh, see `touchLastActive`), `lastApiKeyUseAt` (a key the account minted was used,
- * see `touchApiKeyUse`), or `createdAt` for an account that never signed in.
+ * mint and refresh, see `touchLastActive`), or `createdAt` for an account that never signed in.
+ * An API key's use is nobody's activity: a key acts as itself.
  * `$max` ignores a missing field. Shared by every `findInactive*` query below so "how recently was
  * this account used" is answered once rather than reimplemented per query and drifting.
  */
-const LAST_ACTIVE_EXPR = { $max: ['$lastActiveAt', '$lastApiKeyUseAt', '$createdAt'] };
+const LAST_ACTIVE_EXPR = { $max: ['$lastActiveAt', '$createdAt'] };
 
 /** What decides when and for how long the wrong-code window locks — `account`'s call, passed on every reservation. */
 export interface MfaLockPolicy {
@@ -103,11 +103,8 @@ const outcomeOf = (stored: StoredTwoFactorOutcome | null): TwoFactorWriteOutcome
           }
         : undefined;
 
-/**
- * One day in milliseconds: the throttle of the activity stamp. Exported so the service that skips
- * the query for an already-loaded stamp (`touchApiKeyUse`) reads the same number.
- */
-export const ACTIVITY_THROTTLE_MS = DAY_MS;
+/** One day in milliseconds: the throttle of the activity stamp. */
+const ACTIVITY_THROTTLE_MS = DAY_MS;
 
 /**
  * Whether the reaper has not yet warned an account for its CURRENT stretch of inactivity: never
@@ -122,21 +119,21 @@ const NOT_WARNED_THIS_STRETCH = {
 };
 
 /**
- * Stamp one activity field on an account, at most once a day: the filter matches only an account
+ * Stamp the account's `lastActiveAt`, at most once a day: the filter matches only an account
  * with no stamp yet or one older than the throttle. `$max` keeps the stamp from ever moving
  * backwards; `timestamps: false`, since activity is not an edit of the profile.
  */
-const stampDaily = (id: string, field: 'lastActiveAt' | 'lastApiKeyUseAt', now: Date) =>
+const stampDaily = (id: string, now: Date) =>
     userModel
         .updateOne(
             {
                 _id: toObjectId(id),
                 $or: [
-                    { [field]: { $exists: false } },
-                    { [field]: { $lt: new Date(now.getTime() - ACTIVITY_THROTTLE_MS) } }
+                    { lastActiveAt: { $exists: false } },
+                    { lastActiveAt: { $lt: new Date(now.getTime() - ACTIVITY_THROTTLE_MS) } }
                 ]
             },
-            { $max: { [field]: now } },
+            { $max: { lastActiveAt: now } },
             { timestamps: false }
         )
         .exec()
@@ -269,7 +266,6 @@ export const userRepository: Repository<UserDocument, UserWire> & {
     ) => Promise<TwoFactorWriteOutcome | undefined>;
     writebackImage: ImageWriteback;
     touchLastActive: (id: string, now: Date) => Promise<void>;
-    touchApiKeyUse: (id: string, now: Date) => Promise<void>;
     markInactivityMinimised: (id: string, at: Date) => Promise<void>;
     markInactivityWarned: (id: string, at: Date) => Promise<void>;
     saveWithoutEdit: (user: UserDocument, session?: ClientSession) => Promise<UserDocument>;
@@ -909,16 +905,7 @@ export const userRepository: Repository<UserDocument, UserWire> & {
      * @param id - the account
      * @param now - the moment to stamp
      */
-    touchLastActive: (id: string, now: Date) => stampDaily(id, 'lastActiveAt', now),
-
-    /**
-     * Stamp `lastApiKeyUseAt`, at most once a day — same throttle and same reasons as
-     * `touchLastActive`, so a busy key costs one user write a day, not one per request.
-     *
-     * @param id - the account that minted the key
-     * @param now - the moment to stamp
-     */
-    touchApiKeyUse: (id: string, now: Date) => stampDaily(id, 'lastApiKeyUseAt', now),
+    touchLastActive: (id: string, now: Date) => stampDaily(id, now),
 
     /**
      * Stamp that every minimise hook has run for this account. `timestamps: false`: minimising is

@@ -8,7 +8,7 @@ import { announceWithin } from '@kernel/outbox';
 import { DELIVERED_CODE_FIELDS } from '../model';
 import { USER_PROFILE_CHANGED } from '../events';
 import type { DeliveredCodeSlot, DeliveredCodeState, MfaReservation, UserDocument } from '../model';
-import { ACTIVITY_THROTTLE_MS, userRepository, type MfaLockPolicy } from '../repository';
+import { userRepository, type MfaLockPolicy } from '../repository';
 import {
     isEmptyWrite,
     markEntryWritten,
@@ -475,23 +475,6 @@ export const bumpSessionEpoch = (
  */
 export const touchLastActive = (id: string): Promise<void> =>
     userRepository.touchLastActive(id, new Date());
-
-/**
- * Stamp the account as active because a key it minted was just used. Throttled to one write a day:
- * the resolve path already loaded the account, so a stamp inside the day costs no query at all;
- * the repository's own filter still guards against two copies racing past this check.
- * @param id - the account that minted the key
- * @param lastUseAt - the account's `lastApiKeyUseAt` as already loaded, `undefined` when never stamped
- * @param now - the moment of the use
- */
-export const touchApiKeyUse = (
-    id: string,
-    lastUseAt: Date | undefined,
-    now: Date = new Date()
-): Promise<void> =>
-    lastUseAt && now.getTime() - lastUseAt.getTime() < ACTIVITY_THROTTLE_MS
-        ? Promise.resolve()
-        : userRepository.touchApiKeyUse(id, now);
 
 /**
  * Forget the previous email of every account whose undo link has lapsed — the end of the `changed`

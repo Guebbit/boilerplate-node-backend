@@ -109,11 +109,12 @@ refund from the address budget). And a key that cannot be checked at all — the
 the resolver failed in a way nobody expected — is not refused as invalid either: the request goes to
 the error handler (`503` or `500`), never to anonymous.
 
-**A key use counts as activity.** A use stamps the key's own `lastUsedAt` at most once a minute and,
-at most once a day, the owner's `lastApiKeyUseAt` through the `users` service; both are compared
-with the stamps already loaded for the request, so a throttled use costs no write and no query. The inactivity job reads that, so
-an account driven only through its keys is never minimised or reaped as idle
-([inactive accounts](../understand/data-retention-accounts.md#inactive-accounts-minimise-don-t-delete)).
+**A key use is the key's own activity, nobody else's.** A use stamps the key's own `lastUsedAt` at
+most once a minute, compared with the stamp already loaded for the request, so a throttled use costs
+no write and no query. It never stamps the key's creator: the inactivity job reads sessions only, so
+an account whose only use is a key it created is minimised or reaped on the normal schedule, while the
+key keeps working ([inactive accounts](../understand/data-retention-accounts.md#inactive-accounts-minimise-don-t-delete)).
+Industry practice is the same: GitHub, Atlassian and Microsoft count no token use as a person's activity.
 
 ```mermaid
 flowchart LR

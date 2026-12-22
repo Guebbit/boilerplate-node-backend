@@ -90,23 +90,6 @@ export const fromBearerToken = (token: string): Promise<Resolution<ResolvedCrede
             }
 
             /**
-             * The owner counts as active while their key is in use (the inactivity reaper reads
-             * it). Same fire-and-forget: a lost stamp costs a stale reading, nothing more. The
-             * loaded stamp lets the service skip the query inside its daily throttle.
-             */
-            if (owner) {
-                void userService
-                    .touchApiKeyUse(String(owner._id), owner.lastApiKeyUseAt)
-                    .catch((error: unknown) => {
-                        logger.warn({
-                            message: 'Could not stamp the owner of an api key as active.',
-                            apiKeyId: String(apiKey._id),
-                            error
-                        });
-                    });
-            }
-
-            /**
              * The rules it was created with, fixed: never re-derived from its owner. Never fewer
              * than a stranger holds: a read scope compiled from `request.caller` (the catalogue's,
              * since `callerScope` takes it) would otherwise hide the public storefront from a key

@@ -19,7 +19,6 @@ import { updateById } from './update';
 import { assignUserRole, revokeUserRole } from './role';
 import { restoreById, removeById } from './remove';
 import { findAuthenticatableById } from './lookups';
-import { touchApiKeyUse } from './credentials';
 
 export { isAuthenticatable, isRestorable } from '../authenticatable';
 export { personalDataSubjectOf } from './personal-data-subject';
@@ -48,7 +47,6 @@ export const userService = {
     removeById,
     restoreById,
     findAuthenticatableById,
-    touchApiKeyUse,
     /**
      * The barrel never publishes a presenter function, so a sibling that has to shape an account
      * for a response reaches the helper through the service.

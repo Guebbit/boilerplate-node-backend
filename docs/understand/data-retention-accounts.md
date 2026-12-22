@@ -28,8 +28,10 @@ purpose any more, and keep the login. That step is on by default.
 | `NODE_INACTIVE_ACCOUNT_DAYS`  | 0, disabled   | warned, then soft-, then hard-deleted  |
 
 **Activity** is the latest signed-in session use (a login, a refresh, any request not marked
-passive in `cookie` mode; `jwt` mode stamps it at login and refresh only) or the latest API-key use. An account driven only through its API keys is a live
-integration, not an idle account.
+passive in `cookie` mode; `jwt` mode stamps it at login and refresh only). An API key's use is not
+activity: a key acts as itself and is the key's own concern, so an account driven only through the keys it
+created is warned, minimised or deleted on the normal schedule. The key keeps working, and the key managers
+are mailed to replace it when its creator is removed or erased.
 
 | Data on an inactive account | Its purpose                  | On inactivity |
 | --------------------------- | ---------------------------- | ------------- |

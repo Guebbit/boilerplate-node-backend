@@ -59,13 +59,6 @@ export interface UserRecord extends Omit<
     lastActiveAt?: Date;
 
     /**
-     * The last time an API key this account minted was used (stamped at most once a day). Counts as
-     * activity in `LAST_ACTIVE_EXPR`, so a key-only account is not mistaken for an idle one. Never
-     * on the wire.
-     */
-    lastApiKeyUseAt?: Date;
-
-    /**
      * Stamped by `reap:inactive-accounts` once every module's `personalData.minimise`
      * hook has run for this account. An account active again since is minimised afresh when it goes
      * quiet again. Never on the wire.
@@ -488,9 +481,6 @@ export const userSchema = new Schema<UserDocument, UserModel>(
         lastActiveAt: {
             type: Date
         },
-        lastApiKeyUseAt: {
-            type: Date
-        },
         inactivityMinimisedAt: {
             type: Date
         },
@@ -749,7 +739,6 @@ const WIRE_OMITTED_FIELDS = [
     'pendingImageKey',
     'inactivityWarnedAt',
     'lastActiveAt',
-    'lastApiKeyUseAt',
     'inactivityMinimisedAt',
     'deletedBy',
     'twoFactorMethods',
@@ -789,7 +778,7 @@ export const applyUserTransform = applySerialization(userSchema, {
     /**
      * `password` is a secret; `pendingImageKey` is document-only bookkeeping for the
      * image digest pipeline, never part of the `User` contract — same reasoning as every image-bearing model.
-     * `inactivityWarnedAt`, `lastActiveAt`, `lastApiKeyUseAt`, `inactivityMinimisedAt` and `deletedBy` are the reaper's own bookkeeping, same treatment.
+     * `inactivityWarnedAt`, `lastActiveAt`, `inactivityMinimisedAt` and `deletedBy` are the reaper's own bookkeeping, same treatment.
      * `twoFactorMethods`/`twoFactorBackupCodes`/`twoFactorBackupCodeSalt` are 2FA credential material —
      * `twoFactorEnabledAt` alone is the `User` contract's business, same asymmetry as
      * the schema's own `select: false` split above. `oauthAccounts` gets the same treatment: not
