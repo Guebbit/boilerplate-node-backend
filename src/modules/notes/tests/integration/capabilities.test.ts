@@ -145,7 +145,8 @@ describe('personal data', () => {
         const exported = await collectPersonalData({
             userId: subject.id,
             email: subject.email,
-            emailVerified: true
+            emailVerified: true,
+            active: true
         });
 
         expect(exported.map((note) => note.title).toSorted()).toEqual(['Draft', 'Out']);
@@ -174,7 +175,8 @@ describe('personal data', () => {
         const exported = await collectPersonalData({
             userId: subject.id,
             email: subject.email,
-            emailVerified: true
+            emailVerified: true,
+            active: true
         });
 
         const byTitle = (title: string) => exported.find((note) => note.title === title);
@@ -199,7 +201,8 @@ describe('personal data', () => {
         const exported = await collectPersonalData({
             userId: subject.id,
             email: subject.email,
-            emailVerified: true
+            emailVerified: true,
+            active: true
         });
 
         expect(exported).toHaveLength(1);
@@ -224,7 +227,8 @@ describe('personal data', () => {
         const exported = await collectPersonalData({
             userId: subject.id,
             email: subject.email,
-            emailVerified: true
+            emailVerified: true,
+            active: true
         });
 
         expect(exported).toHaveLength(101);
@@ -242,7 +246,8 @@ describe('personal data', () => {
             await collectPersonalData({
                 userId: subject.id,
                 email: subject.email,
-                emailVerified: true
+                emailVerified: true,
+                active: true
             })
         ).toEqual([]);
     });

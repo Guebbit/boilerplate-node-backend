@@ -260,8 +260,8 @@ export interface TenantCallerContext extends CallerContext {
  * Why a presented credential was refused. `invalid_signature` and `malformed` are an attack on a
  * credential; `revoked`, `expired` and `idle` are normally a person holding a stale one (`idle`: a
  * staff session that saw no real request for too long). `suspended` is only ever an API key's: its
- * minter cannot sign in now. It is neither an attack nor final, since the key works again with
- * the person.
+ * owner is banned. It is neither an attack nor final, since the key works again when the ban is
+ * lifted.
  */
 export type ResolveMissReason =
     'invalid_signature' | 'malformed' | 'revoked' | 'expired' | 'idle' | 'suspended';

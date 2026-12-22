@@ -256,6 +256,14 @@ export interface PersonalDataSubject {
      */
     emailVerified: boolean;
     /**
+     * False only for a banned account. Never false for "cannot sign in": an account that asked for
+     * its deletion is locked out but stays `true`, so a section that must tell a ban from a
+     * departure (an API key outlives its owner's departure, and is revoked at the erasure only when
+     * its owner is banned) reads this and not the lock. The users module's `scheduleOwnDeletion` is
+     * that trap: it locks the account without touching `active`.
+     */
+    active: boolean;
+    /**
      * The moment an erasure counts from, when it is not now: set only by `ops:reapply-erasures`,
      * which erases an account again on a restored database and must keep the ORIGINAL date. Only
      * the erasure ledger reads it today (its row's `at` and expiry); no other section's clock
