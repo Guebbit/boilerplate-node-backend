@@ -75,7 +75,7 @@ second lookup — is what decides which of the outcomes above a retry gets. An `
 older than five minutes belongs to an attempt taken to be dead; a retry takes it over with a
 conditional update, so of two racing retries exactly one wins. An ordinary key then runs the
 handler again. A do-not-retry key never does: see below. "Caller" is the
-authenticated account id, or the request's address for a public route with no account yet
+authenticated account id, an API key's own id, or the request's address for a public route with no account yet
 (a form anyone can send) — scoping by caller is what stops one person from reading another's
 cached reply merely by guessing or observing their key.
 
@@ -83,8 +83,8 @@ cached reply merely by guessing or observing their key.
 
 Send a random id, such as a UUID, and a new one for every new write. A retry sends the same one again.
 
-The memory belongs to the caller, not to the credential: everything that signs in as one person is one caller.
-Two programs of one person that both send `job-42` collide:
+The memory belongs to the caller, not to the credential: everything that signs in as one person is one caller. An API key is its own caller (never its creator), so two keys never share a memory; a personal token is its owner, so it shares theirs.
+Two programs that sign in as one person and both send `job-42` collide:
 
 | The second program sends                                                                                                            | It gets                                                                                          |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -95,7 +95,7 @@ Two programs of one person that both send `job-42` collide:
 
 So two programs that each create the same record under one counter-made id end up with one record, not two. A random id does not collide. Stripe
 and Adyen scope by account and advise random ids too; the IETF draft leaves the scope to the server. What the account scope buys: a retry that
-switches to another credential of the same person still replays, instead of running the write twice.
+switches to another sign-in of the same person still replays, instead of running the write twice. A key is not one of those sign-ins: it has its own memory.
 
 ## Why Mongo, not Redis
 

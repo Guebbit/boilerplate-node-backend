@@ -194,15 +194,15 @@ A string property named `*At` or `*Date` declares `format: date-time` (an instan
 
 Every operation declares `security`, and the `operation-security-declared` Spectral rule fails the lint when one does not: silence is ambiguous (public on purpose, or forgotten?).
 
-| `security`                                                      | Meaning                                                                                                                                     |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[]`                                                            | public, no credential read                                                                                                                  |
-| `[{}, {bearerAuth: []}]`                                        | a session is optional; one changes the answer (an admin sees drafts)                                                                        |
-| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]`                      | as above, and an API key may also be the credential: a fork's read open to API keys                                                         |
-| `[{bearerAuth: []}]`                                            | a session token is required, and an API key is refused                                                                                      |
-| `[{bearerAuth: []}, {apiKeyAuth: []}, {personalTokenAuth: []}]` | a session token, an `sk_...` API key or a `pat_...` personal token: the route mounts `isAuthOrCredential` and its permission has no step-up |
-| `[{bearerAuth: []}, {personalTokenAuth: []}]`                   | a session token or a personal token, never a key: the route mounts `isAuthOrOwnerToken`                                                     |
-| `[{cookieAuth: []}]`                                            | the `__Host-session` cookie is required: an SSE stream, since `EventSource` cannot set a header                                             |
+| `security`                                                          | Meaning                                                                                                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[]`                                                                | public, no credential read                                                                                                                  |
+| `[{}, {bearerAuth: []}]`                                            | a session is optional; one changes the answer (an admin sees drafts)                                                                        |
+| `[{}, {bearerAuth: []}, {apiKeyAuth: []}, {personalTokenAuth: []}]` | as above, and an API key or a personal token may also be the credential: a read open to both                                                |
+| `[{bearerAuth: []}]`                                                | a session token is required; an API key and a personal token are refused                                                                    |
+| `[{bearerAuth: []}, {apiKeyAuth: []}, {personalTokenAuth: []}]`     | a session token, an `sk_...` API key or a `pat_...` personal token: the route mounts `isAuthOrCredential` and its permission has no step-up |
+| `[{bearerAuth: []}, {personalTokenAuth: []}]`                       | a session token or a personal token, never a key: the route mounts `isAuthOrOwnerToken`                                                     |
+| `[{cookieAuth: []}]`                                                | the `__Host-session` cookie is required: an SSE stream, since `EventSource` cannot set a header                                             |
 
 `apiKeyAuth` and `personalTokenAuth` are written by hand on each operation a key or a token can use, and `tests/cross-cutting/api-key-security.test.ts` derives the lists from the mounted guards: an operation names `apiKeyAuth` exactly when its route mounts `isAuthOrCredential`, and `personalTokenAuth` when it mounts `isAuthOrCredential` or `isAuthOrOwnerToken`, in both cases with a permission that has no `stepUp` (neither a key nor a token can re-authenticate). A route that gains or loses the guard fails the test until the spec follows. The optional reads mount no guard, so the test lists them by hand.
 
