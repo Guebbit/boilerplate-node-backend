@@ -5,7 +5,7 @@ audience: [developer]
 
 # notes
 
-A signed-in user's own notes, each with a draft, published, archived life. An API key holding the rule works the same way, as its owner.
+A signed-in user's own notes, each with a draft, published, archived life. An API key holding the rule acts as itself, with its own notes.
 
 ::: tip At a glance
 **Owns** — the notes, their status, an optional cover image, and the `note.published` event.

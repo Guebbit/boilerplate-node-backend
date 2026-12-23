@@ -158,7 +158,7 @@ earns no refund, so anonymous and fake-key traffic stays at 100 per address. "Re
 test, not the status code.
 
 **What a key over its limit costs.** Two reads per refused request (the key and its owner), because the limiter runs after the credential is resolved; at most one stamp of
-the key's `lastUsedAt` a minute and one of the owner's activity a day; one stored audit row per
+the key's `lastUsedAt` a minute; one stored audit row per
 key and window (`audited: first`), the first refusal; every other refusal is an audit log line and
 a count in `rate_limit_refusals_total`. The credential budgets above store every refusal.
 

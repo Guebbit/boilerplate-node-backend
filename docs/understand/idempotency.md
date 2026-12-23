@@ -84,7 +84,7 @@ cached reply merely by guessing or observing their key.
 Send a random id, such as a UUID, and a new one for every new write. A retry sends the same one again.
 
 The memory belongs to the caller, not to the credential: everything that signs in as one person is one caller. An API key is its own caller (never its creator), so two keys never share a memory.
-Two programs of one person that both send `job-42` collide:
+Two programs that sign in as one person and both send `job-42` collide:
 
 | The second program sends                                                                                                            | It gets                                                                                          |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -95,7 +95,7 @@ Two programs of one person that both send `job-42` collide:
 
 So two programs that each create the same record under one counter-made id end up with one record, not two. A random id does not collide. Stripe
 and Adyen scope by account and advise random ids too; the IETF draft leaves the scope to the server. What the account scope buys: a retry that
-switches to another credential of the same person still replays, instead of running the write twice.
+switches to another sign-in of the same person still replays, instead of running the write twice. A key is not one of those sign-ins: it has its own memory.
 
 ## Why Mongo, not Redis
 

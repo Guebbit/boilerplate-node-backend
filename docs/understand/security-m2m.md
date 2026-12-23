@@ -58,8 +58,7 @@ permission that is dead on arrival. GitHub's sudo mode likewise keeps sensitive 
 human login.
 
 **A do-not-retry write needs the header.** An API key holding `create:StockMovement` must send an `Idempotency-Key` on stock receipts and stock
-adjustments: without it the route answers 400. See [Do-not-retry operations](./idempotency.md#do-not-retry-operations). All keys of one person share
-one retry memory, so send a random id: [Which id to send](./idempotency.md#which-id).
+adjustments: without it the route answers 400. See [Do-not-retry operations](./idempotency.md#do-not-retry-operations). Each key has its own retry memory, so send a random id: [Which id to send](./idempotency.md#which-id).
 
 **Tenant-scoped only.** A credential can never satisfy a platform-scope rule — `requirePermission`
 refuses one outright, distinctly from a missing permission, since this repo's deployment model is a
