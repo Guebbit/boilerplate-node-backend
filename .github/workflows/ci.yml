@@ -33,7 +33,9 @@ name: CI
 #                     proven image to a registry as `<sha>` and the moving `latest`; skipped until
 #                     `vars.IMAGE_REGISTRY` is set
 #   - pair            frontend-e2e — the paired frontend's Cypress suite against this backend
-#   - supply chain    audit
+#   - supply chain    audit, licences — the licence report: report-only, it lists what needs a person's look and
+#                     never fails a build; dependency-review — on a pull request, refuses a newly added
+#                     package with a known high vulnerability
 #   - adoption        scaffold-measure — the module templates still pass on a scratch copy
 #                     (outside the gate until its first green run — see its own comment)
 #
@@ -1392,6 +1394,52 @@ jobs:
             - name: Audit dependencies
               run: npm audit --omit=dev --audit-level=moderate
 
+    licences:
+        # The packages whose licence needs a person's look, what we ship first, in the job summary. It never
+        # fails a build over a licence (`scripts/ci/licence-check.ts` exits 0 with findings), so it is NOT in the
+        # `ci` gate's `needs:`. What is allowed, corrected or excepted: `.github/licence-allow.yml`.
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup
+              uses: ./.github/actions/setup
+              with:
+                  ignore-scripts: 'true' # the script reads package-lock.json; no tool here needs a built binary
+
+            - name: Report the licences to review
+              run: npx tsx scripts/ci/licence-check.ts >> "$GITHUB_STEP_SUMMARY"
+
+    dependency-review:
+        # On a pull request only: refuses a package the PR ADDS (or moves to a new version) that has a known high
+        # vulnerability. It judges the change, so an old advisory cannot block an unrelated PR, and it is in the
+        # `ci` gate's `needs:` (auto-merge looks at `ci`). `audit` above reports what is already here.
+        # `fail-on-scopes`: the default is runtime only, which would let a vulnerable dev tool pass.
+        # Licences are not judged here (`license-check: false`): `licences` above does that, report-only.
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Review the dependencies the pull request adds
+              uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+              with:
+                  fail-on-severity: high
+                  fail-on-scopes: runtime, development
+                  license-check: false
+
     scaffold-measure:
         # Scaffolds two modules in a scratch copy and runs ts-check, the lint, the modules' own
         # tests and the cross-cutting suite on them, so the templates cannot drift from `notes`
@@ -1505,11 +1553,12 @@ jobs:
             - container-gate
             - hadolint
             - kube-linter
+            - dependency-review
             - resolve-frontend
             - detect-modules
             - frontend-e2e
-            # `boot`, `backup-drill`, `deploy-drill`, `zammad`, `publish-image`, `audit` and (until its first
-            # green run) `scaffold-measure` are deliberately excluded — see their own comments above.
+            # `boot`, `backup-drill`, `deploy-drill`, `zammad`, `publish-image`, `audit`, `licences` and (until its
+            # first green run) `scaffold-measure` are deliberately excluded — see their own comments above.
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:

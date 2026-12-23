@@ -189,6 +189,14 @@ export const DEV_GROUPS: DependencyGroup[] = [
         match: ['@actions/workflow-parser']
     },
     {
+        name: 'Licence check',
+        purpose:
+            'reads the SPDX licence expressions of the lock, so the `licences` CI job can say which ' +
+            'ones the allow file does not cover. Report only: it never fails a build',
+        readMore: '[Licence report](../build/dependency-audit.md#licence-report)',
+        match: ['spdx-satisfies']
+    },
+    {
         name: 'Code-shape audit',
         purpose:
             'the deterministic counters the `code-shape` AI audit judges by: unused files, ' +

@@ -8,6 +8,8 @@
 import { setupTestDb } from '@tests/setup-test-db';
 import { buildScenario } from '@scenarios/index';
 import { noteModel } from '@modules/notes/model';
+import { noteService } from '@modules/notes/services';
+import { callerContextAs } from '@tests/callers';
 
 setupTestDb();
 
@@ -18,5 +20,20 @@ describe('the `furnished` scenario', () => {
         const titles = await noteModel.distinct('title');
         expect(titles).toContain('Welcome to the notes module');
         expect(subjects).toEqual({});
+    });
+
+    it('lists its notes in a stable order: one creation date, so the id decides', async () => {
+        await buildScenario('furnished');
+
+        const { items } = await noteService.search({}, callerContextAs('admin', 'viewer'));
+        const stored = await noteModel.find().lean();
+
+        expect(items.map(({ id }) => id)).toEqual(
+            stored
+                .map(({ _id }) => String(_id))
+                .toSorted()
+                .toReversed()
+        );
+        expect(new Set(stored.map(({ createdAt }) => createdAt?.toISOString())).size).toBe(1);
     });
 });

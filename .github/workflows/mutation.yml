@@ -305,6 +305,7 @@ jobs:
               uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version-file: .nvmrc # the Node the repo runs on, not whatever the runner ships
+                  check-latest: true
                   cache: npm
                   cache-dependency-path: package-lock.json
 

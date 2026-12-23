@@ -19,7 +19,7 @@
 # were compiled with, and that one carries fixable CVEs. Same pin and recipe as the `supercronic`
 # stage of `docker/Dockerfile`, which is the one to read for the reasons; bump both together.
 # The source build is permanent.
-FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS supercronic
+FROM docker.io/library/golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS supercronic
 
 # Also bump `SUPERCRONIC_VERSION` and its SHA-256 in `docker/Dockerfile`.
 ARG SUPERCRONIC_VERSION=v0.2.51

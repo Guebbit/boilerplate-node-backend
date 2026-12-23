@@ -37,6 +37,8 @@ runs:
           uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
           with:
               node-version-file: .nvmrc
+              # Without this a runner keeps its cached 26.x, which can predate a security release.
+              check-latest: true
               cache: npm
               cache-dependency-path: package-lock.json
 

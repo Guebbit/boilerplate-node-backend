@@ -2,7 +2,8 @@ version: 2
 
 # One weekly PR for the infrastructure: Docker, compose, Kubernetes and GitHub Actions, on the same day as
 # npm (Tuesday, 07:05 UTC: after the Friday scan block, before any working hours). The entries below name
-# the group and take every dependency (`patterns`); their own `ignore`, `cooldown` and `commit-message` stay.
+# the group and take every dependency (`patterns`); their own `ignore` and `cooldown` stay. `commit-message`
+# is the group's alone: GitHub rejects the whole file when a grouped entry sets it, and so does `check:workflows`.
 # A mongo patch lands in this PR too: it stays red until `package.json` moves with it (see the compose entry).
 # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#multi-ecosystem-groups
 multi-ecosystem-groups:
@@ -12,6 +13,10 @@ multi-ecosystem-groups:
             day: tuesday
             time: '07:05'
             timezone: Etc/UTC
+        # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+        commit-message:
+            prefix: build
+            include: scope
 
 updates:
     # Empty (`main`) and core (`core`) share this repository and the shop has its own. Dependabot reads the
@@ -87,10 +92,6 @@ updates:
           - /.github/actions/*
       multi-ecosystem-group: infrastructure
       patterns: ['*']
-      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
-      commit-message:
-          prefix: build
-          include: scope
       cooldown:
           default-days: 7
 
@@ -99,10 +100,6 @@ updates:
       directory: /docker
       multi-ecosystem-group: infrastructure
       patterns: ['*']
-      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
-      commit-message:
-          prefix: build
-          include: scope
       cooldown:
           default-days: 7
 
@@ -111,10 +108,6 @@ updates:
       directory: /
       multi-ecosystem-group: infrastructure
       patterns: ['*']
-      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
-      commit-message:
-          prefix: build
-          include: scope
       cooldown:
           default-days: 7
           # On a tier that has the `zammad` module: Zammad fixes security bugs on its current stable line only,
@@ -147,10 +140,6 @@ updates:
           - /k8s/overlays/*
       multi-ecosystem-group: infrastructure
       patterns: ['*']
-      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
-      commit-message:
-          prefix: build
-          include: scope
       cooldown:
           default-days: 7
       ignore:
