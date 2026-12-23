@@ -195,7 +195,7 @@ did not think to write one.
 
 - **The driver/Mongoose branches are detected by shape, not `instanceof`:** `BSONError` and `ValidationError` by `name`, `CastError` by its own `kind` property, E11000 by `isDuplicateKey`. Both `bson` and
   `mongoose` reach this process as transitive dependencies of more than one package, and an
-  `instanceof` against the wrong copy silently returns false. `ConflictError` is the one exception.
+  `instanceof` against the wrong copy silently returns false. Our own classes (`ConflictError`, `PreconditionFailedError`, `SessionEndedError`) are matched by `instanceof`.
 
 ### Why `ValidationError` is not already impossible
 

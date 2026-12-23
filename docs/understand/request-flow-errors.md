@@ -66,6 +66,7 @@ did not think to write one.
 | `E11000` duplicate key                                                                              | 409    | A unique index refused the write: something with that value already exists.                                                                                                                              |
 | `ValidationError` (Mongoose)                                                                        | 422    | A schema validator refused — a `required` path left empty, a value outside `min`/`max`, a failed `match`.                                                                                                |
 | any module's `ConflictError`                                                                        | 409    | The write was refused for what it would make true.                                                                                                                                                       |
+| `SessionEndedError`                                                                                 | 401    | The session behind the request ended while it was running. The client gets the plain 401 (a challenge, no detail); the log keeps the message.                                                            |
 | `PreconditionFailedError`                                                                           | 412    | The caller's `If-Match` no longer describes the row — see [Conditional writes](write-methods.md#conditional-writes-etag-and-if-match).                                                                   |
 | a dependency outage (Mongo or Redis unreachable, a full queue, or a query killed at its time limit) | 503    | The server is temporarily broken, not the request: `isInfrastructureError`, answered with `SERVICE_UNAVAILABLE` (`QUERY_TIMEOUT` for a killed query) and a `Retry-After` hint.                           |
 | anything else                                                                                       | 500    | Genuinely unrecognised.                                                                                                                                                                                  |
@@ -79,9 +80,10 @@ correctness one.
 
 - **The driver/Mongoose branches are detected by shape, not `instanceof`:** `BSONError` and `ValidationError` by `name`, `CastError` by its own `kind` property, E11000 by `isDuplicateKey`. Both `bson` and
   `mongoose` reach this process as transitive dependencies of more than one package, and an
-  `instanceof` against the wrong copy silently returns false. `ConflictError` is the one exception:
-  it is our own class, defined once, here — a module subclasses it and `instanceof` is exactly the
-  right tool, since there is no second copy of it anywhere to disagree with.
+  `instanceof` against the wrong copy silently returns false. Our own classes (`ConflictError`,
+  `PreconditionFailedError`, `SessionEndedError`) are the exception: each is defined once, here or
+  beside the code it guards, and a module subclasses it, so `instanceof` is exactly the right
+  tool: there is no second copy of it anywhere to disagree with.
 - **The message is never the driver's.** E11000's text carries the index name and the duplicated
   value — user-supplied data, which has no business being echoed back. Mongoose's enumerates the
   failing paths, which describes the schema. Both are literals here instead.

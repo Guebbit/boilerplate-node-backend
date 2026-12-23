@@ -45,6 +45,21 @@ export class ConflictError extends Error {
 }
 
 /**
+ * A request's session ended while it was running, so what it was about to write rests on a
+ * credential nobody holds any more. Answered 401: the caller is told nothing beyond "sign in
+ * again", the message is for the log. A module throws a subclass for its own case.
+ */
+export class SessionEndedError extends Error {
+    /** What logs and `error.name` print; a subclass does not set it by itself. */
+    override name = 'SessionEndedError';
+
+    /** @param message - for the log only; the client is never sent it */
+    constructor(message = 'The session ended while the request was running') {
+        super(message);
+    }
+}
+
+/**
  * Whether a failure means an infrastructure dependency (Mongo, Redis) was unreachable, a bounded
  * queue (a render) was full, or a query ran past the server's time limit, rather
  * than a request the server understood and refused. RFC 9110 §15.6.4: 503 says the SERVER is
@@ -108,6 +123,8 @@ export function databaseErrorInterpreter(error: unknown): [number, string] {
          * belongs here and not as a one-off `.catch()` at each of a module's write paths.
          */
         if (error instanceof ConflictError) return [409, error.message || 'Unknown error'];
+        // The session behind the request ended meanwhile: the client gets the plain 401, the log the message.
+        if (error instanceof SessionEndedError) return [401, error.message];
         // The caller's `If-Match` no longer describes the row: 412, and the row is untouched.
         if (error instanceof PreconditionFailedError) return [412, 'Precondition failed'];
         /**

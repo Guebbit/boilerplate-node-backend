@@ -343,7 +343,11 @@ const STRANGER: Caller = {
  */
 export const callerContextOf = (request: {
     caller?: Caller;
-    authContext?: { analyticsConsent?: boolean; roles?: { tenant?: string | null } };
+    authContext?: {
+        analyticsConsent?: boolean;
+        roles?: { tenant?: string | null };
+        sessionEpoch?: number;
+    };
     credentialId?: string;
     ip?: string;
     headers?: {
@@ -381,6 +385,7 @@ export const callerContextOf = (request: {
          * precedence chain whose first term is the recipient's own stored preference.
          */
         locale: request.locale,
+        sessionEpoch: request.authContext?.sessionEpoch,
         /**
          * A stored answer, yes or no, always wins: withdrawing consent must not be undone by a
          * header. Only a caller with no stored answer (a guest, or an account never asked) takes
