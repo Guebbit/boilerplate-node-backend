@@ -3,13 +3,12 @@
 # A path ending in `/` is a folder, anything else one file. Each entry names its two tiers and a reason.
 # Only a difference that is right by design is listed. Drift (a shared file a later tier changed, or
 # one that holds a later tier's words) is fixed, never listed: it stays in the report until it is.
-# The tool compares empty (`main`), core (`core`) and the shop (`demo-shop`, `poc-shop-backend` checked out here).
+# The tool compares empty (`main`) and core (`core`). The shop is its own repository.
 
 # The tiers in merge-forward order; `ref` is the branch that holds each one in this checkout.
 tiers:
     - { name: empty, ref: main }
     - { name: core, ref: core }
-    - { name: shop, ref: demo-shop }
 
 # Differ with the modules by design (the per-module tables, the modules' tests, their images):
 # counted in the report, never listed.
@@ -26,33 +25,18 @@ allowed:
     - between: [empty, core]
       path: package.json
       reason: each tier lists its own scripts, dependencies and modules
-    - between: [core, shop]
-      path: package.json
-      reason: each tier lists its own scripts, dependencies and modules
     - between: [empty, core]
-      path: package-lock.json
-      reason: each tier lists its own scripts, dependencies and modules
-    - between: [core, shop]
       path: package-lock.json
       reason: each tier lists its own scripts, dependencies and modules
     - between: [empty, core]
       path: README.md
       reason: each tier lists its own scripts, dependencies and modules
-    - between: [core, shop]
-      path: README.md
-      reason: each tier lists its own scripts, dependencies and modules
     - between: [empty, core]
-      path: INSTALL.md
-      reason: each tier lists its own scripts, dependencies and modules
-    - between: [core, shop]
       path: INSTALL.md
       reason: each tier lists its own scripts, dependencies and modules
 
     # Deploy and service files follow the tier's modules (compose, docker, k8s, .env-example, setup).
     - between: [empty, core]
-      path: .env-example
-      reason: deploy and service files follow the tier's modules
-    - between: [core, shop]
       path: .env-example
       reason: deploy and service files follow the tier's modules
     - between: [empty, core]
@@ -61,22 +45,10 @@ allowed:
     - between: [empty, core]
       path: compose.production.yaml
       reason: deploy and service files follow the tier's modules
-    - between: [core, shop]
-      path: compose.production.yaml
-      reason: deploy and service files follow the tier's modules
-    - between: [core, shop]
-      path: compose.backup-server.yaml
-      reason: deploy and service files follow the tier's modules
     - between: [empty, core]
       path: docker/
       reason: deploy and service files follow the tier's modules
-    - between: [core, shop]
-      path: docker/
-      reason: deploy and service files follow the tier's modules
     - between: [empty, core]
-      path: k8s/
-      reason: deploy and service files follow the tier's modules
-    - between: [core, shop]
       path: k8s/
       reason: deploy and service files follow the tier's modules
     - between: [empty, core]
@@ -86,54 +58,13 @@ allowed:
       path: scripts/setup/index.ts
       reason: deploy and service files follow the tier's modules
 
-    # GitHub reads workflows only from .github/, so a module cannot own them.
-    - between: [core, shop]
-      path: .github/workflows/zammad-advisories.yml
-      reason: GitHub reads this only from .github/, and only the shop has the zammad module it checks
-    - between: [core, shop]
-      path: .github/workflows/fuzz.yml
-      reason: the shop's scheduled runs fall on its own two days and carry no core lines
-    - between: [core, shop]
-      path: .github/workflows/k8s-rig.yml
-      reason: the shop's scheduled runs fall on its own two days and carry no core lines
-    - between: [core, shop]
-      path: .github/workflows/dependency-drill.yml
-      reason: the shop's scheduled runs fall on its own two days and carry no core lines
-    - between: [core, shop]
-      path: .github/workflows/codeql.yml
-      reason: the shop's scheduled runs fall on its own two days and carry no core lines
-    - between: [core, shop]
-      path: .github/workflows/audit.yml
-      reason: the shop's scheduled runs fall on its own two days and carry no core lines
-    - between: [core, shop]
-      path: .github/workflows/image-scan.yml
-      reason: the shop's scheduled runs fall on its own two days and carry no core lines
-    - between: [core, shop]
-      path: .github/workflows/pending-updates.yml
-      reason: the shop's scheduled runs fall on its own two days and carry no core lines
-    - between: [core, shop]
-      path: .github/workflows/mutation.yml
-      reason: the shop's scheduled runs fall on its own day and carry no core lines
-    - between: [core, shop]
-      path: .github/dependabot.yml
-      reason: the shop's Dependabot runs on its own day and proposes only the packages and images core does not have; the rest comes in through the merge from core
-
     # Demo scenarios and the mutation baseline cover the modules the tier has.
     - between: [empty, core]
       path: scenarios/
       reason: the demo scenarios, their doubles and the mutation baseline belong to the tier's modules
-    - between: [core, shop]
-      path: scenarios/
-      reason: the demo scenarios, their doubles and the mutation baseline belong to the tier's modules
-    - between: [core, shop]
-      path: mutation-baseline.json
-      reason: the demo scenarios, their doubles and the mutation baseline belong to the tier's modules
 
     # Generated or assembled from module fragments: they follow their inputs, which parity already checks.
     - between: [empty, core]
-      path: shared/authorization-keys.generated.yaml
-      reason: assembled or generated from the tier's module fragments
-    - between: [core, shop]
       path: shared/authorization-keys.generated.yaml
       reason: assembled or generated from the tier's module fragments
     - between: [empty, core]
@@ -142,72 +73,30 @@ allowed:
     - between: [empty, core]
       path: shared/rules/frontend-links.generated.yaml
       reason: assembled or generated from the tier's module fragments
-    - between: [core, shop]
-      path: shared/rules/frontend-links.generated.yaml
-      reason: assembled or generated from the tier's module fragments
-    - between: [core, shop]
-      path: shared/scenarios/personas.generated.yaml
-      reason: assembled or generated from the tier's module fragments
-    - between: [core, shop]
-      path: shared/scenarios/schemas/personas.generated.schema.json
-      reason: assembled or generated from the tier's module fragments
 
     # Shared lists that hold one row per module;.
     - between: [empty, core]
       path: jest.config.js
       reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: jest.config.js
-      reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: eslint.config.ts
-      reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: knip.config.ts
-      reason: a shared list with one row per module the tier has
     - between: [empty, core]
       path: stryker.json
       reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: stryker.json
-      reason: a shared list with one row per module the tier has
     - between: [empty, core]
-      path: scripts/audit/compliance-rules.yaml
-      reason: a shared list with one row per module the tier has
-    - between: [core, shop]
       path: scripts/audit/compliance-rules.yaml
       reason: a shared list with one row per module the tier has
     - between: [empty, core]
       path: scripts/audit/owasp-asvs/asvs.yaml
       reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: scripts/audit/api-standards.yaml
-      reason: a shared list with one row per module the tier has
     - between: [empty, core]
       path: scripts/docs/dependency-groups.ts
       reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: scripts/docs/dependency-groups.ts
-      reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: scripts/eslint/barrel-allowed-sources.ts
-      reason: a shared list with one row per module the tier has
     - between: [empty, core]
-      path: scripts/tool.ts
-      reason: a shared list with one row per module the tier has
-    - between: [core, shop]
       path: scripts/tool.ts
       reason: a shared list with one row per module the tier has
     - between: [empty, core]
       path: shared/cases/authorization.cases.yaml
       reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: shared/cases/authorization.cases.yaml
-      reason: a shared list with one row per module the tier has
     - between: [empty, core]
-      path: shared/rules/authorization-roles.generated.yaml
-      reason: a shared list with one row per module the tier has
-    - between: [core, shop]
       path: shared/rules/authorization-roles.generated.yaml
       reason: a shared list with one row per module the tier has
 
@@ -224,87 +113,11 @@ allowed:
     - between: [empty, core]
       path: src/infrastructure/security/hash-token.ts
       reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: jest.config.zammad.js
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: jest.sequencer.zammad.js
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: shared/rules/vat.yaml
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: shared/rules/schemas/vat.generated.schema.json
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: src/infrastructure/config/shared-rules/vat.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: src/infrastructure/config/shared-rules/registry.ts
-      reason: a shared list with one row per module the tier has
-    - between: [core, shop]
-      path: scripts/ops/zammad-replay-erasures.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: scripts/ops/zammad-setup.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: scripts/security/zammad-advisories.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: scripts/security/zammad-exposure.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: scripts/testing/helpdesk-legacy-ui.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: scripts/audit/staff-control/SKILL.md
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: src/domain-primitives/postal-address.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: src/infrastructure/adapters/pubsub.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: src/infrastructure/persistence/postal-address-paths.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: src/infrastructure/persistence/report.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
-      path: src/infrastructure/persistence/yearly-counter.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-
-    # Decided per tier: the agent-instruction file and the audit tables each tier designates.
-    - between: [core, shop]
-      path: CLAUDE.md
-      reason: decided per tier, each keeps its own CLAUDE.md line and audit table
-    - between: [core, shop]
-      path: scripts/audit/code-shape/SKILL.md
-      reason: decided per tier, each keeps its own CLAUDE.md line and audit table
-    - between: [core, shop]
-      path: scripts/audit/silent-failures/SKILL.md
-      reason: decided per tier, each keeps its own CLAUDE.md line and audit table
 
     # Decided per tier by a card: what one generator or step does differs with the tier's modules.
     - between: [empty, core]
       path: scripts/docs/generate-role-matrix.ts
       reason: the app-wide rules are documented with notes on empty, which has no locales module, and with locales from core up (audit-1209/C44 D)
-    - between: [core, shop]
-      path: scripts/docs/generate-role-matrix.ts
-      reason: the role matrix is written where the tier's staff read it, the developer page on core and the shop guide on the shop (audit-1209/C44 D)
-    - between: [core, shop]
-      path: scripts/regenerate-artifacts.ts
-      reason: the role-matrix step names the page the tier's matrix is written to (audit-1209/C44 D)
     - between: [empty, core]
       path: scripts/regenerate-artifacts.ts
       reason: 'empty has no app alert rules: the alert-rules step starts at core, which adds its app files on top of the host monitoring every tier runs (tiers-final/C117 A, audit-1209/C45 B)'
-
-    # Shop-only Redis pub/sub hooks in two shared files.
-    - between: [core, shop]
-      path: src/infrastructure/runtime/server-lifecycle.ts
-      reason: shop-only Redis pub/sub, stopped after the queue (a queued consumer may publish) and in run-job (exitCode exits wait on open sockets)
-    - between: [core, shop]
-      path: scripts/ops/run-job.ts
-      reason: shop-only Redis pub/sub, stopped after the queue (a queued consumer may publish) and in run-job (exitCode exits wait on open sockets)

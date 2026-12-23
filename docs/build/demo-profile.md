@@ -189,7 +189,7 @@ It starts Garage, carries the fixture images in (`db:sync-media`), puts `docker/
 A spec reading a row's dates gets one of two answers, depending on what wrote the row:
 
 - **What the spec itself creates, live, over the API** — ordinary wall-clock time, exactly as production behaves.
-- **A SEEDED row** (a note, built through `identityOf`, `src/infrastructure/persistence/factories.ts`, with no explicit override) — `createdAt` is the row's own PINNED `_id`'s embedded timestamp (`objectId.getTimestamp()`), not the moment `scenario:apply` happened to run. A restore's `insertMany` writes the captured value back unchanged.
+- **A SEEDED row** (built through `identityOf`, `src/infrastructure/persistence/factories.ts`, with no explicit override) — `createdAt` is the row's own PINNED `_id`'s embedded timestamp (`objectId.getTimestamp()`), not the moment `scenario:apply` happened to run. A restore's `insertMany` writes the captured value back unchanged. The seeded notes are the explicit override: they all carry one fixed `createdAt`, so the list's order (newest first, then `_id`) is the same on every run.
 
 ## Read next
 
