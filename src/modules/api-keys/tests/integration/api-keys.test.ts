@@ -94,7 +94,8 @@ const contextFor = (userId: string, permissions: readonly string[]): TenantCalle
         unrestricted: false,
         system: false
     },
-    analyticsConsent: false
+    analyticsConsent: false,
+    sessionEpoch: 0
 });
 
 /** Polls until `done` holds, up to two seconds — for a side effect the code under test does not await. */

@@ -58,14 +58,15 @@ type Inherited = Pick<SessionSnapshot, 'familyId' | 'startedAt' | 'expiresAt' | 
  * Store a new session row and return its id.
  *
  * @param userId - whose session this is
- * @param proof - how the account proved itself, and when its check began (epoch milliseconds)
+ * @param proof - how the account proved itself, when its check began (epoch milliseconds), and
+ *   the session epoch it was proved under
  * @param remember - the ticked tier, absent for a browser-session login
  * @param inherited - when this REPLACES a session, the identity, device and expiry it keeps
  * @returns the plaintext id (the only moment it exists here) and the row's expiry
  */
 const storeSession = (
     userId: string,
-    proof: { amr: readonly string[]; provedAt: number },
+    proof: { amr: readonly string[]; provedAt: number; epoch: number },
     remember: RememberTier | undefined,
     inherited: Inherited = {}
 ): Promise<{ id: string; expiresAt: Date }> => {
@@ -82,6 +83,7 @@ const storeSession = (
             tokenHash: hashToken(id),
             // Seconds, OIDC's `auth_time` unit, the same as the `jwt` claim.
             authTime: Math.floor(proof.provedAt / 1000),
+            epoch: proof.epoch,
             amr: [...proof.amr],
             ...(remember && { remember }),
             startedAt: inherited.startedAt ?? now,
@@ -156,19 +158,34 @@ const replaceSession = (
     request: SessionRequest,
     userId: string,
     amr: readonly string[],
+    epoch: number,
     snapshot: SessionSnapshot
 ): Promise<{ id: string; expiresAt: Date }> => {
     const previous = credentialOf(request);
-    // Stamped at the mint: a re-mint can follow its own epoch move (a password change).
-    const proof = { amr, provedAt: Date.now() };
-    return storeSession(userId, proof, snapshot.remember, snapshot).then((started) =>
-        (previous ? sessionRepository.removeByHash(hashToken(previous)) : Promise.resolve(0))
-            .then(() => started)
-            .catch((error: unknown) => {
-                logger.warn({ message: 'Could not retire the replaced session.', userId, error });
-                return started;
-            })
-    );
+    const proof = { amr, provedAt: Date.now(), epoch };
+    /**
+     * Read before the store: a session that ended may not be continued. One that ends between
+     * this read and the insert is dead on arrival, since its row carries the old epoch.
+     */
+    return accountUserService
+        .findAuthenticatableById(userId)
+        .then((user) => {
+            if (!user) throw new Error('User not found');
+            assertProofCurrent(user, epoch);
+            return storeSession(userId, proof, snapshot.remember, snapshot);
+        })
+        .then((started) =>
+            (previous ? sessionRepository.removeByHash(hashToken(previous)) : Promise.resolve(0))
+                .then(() => started)
+                .catch((error: unknown) => {
+                    logger.warn({
+                        message: 'Could not retire the replaced session.',
+                        userId,
+                        error
+                    });
+                    return started;
+                })
+        );
 };
 
 /**
@@ -214,7 +231,11 @@ const findLiveRow = (id: string): Promise<Resolution<SessionRow>> => {
  * in, or a session the epoch has passed.
  */
 const resolveRowProof = (row: SessionRow): Promise<AuthContext | undefined> =>
-    resolveProof(String(row.userId), { authTime: row.authTime ?? 0, amr: row.amr ?? [] });
+    resolveProof(String(row.userId), {
+        authTime: row.authTime ?? 0,
+        amr: row.amr ?? [],
+        epoch: row.epoch
+    });
 
 /**
  * Resolve a presented session id to the caller it names.
@@ -312,17 +333,18 @@ export const cookieStrategy: SessionStrategy = {
     cookieAuthenticates: true,
 
     issue: (request, response, userId, options: IssueOptions) => {
-        const { remember, amr, provedAt, transport = 'cookie' } = options;
+        const { remember, amr, provedAt, epoch, transport = 'cookie' } = options;
         return accountUserService.findAuthenticatableById(userId).then((user) => {
             if (!user) throw new Error('User not found');
             assertSecondFactor(user, amr);
-            assertProofCurrent(user, provedAt);
+            assertProofCurrent(user, epoch);
             // The label is read once, at the sign-in, from the client that made it.
             const device = describeDevice(request.get('user-agent'));
-            return storeSession(userId, { amr, provedAt }, remember, { device }).then((started) =>
-                retirePresentedSession(request).then(() =>
-                    deliver(response, started, remember, transport)
-                )
+            return storeSession(userId, { amr, provedAt, epoch }, remember, { device }).then(
+                (started) =>
+                    retirePresentedSession(request).then(() =>
+                        deliver(response, started, remember, transport)
+                    )
             );
         });
     },
@@ -332,15 +354,15 @@ export const cookieStrategy: SessionStrategy = {
     reissue: (request, response, userId, options) =>
         (options.snapshot ? Promise.resolve(options.snapshot) : snapshotOf(request, userId)).then(
             (snapshot) =>
-                replaceSession(request, userId, options.amr, snapshot).then((started) =>
-                    deliver(response, started, snapshot.remember, transportOf(request))
+                replaceSession(request, userId, options.amr, options.epoch, snapshot).then(
+                    (started) => deliver(response, started, snapshot.remember, transportOf(request))
                 )
         ),
 
-    remint: (request, response, userId, { amr, snapshot }) =>
+    remint: (request, response, userId, { amr, epoch, snapshot }) =>
         (snapshot ? Promise.resolve(snapshot) : snapshotOf(request, userId))
             .then((kept) =>
-                replaceSession(request, userId, amr, kept).then((started) =>
+                replaceSession(request, userId, amr, epoch, kept).then((started) =>
                     // A bearer client holds the id itself, so it gets the new one back in the body.
                     deliver(response, started, kept.remember, transportOf(request))
                 )

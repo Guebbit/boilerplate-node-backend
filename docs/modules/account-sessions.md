@@ -204,15 +204,19 @@ forgot to: it fails loudly (a `500`, never a session) instead of handing out a s
 never guarded.
 
 The same `issue` also calls `assertProofCurrent`: a first session is refused with `StaleProofError`
-(also a `500`) when the account's epoch moved after `provedAt`, compared in milliseconds. That is a
-login whose old password checked out while a password change, or a logout everywhere, committed
-elsewhere: minted after the change, it would otherwise carry an `auth_time` the epoch does not
-predate, and survive it.
+(a `SessionEndedError`, so the plain `401`) when the account no longer holds the epoch the proof
+was checked under. That is a login whose old password checked out while a password change, or a
+logout everywhere, committed elsewhere: the epoch it read is not the account's any more, so the
+session it would mint is refused. No clock is compared, so a login in the very second of the
+change, or in the gap between the change's stamp and its commit, is refused like any other.
 
-A **re-mint** (`reissueSession`, `remintSession`) continues a session the caller already holds and
-is not checked. It stamps `auth_time` at the mint: a password change re-mints after its own epoch
-move, which a proof time read before that move would predate. That door, and `amr` becoming
-required, are a separate decision.
+A **re-mint** (`reissueSession`, `remintSession`) continues a session the caller already holds, and
+runs the same epoch check on the epoch the caller names: the request's own for a step-up, the one
+the change's own write stored for a password or factor change. A session that ended may not be
+continued, and a step-up that outlived a logout everywhere cannot mint a session on the new epoch.
+`amr` becoming required is a separate decision.
+
+For how the epoch is carried and compared, see [the session epoch](./account-sessions-cookie.md#the-session-epoch).
 
 ## Where sessions live {#where-sessions-live}
 
@@ -283,18 +287,18 @@ for where they sit among everything else this repo depends on.
 
 ### What `jose` replaced, and what is still ours
 
-| Concern                                             | Who owns it                                                                      |
-| --------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Compact encoding, HMAC, constant-time compare       | `jose`                                                                           |
-| Algorithm allow-list (`HS256` only)                 | `jose`, through `algorithms`                                                     |
-| `typ` header check, after the signature             | `jose`, through `typ` (was hand-written)                                         |
-| Reading the `kid` before verifying                  | `jose`, which hands it to the key lookup (was a separate `decode`)               |
-| Expiry, and refusing a token with none              | `jose`, through `requiredClaims: ['exp']`                                        |
-| `iss`, `aud`, and every registered claim present    | `jose`, through `issuer`, `audience` and `requiredClaims`                        |
-| Which ring member a `kid` names, and key rotation   | ours, `key-ring.ts`: a JWKS holds no shared secrets, so there is nothing to load |
-| The shape of our own claims (`sub`, `auth_time`)    | ours, `carriesTokenClaims`: a signature proves the author, not the shape         |
-| The session row, rotation, reuse and the grace      | ours: a JWT is stateless, and the revocation rules are the point                 |
-| The epoch, the mint guard and the step-up freshness | ours: policy, not cryptography                                                   |
+| Concern                                                           | Who owns it                                                                      |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Compact encoding, HMAC, constant-time compare                     | `jose`                                                                           |
+| Algorithm allow-list (`HS256` only)                               | `jose`, through `algorithms`                                                     |
+| `typ` header check, after the signature                           | `jose`, through `typ` (was hand-written)                                         |
+| Reading the `kid` before verifying                                | `jose`, which hands it to the key lookup (was a separate `decode`)               |
+| Expiry, and refusing a token with none                            | `jose`, through `requiredClaims: ['exp']`                                        |
+| `iss`, `aud`, and every registered claim present                  | `jose`, through `issuer`, `audience` and `requiredClaims`                        |
+| Which ring member a `kid` names, and key rotation                 | ours, `key-ring.ts`: a JWKS holds no shared secrets, so there is nothing to load |
+| The shape of our own claims (`sub`, `auth_time`, `session_epoch`) | ours, `carriesTokenClaims`: a signature proves the author, not the shape         |
+| The session row, rotation, reuse and the grace                    | ours: a JWT is stateless, and the revocation rules are the point                 |
+| The epoch, the mint guard and the step-up freshness               | ours: policy, not cryptography                                                   |
 
 ## How a request finds its organisation
 

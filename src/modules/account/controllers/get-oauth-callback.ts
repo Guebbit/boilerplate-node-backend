@@ -57,6 +57,8 @@ import { issueSession } from '../session/session';
 import { recordLoginSuccess } from '../session/login-observability';
 import { rememberDevice } from '../session/device-cookie';
 import { authOauthTotal } from '../metrics';
+import { epochOf } from '../domain/epoch';
+import { StaleProofError } from '../session/mint-guard';
 
 /**
  * Clears all five single-attempt OAuth cookies — called at every outcome of one login attempt,
@@ -175,7 +177,7 @@ export const getOAuthCallback = (request: Request, response: Response) => {
         return;
     }
 
-    // Read before the code exchange: a password changed while it runs must refuse this login.
+    // The step-up clock: when the proof's check began.
     const provedAt = Date.now();
 
     /**
@@ -273,7 +275,8 @@ export const getOAuthCallback = (request: Request, response: Response) => {
 
                 return issueSession(request, response, user.id, {
                     amr: [provider.name],
-                    provedAt
+                    provedAt,
+                    epoch: epochOf(user)
                 }).then(() => {
                     /**
                      * The same completed-login mark the password path sets (Q15): the cookie
@@ -335,8 +338,9 @@ export const getOAuthCallback = (request: Request, response: Response) => {
             /**
              * A banned or soft-deleted account answers like any other provider failure: the
              * caller must not learn what state the account is in. Expected, so not logged as one.
+             * Likewise an account whose sessions ended while the sign-in ran (`StaleProofError`).
              */
-            if (error instanceof OAuthAccountUnavailableError) {
+            if (error instanceof OAuthAccountUnavailableError || error instanceof StaleProofError) {
                 failToFrontend('provider_error');
                 return;
             }

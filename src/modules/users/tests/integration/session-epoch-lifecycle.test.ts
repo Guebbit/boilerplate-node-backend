@@ -12,15 +12,6 @@ import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 
 setupTestDb();
 
-/** One second and a little: the epoch and a token's `auth_time` compare in whole seconds. */
-const PAST_THE_SECOND_MS = 1100;
-
-/** Sleeps into the next whole second. */
-const nextSecond = (): Promise<void> =>
-    new Promise((resolve) => {
-        setTimeout(resolve, PAST_THE_SECOND_MS);
-    });
-
 /** A login as `email`: the bearer its access token makes. */
 const loginAs = (email: string): Promise<string> =>
     api()
@@ -41,8 +32,6 @@ describe('deactivating an account', () => {
         const target = await createUser({ verifiedAt: new Date() }, 'customer');
         const held = await loginAs(target.email);
         expect(await statusWith(held)).toBe(200);
-        // The epoch and the token's `auth_time` compare in whole seconds.
-        await nextSecond();
 
         await api().post(`/users/${target.id}/deactivate`).set('Authorization', admin);
         await api().post(`/users/${target.id}/activate`).set('Authorization', admin);
@@ -55,8 +44,6 @@ describe('deactivating an account', () => {
         const target = await createUser({ verifiedAt: new Date() }, 'customer');
         await api().post(`/users/${target.id}/deactivate`).set('Authorization', admin);
         await api().post(`/users/${target.id}/activate`).set('Authorization', admin);
-
-        await nextSecond();
 
         expect(await statusWith(await loginAs(target.email))).toBe(200);
     });
@@ -81,7 +68,6 @@ describe('soft-deleting an account', () => {
         const target = await createUser({ verifiedAt: new Date() }, 'customer');
         const held = await loginAs(target.email);
         expect(await statusWith(held)).toBe(200);
-        await nextSecond();
 
         await api().delete(`/users/${target.id}`).set('Authorization', admin);
         await api().post(`/users/${target.id}/restore`).set('Authorization', admin);

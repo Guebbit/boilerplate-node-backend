@@ -111,9 +111,10 @@ export interface UserRecord extends Omit<
     mfaTotalFailures: number;
 
     /**
-     * The session epoch: a token whose `auth_time` (floored to the second) is older than this is
-     * refused, access and refresh alike. Moved by `bumpSessionEpoch` on every event that means
-     * "I may be compromised"; absent means no event has ever moved it.
+     * The session epoch. A session lives only while it holds the value it was proved under (`0`
+     * when this is absent), access and refresh alike; a personal token or key dies when its mark is
+     * older than the event. Moved, and never lowered, by `bumpSessionEpoch` on every event that
+     * means "I may be compromised"; absent means no event has ever moved it.
      */
     tokensValidAfter?: Date;
 

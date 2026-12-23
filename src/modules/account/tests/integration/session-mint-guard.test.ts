@@ -64,7 +64,7 @@ const CASES: readonly {
 describe('the mint guard, over proofs x armed x mint kind', () => {
     it.each(CASES)('$name', async ({ armed, amr, mint, minted }) => {
         const user = await (armed ? armedUser() : createUser());
-        const attempt = (mint === 'start' ? startSession : continueSession)(user.id, amr);
+        const attempt = (mint === 'start' ? startSession : continueSession)(user.id, amr, 0);
 
         const outcome = await attempt.then(
             () => 'minted',
@@ -79,14 +79,19 @@ describe('the mint guard, over proofs x armed x mint kind', () => {
 });
 
 describe('the proof time', () => {
-    it('refuses a first session on a proof the epoch has since passed, storing nothing', async () => {
+    it('refuses a first session on an epoch the account has since left, storing nothing', async () => {
         const user = await createUser();
-        const provedAt = Date.now();
-        await accountUserService.bumpSessionEpoch(user.id, new Date(provedAt + 1));
+        await accountUserService.bumpSessionEpoch(user.id, new Date());
 
-        await expect(startSession(user.id, ['pwd'], undefined, provedAt)).rejects.toBeInstanceOf(
-            StaleProofError
-        );
+        await expect(startSession(user.id, ['pwd'], 0)).rejects.toBeInstanceOf(StaleProofError);
+        expect(await sessionsOf(user.id)).toBe(0);
+    });
+
+    it('refuses a re-mint on an epoch the account has since left, storing nothing', async () => {
+        const user = await createUser();
+        await accountUserService.bumpSessionEpoch(user.id, new Date());
+
+        await expect(continueSession(user.id, ['pwd'], 0)).rejects.toBeInstanceOf(StaleProofError);
         expect(await sessionsOf(user.id)).toBe(0);
     });
 
@@ -94,12 +99,22 @@ describe('the proof time', () => {
         const user = await createUser();
         const provedAt = Date.now() - 4500;
 
-        const token = await startSession(user.id, ['pwd'], undefined, provedAt);
+        const token = await startSession(user.id, ['pwd'], 0, undefined, provedAt);
 
         /**
          * jose: the payload, unverified — the test only reads back what the app itself signed.
          * https://github.com/panva/jose/blob/main/docs/util/decode_jwt/functions/decodeJwt.md
          */
         expect(decodeJwt(token).auth_time).toBe(Math.floor(provedAt / 1000));
+    });
+
+    it('stamps the epoch it was proved under as `session_epoch`', async () => {
+        const user = await createUser();
+        const stored = await accountUserService.bumpSessionEpoch(user.id, new Date());
+        const epoch = stored.getTime();
+
+        const token = await startSession(user.id, ['pwd'], epoch);
+
+        expect(decodeJwt(token).session_epoch).toBe(epoch);
     });
 });

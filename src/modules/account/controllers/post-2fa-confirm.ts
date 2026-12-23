@@ -53,6 +53,7 @@ export const post2faConfirm = (
                         response,
                         id,
                         withProofs(amr, AMR.otp),
+                        result.epoch,
                         snapshot
                     ).then((issued) => {
                         successResponse<TwoFactorConfirmed>(

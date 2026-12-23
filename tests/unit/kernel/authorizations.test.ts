@@ -365,6 +365,16 @@ describe('getAuth', () => {
         expect(request.caller).toEqual(callerInScope(resolved, 'tenant'));
     });
 
+    it('carries the epoch the session was proved under onto the request, `0` included', async () => {
+        const resolved = { ...asAdmin('user-1'), sessionEpoch: 0 };
+        mockedVerifyAccessToken.mockResolvedValue({ ok: resolved });
+
+        const request = makeRequest({ authorization: 'Bearer valid.token' });
+        await runUntilNext(getAuth, request, makeResponseStub());
+
+        expect(request.authContext?.sessionEpoch).toBe(0);
+    });
+
     it.each(['malformed', 'invalid_signature', 'expired', 'revoked'] as const)(
         'answers 401 with WWW-Authenticate for a %s bearer, never anonymous',
         async (reason) => {
@@ -1951,6 +1961,16 @@ describe('getAuth with a personal token', () => {
             credentialId: 'pat_abcdefgh',
             credentialKind: 'personal_token'
         });
+    });
+
+    it('carries no session epoch, even when its owner context has one: a token is no session', async () => {
+        const request = await tokenRequestOf(['read:Note'], {
+            ...asManager('owner-1'),
+            sessionEpoch: 1_700_000_000_123
+        });
+
+        expect(request.authContext).toBeDefined();
+        expect(request.authContext?.sessionEpoch).toBeUndefined();
     });
 
     it('is capped on the request itself: only the rules the token holds, of the ones its owner holds', async () => {

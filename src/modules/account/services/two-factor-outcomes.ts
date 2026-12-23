@@ -117,13 +117,13 @@ export const notifyBackupCodeUsed = (
  * Record one method-scoped 2FA action and pass the outcome through untouched. Both halves are
  * kept: a failed enrollment or disable is exactly what a stolen session looks like from here.
  */
-export const audited = <T>(
-    outcome: Promise<ResponseSuccess<T> | ResponseReject>,
+export const audited = <TSuccess extends ResponseSuccess<unknown>>(
+    outcome: Promise<TSuccess | ResponseReject>,
     context: CallerContext,
     action: AuditAction,
     method: string,
     proof?: ProofNote
-): Promise<ResponseSuccess<T> | ResponseReject> =>
+): Promise<TSuccess | ResponseReject> =>
     outcome.then((result) => {
         recordAudit(context, {
             action,

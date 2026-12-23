@@ -32,7 +32,7 @@ import {
 } from './config';
 
 import { keyId, keyForId } from './key-ring';
-import { predatesSessionEpoch } from '../domain/epoch';
+import { sessionEnded } from '../domain/epoch';
 import { recordActivity } from './activity';
 import { assertProofCurrent, assertSecondFactor } from './mint-guard';
 import { revokeFor } from '../services/revocation';
@@ -61,6 +61,13 @@ export interface TokenData {
      * factor adds `'otp'`. Copied forward exactly like `auth_time`, same reasoning.
      */
     amr: string[];
+    /**
+     * The account's session epoch (`tokensValidAfter`, ms; `0` when it never moved) at the moment
+     * this session was proved, copied forward like `auth_time`. A session lives only while the
+     * account still holds this value, so any event that ends sessions kills it, whatever the
+     * clock says. Required: a token without it was signed before the epoch was a mark.
+     */
+    session_epoch: number;
     /**
      * The "remember me" tier the user ticked at login. ABSENT means a browser-session login: no
      * persistent cookie, server TTL of the `short` tier. Copied forward like `auth_time` — on
@@ -103,13 +110,20 @@ export interface RotatedSession {
 }
 
 /**
- * The claims to carry forward from one token to the next: `auth_time`, `amr`, and `remember`
+ * The claims to carry forward from one token to the next: `auth_time`, `amr`, `session_epoch` and `remember`
  * only when one was ticked (an `undefined` claim would otherwise sit in the payload).
  */
-const carriedClaims = ({ sub, auth_time: authTime, amr, remember }: TokenData): TokenData => ({
+const carriedClaims = ({
     sub,
     auth_time: authTime,
     amr,
+    session_epoch: epoch,
+    remember
+}: TokenData): TokenData => ({
+    sub,
+    auth_time: authTime,
+    amr,
+    session_epoch: epoch,
     ...(remember && { remember })
 });
 
@@ -188,6 +202,7 @@ const carriesTokenClaims = (
 ): payload is JWTPayload & TokenData & { exp: number } =>
     typeof payload.sub === 'string' &&
     typeof payload.auth_time === 'number' &&
+    typeof payload.session_epoch === 'number' &&
     Array.isArray(payload.amr) &&
     typeof payload.exp === 'number' &&
     // Only an access token names its session; a refresh token IS the session's credential.
@@ -279,7 +294,7 @@ export const verifyRefreshWithRow = (
                 throw new TokenRejection('revoked', 'Forbidden');
             // Scoped: a deactivated or deleted account's refresh cookie stops on its very next use.
             return accountUserService.findAuthenticatableById(String(row.userId)).then((user) => {
-                if (!user || predatesSessionEpoch(data.auth_time, user.tokensValidAfter))
+                if (!user || sessionEnded(data.session_epoch, user))
                     throw new TokenRejection('revoked', 'Forbidden');
                 return { data, row };
             });
@@ -350,7 +365,8 @@ const signRefreshToken = (claims: TokenData, expiresInSeconds: number): Promise<
  * written; {@link startSession} and {@link continueSession} differ only in the guard in front.
  *
  * @param id - user ID
- * @param proof - how `auth_time` was proved, and when (epoch milliseconds)
+ * @param proof - how `auth_time` was proved and when (epoch milliseconds), and the account's
+ *   session epoch the proof was checked under
  * @param remember - the ticked "remember me" tier, absent for a browser-session login
  * @param guard - runs on the loaded account before anything is signed; throws to refuse
  * @param continued - the session being continued, when there is one: the successor joins its family
@@ -359,7 +375,7 @@ const signRefreshToken = (claims: TokenData, expiresInSeconds: number): Promise<
  */
 const mintRefreshToken = (
     id: string,
-    { amr, provedAt }: { amr: readonly string[]; provedAt: number },
+    { amr, provedAt, epoch }: { amr: readonly string[]; provedAt: number; epoch: number },
     remember: RememberTier | undefined,
     guard: (user: { id: string; twoFactorEnabledAt?: Date; tokensValidAfter?: Date }) => void,
     continued?: SessionSnapshot
@@ -384,6 +400,7 @@ const mintRefreshToken = (
                 // Stamped HERE, from the proof, and nowhere else — see the TokenData doc above.
                 auth_time: Math.floor(provedAt / 1000),
                 amr: [...amr],
+                session_epoch: epoch,
                 ...(remember && { remember })
             },
             continued?.expiresAt
@@ -401,8 +418,7 @@ const mintRefreshToken = (
                     familyId: continued?.familyId ?? new Types.ObjectId(),
                     mode: 'jwt',
                     tokenHash: hashToken(token),
-                    // Seconds, the claim's own unit: the session list judges a row by the epoch.
-                    authTime: Math.floor(provedAt / 1000),
+                    epoch,
                     startedAt: continued?.startedAt ?? now,
                     expiresAt:
                         continued?.expiresAt ??
@@ -423,46 +439,57 @@ const mintRefreshToken = (
  * @see docs/modules/account-sessions.md#the-mint-guard
  * @param id - user ID
  * @param amr - how `auth_time` was proved, e.g. `[AMR.password]` or `[AMR.password, AMR.otp]`
+ * @param epoch - the account's session epoch, read off the document the proof was checked on
  * @param remember - the ticked "remember me" tier; absent for a browser-session login, whose
  *   token still lives for the `short` tier
  * @param provedAt - when the proof's check began, epoch milliseconds; "now" for a caller that
- *   checked nothing before minting
+ *   checked nothing before minting. It is the step-up clock, nothing else
  * @returns the signed refresh token
  * @throws {SecondFactorRequiredError} for a 2FA account whose `amr` lacks the second factor
- * @throws {StaleProofError} when the account's epoch moved after `provedAt`
+ * @throws {StaleProofError} when the account's epoch is not `epoch`
  */
 export const startSession = (
     id: string,
     amr: readonly string[],
+    epoch: number,
     remember?: RememberTier,
     provedAt: number = Date.now()
 ): Promise<string> =>
-    mintRefreshToken(id, { amr, provedAt }, remember, (user) => {
+    mintRefreshToken(id, { amr, provedAt, epoch }, remember, (user) => {
         assertSecondFactor(user, amr);
-        assertProofCurrent(user, provedAt);
+        assertProofCurrent(user, epoch);
     });
 
 /**
  * Continue a session the caller already holds under a new token: a re-authentication, a password
- * change, a factor change. Not guarded: the session being replaced already passed the factor.
+ * change, a factor change. The second factor is not asked again (the session being replaced
+ * already passed it), but the epoch is: a session that ended may not be continued.
  *
  * @param id - user ID
  * @param amr - the proofs the continued session claims; never defaulted
+ * @param epoch - the epoch the continued session lives under: the request's own for a step-up, the
+ *   one the change's own write stored for a password or factor change
  * @param remember - the tier the replaced session had
  * @param continued - what the replaced session carried, read before the change that ended it
  * @returns the signed refresh token
+ * @throws {StaleProofError} when the account's epoch is not `epoch`
  */
 export const continueSession = (
     id: string,
     amr: readonly string[],
+    epoch: number,
     remember?: RememberTier,
     continued?: SessionSnapshot
 ): Promise<string> =>
-    /**
-     * Stamped at the mint: a re-mint can follow its own epoch move (a password change), which a
-     * proof time read before that move would predate.
-     */
-    mintRefreshToken(id, { amr, provedAt: Date.now() }, remember, () => undefined, continued);
+    mintRefreshToken(
+        id,
+        { amr, provedAt: Date.now(), epoch },
+        remember,
+        (user) => {
+            assertProofCurrent(user, epoch);
+        },
+        continued
+    );
 
 /**
  * Exchange a valid refresh token for a short-lived access token.
@@ -519,7 +546,7 @@ const storeSuccessor = (
             startedAt: previous.startedAt,
             mode: 'jwt',
             tokenHash: hashToken(newRefreshToken),
-            authTime: claims.auth_time,
+            epoch: claims.session_epoch,
             /**
              * A refresh is the client renewing a token, not the person acting: the clock the idle
              * timeout reads is carried over, never reset by the rotation.
@@ -560,7 +587,7 @@ const reissueRotated = (
          * The epoch may have moved since the presented token was minted: a rotation must not
          * carry a revoked session forward.
          */
-        if (predatesSessionEpoch(claims.auth_time, user.tokensValidAfter))
+        if (sessionEnded(claims.session_epoch, user))
             throw new TokenRejection('revoked', 'Forbidden');
 
         return sessionRepository.findByHash(hashToken(oldToken)).then(async (previous) => {
@@ -574,7 +601,12 @@ const reissueRotated = (
                 claims.sub,
                 String(previous.familyId),
                 'jwt',
-                () => resolveProof(claims.sub, { authTime: claims.auth_time, amr: claims.amr }),
+                () =>
+                    resolveProof(claims.sub, {
+                        authTime: claims.auth_time,
+                        amr: claims.amr,
+                        epoch: claims.session_epoch
+                    }),
                 { passive: true }
             );
             if ('miss' in liveness) throw new TokenRejection(liveness.miss, 'Session ended');

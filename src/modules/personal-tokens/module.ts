@@ -7,8 +7,8 @@
  * concept and built to be lifted into a project that is not a shop.
  *
  * Owns:        the `personaltokens` collection, outright.
- * Listens:    `account.sessions_revoked`: every live token made before `endedAt`, or by a session it
- *              ended, is revoked and the owner mailed, whatever the reason.
+ * Listens:    `account.sessions_revoked`: every live token whose `sessionEpoch` is older than
+ *              `endedAt` is revoked and the owner mailed, whatever the reason.
  * Reaches far: registers `kernel/authentication.ts`'s `CredentialResolver` for kind
  *              `personal_token` from its own `onRegistered` hook, the shape `api-keys` uses.
  *

@@ -16,6 +16,7 @@ import { authPasswordChangeTotal } from '../metrics';
 import { parseBody, refused } from '@infrastructure/http/controller';
 import { callerContextOf } from '@infrastructure/http/request';
 import { AMR } from '../domain/session-proof';
+import { epochOf } from '../domain/epoch';
 
 /**
  * POST /account/password — changes the password by proving the current one (no email
@@ -71,7 +72,12 @@ export const postPasswordChange = (
              * A 500 here would tell them the opposite of what happened, so a failed re-mint
              * degrades to "no new token" rather than "the change failed".
              */
-            return reissueSession(request, response, id, { amr: [AMR.password], snapshot })
+            return reissueSession(request, response, id, {
+                amr: [AMR.password],
+                // The epoch the change's own write stored, which the service's copy mirrors.
+                epoch: epochOf(result.data),
+                snapshot
+            })
                 .then((issued) => {
                     authPasswordChangeTotal.inc({ status: 'success' });
                     successResponse<AuthTokens>(response, issued, 200);

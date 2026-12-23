@@ -189,9 +189,9 @@ timeout already signs out anyone away for half an hour.
 | Logging out                         | the whole session family goes at once, and so does its access token (it names its session)                                                 | the row goes at once, and so does the access                                                      |
 | Another service must verify a login | possible with the access token's signature, but a verifier holds the secret and so can also mint (HS256); asymmetric keys would avoid that | not possible: only this API can read the row                                                      |
 
-Both modes share the **session epoch**: logging out everywhere, a password reset and an undone email
-change move one timestamp on the account, and every session whose proof is older than it is refused.
-An API key (`sk_…`) is untouched by either mode. A personal token (`pat_…`) is not a session either: neither mode touches it, but logging out everywhere, a password change or reset, and an undone email change revoke every live token of the account, through the `account.sessions_revoked` event.
+Both modes share the **session epoch**: logging out everywhere, a password change or reset, a second-factor change and an undone email
+change move one value on the account, and a session lives only while the account still holds the value it was proved under, so a login that
+raced the change, in the same second or in the gap before its commit, is refused too. An API key (`sk_…`) is untouched by either mode. A personal token (`pat_…`) is not a session either: neither mode touches it, but logging out everywhere, a password change or reset, and an undone email change revoke every live token of the account, through the `account.sessions_revoked` event.
 
 ## What it costs a deployment
 
@@ -205,8 +205,10 @@ Trade-offs left as they are, on purpose:
 - **A lost refresh response, retried after the grace window, reads as token reuse** and revokes
   every session of the account, as Auth0's reuse interval and Okta's grace period do (RFC 9700
   §4.14.2). Choose `NODE_TOKEN_ROTATION_GRACE_MS` for the slowest client you serve to retry in.
-- **The session epoch compares timestamps** that two instances stamped on their own clocks. One host
-  with NTP is assumed.
+- **The session epoch is compared for equality**, never against a clock, so two instances disagreeing
+  about the time cannot keep a session alive. One host with NTP is still assumed for the places that
+  order: a personal token or shop key is revoked when its epoch is older than the event, and a parked
+  authenticator secret is refused when it was started before the epoch.
 - **`SameSite` stays `Lax`.** `Strict` drops the cookie on the OAuth callback and on arrival from an
   email link; `Lax` plus the origin check is the OWASP default.
 - **Signup takes no `transport`.** A bearer client signs in with `POST /account/login` afterwards.

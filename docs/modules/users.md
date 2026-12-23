@@ -212,7 +212,7 @@ path, `presentAccount` and `presentUser` (`presenter.ts`) decrypt it on the way 
 
 Post-commit steps log and continue (`afterCommit`, `@infrastructure/runtime/after-commit`): once a
 create or update has committed, a failed image hand-off is logged and the saved user answered, never
-a 500 on a write that landed. Ending sessions is not such a step — it rides in the same save as the
+a 500 on a write that landed. Ending sessions is not such a step — it rides in the same transaction as the
 session epoch.
 
 ## Conditional writes
@@ -294,7 +294,7 @@ flowchart LR
 
 `POST /users/{id}/deactivate` and `POST /users/{id}/activate` are the only way `active` changes
 after creation (a create body may still set the initial value). Deactivating ends every session in
-the same save (the [session epoch](./account-sessions.md#the-session-epoch) moves with it) and
+the same transaction (the [session epoch](./account-sessions.md#the-session-epoch) moves with it) and
 announces `user.deactivated` in that transaction, so `account` purges the pending links when the
 sessions died. A repeat is a conflict, not a second success: `409 USER_ALREADY_INACTIVE` /
 `USER_ALREADY_ACTIVE` ([the rule](../understand/write-methods.md#repeating-an-action-409)). Audit: `admin.user.banned` / `admin.user.unbanned`.
@@ -329,7 +329,7 @@ and `actions`. No phone, website or pending address: those are `GET /users/{id}`
 ## Soft delete vs. erasure {#soft-delete-vs-erasure}
 
 `DELETE /users/:id` soft-deletes by default — `deletedAt` is stamped, the account's sessions are
-revoked (the [session epoch](./account-sessions.md#the-session-epoch) moves in the same save, as it
+revoked (the [session epoch](./account-sessions.md#the-session-epoch) moves in the same transaction, as it
 does when the account is deactivated, so a restore or an activation never revives an old token), and a
 repeated `DELETE` changes nothing. `POST /users/:id/restore` undoes it; the owner
 signs in again. `?hardDelete=true` is the one that runs every module's `personalData.erase` hook (the cascade above) and

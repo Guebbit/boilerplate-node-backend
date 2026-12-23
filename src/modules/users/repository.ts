@@ -233,7 +233,7 @@ export const userRepository: Repository<UserDocument, UserWire> & {
     reserveMfaAttempt: (id: string, policy: MfaLockPolicy) => Promise<MfaReservation>;
     countFactorMiss: (id: string) => Promise<number>;
     resetMfaAttempts: (id: string) => Promise<void>;
-    bumpSessionEpoch: (id: string, at: Date, session?: ClientSession) => Promise<void>;
+    bumpSessionEpoch: (id: string, at: Date, session?: ClientSession) => Promise<Date | undefined>;
     claimTotpStep: (id: string, entryId: string, step: number) => Promise<boolean>;
     setPendingAuthenticator: (
         id: string,
@@ -645,23 +645,38 @@ export const userRepository: Repository<UserDocument, UserWire> & {
             .then((document) => document?.mfaTotalFailures ?? 0),
 
     /**
-     * Move the account's session epoch forward to `at`: every token minted before it stops
-     * working. A plain `$set` — and never backwards, so a slow earlier bump cannot undo a later
-     * one. `timestamps: false`, since revoking is not an edit of the profile.
+     * Move the account's session epoch to `max(at, stored + 1 ms)`, in ONE atomic update, and
+     * answer the value now stored. The `+ 1 ms` is what makes two moves in the same millisecond
+     * two different epochs, and the `max` over the stored value is what keeps it from ever going
+     * down, whatever clock `at` came from. `timestamps: false`, since revoking is not an edit of
+     * the profile.
+     *
+     * @param id - the account
+     * @param at - the moment the sessions end, from the caller's clock
+     * @param session - the caller's transaction, so the epoch commits with its other writes
+     * @returns the stored epoch, or `undefined` when the account is gone
      */
     bumpSessionEpoch: (id: string, at: Date, session?: ClientSession) =>
         userModel
-            .updateOne(
-                {
-                    _id: toObjectId(id),
-                    $or: [{ tokensValidAfter: null }, { tokensValidAfter: { $lt: at } }]
-                },
-                { $set: { tokensValidAfter: at } },
-                // `session`: the caller's transaction, so the epoch commits with its other writes.
-                { timestamps: false, session }
+            .findOneAndUpdate(
+                { _id: toObjectId(id) },
+                [
+                    {
+                        $set: {
+                            tokensValidAfter: {
+                                $max: [
+                                    { $literal: at },
+                                    { $add: [{ $ifNull: ['$tokensValidAfter', new Date(0)] }, 1] }
+                                ]
+                            }
+                        }
+                    }
+                ],
+                { ...writeOptions(session), projection: { tokensValidAfter: 1 } }
             )
+            .lean<{ tokensValidAfter: Date } | null>()
             .exec()
-            .then(() => undefined),
+            .then((stored) => stored?.tokensValidAfter),
 
     /**
      * Claim a TOTP time step, atomically: only a step LATER than the last accepted one is taken,

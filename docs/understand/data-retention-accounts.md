@@ -76,7 +76,7 @@ derived, so changing the knob never moves a date already promised (the AIP-164 `
 
 | While the account is locked | What happens                                                                                                               |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| sessions, refresh           | dead at once (the session epoch moves in the same save)                                                                    |
+| sessions, refresh           | dead at once (the session epoch moves in the same transaction)                                                             |
 | API keys                    | keep working; a ban during the wait suspends them, and the purge revokes them; otherwise the owner is cleared at the purge |
 | personal tokens             | refused while locked; a restore brings them back; deleted at the purge                                                     |
 | optional mails              | none (the note notice)                                                                                                     |

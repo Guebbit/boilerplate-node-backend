@@ -121,6 +121,7 @@ const liveRow = (overrides: Record<string, unknown> = {}) => ({
     mode: 'cookie',
     tokenHash: hashToken(SOME_ID),
     authTime: 1_700_000_000,
+    epoch: 0,
     amr: ['pwd'],
     startedAt: new Date(Date.now() - 60_000),
     expiresAt: new Date(Date.now() + 3_600_000),
@@ -212,23 +213,26 @@ describe.each([
 
     it('hands a live row’s stored proof to the shared resolver, and answers its context', async () => {
         const context = CUSTOMER;
-        sessions.findByHash.mockResolvedValue(liveRow({ amr: ['pwd', 'otp'] }));
+        sessions.findByHash.mockResolvedValue(liveRow({ amr: ['pwd', 'otp'], epoch: 0 }));
         proof.mockResolvedValue(context);
 
         await expect(resolve(SOME_ID)).resolves.toMatchObject({ ok: context });
         expect(proof).toHaveBeenCalledWith(USER_ID, {
             authTime: 1_700_000_000,
-            amr: ['pwd', 'otp']
+            amr: ['pwd', 'otp'],
+            epoch: 0
         });
     });
 
-    it('reads a row with no stored proof as the oldest, emptiest one', async () => {
-        sessions.findByHash.mockResolvedValue(liveRow({ authTime: undefined, amr: undefined }));
+    it('reads a row with no stored proof as the oldest, emptiest one, with no epoch to live by', async () => {
+        sessions.findByHash.mockResolvedValue(
+            liveRow({ authTime: undefined, amr: undefined, epoch: undefined })
+        );
         proof.mockResolvedValue(undefined);
 
         await resolve(SOME_ID);
 
-        expect(proof).toHaveBeenCalledWith(USER_ID, { authTime: 0, amr: [] });
+        expect(proof).toHaveBeenCalledWith(USER_ID, { authTime: 0, amr: [], epoch: undefined });
     });
 
     it('answers `ok: undefined` for an account that may no longer act, and stamps no use', async () => {
@@ -298,7 +302,8 @@ describe('issue', () => {
         await expect(
             cookieStrategy.issue(requestWith(), response, USER_ID, {
                 amr: ['pwd'],
-                provedAt: Date.now()
+                provedAt: Date.now(),
+                epoch: 0
             })
         ).rejects.toThrow('User not found');
         expect(sessions.insert).not.toHaveBeenCalled();
@@ -314,13 +319,14 @@ describe('issue', () => {
         await expect(
             cookieStrategy.issue(requestWith(), response, USER_ID, {
                 amr: ['pwd'],
-                provedAt: Date.now()
+                provedAt: Date.now(),
+                epoch: 0
             })
         ).rejects.toBeInstanceOf(SecondFactorRequiredError);
         expect(sessions.insert).not.toHaveBeenCalled();
     });
 
-    it('refuses a proof checked before the account ended its sessions, storing nothing', async () => {
+    it('refuses a proof made under an epoch the account has left, storing nothing', async () => {
         const provedAt = Date.now();
         users.findAuthenticatableById.mockResolvedValue({
             id: USER_ID,
@@ -329,7 +335,11 @@ describe('issue', () => {
         const { response } = recordingResponse();
 
         await expect(
-            cookieStrategy.issue(requestWith(), response, USER_ID, { amr: ['pwd'], provedAt })
+            cookieStrategy.issue(requestWith(), response, USER_ID, {
+                amr: ['pwd'],
+                provedAt,
+                epoch: 0
+            })
         ).rejects.toBeInstanceOf(StaleProofError);
         expect(sessions.insert).not.toHaveBeenCalled();
     });
@@ -343,10 +353,11 @@ describe('issue', () => {
 
         await cookieStrategy.issue(requestWith(), recordingResponse().response, USER_ID, {
             amr: ['pwd'],
-            provedAt
+            provedAt,
+            epoch: provedAt
         });
 
-        expect(insertedRow().authTime).toBe(1_700_000_000);
+        expect(insertedRow()).toMatchObject({ authTime: 1_700_000_000, epoch: provedAt });
     });
 
     it('stores only the digest of the id, as a `cookie` row carrying its proof', async () => {
@@ -355,6 +366,7 @@ describe('issue', () => {
         const issued = await cookieStrategy.issue(requestWith(), response, USER_ID, {
             amr: ['pwd'],
             provedAt: Date.now(),
+            epoch: 0,
             transport: 'bearer'
         });
 
@@ -370,6 +382,7 @@ describe('issue', () => {
         const issued = await cookieStrategy.issue(requestWith(), response, USER_ID, {
             amr: ['pwd'],
             provedAt: Date.now(),
+            epoch: 0,
             transport: 'bearer'
         });
 
@@ -383,7 +396,8 @@ describe('issue', () => {
 
         const issued = await cookieStrategy.issue(requestWith(), response, USER_ID, {
             amr: ['pwd'],
-            provedAt: Date.now()
+            provedAt: Date.now(),
+            epoch: 0
         });
 
         expect(issued).toEqual({});
@@ -401,6 +415,7 @@ describe('issue', () => {
         await cookieStrategy.issue(requestWith(), response, USER_ID, {
             amr: ['pwd'],
             provedAt: Date.now(),
+            epoch: 0,
             remember: RememberTier.long
         });
 
@@ -419,12 +434,13 @@ describe('issue', () => {
             requestWith({ userAgent: firefox }),
             recordingResponse().response,
             USER_ID,
-            { amr: ['pwd'], provedAt: Date.now() }
+            { amr: ['pwd'], provedAt: Date.now(), epoch: 0 }
         );
         const named = insertedRow();
         await cookieStrategy.issue(requestWith(), recordingResponse().response, USER_ID, {
             amr: ['pwd'],
-            provedAt: Date.now()
+            provedAt: Date.now(),
+            epoch: 0
         });
 
         expect(named.device).toBe('Firefox on Linux');
@@ -434,12 +450,14 @@ describe('issue', () => {
     it('starts a new family per sign-in', async () => {
         await cookieStrategy.issue(requestWith(), recordingResponse().response, USER_ID, {
             amr: ['pwd'],
-            provedAt: Date.now()
+            provedAt: Date.now(),
+            epoch: 0
         });
         const first = insertedRow();
         await cookieStrategy.issue(requestWith(), recordingResponse().response, USER_ID, {
             amr: ['pwd'],
-            provedAt: Date.now()
+            provedAt: Date.now(),
+            epoch: 0
         });
 
         expect(String(insertedRow().familyId)).not.toBe(String(first.familyId));
@@ -483,12 +501,47 @@ describe('snapshot', () => {
 });
 
 describe('reissue', () => {
+    it('refuses to continue a session whose epoch the account has left, storing nothing', async () => {
+        users.findAuthenticatableById.mockResolvedValue({
+            id: USER_ID,
+            tokensValidAfter: new Date(5)
+        });
+        const { response } = recordingResponse();
+
+        await expect(
+            cookieStrategy.reissue(requestWith({ cookie: SOME_ID }), response, USER_ID, {
+                amr: ['pwd'],
+                epoch: 0,
+                snapshot: {}
+            })
+        ).rejects.toBeInstanceOf(StaleProofError);
+        expect(sessions.insert).not.toHaveBeenCalled();
+        expect(sessions.removeByHash).not.toHaveBeenCalled();
+    });
+
+    it('stores the successor under the epoch the proof names, which the account still holds', async () => {
+        users.findAuthenticatableById.mockResolvedValue({
+            id: USER_ID,
+            tokensValidAfter: new Date(5)
+        });
+        const { response } = recordingResponse();
+
+        await cookieStrategy.reissue(requestWith({ cookie: SOME_ID }), response, USER_ID, {
+            amr: ['pwd'],
+            epoch: 5,
+            snapshot: {}
+        });
+
+        expect(insertedRow().epoch).toBe(5);
+    });
+
     it('keeps the replaced session’s public id, sign-in and expiry, and retires its id', async () => {
         const kept = liveRow({ remember: 'long' });
         const { cookie, response } = recordingResponse();
 
         await cookieStrategy.reissue(requestWith({ cookie: SOME_ID }), response, USER_ID, {
             amr: ['pwd'],
+            epoch: 0,
             snapshot: {
                 remember: RememberTier.long,
                 familyId: kept.familyId,
@@ -516,7 +569,7 @@ describe('reissue', () => {
             requestWith({ authorization: `Bearer ${SOME_ID}`, via: 'bearer' }),
             response,
             USER_ID,
-            { amr: ['pwd'], snapshot: {} }
+            { amr: ['pwd'], epoch: 0, snapshot: {} }
         );
 
         expect(issued.sessionToken).toMatch(/^ses_/);
@@ -534,7 +587,8 @@ describe('reissue', () => {
             recordingResponse().response,
             USER_ID,
             {
-                amr: ['pwd']
+                amr: ['pwd'],
+                epoch: 0
             }
         );
 
@@ -547,6 +601,7 @@ describe('reissue', () => {
 
         await cookieStrategy.reissue(requestWith({ cookie: SOME_ID }), response, USER_ID, {
             amr: ['pwd'],
+            epoch: 0,
             snapshot: {}
         });
 
@@ -562,7 +617,7 @@ describe('remint', () => {
             requestWith({ authorization: `Bearer ${SOME_ID}`, via: 'bearer' }),
             response,
             USER_ID,
-            { amr: ['pwd', 'otp'], snapshot: {} }
+            { amr: ['pwd', 'otp'], epoch: 0, snapshot: {} }
         );
 
         expect(insertedRow().amr).toEqual(['pwd', 'otp']);
@@ -579,6 +634,7 @@ describe('remint', () => {
             USER_ID,
             {
                 amr: ['pwd', 'otp'],
+                epoch: 0,
                 snapshot: {}
             }
         );
@@ -594,6 +650,7 @@ describe('remint', () => {
         await expect(
             cookieStrategy.remint(requestWith({ cookie: SOME_ID }), response, USER_ID, {
                 amr: ['pwd'],
+                epoch: 0,
                 snapshot: {}
             })
         ).resolves.toEqual({});

@@ -47,7 +47,7 @@ beforeEach(() => {
  * its factor, which a first-session mint would rightly refuse.
  */
 const sessionWith = async (userId: string, amr: string[]) => {
-    const refreshToken = await continueSession(userId, amr);
+    const refreshToken = await continueSession(userId, amr, 0);
     const token = await createAccessToken(refreshToken);
     return { bearer: `Bearer ${token}`, cookie: `__Host-session=${refreshToken}` };
 };

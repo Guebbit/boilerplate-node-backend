@@ -64,6 +64,7 @@ const row = (familyId: Types.ObjectId, overrides: Partial<SessionRow> = {}): Ses
         tokenHash: hashToken(String(Math.random())),
         startedAt: new Date('2026-10-01T10:00:00.000Z'),
         expiresAt: new Date('2026-10-08T10:00:00.000Z'),
+        epoch: 0,
         ...overrides
     });
 
@@ -157,9 +158,9 @@ describe('listSessions', () => {
 });
 
 describe('listSessions and the account epoch', () => {
-    it('drops a row whose proof predates the epoch, as a ban moves it without deleting a row', async () => {
-        const stale = row(new Types.ObjectId(), { authTime: 1_700_000_000 });
-        const fresh = row(new Types.ObjectId(), { authTime: 1_800_000_000 });
+    it('drops a row proved under another epoch, as a ban moves it without deleting a row', async () => {
+        const stale = row(new Types.ObjectId(), { epoch: 1_700_000_000_000 });
+        const fresh = row(new Types.ObjectId(), { epoch: 1_750_000_000_000 });
         listLive.mockResolvedValue([stale, fresh]);
         findAuthenticatableById.mockResolvedValue({
             id: USER_ID,
@@ -171,14 +172,14 @@ describe('listSessions and the account epoch', () => {
         expect(listed.map((entry) => entry.id)).toEqual([String(fresh.familyId)]);
     });
 
-    it('keeps a row with no stored proof: there is no epoch to judge it by', async () => {
-        listLive.mockResolvedValue([row(new Types.ObjectId())]);
+    it('drops a row with no epoch: a session with no mark is dead, as it is at a request', async () => {
+        listLive.mockResolvedValue([row(new Types.ObjectId(), { epoch: undefined })]);
         findAuthenticatableById.mockResolvedValue({
             id: USER_ID,
             tokensValidAfter: new Date(1_750_000_000_000)
         });
 
-        await expect(listSessions('jwt', USER_ID, undefined)).resolves.toHaveLength(1);
+        await expect(listSessions('jwt', USER_ID, undefined)).resolves.toEqual([]);
     });
 });
 

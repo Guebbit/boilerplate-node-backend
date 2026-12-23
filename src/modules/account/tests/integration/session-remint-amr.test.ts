@@ -19,9 +19,9 @@ import { plantToken } from '../factories';
 
 setupTestDb();
 
-/** A session proving `amr`, minted straight from the token layer (a re-mint, so no guard applies). */
+/** A session proving `amr`, minted straight from the token layer (a re-mint: no second factor is asked, the epoch is still checked). */
 const sessionWith = async (userId: string, amr: string[]) => {
-    const refreshToken = await continueSession(userId, amr);
+    const refreshToken = await continueSession(userId, amr, 0);
     const token = await createAccessToken(refreshToken);
     return { bearer: `Bearer ${token}`, cookie: `__Host-session=${refreshToken}` };
 };

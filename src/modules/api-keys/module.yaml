@@ -3,5 +3,5 @@ subdomain: generic
 tags: [tier:core]
 dependsOn:
     - access # who manages keys (membersHolding), and the owner's role for the demotion check
-    - account # the sessions-revoked event it listens to, never anything else
-    - users # the owner's name and ban state, the owner's events, last-use stamping; also runs the erase hook
+    - account # the sessions-revoked event it listens to, and the session epoch rule through its friend file, never anything else
+    - users # the owner's name and ban state, the owner's events; also runs the erase hook

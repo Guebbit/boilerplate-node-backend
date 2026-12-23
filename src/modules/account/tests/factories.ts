@@ -9,6 +9,13 @@ import { Types } from 'mongoose';
 import type { Request, Response } from 'express';
 import { hashToken } from '@infrastructure/security/hash-token';
 import { asStub } from '@tests/stub';
+import { api, loginCompleting } from '@tests/http';
+import { cookieHeader } from '@tests/cookies';
+import {
+    PLAIN_PASSWORD,
+    REPLACEMENT_PASSWORD,
+    userRepository
+} from '@modules/users/tests/factories';
 import { sessionModel, verificationTokenModel } from '../model';
 import type { SessionDocument } from '../model';
 import { sessionRepository, verificationTokenRepository } from '../repository';
@@ -17,6 +24,11 @@ import type { VerificationTokenType } from '../token-types';
 import { SESSION_COOKIE } from '@kernel/cookies';
 import { activeStrategy, type IssueOptions, type SessionRequest } from '../session/strategy';
 import { AMR } from '../domain/session-proof';
+import { epochOf } from '../domain/epoch';
+import type { SessionMode } from '../session-mode';
+import { revokeFor } from '../services/revocation';
+import type { RevocationCause } from '../domain/revocation';
+import { accountUserService } from '@modules/users/friends/account';
 import { DAY_MS, HOUR_MS } from '@domain-primitives/time';
 
 /** What a test may pin on a planted one-time token. */
@@ -27,6 +39,8 @@ export interface PlantedToken {
     sentAt?: Date;
     /** An MFA challenge's first-factor proof. */
     amr?: string[];
+    /** A sign-in challenge's session epoch, ms; `0` unless pinned. */
+    epoch?: number;
 }
 
 /**
@@ -42,7 +56,7 @@ export const plantToken = (
     userId: string,
     type: VerificationTokenType,
     plaintext: string,
-    { ttlMs = HOUR_MS, sentAt = new Date(), amr }: PlantedToken = {}
+    { ttlMs = HOUR_MS, sentAt = new Date(), amr, epoch = 0 }: PlantedToken = {}
 ): Promise<void> =>
     verificationTokenRepository.issue({
         userId,
@@ -50,7 +64,7 @@ export const plantToken = (
         tokenHash: hashToken(plaintext),
         sentAt,
         expiresAt: new Date(Date.now() + ttlMs),
-        ...(amr && { amr })
+        ...(amr && { amr, epoch })
     });
 
 /** What a test may pin on a planted session row. */
@@ -67,6 +81,8 @@ export interface PlantedSession {
     supersededAt?: Date;
     /** When the session was last used; set to plant an idle one. */
     lastUsedAt?: Date;
+    /** The account's session epoch it lives under, ms; `0`, an account that never ended its sessions, unless pinned. */
+    epoch?: number;
 }
 
 /**
@@ -87,7 +103,8 @@ export const plantSession = (
         ttlMs = DAY_MS,
         startedAt = new Date(),
         supersededAt,
-        lastUsedAt
+        lastUsedAt,
+        epoch = 0
     }: PlantedSession = {}
 ): Promise<SessionRow> => {
     const expiresAt = new Date(Date.now() + ttlMs);
@@ -97,6 +114,7 @@ export const plantSession = (
             familyId: familyId ? new Types.ObjectId(familyId) : new Types.ObjectId(),
             mode,
             tokenHash: hashToken(plaintext),
+            epoch,
             startedAt,
             expiresAt,
             purgeAt: expiresAt,
@@ -233,6 +251,24 @@ export const tokenRowOf = (
 ): Promise<VerificationTokenRow | undefined> =>
     tokenRowsOf(userId).then((rows) => rows.find((row) => row.type === type));
 
+/**
+ * The session epoch an account holds now, as a login reads it: `0` when it never moved or the
+ * account is gone.
+ *
+ * @param userId - whose epoch to read
+ */
+export const epochOfAccount = (userId: string): Promise<number> =>
+    accountUserService.findByIdWithCredentials(userId).then((user) => (user ? epochOf(user) : 0));
+
+/**
+ * End an account's sessions for a cause, through the same door the real flows use.
+ *
+ * @param cause - why they end
+ * @param userId - whose sessions to end
+ */
+export const endSessions = (cause: RevocationCause, userId: string): Promise<void> =>
+    revokeFor(cause, userId);
+
 /** A session opened straight through the active strategy, in whichever mode the suite runs. */
 export interface MintedSession {
     /** `Authorization` for the session: the access token in `jwt` mode, the `ses_…` id in `cookie` mode. */
@@ -248,7 +284,8 @@ export interface MintedSession {
  * same line works in both session modes.
  *
  * @param userId - the account
- * @param options - what the login proved (`amr`, a password by default), and the rest of a login's own options
+ * @param options - what the login proved (`amr`, a password by default), and the rest of a login's own
+ *   options; `epoch` defaults to the account's current one, as a login reads it
  */
 export const mintSession = (
     userId: string,
@@ -270,13 +307,16 @@ export const mintSession = (
      * `bearer` transport: `cookie` mode returns the id in the result; `jwt` mode ignores it,
      * returns its access token and puts the refresh token on the cookie stub above.
      */
-    return activeStrategy()
-        .issue(request, response, userId, {
-            transport: 'bearer',
-            amr: [AMR.password],
-            provedAt: Date.now(),
-            ...options
-        })
+    return (options.epoch === undefined ? epochOfAccount(userId) : Promise.resolve(options.epoch))
+        .then((epoch) =>
+            activeStrategy().issue(request, response, userId, {
+                transport: 'bearer',
+                amr: [AMR.password],
+                provedAt: Date.now(),
+                ...options,
+                epoch
+            })
+        )
         .then((issued) => {
             const credential = issued.token ?? issued.sessionToken;
             const refresh = cookies.get(SESSION_COOKIE) ?? issued.sessionToken;
@@ -287,4 +327,92 @@ export const mintSession = (
                 cookie: `${SESSION_COOKIE}=${refresh}`
             };
         });
+};
+
+export { SESSION_MODES } from '../session-mode';
+
+/**
+ * A real login with the fixture password (a staff account answers its second step too): the headers a client presents next, in the shape the
+ * mode gives them, and the cookie that renews them.
+ *
+ * @param email - the account
+ * @param mode - the session mode the environment runs
+ */
+export const signInAs = (email: string, mode: SessionMode) =>
+    loginCompleting(email, PLAIN_PASSWORD, {}).then((response) => {
+        expect(response.status).toBe(200);
+        const cookie = cookieHeader(response, '__Host-session');
+        const headers: Record<string, string> =
+            mode === 'jwt'
+                ? { Authorization: `Bearer ${response.body.token as string}`, Cookie: cookie }
+                : { Cookie: cookie };
+        return { headers, cookie, response };
+    });
+
+/** The one frontend origin the suites that drive real sessions allow. */
+export const FRONTEND_ORIGIN = 'https://app.example';
+
+/** A person with the headers of a live session, as the routes that end sessions need them. */
+export interface SessionOwner {
+    id: string;
+    email: string;
+    headers: Record<string, string>;
+}
+
+/** The causes that end an account's sessions by a route a person uses. */
+export type EndingCause = 'password-change' | 'password-reset' | 'logout-all' | 'email-change-undo';
+
+/**
+ * Fire the real route behind a cause, as the owner would, and answer its status. A reset and an
+ * undo take a one-time link, planted here; a password change and a logout everywhere take the
+ * owner's own session.
+ *
+ * @param cause - which route to take
+ * @param owner - the account and the session that acts
+ */
+export const fireEndingRoute = (cause: EndingCause, owner: SessionOwner): Promise<number> => {
+    const status = (pending: Promise<{ status: number }>) =>
+        pending.then((response) => response.status);
+    switch (cause) {
+        case 'password-change': {
+            return status(
+                api()
+                    .post('/account/password')
+                    .set('Origin', FRONTEND_ORIGIN)
+                    .set(owner.headers)
+                    .send({
+                        currentPassword: PLAIN_PASSWORD,
+                        password: REPLACEMENT_PASSWORD,
+                        passwordConfirm: REPLACEMENT_PASSWORD
+                    })
+            );
+        }
+        case 'logout-all': {
+            return status(api().delete('/account/sessions').set(owner.headers));
+        }
+        case 'password-reset': {
+            return plantToken(owner.id, 'password', 'reset-by-route', { ttlMs: HOUR_MS }).then(() =>
+                status(
+                    api().post('/account/password/reset/confirm').send({
+                        token: 'reset-by-route',
+                        password: REPLACEMENT_PASSWORD,
+                        passwordConfirm: REPLACEMENT_PASSWORD,
+                        termsAccepted: true
+                    })
+                )
+            );
+        }
+        case 'email-change-undo': {
+            return userRepository
+                .updateMany({ _id: owner.id }, { $set: { previousEmail: 'old@example.com' } })
+                .then(() =>
+                    plantToken(owner.id, 'email-change-undo', 'undo-by-route', { ttlMs: HOUR_MS })
+                )
+                .then(() =>
+                    status(
+                        api().post('/account/email-change/undo').send({ token: 'undo-by-route' })
+                    )
+                );
+        }
+    }
 };

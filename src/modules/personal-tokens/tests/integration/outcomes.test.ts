@@ -23,6 +23,7 @@ import {
 } from '../../services/personal-tokens';
 import { personalTokensAuditActions } from '../../audit';
 import { personalTokenRepository } from '../../repository';
+import { personalTokenModel } from '../../model';
 import { enabledModules } from '../../../../modules';
 
 /** Every mail queued, newest last — `mock*` so the hoisted `jest.mock` may close over it. */
@@ -66,7 +67,8 @@ const createRealUser = (id: string) =>
 /** The context of one real user holding `permissions`. */
 const contextFor = (
     userId: string,
-    permissions: readonly string[] = ['read:Locale']
+    permissions: readonly string[] = ['read:Locale'],
+    sessionEpoch = 0
 ): TenantCallerContext => ({
     caller: {
         id: userId,
@@ -76,21 +78,18 @@ const contextFor = (
         unrestricted: false,
         system: false
     },
-    analyticsConsent: false
+    analyticsConsent: false,
+    sessionEpoch
 });
 
 /** A week out, as `create` accepts it. */
 const IN_A_WEEK = () => new Date(Date.now() + 7 * DAY_MS).toISOString();
 
-/** The `auth_time` of a session proved just now, epoch seconds. */
-const NOW_SECONDS = () => Math.floor(Date.now() / 1000);
-
 /** Make a token as `context`, or fail loudly. */
 const makeToken = async (context: TenantCallerContext, name = 'script') => {
     const made = await create(
         { name, permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-        context,
-        NOW_SECONDS()
+        context
     );
     if (!made.data) throw new Error('setup failed: create was refused');
     return made.data;
@@ -141,15 +140,14 @@ describe('making a token', () => {
             publicPrefix: `old${String(index).padStart(5, '0')}`,
             hash: 'hash',
             permissions: ['read:Locale'],
-            sessionAuthTime: NOW_SECONDS(),
+            sessionEpoch: 0,
             expiresAt: new Date(Date.now() - DAY_MS)
         }));
         await Promise.all(expired.map((row) => personalTokenRepository.create(row)));
 
         const afterExpired = await create(
             { name: 'fresh', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-            contextFor(owner.id),
-            NOW_SECONDS()
+            contextFor(owner.id)
         );
         expect(afterExpired.success).toBe(true);
 
@@ -164,8 +162,7 @@ describe('making a token', () => {
         );
         const atTheCap = await create(
             { name: 'one too many', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-            contextFor(owner.id),
-            NOW_SECONDS()
+            contextFor(owner.id)
         );
 
         expect(atTheCap).toMatchObject({ success: false, status: 409 });
@@ -183,8 +180,7 @@ describe('a password change that lands while the token is being made', () => {
 
         const answer = await create(
             { name: 'raced', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-            contextFor(owner.id),
-            NOW_SECONDS() - 5
+            contextFor(owner.id)
         );
 
         expect(answer).toMatchObject({ success: false, status: 401 });
@@ -199,12 +195,14 @@ describe('a password change that lands while the token is being made', () => {
 
     it('still makes the token when the epoch moved before the session was proved', async () => {
         const owner = await createRealUser('later');
-        await userRepository.bumpSessionEpoch(owner.id, new Date(Date.now() - 60_000));
+        const epoch = await userRepository.bumpSessionEpoch(
+            owner.id,
+            new Date(Date.now() - 60_000)
+        );
 
         const answer = await create(
             { name: 'after', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-            contextFor(owner.id),
-            NOW_SECONDS()
+            contextFor(owner.id, ['read:Locale'], epoch?.getTime())
         );
 
         expect(answer).toMatchObject({ success: true, status: 201 });
@@ -212,22 +210,21 @@ describe('a password change that lands while the token is being made', () => {
 });
 
 describe.each(['password-change', 'logout-all'] as const)(
-    'the wholesale revoke after a %s whose moment was stamped before the token was made',
+    'the wholesale revoke after a %s whose moment was stored before the token was made',
     (reason) => {
         it('takes a token an ended session made, and spares one a new login made, on a redelivery too', async () => {
             const owner = await createRealUser(`late-${reason}`);
-            // The change stamps its moment, and only later commits it: a token made in between.
+            // The moment is taken FIRST: the ended session's token is created after it (a later
+            // `createdAt`) yet on the old epoch, and only the epoch rule can still revoke it.
             const endedAt = new Date();
-            const olderSession = NOW_SECONDS() - 5;
             const old = await create(
                 { name: 'old session', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-                contextFor(owner.id),
-                olderSession
+                contextFor(owner.id)
             );
+            await userRepository.bumpSessionEpoch(owner.id, endedAt);
             const fresh = await create(
                 { name: 'new login', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-                contextFor(owner.id),
-                NOW_SECONDS() + 1
+                contextFor(owner.id, ['read:Locale'], endedAt.getTime())
             );
             if (!old.data || !fresh.data) throw new Error('setup failed: create was refused');
 
@@ -236,10 +233,23 @@ describe.each(['password-change', 'logout-all'] as const)(
 
             const oldRow = await personalTokenRepository.findAnyByPrefix(old.data.publicPrefix);
             const freshRow = await personalTokenRepository.findAnyByPrefix(fresh.data.publicPrefix);
-            // The row was stamped at or after the moment, so only the stored login can take it.
             expect(oldRow?.createdAt.getTime()).toBeGreaterThanOrEqual(endedAt.getTime());
             expect(oldRow?.revokedAt).toBeInstanceOf(Date);
             expect(freshRow?.revokedAt).toBeUndefined();
+        });
+
+        it('takes a token that carries no epoch', async () => {
+            const owner = await createRealUser(`unmarked-${reason}`);
+            const made = await makeToken(contextFor(owner.id));
+            await personalTokenModel.updateOne(
+                { publicPrefix: made.publicPrefix },
+                { $unset: { sessionEpoch: '' } }
+            );
+
+            await revokeAllMadeBy(owner.id, reason, new Date());
+
+            const row = await personalTokenRepository.findAnyByPrefix(made.publicPrefix);
+            expect(row?.revokedAt).toBeInstanceOf(Date);
         });
     }
 );

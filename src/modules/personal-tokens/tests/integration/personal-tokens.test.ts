@@ -130,7 +130,7 @@ describe('POST /account/personal-tokens', () => {
                 publicPrefix: `filler${String(index).padStart(2, '0')}`,
                 hash: `hash-${index}`,
                 permissions: ['read:Note'],
-                sessionAuthTime: Math.floor(Date.now() / 1000),
+                sessionEpoch: 0,
                 expiresAt: new Date(Date.now() + DAY_MS)
             }))
         );

@@ -11,6 +11,7 @@ import { rejectDatabaseError } from '@infrastructure/http/errors';
 import type { ReauthRequest, AuthTokens } from '@types';
 import { accountService } from '../services';
 import { reissueSession } from '../session/session';
+import { StaleProofError } from '../session/mint-guard';
 import { authReauthTotal } from '../metrics';
 import { parseBody, refused } from '@infrastructure/http/controller';
 import { callerContextOf } from '@infrastructure/http/request';
@@ -27,7 +28,7 @@ export const postReauth = (
     response: Response
 ) => {
     /* Auth context is guaranteed by isAuth middleware */
-    const { id } = request.authContext!;
+    const { id, sessionEpoch } = request.authContext!;
 
     const parsed = parseBody(ReauthBody, request.body, response);
     if (!parsed) {
@@ -51,12 +52,19 @@ export const postReauth = (
              * must propagate to the outer `.catch` and answer 500 — a 200 with no token would
              * claim the challenge was cleared when it was not.
              */
-            return reissueSession(request, response, id, { amr: result.data.amr }).then(
-                (issued) => {
-                    authReauthTotal.inc({ status: 'success' });
-                    successResponse<AuthTokens>(response, issued, 200);
-                }
-            );
+            /**
+             * The REQUEST's epoch, never the checked account's: a step-up that outlived a logout
+             * everywhere must not mint a session on the new one. A caller no session carries
+             * (a key, a token) has none, and so has nothing to continue.
+             */
+            if (sessionEpoch === undefined) throw new StaleProofError(id);
+            return reissueSession(request, response, id, {
+                amr: result.data.amr,
+                epoch: sessionEpoch
+            }).then((issued) => {
+                authReauthTotal.inc({ status: 'success' });
+                successResponse<AuthTokens>(response, issued, 200);
+            });
         })
         .catch((error: unknown) => {
             authReauthTotal.inc({ status: 'failure' });

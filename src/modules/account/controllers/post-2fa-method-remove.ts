@@ -53,6 +53,7 @@ export const post2faMethodRemove = (
                         response,
                         id,
                         withProofs(amr, AMR.otp),
+                        result.epoch,
                         snapshot
                     ).then((issued) => {
                         successResponse<AuthTokens>(response, issued, 200);

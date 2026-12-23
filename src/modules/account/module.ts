@@ -152,8 +152,8 @@ export default {
             accountUserService.getById(userId).then((user) => user && requestAccountSetup(user))
         );
         /**
-         * A ban ends the sessions in `users`' own save; the one-time links (a reset, an email
-         * change) outlive that save and must not stay spendable: "a ban ends every credential".
+         * A ban ends the sessions in the same transaction as the `users` write; the one-time links
+         * (a reset, an email change) outlive it and must not stay spendable: "a ban ends every credential".
          */
         onDomainEvent(USER_DEACTIVATED, ({ userId }) => revokeFor('deactivation', userId));
         /**

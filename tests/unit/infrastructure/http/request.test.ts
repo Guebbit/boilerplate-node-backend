@@ -758,6 +758,24 @@ describe('callerContextOf', () => {
         });
     });
 
+    it('passes the session epoch on, and carries none for a request without one', () => {
+        const withEpoch = callerContextOf(
+            makeCallerRequest({
+                authContext: { ...asCustomer('user-1'), sessionEpoch: 1_700_000_000_123 }
+            })
+        );
+        const without = callerContextOf(makeCallerRequest({ authContext: asCustomer('user-1') }));
+
+        expect(withEpoch.sessionEpoch).toBe(1_700_000_000_123);
+        // `0` is a real epoch (an account that never ended its sessions): only absence is absence.
+        expect(
+            callerContextOf(
+                makeCallerRequest({ authContext: { ...asCustomer('user-1'), sessionEpoch: 0 } })
+            ).sessionEpoch
+        ).toBe(0);
+        expect(without.sessionEpoch).toBeUndefined();
+    });
+
     it('normalizes a repeated user-agent header to its first element', () => {
         const context = callerContextOf(
             makeCallerRequest({ headers: { 'user-agent': ['agent-a', 'agent-b'] } })

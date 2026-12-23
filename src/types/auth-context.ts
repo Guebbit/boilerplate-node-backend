@@ -99,6 +99,12 @@ export interface AuthContext {
      * owner holds at that moment. Absent on a session: its holder is the whole person.
      */
     tokenRules?: readonly string[];
+    /**
+     * The account's session epoch this session was proved under, ms; absent when no account
+     * session carries the request (a key, a token, a guest). A write that rests on the session
+     * applies only while the account's own epoch still equals this one.
+     */
+    sessionEpoch?: number;
 }
 
 /**
@@ -257,6 +263,11 @@ export interface CallerContext {
      * required, so a context built without thinking about it is a compile error.
      */
     analyticsConsent: boolean | undefined;
+    /**
+     * The account's session epoch the request's session was proved under, ms —
+     * `AuthContext.sessionEpoch`, absent when no account session carries the request.
+     */
+    sessionEpoch?: number;
 }
 
 /**

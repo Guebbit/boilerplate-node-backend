@@ -22,6 +22,8 @@ import { rejectDatabaseError } from '@infrastructure/http/errors';
 import { parseBody, refused } from '@infrastructure/http/controller';
 import type { LoginRequest, LoginOutcome } from '@types';
 import { AMR } from '../domain/session-proof';
+import { StaleProofError } from '../session/mint-guard';
+import { epochOf } from '../domain/epoch';
 
 /** The "remember me" tiers the contract declares, checked against the enum the cookies use. */
 const rememberSchema = z.object({
@@ -76,7 +78,7 @@ export const postLogin = (
     );
     if (!tier) return;
     const { remember, transport } = tier;
-    // Read before the hash check: a password changed while it runs must refuse this login.
+    // The step-up clock: when the proof's check began.
     const provedAt = Date.now();
 
     return accountService
@@ -113,14 +115,20 @@ export const postLogin = (
             }
 
             const amr = [AMR.password];
+            /**
+             * The epoch of the very document the password was checked on: a password change or a
+             * logout everywhere that lands while the hash runs moves it, and the mint refuses.
+             */
+            const epoch = epochOf(data);
             return issueSession(request, response, userId, {
                 amr,
                 provedAt,
+                epoch,
                 remember,
                 transport
             }).then((issued) =>
                 recordLoginSuccess(request, userId)
-                    .then(() => withAccountView(issued, userId, { amr, provedAt }))
+                    .then(() => withAccountView(issued, userId, { amr, provedAt, epoch }))
                     .then((body) => {
                         /**
                          * A completed login marks this browser familiar for the account, so a
@@ -134,8 +142,11 @@ export const postLogin = (
         .catch((error: unknown) => {
             /**
              * Covers the credential check and the token/cookie steps after it. A failure in any of them is not a rejected login — the caller may well
-             * have had the right password — so it must not be recorded as one.
+             * have had the right password — so it must not be recorded as one. The exception is a
+             * login whose password the account changed meanwhile: that password is not the
+             * account's any more, which is a wrong one.
              */
+            if (error instanceof StaleProofError) recordLoginFailure(request);
             rejectDatabaseError(response, 'postLogin', error);
         });
 };

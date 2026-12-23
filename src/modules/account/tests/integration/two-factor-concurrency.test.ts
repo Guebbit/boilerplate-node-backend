@@ -188,7 +188,7 @@ const oauthOnlySession = async () => {
         email: 'oauth@example.com',
         verifiedAt: new Date()
     });
-    const token = await startSession(user.id, ['google']).then(createAccessToken);
+    const token = await startSession(user.id, ['google'], 0).then(createAccessToken);
     return { user, bearer: `Bearer ${token}` as const };
 };
 

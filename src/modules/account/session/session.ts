@@ -31,7 +31,7 @@ type SessionCaller = SessionRequest & Pick<Request, 'get'>;
  * @returns the credential fields the response body carries (`AuthTokens` on the wire)
  * @throws when the session cannot be persisted or signed, `SecondFactorRequiredError` for a
  *   first session on an account whose second factor `amr` does not carry, or `StaleProofError`
- *   when the account ended its sessions after `provedAt`
+ *   when the account's epoch is no longer `options.epoch`
  */
 export const issueSession = (
     request: SessionCaller,
@@ -63,8 +63,10 @@ export const sessionSnapshotOf = (
  * @param userId - whose session this is
  * @param options - `amr`: the proofs the replacement claims (`[AMR.password]` after a password
  *   change, what the call just proved after a re-authentication);
+ *   `epoch`: what the replacement lives under, see {@link ReissueOptions.epoch};
  *   `snapshot`: from {@link sessionSnapshotOf}, when the change deleted the session first
  * @returns the credential fields the response body carries
+ * @throws `StaleProofError` when the account's epoch is no longer `options.epoch`
  */
 export const reissueSession = (
     request: SessionCaller,
@@ -84,6 +86,7 @@ export const reissueSession = (
  * @param response - the live response to set the cookies on
  * @param userId - whose session this is
  * @param amr - the caller's own proofs, carried onto the re-minted session unchanged
+ * @param epoch - the epoch the change's own write stored
  * @param snapshot - from {@link sessionSnapshotOf}, taken before the change
  */
 export const remintSession = (
@@ -91,8 +94,10 @@ export const remintSession = (
     response: Response,
     userId: string,
     amr: readonly string[],
+    epoch: number,
     snapshot?: SessionSnapshot
-): Promise<IssuedSession> => activeStrategy().remint(request, response, userId, { amr, snapshot });
+): Promise<IssuedSession> =>
+    activeStrategy().remint(request, response, userId, { amr, epoch, snapshot });
 
 /**
  * The credential naming the caller's own session on this request — what `current` is matched

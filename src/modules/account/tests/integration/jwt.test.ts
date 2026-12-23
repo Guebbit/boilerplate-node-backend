@@ -51,8 +51,8 @@ const REFRESH_SECRET = 'test-refresh-secret';
 /**
  * Sign a fixture the way `jwt.ts` itself signs — `kid` stamped from the secret.
  *
- * `auth_time`/`amr` default in, since `TokenData` requires both on every real token — `payload`
- * overrides either when a case is specifically about one of them.
+ * `auth_time`/`amr`/`session_epoch` default in, since `TokenData` requires them on every real token —
+ * `payload` overrides any when a case is specifically about one of them.
  */
 const signAs = (
     secret: string,
@@ -65,6 +65,7 @@ const signAs = (
         new SignJWT({
             auth_time: now,
             amr: ['pwd'],
+            session_epoch: 0,
             ...(!refresh && { client_id: FIRST_PARTY_CLIENT_ID }),
             ...payload
         })
@@ -99,7 +100,7 @@ describe('token types (`typ` header)', () => {
             { NODE_TOKEN_ACCESS: 'shared-secret', NODE_TOKEN_REFRESH: 'shared-secret' },
             async () => {
                 const user = await createUser();
-                const refresh = await startSession(String(user._id), ['pwd']);
+                const refresh = await startSession(String(user._id), ['pwd'], 0);
 
                 await expect(verifyAccessToken(refresh)).rejects.toMatchObject({
                     reason: 'malformed',
@@ -114,7 +115,7 @@ describe('token types (`typ` header)', () => {
             { NODE_TOKEN_ACCESS: 'shared-secret', NODE_TOKEN_REFRESH: 'shared-secret' },
             async () => {
                 const user = await createUser();
-                const refresh = await startSession(String(user._id), ['pwd']);
+                const refresh = await startSession(String(user._id), ['pwd'], 0);
                 const access = await createAccessToken(refresh);
 
                 await expect(verifyRefreshToken(access)).rejects.toThrow('Wrong token type');
@@ -133,7 +134,7 @@ describe('token types (`typ` header)', () => {
 
     it('stamps the RFC 9068 `at+jwt` and a matching `rt+jwt` on what it signs', async () => {
         const user = await createUser();
-        const refresh = await startSession(String(user._id), ['pwd']);
+        const refresh = await startSession(String(user._id), ['pwd'], 0);
         const access = await createAccessToken(refresh);
 
         expect(decodeProtectedHeader(refresh).typ).toBe('rt+jwt');
@@ -145,8 +146,8 @@ describe('verifyRefreshToken after a rotation', () => {
     it('refuses a rotated-away token without revoking the family, and still rotates inside the grace window', async () => {
         const user = await createUser();
         const id = String(user._id);
-        const original = await startSession(id, ['pwd']);
-        const sibling = await startSession(id, ['pwd']);
+        const original = await startSession(id, ['pwd'], 0);
+        const sibling = await startSession(id, ['pwd'], 0);
 
         const rotated = await rotateRefreshToken(original);
 
@@ -211,7 +212,7 @@ describe('startSession', () => {
     it('persists a verifiable refresh token as a session row', async () => {
         const user = await createUser();
 
-        const issued = await startSession(String(user._id), ['pwd'], RememberTier.short);
+        const issued = await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
 
         /**
          * Round-trip through the verifier rather than inspecting the string: what matters is
@@ -223,7 +224,7 @@ describe('startSession', () => {
     it('stores a `jwt` session row, as a digest, with an expiry and its sign-in time', async () => {
         const user = await createUser();
 
-        const issued = await startSession(String(user._id), ['pwd'], RememberTier.short);
+        const issued = await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
 
         // Stored as a digest, never the plaintext `issued`.
         const stored = await sessionRowFor(issued);
@@ -239,7 +240,7 @@ describe('startSession', () => {
     it('rejects for an unknown user id', async () => {
         // A signed token must never be issued for an identity that does not exist.
         await expect(
-            startSession('507f1f77bcf86cd799439011', ['pwd'], RememberTier.short)
+            startSession('507f1f77bcf86cd799439011', ['pwd'], 0, RememberTier.short)
         ).rejects.toThrow('User not found');
     });
 
@@ -255,16 +256,16 @@ describe('startSession', () => {
     ])('rejects for a %s account', async (_label, overrides) => {
         const user = await createUser(overrides);
 
-        await expect(startSession(String(user._id), ['pwd'], RememberTier.short)).rejects.toThrow(
-            'User not found'
-        );
+        await expect(
+            startSession(String(user._id), ['pwd'], 0, RememberTier.short)
+        ).rejects.toThrow('User not found');
     });
 
     it('adds a row per login rather than replacing, so multi-device login works', async () => {
         const user = await createUser();
 
-        const first = await startSession(String(user._id), ['pwd'], RememberTier.short);
-        const second = await startSession(String(user._id), ['pwd'], RememberTier.short);
+        const first = await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
+        const second = await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
 
         /**
          * Both must remain individually verifiable: signing in on a phone must not sign the
@@ -283,7 +284,7 @@ describe('startSession', () => {
 describe('createAccessToken', () => {
     it('exchanges a stored refresh token for a verifiable access token', async () => {
         const user = await createUser();
-        const refreshToken = await startSession(String(user._id), ['pwd'], RememberTier.short);
+        const refreshToken = await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
 
         const accessToken = await createAccessToken(refreshToken);
 
@@ -295,7 +296,7 @@ describe('createAccessToken', () => {
     it('refuses to mint an access token from a revoked refresh token', async () => {
         // The entire point of the stateful refresh check: after logout, no new access tokens.
         const user = await createUser();
-        const refreshToken = await startSession(String(user._id), ['pwd'], RememberTier.short);
+        const refreshToken = await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
 
         await sessionRepository.removeAll(user.id);
 
@@ -309,7 +310,7 @@ describe('createAccessToken', () => {
     it('carries the identity of the refresh token, not a caller-supplied one', async () => {
         const owner = await createUser({ email: 'owner@example.com' });
         const other = await createUser({ email: 'other@example.com' });
-        const refreshToken = await startSession(String(owner._id), ['pwd'], RememberTier.short);
+        const refreshToken = await startSession(String(owner._id), ['pwd'], 0, RememberTier.short);
 
         const accessToken = await createAccessToken(refreshToken);
         const payload = await verifyAccessToken(accessToken);
@@ -327,7 +328,12 @@ describe('createAccessToken', () => {
         freezeDate();
         try {
             const user = await createUser();
-            const refreshToken = await startSession(String(user._id), ['pwd'], RememberTier.short);
+            const refreshToken = await startSession(
+                String(user._id),
+                ['pwd'],
+                0,
+                RememberTier.short
+            );
             const { auth_time: mintedAt } = await verifyRefreshToken(refreshToken);
 
             /**
@@ -347,7 +353,7 @@ describe('createAccessToken', () => {
 
     it('carries amr forward from the refresh token', async () => {
         const user = await createUser();
-        const refreshToken = await startSession(String(user._id), ['pwd'], RememberTier.short);
+        const refreshToken = await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
 
         const accessToken = await createAccessToken(refreshToken);
 
@@ -363,7 +369,7 @@ describe('rotateRefreshToken', () => {
      */
     it('refuses to reissue for an account deactivated since the token was minted', async () => {
         const user = await createUser();
-        const refreshToken = await startSession(String(user._id), ['pwd'], RememberTier.short);
+        const refreshToken = await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
 
         const loaded = await userRepository.findByIdWithCredentials(String(user._id));
         loaded!.active = false;
@@ -374,7 +380,7 @@ describe('rotateRefreshToken', () => {
 
     it('carries a ticked tier forward: persistent cookie, claim intact, remaining window', async () => {
         const user = await createUser();
-        const refreshToken = await startSession(String(user._id), ['pwd'], RememberTier.medium);
+        const refreshToken = await startSession(String(user._id), ['pwd'], 0, RememberTier.medium);
 
         const rotated = await rotateRefreshToken(refreshToken);
 
@@ -389,7 +395,7 @@ describe('rotateRefreshToken', () => {
 
     it('keeps a browser-session login a session login across TWO rotations', async () => {
         const user = await createUser();
-        const refreshToken = await startSession(String(user._id), ['pwd']);
+        const refreshToken = await startSession(String(user._id), ['pwd'], 0);
 
         const first = await rotateRefreshToken(refreshToken);
         const second = await rotateRefreshToken(first.refreshToken);
@@ -403,7 +409,7 @@ describe('rotateRefreshToken', () => {
 
     it('keeps the short-tier server limit on a rotated browser-session token', async () => {
         const user = await createUser();
-        const refreshToken = await startSession(String(user._id), ['pwd']);
+        const refreshToken = await startSession(String(user._id), ['pwd'], 0);
 
         const { refreshToken: rotated } = await rotateRefreshToken(refreshToken);
 
@@ -416,7 +422,7 @@ describe('rotateRefreshToken', () => {
 describe('rememberOfRefreshToken', () => {
     it('reads the ticked tier off a refresh token naming the caller', async () => {
         const user = await createUser();
-        const token = await startSession(String(user._id), ['pwd'], RememberTier.long);
+        const token = await startSession(String(user._id), ['pwd'], 0, RememberTier.long);
 
         await expect(rememberOfRefreshToken(token, String(user._id))).resolves.toBe(
             RememberTier.long
@@ -425,14 +431,14 @@ describe('rememberOfRefreshToken', () => {
 
     it('answers undefined for a browser-session login', async () => {
         const user = await createUser();
-        const token = await startSession(String(user._id), ['pwd']);
+        const token = await startSession(String(user._id), ['pwd'], 0);
 
         await expect(rememberOfRefreshToken(token, String(user._id))).resolves.toBeUndefined();
     });
 
     it('answers undefined for a token naming somebody else', async () => {
         const user = await createUser();
-        const token = await startSession(String(user._id), ['pwd'], RememberTier.long);
+        const token = await startSession(String(user._id), ['pwd'], 0, RememberTier.long);
 
         await expect(rememberOfRefreshToken(token, 'someone-else')).resolves.toBeUndefined();
     });
@@ -445,7 +451,7 @@ describe('rememberOfRefreshToken', () => {
     it('still reads the tier after the token has been revoked, since it never asks the database', async () => {
         // A password change revokes every session, THEN re-mints: the tier must outlive the row.
         const user = await createUser();
-        const token = await startSession(String(user._id), ['pwd'], RememberTier.medium);
+        const token = await startSession(String(user._id), ['pwd'], 0, RememberTier.medium);
         await sessionRepository.removeAll(user.id);
 
         await expect(rememberOfRefreshToken(token, String(user._id))).resolves.toBe(
@@ -508,8 +514,8 @@ describe('rotateRefreshToken reuse detection', () => {
             const user = await createUser();
             const id = String(user._id);
 
-            const attacked = await startSession(id, ['pwd'], RememberTier.short);
-            const bystander = await startSession(id, ['pwd'], RememberTier.short);
+            const attacked = await startSession(id, ['pwd'], 0, RememberTier.short);
+            const bystander = await startSession(id, ['pwd'], 0, RememberTier.short);
 
             // The legitimate rotation. `attacked` is superseded from here on.
             await rotateRefreshToken(attacked);
@@ -543,8 +549,8 @@ describe('rotateRefreshToken reuse detection', () => {
             const user = await createUser();
             const id = String(user._id);
 
-            const raced = await startSession(id, ['pwd'], RememberTier.short);
-            const bystander = await startSession(id, ['pwd'], RememberTier.short);
+            const raced = await startSession(id, ['pwd'], 0, RememberTier.short);
+            const bystander = await startSession(id, ['pwd'], 0, RememberTier.short);
 
             await rotateRefreshToken(raced);
 
@@ -568,8 +574,8 @@ describe('rotateRefreshToken reuse detection', () => {
             const user = await createUser();
             const id = String(user._id);
 
-            const stale = await startSession(id, ['pwd'], RememberTier.short);
-            const bystander = await startSession(id, ['pwd'], RememberTier.short);
+            const stale = await startSession(id, ['pwd'], 0, RememberTier.short);
+            const bystander = await startSession(id, ['pwd'], 0, RememberTier.short);
 
             await rotateRefreshToken(stale);
             pastGrace();
@@ -603,7 +609,7 @@ describe('rotateRefreshToken retention', () => {
             },
             async () => {
                 const user = await createUser();
-                const live = await startSession(user.id, ['pwd'], RememberTier.short);
+                const live = await startSession(user.id, ['pwd'], 0, RememberTier.short);
                 const before = await sessionRowFor(live);
                 // Time passes first: a successor handed a fresh window would not match the old expiry.
                 advanceDate(60_000);
@@ -628,7 +634,7 @@ describe('rotateRefreshToken retention', () => {
 
     it('copies the absolute expiry on rotation: the remaining window shrinks as time passes', async () => {
         const user = await createUser();
-        const live = await startSession(user.id, ['pwd'], RememberTier.medium);
+        const live = await startSession(user.id, ['pwd'], 0, RememberTier.medium);
         const tierMs = getExpiryTimeMilliseconds(RememberTier.medium);
 
         advanceDate(60_000);
@@ -641,7 +647,7 @@ describe('rotateRefreshToken retention', () => {
     it('never moves a superseded row past its own expiry', async () => {
         await withEnvironmentOverrides({ NODE_TOKEN_REUSE_WINDOW_MS: '999999999' }, async () => {
             const user = await createUser();
-            const live = await startSession(user.id, ['pwd'], RememberTier.short);
+            const live = await startSession(user.id, ['pwd'], 0, RememberTier.short);
 
             await rotateRefreshToken(live);
 
@@ -660,8 +666,8 @@ describe('rotateRefreshToken retention', () => {
             async () => {
                 const user = await createUser();
                 const id = String(user._id);
-                const attacked = await startSession(id, ['pwd'], RememberTier.short);
-                const other = await startSession(id, ['pwd'], RememberTier.short);
+                const attacked = await startSession(id, ['pwd'], 0, RememberTier.short);
+                const other = await startSession(id, ['pwd'], 0, RememberTier.short);
 
                 await rotateRefreshToken(attacked);
                 advanceDate(GRACE_MS * 5);
@@ -690,7 +696,7 @@ describe('the activity stamp the inactivity reaper reads', () => {
         const user = await createUser();
         expect(await activeAt(String(user._id))).toBeUndefined();
 
-        await startSession(String(user._id), ['pwd'], RememberTier.short);
+        await startSession(String(user._id), ['pwd'], 0, RememberTier.short);
 
         expect(await activeAt(String(user._id))).toEqual(new Date());
     });
@@ -698,7 +704,7 @@ describe('the activity stamp the inactivity reaper reads', () => {
     it('stamps a refresh', async () => {
         const user = await createUser();
         const id = String(user._id);
-        const first = await startSession(id, ['pwd'], RememberTier.short);
+        const first = await startSession(id, ['pwd'], 0, RememberTier.short);
         // Backdated by hand: the token itself lives an hour, so the clock cannot move a day.
         await userRepository.updateMany(
             { _id: id },
@@ -714,14 +720,14 @@ describe('the activity stamp the inactivity reaper reads', () => {
         const user = await createUser();
         const id = String(user._id);
         const stamped = new Date();
-        await startSession(id, ['pwd'], RememberTier.short);
+        await startSession(id, ['pwd'], 0, RememberTier.short);
 
         advanceDate(DAY_MS - 1000);
-        await startSession(id, ['pwd'], RememberTier.short);
+        await startSession(id, ['pwd'], 0, RememberTier.short);
         expect(await activeAt(id)).toEqual(stamped);
 
         advanceDate(2000);
-        await startSession(id, ['pwd'], RememberTier.short);
+        await startSession(id, ['pwd'], 0, RememberTier.short);
         expect(await activeAt(id)).toEqual(new Date());
     });
 });

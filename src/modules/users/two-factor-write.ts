@@ -54,7 +54,7 @@ export interface TwoFactorWrite {
     added: TwoFactorMethodRecord[];
     /** Method names removed outright, or every entry. */
     dropped: readonly string[] | 'all';
-    /** Account-level fields given a new value (the armed flag, backup codes, the session epoch). */
+    /** Account-level fields given a new value (the armed flag, backup codes). */
     set: Record<string, unknown>;
     /** Account-level fields removed. */
     unset: string[];
@@ -164,7 +164,7 @@ const DERIVED_PATHS = new Set(['twoFactorEnabledAt', 'authenticatorEnabledAt']);
 
 /**
  * The account-level paths a request changed, other than the method array and the derived ones: the
- * backup codes and their salt when set outright, the session epoch.
+ * backup codes and their salt when set outright. The session epoch moves apart, in `bumpSessionEpoch`.
  *
  * @param user - the loaded copy
  */
@@ -441,8 +441,6 @@ export const twoFactorWritePipeline = (write: TwoFactorWrite): Record<string, un
 export interface AuthenticatorSwap {
     /** The RFC 6238 step the confirming code matched: the new entry's replay mark. */
     step: number;
-    /** The session epoch the swap sets (never backwards), ending every session older than it. */
-    epoch: Date;
     /** A first set of backup codes, stored only if the account holds none when the write lands. */
     mintCodes?: MintedBackupCodes;
 }
@@ -451,10 +449,10 @@ export interface AuthenticatorSwap {
  * The one aggregation-pipeline update that swaps `pendingAuthenticator` in for the armed `totp`
  * entry: the entry takes the pending id (so the secret's AAD still matches with no re-encryption),
  * its secret, a fresh `enrolledAt` and the matched step as its replay mark. The pending slot is
- * cleared, the session epoch moves forward, and the armed flag and backup codes are derived as for
+ * cleared, and the armed flag and backup codes are derived as for
  * any other write.
  *
- * @param swap - the matched step, the epoch and the optional first backup-code set
+ * @param swap - the matched step and the optional first backup-code set
  * @returns the update stages for `findOneAndUpdate(filter, stages, { timestamps: false })`
  */
 export const swapAuthenticatorPipeline = (swap: AuthenticatorSwap): Record<string, unknown>[] => [
@@ -478,9 +476,7 @@ export const swapAuthenticatorPipeline = (swap: AuthenticatorSwap): Record<strin
                         ]
                     }
                 }
-            },
-            // `$max` ignores a missing epoch, and never moves one backwards.
-            tokensValidAfter: { $max: ['$tokensValidAfter', literal(swap.epoch)] }
+            }
         }
     },
     { $unset: 'pendingAuthenticator' },

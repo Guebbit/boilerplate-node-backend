@@ -85,8 +85,8 @@ new secret in `pendingAuthenticator` (`_id`, `secret`, `startedAt`; `select: fal
 wire or in the data export) and leaves the armed entry as it is, so a replace abandoned halfway
 leaves the app that works. The confirm checks the code against the pending secret, then swaps it
 in with **one filtered write** (`swapAuthenticator`): the entry takes the pending `_id` (so the
-secret's AAD still matches with no re-encryption), the matched step becomes its replay mark, the
-session epoch moves, and the pending slot is cleared. The filter refuses a pending secret that is
+secret's AAD still matches with no re-encryption), the matched step becomes its replay mark, and the
+pending slot is cleared; the session epoch moves in the same transaction, after the swap landed. The filter refuses a pending secret that is
 not the one verified, is older than 10 minutes, or started before the account's last session
 epoch. Remove and disable clear it; `reencrypt` walks it. An armed **email** cannot be replaced at
 all (`422` before any code is checked): its code goes to the same address either way.
@@ -141,8 +141,9 @@ flowchart LR
   over.
 - **Removal is named.** The loaded copy no longer holds a removed entry, so the caller says which
   method (or `'all'`) to drop. An entry two requests both started is kept once.
-- **One write.** The backup codes (when set outright) and the session epoch ride in the same
-  update, so a factor change and its session revocation still land together.
+- **One write.** The backup codes (when set outright) ride in the same update. The session epoch
+  moves in the same transaction (`bumpSessionEpoch`), so a factor change and its session revocation
+  still land together, and a plan built on an old copy of the account cannot lower the epoch.
 - **The armed flag is derived inside the write.** The copy never sends `twoFactorEnabledAt`: a
   final pipeline stage sets it (keeping its date) when any stored entry is armed, and removes it
   otherwise. Two removals, or a restart beside a confirm, can no longer leave the flag disagreeing

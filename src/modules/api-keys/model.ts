@@ -19,6 +19,11 @@ export interface ApiKeyDocument extends Document {
     hash: string;
     permissions: string[];
     createdByUserId?: string;
+    /**
+     * The account's session epoch the minting session was proved under, ms; absent once the owner's
+     * account was erased. A key with none is revoked at the next event that ends sessions.
+     */
+    sessionEpoch?: number;
     lastUsedAt?: Date;
     expiresAt: Date;
     revokedAt?: Date;
@@ -69,6 +74,10 @@ export const apiKeySchema = new Schema<ApiKeyDocument, ApiKeyModel>(
         createdByUserId: {
             type: String
         },
+        // Cleared with the owner, like `createdByUserId`: see `revokeAllMintedBy`.
+        sessionEpoch: {
+            type: Number
+        },
         lastUsedAt: {
             type: Date
         },
@@ -91,10 +100,10 @@ apiKeySchema.index({ tenant: 1, createdAt: -1 });
  * Wire shape: `_id` → `id`, drops `tenant` (implicit in who is asking), `hash` (never leaves this
  * module — a serialized credential must never be the thing an attacker reads to forge one) and
  * `createdByUserId` (an internal detail the audit trail carries via `actorUserId`, not a field
- * this contract exposes).
+ * this contract exposes) and `sessionEpoch` (which session made the key, for the revoke alone).
  */
 export const applyApiKeyTransform = applySerialization(apiKeySchema, {
-    omit: ['tenant', 'hash', 'createdByUserId']
+    omit: ['tenant', 'hash', 'createdByUserId', 'sessionEpoch']
 });
 
 /** Credential model entrypoint. Collection name `apikeys`. */

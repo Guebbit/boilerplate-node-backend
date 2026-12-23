@@ -15,7 +15,7 @@ import { personalTokensService } from '../services';
  * POST /account/personal-tokens
  * Create a token. `permissions` must be rules the caller holds and a token can hold: the service
  * answers 422 naming the refused ones when it isn't. `isAuth` ran before this, so the auth context
- * (and the session's `auth_time` the service re-checks) is there.
+ * (and the session's epoch the service re-checks) is there.
  */
 export const createPersonalToken = (
     request: Request<unknown, unknown, CreatePersonalTokenRequest>,
@@ -25,7 +25,7 @@ export const createPersonalToken = (
     if (!body) return;
 
     return personalTokensService
-        .create(body, tenantCallerContextOf(request), request.authContext!.authTime)
+        .create(body, tenantCallerContextOf(request))
         .then((result) => {
             if (refused(response, result)) return;
             return createdResponse<PersonalTokenCreated>(

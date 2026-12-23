@@ -37,9 +37,8 @@ import {
  *
  * @param userId - the account
  * @param reason - why its sessions ended
- * @param endedAt - the moment they ended, the same one the session epoch moved to: a subscriber
- *   revokes what was made before it (`personal-tokens` also what a session that ended then made),
- *   so a redelivery never reaches a credential a new login made after
+ * @param endedAt - the epoch the move stored, as the bump returned it: a subscriber revokes what was
+ *   made under an earlier one, so a redelivery never reaches a credential a new login made after
  */
 export const sessionsRevokedAnnouncement = (
     userId: string,
@@ -75,17 +74,15 @@ const PENDING_TOKEN_TYPES: readonly VerificationTokenType[] = [
  */
 const moveEpoch = (cause: RevocationCause, userId: string): Promise<void> => {
     if (REVOCATION[cause].epoch === 'with-write') return Promise.resolve();
-    if (!announces(cause)) return accountUserService.bumpSessionEpoch(userId);
+    if (!announces(cause)) return accountUserService.bumpSessionEpoch(userId).then(() => undefined);
 
     return announceInTransaction(
-        // One moment, taken inside the transaction and used twice: the new epoch and the announced
-        // `endedAt`. Hands back both: a `write` that resolves to nothing announces nothing.
-        (session) => {
-            const endedAt = new Date();
-            return accountUserService
-                .bumpSessionEpoch(userId, endedAt, session)
-                .then(() => ({ userId, endedAt }));
-        },
+        // The announced `endedAt` is the value the bump RETURNS, the epoch really stored. Hands
+        // back both: a `write` that resolves to nothing announces nothing.
+        (session) =>
+            accountUserService
+                .bumpSessionEpoch(userId, new Date(), session)
+                .then((endedAt) => ({ userId, endedAt })),
         ({ userId: id, endedAt }) => sessionsRevokedAnnouncement(id, cause, endedAt)
     ).then(() => undefined);
 };

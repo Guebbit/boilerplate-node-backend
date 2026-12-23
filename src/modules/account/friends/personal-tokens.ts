@@ -1,7 +1,7 @@
 /**
  * @module
  * The `account` end of the one relationship `personal-tokens` has with it: who owns a token, as the
- * caller context a session of theirs would get.
+ * caller context a session of theirs would get, and when a session still counts.
  *
  * Why `personal-tokens` is the friend: its resolver acts for the person who made the token, and
  *                                     only `account` knows when an account may authenticate.
@@ -10,8 +10,8 @@
  * @see docs/understand/strategic-ddd.md#_5-published-language-—-the-barrel
  */
 
-import { predatesSessionEpoch } from '../domain/epoch';
-import { resolveOwner, resolveProof } from '../session/auth-context';
+import { madeByEndedSession as endedSessionRule } from '../domain/epoch';
+import { resolveOwner, sessionIsCurrent as sessionCheck } from '../session/auth-context';
 
 /**
  * The context of a token's owner, or `undefined` for an account that may not authenticate.
@@ -21,23 +21,17 @@ import { resolveOwner, resolveProof } from '../session/auth-context';
 export const ownerContextOf = resolveOwner;
 
 /**
- * Whether a session proved at `authTime` still counts: its account may authenticate and has not
- * ended its sessions since, the check `getAuth` makes on every request.
+ * Whether a session proved under `epoch` still counts: its account may authenticate and still holds
+ * that epoch, the check `getAuth` makes on every request.
  *
  * @internal Reads the account's session epoch, which only `account` interprets.
- * @param userId - the session's account
- * @param authTime - the session's `auth_time`, epoch seconds
  */
-export const sessionIsCurrent = (userId: string, authTime: number): Promise<boolean> =>
-    resolveProof(userId, { authTime, amr: [] }).then((context) => context !== undefined);
+export const sessionIsCurrent = sessionCheck;
 
 /**
- * Whether sessions that ended at `endedAt` include a session proved at `authTime`: the epoch rule,
- * in whole seconds as `getAuth` applies it, so a login in the very second of the change is kept.
+ * Whether sessions that ended at `endedAt` include the one a credential was made under: the epoch
+ * rule, by order, so a redelivered event spares what a later login made.
  *
  * @internal Applies the account's session epoch rule, which only `account` interprets.
- * @param authTime - a session's `auth_time`, epoch seconds
- * @param endedAt - when the account's sessions ended
  */
-export const endedSessionsInclude = (authTime: number, endedAt: Date): boolean =>
-    predatesSessionEpoch(authTime, endedAt);
+export const madeByEndedSession = endedSessionRule;

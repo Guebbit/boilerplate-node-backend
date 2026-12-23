@@ -18,6 +18,7 @@ import { successResponse, rejectResponse } from '@infrastructure/http/response';
 import { rejectDatabaseError } from '@infrastructure/http/errors';
 import { parseBody, refused } from '@infrastructure/http/controller';
 import { callerContextOf } from '@infrastructure/http/request';
+import { epochOf } from '../domain/epoch';
 import {
     readDeletionChallengeCookie,
     destroyDeletionChallengeCookie
@@ -39,7 +40,7 @@ export const postLoginRestore = (
         return rejectResponse(response, 401, [t('account.login.restore-challenge-invalid')]);
     }
 
-    // Read before the restore: a password changed while it runs must refuse this login.
+    // The step-up clock: when the proof's check began.
     const provedAt = Date.now();
 
     return accountService
@@ -49,15 +50,18 @@ export const postLoginRestore = (
 
             const { user, amr } = result.data;
             const userId = user._id.toString();
+            // The claim check was refused unless the account still held the epoch it was made under.
+            const epoch = epochOf(user);
 
             return issueSession(request, response, userId, {
                 remember: parsed.remember,
                 amr,
                 provedAt,
+                epoch,
                 transport: parsed.transport
             }).then((issued) =>
                 recordLoginSuccess(request, userId)
-                    .then(() => withAccountView(issued, userId, { amr, provedAt }))
+                    .then(() => withAccountView(issued, userId, { amr, provedAt, epoch }))
                     .then((body) => {
                         destroyDeletionChallengeCookie(response);
                         rememberDevice(request, response, user.email);

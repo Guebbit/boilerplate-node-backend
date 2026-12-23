@@ -17,6 +17,12 @@ import { accountUserService } from '@modules/users/friends/account';
 import { isUnrestrictedCaller } from '../roles';
 
 /**
+ * A success that also hands the controller the session epoch the change's own write stored,
+ * beside the wire data. The controller re-mints the caller's session under it and sends none of it.
+ */
+export type Epoched<T> = ResponseSuccess<T> & { epoch: number };
+
+/**
  * Run `action` on the caller's own account.
  *
  * @param userId - the authenticated caller
@@ -25,15 +31,13 @@ import { isUnrestrictedCaller } from '../roles';
  *   against secrets that are `select: false`
  * @returns `action`'s answer, or 401 when the account is gone
  */
-export const withOwnAccount = <T>(
+export const withOwnAccount = <TSuccess extends ResponseSuccess<unknown>>(
     userId: string,
-    action: (
-        user: UserDocument
-    ) => ResponseSuccess<T> | ResponseReject | Promise<ResponseSuccess<T> | ResponseReject>,
+    action: (user: UserDocument) => TSuccess | ResponseReject | Promise<TSuccess | ResponseReject>,
     load: (
         id: string
     ) => Promise<UserDocument | null | undefined> = accountUserService.findByIdWithCredentials
-): Promise<ResponseSuccess<T> | ResponseReject> =>
+): Promise<TSuccess | ResponseReject> =>
     load(userId).then((user) => (user ? action(user) : generateReject(401, [])));
 
 /**

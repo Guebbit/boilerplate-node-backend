@@ -184,11 +184,11 @@ export const verifyArmedFactor = (
  *
  * @param onMatch - runs for a right code; told whether the match was a backup code
  */
-export const settleVerdict = <T>(
+export const settleVerdict = <TSuccess extends ResponseSuccess<unknown>>(
     verdict: FactorVerdict,
     user: UserDocument,
-    onMatch: (byBackupCode: boolean) => Promise<ResponseSuccess<T> | ResponseReject>
-): Promise<ResponseSuccess<T> | ResponseReject> => {
+    onMatch: (byBackupCode: boolean) => Promise<TSuccess | ResponseReject>
+): Promise<TSuccess | ResponseReject> => {
     switch (verdict) {
         case 'matched':
         case 'matched-by-backup-code': {
@@ -249,14 +249,14 @@ export const proveSecondFactor = (
  * @param onMatch - the mutation to run once `code` verifies
  * @param proof - noted whether the code was a backup code, for the audit row the caller records
  */
-export const withVerifiedCode = <T>(
+export const withVerifiedCode = <TSuccess extends ResponseSuccess<unknown>>(
     userId: string,
     code: string,
     context: CallerContext,
     precondition: (user: UserDocument) => ResponseReject | undefined,
-    onMatch: (user: UserDocument) => Promise<ResponseSuccess<T> | ResponseReject>,
+    onMatch: (user: UserDocument) => Promise<TSuccess | ResponseReject>,
     proof?: ProofNote
-): Promise<ResponseSuccess<T> | ResponseReject> =>
+): Promise<TSuccess | ResponseReject> =>
     withOwnAccount(userId, (user) => {
         const rejection = precondition(user);
         if (rejection) return rejection;

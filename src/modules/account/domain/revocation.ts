@@ -16,8 +16,8 @@ import type { SameMembers, SessionsRevokedReason as ContractedReason } from '@ty
  *                 `own` — `revokeFor` moves it, in its own transaction.
  * - `pending`:    also purge the one-time links and challenges issued under the old credential.
  * - `announce`:   tell `account.sessions_revoked` subscribers: `personal-tokens` revokes what the
- *                 person made before the moment it ended, or by a session that ended then, for every
- *                 cause; `api-keys` revokes what was made before it, for every cause but
+ *                 person made under an earlier session epoch than the one the cause stored, for
+ *                 every cause; `api-keys` does the same with its keys, for every cause but
  *                 `password-change`.
  * - `callerKeeps`: the acting caller is re-minted in the same response.
  * - `modes`:      the session modes it applies to; refresh-token reuse only exists in `jwt`.
@@ -74,7 +74,7 @@ export const REVOCATION = {
         callerKeeps: true,
         modes: 'both'
     },
-    // A ban moves the epoch in `users`' own save; this cause only purges the links it left behind.
+    // A ban moves the epoch in `users`' own transaction; this cause only purges the links it left behind.
     deactivation: {
         epoch: 'with-write',
         pending: true,
@@ -83,7 +83,7 @@ export const REVOCATION = {
         modes: 'both'
     },
     /**
-     * `users` moves the epoch in `scheduleOwnDeletion`'s save. Nobody is announced to from here:
+     * `users` moves the epoch in `scheduleOwnDeletion`'s transaction. Nobody is announced to from here:
      * the owner asked for this, and their keys keep working (`api-keys` hears `users`' own
      * `user.deletion_scheduled`).
      */

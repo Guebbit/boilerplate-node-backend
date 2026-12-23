@@ -57,6 +57,7 @@ jest.mock('@modules/account/session/auth-context', () => ({
 import { jwtStrategy } from '@modules/account/session/jwt-strategy';
 import * as jwt from '@modules/account/session/jwt';
 import { resolveProof } from '@modules/account/session/auth-context';
+import { StaleProofError } from '@modules/account/session/mint-guard';
 import { sessionRepository } from '@modules/account/repository';
 import { hashToken } from '@infrastructure/security/hash-token';
 import { cookieSet, recordingResponse, requestWith } from '../strategy-doubles';
@@ -110,17 +111,31 @@ beforeEach(() => {
 });
 
 describe('issue', () => {
+    it('answers a session that ended while it was being minted as a StaleProofError, never a 500', async () => {
+        tokens.createAccessToken.mockRejectedValue(new jwt.TokenRejection('revoked', 'Forbidden'));
+
+        await expect(
+            jwtStrategy.issue(requestWith(), recordingResponse().response, USER_ID, {
+                amr: ['pwd'],
+                provedAt: 1_700_000_000_000,
+                epoch: 0
+            })
+        ).rejects.toBeInstanceOf(StaleProofError);
+    });
+
     it('mints through the guarded login door, sets the refresh cookie and answers the access token', async () => {
         const { cookie, response } = recordingResponse();
 
         const issued = await jwtStrategy.issue(requestWith(), response, USER_ID, {
             amr: ['pwd'],
-            provedAt: 1_700_000_000_000
+            provedAt: 1_700_000_000_000,
+            epoch: 0
         });
 
         expect(tokens.startSession).toHaveBeenCalledWith(
             USER_ID,
             ['pwd'],
+            0,
             undefined,
             1_700_000_000_000
         );
@@ -138,6 +153,7 @@ describe('issue', () => {
         await jwtStrategy.issue(requestWith(), response, USER_ID, {
             amr: ['pwd'],
             provedAt: Date.now(),
+            epoch: 0,
             remember: RememberTier.medium
         });
 
@@ -151,6 +167,7 @@ describe('issue', () => {
         const issued = await jwtStrategy.issue(requestWith(), response, USER_ID, {
             amr: ['pwd'],
             provedAt: Date.now(),
+            epoch: 0,
             transport: 'bearer'
         });
 
@@ -169,12 +186,13 @@ describe('reissue', () => {
             response,
             USER_ID,
             {
-                amr: ['pwd', 'otp']
+                amr: ['pwd', 'otp'],
+                epoch: 0
             }
         );
 
         expect(tokens.rememberOfRefreshToken).toHaveBeenCalledWith('old-refresh', USER_ID);
-        expect(tokens.continueSession).toHaveBeenCalledWith(USER_ID, ['pwd', 'otp'], 'medium', {
+        expect(tokens.continueSession).toHaveBeenCalledWith(USER_ID, ['pwd', 'otp'], 0, 'medium', {
             remember: 'medium'
         });
         expect(tokens.startSession).not.toHaveBeenCalled();
@@ -199,12 +217,13 @@ describe('reissue', () => {
             requestWith({ cookie: 'old-refresh' }),
             recordingResponse().response,
             USER_ID,
-            { amr: ['pwd'] }
+            { amr: ['pwd'], epoch: 0 }
         );
 
         expect(tokens.continueSession).toHaveBeenCalledWith(
             USER_ID,
             ['pwd'],
+            0,
             undefined,
             expect.objectContaining({ familyId, expiresAt })
         );
@@ -219,11 +238,12 @@ describe('reissue', () => {
     it('takes the tier from a snapshot when the change already deleted the row', async () => {
         await jwtStrategy.reissue(requestWith(), recordingResponse().response, USER_ID, {
             amr: ['pwd'],
+            epoch: 0,
             snapshot: { remember: RememberTier.long }
         });
 
         expect(tokens.rememberOfRefreshToken).not.toHaveBeenCalled();
-        expect(tokens.continueSession).toHaveBeenCalledWith(USER_ID, ['pwd'], 'long', {
+        expect(tokens.continueSession).toHaveBeenCalledWith(USER_ID, ['pwd'], 0, 'long', {
             remember: 'long'
         });
         expect(sessions.removeByHash).not.toHaveBeenCalled();
@@ -238,7 +258,8 @@ describe('reissue', () => {
                 recordingResponse().response,
                 USER_ID,
                 {
-                    amr: ['pwd']
+                    amr: ['pwd'],
+                    epoch: 0
                 }
             )
         ).resolves.toEqual({ token: 'access-token' });
@@ -252,11 +273,12 @@ describe('remint', () => {
         await expect(
             jwtStrategy.remint(requestWith(), response, USER_ID, {
                 amr: ['pwd', 'otp'],
+                epoch: 0,
                 snapshot: { remember: RememberTier.medium }
             })
         ).resolves.toEqual({});
 
-        expect(tokens.continueSession).toHaveBeenCalledWith(USER_ID, ['pwd', 'otp'], 'medium', {
+        expect(tokens.continueSession).toHaveBeenCalledWith(USER_ID, ['pwd', 'otp'], 0, 'medium', {
             remember: 'medium'
         });
         expect(cookieSet(cookie, '__Host-session')?.[1]).toBe('refresh-from-remint');
@@ -269,7 +291,11 @@ describe('remint', () => {
         const { cookie, response } = recordingResponse();
 
         await expect(
-            jwtStrategy.remint(requestWith(), response, USER_ID, { amr: ['pwd'], snapshot: {} })
+            jwtStrategy.remint(requestWith(), response, USER_ID, {
+                amr: ['pwd'],
+                epoch: 0,
+                snapshot: {}
+            })
         ).resolves.toEqual({});
         expect(cookie).not.toHaveBeenCalled();
     });

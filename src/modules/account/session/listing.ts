@@ -10,7 +10,7 @@ import { accountUserService } from '@modules/users/friends/account';
 import { accessService } from '@modules/access';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { sessionRepository, type SessionRow } from '../repository';
-import { predatesSessionEpoch } from '../domain/epoch';
+import { sessionEnded } from '../domain/epoch';
 import { presentSession } from '../presenter';
 import { hasIdledOut, hasOutlivedStaffCap, staffCapEndsAt } from './idle';
 import type { SessionMode } from '../session-mode';
@@ -69,12 +69,11 @@ export const listSessions = (
         /**
          * A ban moves the account's epoch and deletes no row, and a staff session past its idle
          * limit or lifetime cap is only ended when someone next presents it: neither signs anyone
-         * in, so neither is a session. A row stamped before `authTime` existed has no epoch to judge.
+         * in, so neither is a session. A row with no epoch is dead, as it is at a request.
          */
         const rows = allRows.filter(
             (row) =>
-                (row.authTime === undefined ||
-                    !predatesSessionEpoch(row.authTime, user?.tokensValidAfter)) &&
+                (!user || !sessionEnded(row.epoch, user)) &&
                 !hasIdledOut(row.lastUsedAt ?? row.startedAt, roles) &&
                 !hasOutlivedStaffCap(row.startedAt, roles)
         );

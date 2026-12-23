@@ -48,7 +48,6 @@ import {
 } from '../services/lookups';
 import {
     setPassword,
-    markSessionsEnded,
     markEmailVerified,
     applyEmailChange,
     restorePreviousEmail,
@@ -116,7 +115,6 @@ export const accountUserService = {
     emailOrPendingEmailTaken,
     emailTaken,
     setPassword,
-    markSessionsEnded,
     markEmailVerified,
     applyEmailChange,
     restorePreviousEmail,

@@ -85,11 +85,15 @@ export interface SessionDocument extends Document {
     /** sha256 of the credential (a refresh JWT, or the opaque session id). Never the value itself. */
     tokenHash: string;
     /**
-     * Epoch seconds the account last proved itself (the step-up clock). A `jwt` token carries it
-     * as a claim too; the row keeps it so the session list can tell a session the account's epoch
-     * has passed from a live one without holding the token.
+     * Epoch seconds the account last proved itself (the step-up clock). Cookie mode only: a `jwt`
+     * session carries it as a claim, the one place it is read.
      */
     authTime?: number;
+    /**
+     * The account's session epoch (ms) this session was proved under. The session lives only while
+     * the account holds the same value; a row with none is dead.
+     */
+    epoch?: number;
     /** How `authTime` was proved (RFC 8176 values). Cookie mode only: the `jwt` claim is the one place it is read. */
     amr?: string[];
     /** The "remember me" tier ticked at login. Cookie mode only. */
@@ -119,6 +123,7 @@ export const sessionSchema = new Schema<SessionDocument, SessionModel>(
         mode: { type: String, enum: [...SESSION_MODES], required: true },
         tokenHash: { type: String, required: true, unique: true },
         authTime: { type: Number },
+        epoch: { type: Number },
         amr: { type: [String], default: undefined },
         remember: { type: String },
         startedAt: { type: Date, required: true },
@@ -163,6 +168,11 @@ export interface VerificationTokenDocument extends Document {
     expiresAt: Date;
     /** An MFA challenge only: how the first factor was proven, handed back once the second checks out. */
     amr?: string[];
+    /**
+     * A sign-in challenge only: the account's session epoch (ms) the first step was checked
+     * under. The second step refuses the challenge once the account holds another value.
+     */
+    epoch?: number;
 }
 
 /** Queries live in `./repository`. */
@@ -179,7 +189,8 @@ export const verificationTokenSchema = new Schema<
         tokenHash: { type: String, required: true, unique: true },
         sentAt: { type: Date, required: true },
         expiresAt: { type: Date, required: true },
-        amr: { type: [String], default: undefined }
+        amr: { type: [String], default: undefined },
+        epoch: { type: Number }
     },
     { timestamps: false }
 );

@@ -51,10 +51,15 @@ export interface IssueOptions {
     amr: readonly string[];
     /**
      * When the proof's check BEGAN, epoch milliseconds — read before the password hash, the code or
-     * the OAuth exchange. Becomes `authTime` (in seconds, OIDC's `auth_time`); the mint refuses it
-     * once the account's epoch has moved past it.
+     * the OAuth exchange. Becomes `authTime` (in seconds, OIDC's `auth_time`), the step-up clock.
      */
     provedAt: number;
+    /**
+     * The account's session epoch (ms, `0` when it never moved) as the document the proof was
+     * checked on holds it. The session lives only while the account holds the same value, and the
+     * mint refuses a proof whose epoch has moved since.
+     */
+    epoch: number;
     /** Where the credential goes. Defaults to `'cookie'`. */
     transport?: SessionTransport;
 }
@@ -84,6 +89,11 @@ export interface IssuedSession {
 export interface ReissueOptions {
     /** The proofs the replacement session claims. */
     amr: readonly string[];
+    /**
+     * The epoch the replacement lives under: the request's own for a step-up, the one the change's
+     * own write stored for a password change. Never one read after the change.
+     */
+    epoch: number;
     snapshot?: SessionSnapshot;
 }
 
@@ -98,7 +108,7 @@ export interface SessionStrategy {
      * Mint a session for an account and put its credential on the response.
      *
      * @throws {SecondFactorRequiredError} for a first session on an account whose second factor `amr` lacks
-     * @throws {StaleProofError} when the account's epoch moved after `provedAt`
+     * @throws {StaleProofError} when the account's epoch is not `options.epoch`
      */
     issue(
         request: SessionRequest & Pick<Request, 'get'>,
@@ -110,7 +120,11 @@ export interface SessionStrategy {
     /** What the caller's own session carries, for {@link SessionStrategy.reissue} after a change. */
     snapshot(request: SessionRequest, userId: string): Promise<SessionSnapshot>;
 
-    /** Replace the caller's session with one that claims `amr` — reauth, a password change. */
+    /**
+     * Replace the caller's session with one that claims `amr` — reauth, a password change.
+     *
+     * @throws {StaleProofError} when the account's epoch is not `options.epoch`
+     */
     reissue(
         request: SessionRequest & Pick<Request, 'get'>,
         response: Response,
@@ -128,7 +142,7 @@ export interface SessionStrategy {
         request: SessionRequest & Pick<Request, 'get'>,
         response: Response,
         userId: string,
-        options: { amr: readonly string[]; snapshot?: SessionSnapshot }
+        options: { amr: readonly string[]; epoch: number; snapshot?: SessionSnapshot }
     ): Promise<IssuedSession>;
 
     /** Resolve the credential an `Authorization: Bearer` header carries (not an `sk_…` key). */

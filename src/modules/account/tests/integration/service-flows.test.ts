@@ -293,7 +293,7 @@ describe('passwordChange', () => {
  */
 const issueRefreshToken = async () => {
     const user = await createUser({ email: 'refresh@example.com', username: 'refresher' });
-    return startSession(user.id, ['pwd']);
+    return startSession(user.id, ['pwd'], 0);
 };
 
 /**
@@ -396,8 +396,8 @@ describe('accountService.refreshAccessToken', () => {
          * A second, unrelated live session — this is what proves the revoke is account-wide, not
          * just the one token.
          */
-        const other = await startSession(user.id, ['pwd']);
-        const refreshToken = await startSession(user.id, ['pwd']);
+        const other = await startSession(user.id, ['pwd'], 0);
+        const refreshToken = await startSession(user.id, ['pwd'], 0);
 
         await accountService.refreshAccessToken(refreshToken, testCallerContext);
 

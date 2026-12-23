@@ -68,7 +68,8 @@ describe('a scheduled self-deletion that has run', () => {
                     unrestricted: false,
                     system: false
                 },
-                analyticsConsent: false
+                analyticsConsent: false,
+                sessionEpoch: 0
             }
         );
         await personalTokenFor(user.id, ['read:Locale']);

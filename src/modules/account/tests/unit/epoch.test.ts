@@ -1,45 +1,54 @@
 /**
  * @module
- * The epoch rule: `predatesSessionEpoch` for a token (the resolver and the refresh path share
- * it), `proofPredatesEpoch` for a login's proof at the mint.
+ * The epoch rule: `sessionEnded` for a session (the resolver, the refresh path and the mint share
+ * it) and `madeByEndedSession` for a personal token or a shop key.
  */
 
-import { predatesSessionEpoch, proofPredatesEpoch } from '../../domain/epoch';
+import { epochOf, madeByEndedSession, sessionEnded } from '../../domain/epoch';
 
-describe('predatesSessionEpoch', () => {
-    const epoch = new Date('2026-10-06T12:00:00.900Z');
-    const epochSecond = Math.floor(epoch.getTime() / 1000);
-
-    it('never refuses when no event ever moved the epoch', () => {
-        expect(predatesSessionEpoch(0, undefined)).toBe(false);
+describe('epochOf', () => {
+    it('is 0 when no event ever moved the epoch', () => {
+        expect(epochOf({})).toBe(0);
     });
 
-    it('refuses a token stamped in an earlier second', () => {
-        expect(predatesSessionEpoch(epochSecond - 1, epoch)).toBe(true);
-    });
-
-    it('keeps a token stamped in the very second of the bump, so the caller survives its own', () => {
-        expect(predatesSessionEpoch(epochSecond, epoch)).toBe(false);
-    });
-
-    it('keeps a token stamped later', () => {
-        expect(predatesSessionEpoch(epochSecond + 5, epoch)).toBe(false);
+    it('is the stored moment, in milliseconds', () => {
+        expect(epochOf({ tokensValidAfter: new Date(1234) })).toBe(1234);
     });
 });
 
-describe('proofPredatesEpoch', () => {
-    const epoch = new Date('2026-10-06T12:00:00.900Z');
-
-    it('never refuses when no event ever moved the epoch', () => {
-        expect(proofPredatesEpoch(0, undefined)).toBe(false);
+describe('sessionEnded', () => {
+    it('keeps a session whose mark is the account epoch, whatever the clock says', () => {
+        expect(sessionEnded(0, {})).toBe(false);
+        expect(sessionEnded(5000, { tokensValidAfter: new Date(5000) })).toBe(false);
     });
 
-    it('refuses a proof checked a millisecond before the bump, in the same second', () => {
-        expect(proofPredatesEpoch(epoch.getTime() - 1, epoch)).toBe(true);
+    it('ends a session whose mark is older than the account epoch', () => {
+        expect(sessionEnded(4999, { tokensValidAfter: new Date(5000) })).toBe(true);
     });
 
-    it('keeps a proof checked at the bump or after it', () => {
-        expect(proofPredatesEpoch(epoch.getTime(), epoch)).toBe(false);
-        expect(proofPredatesEpoch(epoch.getTime() + 1, epoch)).toBe(false);
+    it('ends a session whose mark is NEWER than the account epoch, so a lowered epoch revives nothing', () => {
+        expect(sessionEnded(5001, { tokensValidAfter: new Date(5000) })).toBe(true);
+    });
+
+    it('ends a session with no mark, even on an account whose epoch never moved', () => {
+        expect(sessionEnded(undefined, {})).toBe(true);
+    });
+});
+
+describe('madeByEndedSession', () => {
+    const endedAt = new Date(5000);
+
+    it('takes a credential made under an earlier epoch', () => {
+        expect(madeByEndedSession(4999, endedAt)).toBe(true);
+        expect(madeByEndedSession(0, endedAt)).toBe(true);
+    });
+
+    it('spares one made under the event or a later epoch, so a redelivery leaves a new login alone', () => {
+        expect(madeByEndedSession(5000, endedAt)).toBe(false);
+        expect(madeByEndedSession(5001, endedAt)).toBe(false);
+    });
+
+    it('takes a credential that carries no mark', () => {
+        expect(madeByEndedSession(undefined, endedAt)).toBe(true);
     });
 });

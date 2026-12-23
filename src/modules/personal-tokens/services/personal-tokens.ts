@@ -27,7 +27,7 @@ import { latestExpiry } from '@infrastructure/security/opaque-credential';
 import { permitsOnRows, mayHoldOnCredential } from '@kernel/ability';
 import { systemCallerContext } from '@kernel/permissions';
 import { userService, isAuthenticatable } from '@modules/users';
-import { sessionIsCurrent, endedSessionsInclude } from '@modules/account/friends/personal-tokens';
+import { sessionIsCurrent, madeByEndedSession } from '@modules/account/friends/personal-tokens';
 import { ERROR_CODES } from '@api/error-codes';
 import type {
     CreatePersonalTokenRequest,
@@ -192,21 +192,18 @@ export const getOwn = (
  * holds at each call.
  *
  * Ending every session also ends the tokens they made (a plain logout does not): the row stores
- * the creating session's `auth_time`, and the wholesale revoke takes every token whose session the
- * change ended, however late the row was stamped (a login in the change's own second counts as a
- * new one, whole seconds). The session is also read once more after the insert: when the epoch has
- * already moved the row is deleted unanswered and the secret never leaves, which also catches a row
- * inserted after the revoke ran.
+ * the creating session's epoch, and the wholesale revoke takes every token made under an earlier
+ * one, however late the row was stamped. The session is also read once more after the insert: when
+ * the epoch has already moved the row is deleted unanswered and the secret never leaves, which also
+ * catches a row inserted after the revoke ran.
  *
- * @param authTime - the creating session's `auth_time`, epoch seconds
  * @returns a 422 on `expiresAt` that is not in the future or is more than a year ahead, a 422
  *   naming the refused rules, a 409 `PERSONAL_TOKEN_LIMIT_REACHED` past 50 live tokens, and a 401
  *   when the session ended meanwhile
  */
 export const create = (
     body: CreatePersonalTokenRequest,
-    context: TenantCallerContext,
-    authTime: number
+    context: TenantCallerContext
 ): Promise<ResponseSuccess<PersonalTokenCreated> | ResponseReject> => {
     const now = new Date();
     const expiresAt = new Date(body.expiresAt);
@@ -237,6 +234,9 @@ export const create = (
 
     // Every account route guards with `isAuth`, a live session, so `id` is never the stranger case.
     const userId = context.caller.id!;
+    // A caller no session carries (a key, a token) has no epoch to make a token under.
+    const { sessionEpoch } = context;
+    if (sessionEpoch === undefined) return Promise.resolve(generateReject(401));
 
     return personalTokenRepository.countLiveByOwner(userId).then((live) => {
         if (live >= MAX_LIVE_TOKENS)
@@ -256,11 +256,11 @@ export const create = (
                 publicPrefix,
                 hash,
                 permissions: body.permissions,
-                sessionAuthTime: authTime,
+                sessionEpoch,
                 expiresAt
             })
             .then((token) =>
-                sessionIsCurrent(userId, authTime).then((current) => {
+                sessionIsCurrent(userId, sessionEpoch).then((current) => {
                     if (!current)
                         return personalTokenRepository
                             .deleteOne(token)
@@ -393,9 +393,9 @@ export const revokeAny = (
  * A token outlives every session. Audited as the system's act, then the owner is mailed the list.
  * A person with nothing live gets neither.
  *
- * Only tokens made before `endedAt`, or by a session that `endedAt` ended: the relay may deliver
- * twice, and a token made after the change by a new login must survive the second delivery, while
- * one made after it by an old session (stamped after `endedAt`, the commit still to come) must not.
+ * Only tokens made by a session `endedAt` ended: the relay may deliver twice, and a token made
+ * after the change by a new login must survive the second delivery, while one made after it by an
+ * old session (stamped after `endedAt`, the commit still to come) must not.
  *
  * @param userId - the owner
  * @param reason - which `account` event asked for this
@@ -407,10 +407,7 @@ export const revokeAllMadeBy = (
     endedAt: Date
 ): Promise<void> =>
     personalTokenRepository.findLiveByOwner(userId).then((found) => {
-        const live = found.filter(
-            (token) =>
-                token.createdAt < endedAt || endedSessionsInclude(token.sessionAuthTime, endedAt)
-        );
+        const live = found.filter((token) => madeByEndedSession(token.sessionEpoch, endedAt));
         if (live.length === 0) return undefined;
 
         return personalTokenRepository

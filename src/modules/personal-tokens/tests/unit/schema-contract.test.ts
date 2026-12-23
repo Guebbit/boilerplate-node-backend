@@ -15,7 +15,7 @@ describe('personalTokenSchema', () => {
             'name',
             'permissions',
             'publicPrefix',
-            'sessionAuthTime',
+            'sessionEpoch',
             'tenant',
             'userId'
         ]);

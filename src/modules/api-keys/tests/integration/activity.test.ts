@@ -44,7 +44,8 @@ const mintedKey = async () => {
             unrestricted: false,
             system: false
         },
-        analyticsConsent: false
+        analyticsConsent: false,
+        sessionEpoch: 0
     };
     const minted = await mint(
         {

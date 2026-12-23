@@ -86,7 +86,8 @@ const ownerWithKey = async (id: string) => {
             unrestricted: false,
             system: false
         },
-        analyticsConsent: false
+        analyticsConsent: false,
+        sessionEpoch: 0
     };
     const minted = await mint(
         { name: 'program', permissions: ['read:WebhookSubscription'], expiresAt: IN_A_WEEK },
@@ -168,7 +169,8 @@ describe('the owner leaves', () => {
                     unrestricted: false,
                     system: false
                 },
-                analyticsConsent: false
+                analyticsConsent: false,
+                sessionEpoch: 0
             }
         );
         if (!minted.data) throw new Error('setup failed: mint was refused');

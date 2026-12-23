@@ -9,7 +9,8 @@
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { resolveCredential, type ResolvedApiKey } from '@kernel/authentication';
 import type { TenantCallerContext } from '@types';
-import { createUser } from '@modules/users/tests/factories';
+import { createUser, userRepository } from '@modules/users/tests/factories';
+import { epochOf } from '@modules/account/domain/epoch';
 import { mint } from '@modules/api-keys/services/api-keys';
 import { apiKeyRepository } from '@modules/api-keys/repository';
 import { parseApiKeyToken } from '@modules/api-keys/credentials';
@@ -28,6 +29,8 @@ export const credentialHolding = async (permissions: string[]): Promise<string> 
     const user = await createUser({ verifiedAt: new Date() }, 'admin');
     // The minter's staff role counts only with an authenticator app armed, for a key as for a session.
     await armAuthenticator(user.id);
+    // The minter is signed in now: the epoch the account holds after arming is the one its session carries.
+    const sessionEpoch = epochOf((await userRepository.findById(user.id)) ?? {});
     const context: TenantCallerContext = {
         caller: {
             id: String(user._id),
@@ -38,7 +41,8 @@ export const credentialHolding = async (permissions: string[]): Promise<string> 
             unrestricted: false,
             system: false
         },
-        analyticsConsent: false
+        analyticsConsent: false,
+        sessionEpoch
     };
 
     const result = await mint(

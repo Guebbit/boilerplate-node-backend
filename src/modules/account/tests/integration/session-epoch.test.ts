@@ -1,8 +1,8 @@
 /**
  * @module
  * The session epoch (`tokensValidAfter`): a token minted before it is refused, access and refresh
- * alike, and each "I may be compromised" event moves it. Real clock throughout: the claim and the
- * epoch both compare in whole seconds, so a case that needs "before the bump" waits one.
+ * alike, and each "I may be compromised" event moves it. Real clock throughout: every bump stores
+ * a value later than the one before it, so a case needs no wait to land after another.
  */
 
 import { api } from '@tests/http';
@@ -27,15 +27,6 @@ beforeEach(() => {
     setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' });
 });
 
-/** One second and a little: enough for every `auth_time` already minted to fall before an epoch set now. */
-const PAST_THE_SECOND_MS = 1100;
-
-/** Sleeps, so the next token is stamped in a later whole second than the last one. */
-const nextSecond = (): Promise<void> =>
-    new Promise((resolve) => {
-        setTimeout(resolve, PAST_THE_SECOND_MS);
-    });
-
 /** A login: the access token, and the refresh cookie as a `Cookie` header. */
 const loginAs = async (email: string) => {
     const response = await api().post('/account/login').send({ email, password: PLAIN_PASSWORD });
@@ -58,10 +49,7 @@ describe('a token minted before the epoch', () => {
         const { bearer } = await loginAs(user.email);
         expect(await statusWith(bearer)).toBe(200);
 
-        await accountUserService.bumpSessionEpoch(
-            user.id,
-            new Date(Date.now() + PAST_THE_SECOND_MS)
-        );
+        await accountUserService.bumpSessionEpoch(user.id, new Date());
 
         expect(await statusWith(bearer)).toBe(401);
     });
@@ -70,10 +58,7 @@ describe('a token minted before the epoch', () => {
         const user = await createUser({ verifiedAt: new Date() });
         const { cookie } = await loginAs(user.email);
 
-        await accountUserService.bumpSessionEpoch(
-            user.id,
-            new Date(Date.now() + PAST_THE_SECOND_MS)
-        );
+        await accountUserService.bumpSessionEpoch(user.id, new Date());
 
         const refresh = await api().post('/account/refresh').set('Cookie', cookie);
         expect(refresh.status).toBe(401);
@@ -84,10 +69,12 @@ describe('a token minted before the epoch', () => {
         const later = new Date(Date.now() + 60_000);
 
         await accountUserService.bumpSessionEpoch(user.id, later);
-        await accountUserService.bumpSessionEpoch(user.id, new Date());
+        const second = await accountUserService.bumpSessionEpoch(user.id, new Date());
 
+        // A move that arrives late is not lost, and never lowers the epoch: it lands a millisecond on.
         const stored = await userRepository.findByIdWithCredentials(user.id);
-        expect(stored?.tokensValidAfter).toEqual(later);
+        expect(stored?.tokensValidAfter).toEqual(new Date(later.getTime() + 1));
+        expect(second).toEqual(new Date(later.getTime() + 1));
     });
 });
 
@@ -96,7 +83,6 @@ describe('the events that move the epoch', () => {
         const user = await createUser({ verifiedAt: new Date() });
         const other = await loginAs(user.email);
         const caller = await loginAs(user.email);
-        await nextSecond();
 
         const change = await api()
             .post('/account/password')
@@ -122,7 +108,6 @@ describe('the events that move the epoch', () => {
     it('logout-all signs the caller out too, with no re-mint', async () => {
         const user = await createUser({ verifiedAt: new Date() });
         const caller = await loginAs(user.email);
-        await nextSecond();
 
         const response = await api()
             .delete('/account/sessions')
@@ -160,7 +145,6 @@ describe('the events that move the epoch', () => {
         const user = await createUser({ verifiedAt: new Date() });
         const other = await loginAs(user.email);
         const caller = await loginAs(user.email);
-        await nextSecond();
 
         await api()
             .post('/account/logout')
@@ -180,7 +164,6 @@ describe('the events that move the epoch', () => {
             .post('/account/2fa/methods/totp/setup')
             .set('Authorization', caller.bearer)
             .send();
-        await nextSecond();
 
         const confirm = await api()
             .post('/account/2fa/methods/totp/confirm')
@@ -320,8 +303,8 @@ describe('the moment a password change cuts the old sessions off', () => {
         const outcome = await late;
 
         expect(changed.status).toBe(200);
-        // The mint guard throws on a stale proof (`StaleProofError`, a 500 today): no session either way.
-        expect(outcome.status).not.toBe(200);
+        // The mint guard throws on a stale proof (`StaleProofError`): the plain 401, no session.
+        expect(outcome.status).toBe(401);
         // Only the caller's own re-minted session is left.
         expect(await sessionRowsOf(user.id)).toHaveLength(1);
     });
@@ -331,7 +314,6 @@ describe('the moment a password change cuts the old sessions off', () => {
         const { change } = await startChange();
         await hold.arrived;
         const duringSave = new Date();
-        await nextSecond();
         hold.release();
         const changed = await change;
         await settleOutboxNudges();
@@ -349,7 +331,6 @@ describe('"this wasn\'t me" ends the sessions before it touches the address', ()
         const user = await changedAccount();
         await createUser({ verifiedAt: new Date(), email: 'old@example.com', username: 'taker' });
         const thief = await loginAs(user.email);
-        await nextSecond();
 
         const response = await api().post('/account/email-change/undo').send({ token: 'undo-me' });
 
@@ -374,11 +355,9 @@ describe('"this wasn\'t me" ends the sessions before it touches the address', ()
 });
 
 describe('a credential change moves the epoch in its own write', () => {
-    // The bump is made to fail: only a change that no longer depends on it can still end the sessions.
+    // The bump is made to fail: the change then fails with it, and nothing is half-done.
     beforeEach(() => {
-        jest.spyOn(accountUserService, 'bumpSessionEpoch').mockRejectedValue(
-            new Error('bump failed')
-        );
+        jest.spyOn(userRepository, 'bumpSessionEpoch').mockRejectedValue(new Error('bump failed'));
     });
 
     afterEach(() => {
@@ -393,14 +372,17 @@ describe('a credential change moves the epoch in its own write', () => {
             { $set: { pendingEmail: 'confirmed@example.com' } }
         );
         await plantToken(user.id, 'email-change', 'confirm-me', { ttlMs: 3_600_000 });
-        await nextSecond();
 
         const response = await api()
             .post('/account/email-change/confirm')
             .send({ token: 'confirm-me' });
 
-        expect(response.status).toBe(204);
-        expect(await statusWith(other.bearer)).toBe(401);
+        expect(response.status).toBeGreaterThanOrEqual(500);
+        // Rolled back: the address is the old one, the link is still live, nobody was signed out.
+        const stored = await userRepository.findByIdWithCredentials(user.id);
+        expect(stored?.email).toBe(user.email);
+        expect(await tokenRowsOf(user.id)).toHaveLength(1);
+        expect(await statusWith(other.bearer)).toBe(200);
     });
 
     it('2FA confirm', async () => {
@@ -411,14 +393,16 @@ describe('a credential change moves the epoch in its own write', () => {
             .post('/account/2fa/methods/totp/setup')
             .set('Authorization', caller.bearer)
             .send();
-        await nextSecond();
 
         const confirm = await api()
             .post('/account/2fa/methods/totp/confirm')
             .set('Authorization', caller.bearer)
             .send({ code: await codeFor(setup.body.secret as string, 0) });
 
-        expect(confirm.status).toBe(200);
-        expect(await statusWith(other.bearer)).toBe(401);
+        expect(confirm.status).toBeGreaterThanOrEqual(500);
+        // Rolled back: no factor armed, nobody was signed out.
+        const stored = await userRepository.findByIdWithCredentials(user.id);
+        expect(stored?.twoFactorEnabledAt).toBeUndefined();
+        expect(await statusWith(other.bearer)).toBe(200);
     });
 });

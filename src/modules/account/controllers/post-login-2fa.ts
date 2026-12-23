@@ -17,6 +17,7 @@ import { withAccountView } from '../session/account-view';
 import { rememberDevice } from '../session/device-cookie';
 import { recordLoginSuccess } from '../session/login-observability';
 import { authTwoFactorChallengeTotal } from '../metrics';
+import { epochOf } from '../domain/epoch';
 import { successResponse, rejectResponse } from '@infrastructure/http/response';
 import { rejectDatabaseError } from '@infrastructure/http/errors';
 import { parseBody, refused } from '@infrastructure/http/controller';
@@ -53,7 +54,7 @@ export const postLoginTwoFactor = (
         return rejectResponse(response, 401, [t('account.two-factor.challenge-invalid')]);
     }
 
-    // Read before the code check: a password changed while it runs must refuse this login.
+    // The step-up clock: when the proof's check began.
     const provedAt = Date.now();
 
     return twoFactorService
@@ -80,10 +81,13 @@ export const postLoginTwoFactor = (
             }
 
             const proofs = withProofs(amr, AMR.otp);
+            // The challenge was refused unless the account still held the epoch it was made under.
+            const epoch = epochOf(user);
             return issueSession(request, response, userId, {
                 remember,
                 amr: proofs,
                 provedAt,
+                epoch,
                 transport
             }).then((issued) =>
                 // `factor`, not `backupCode`: the audit scrubber redacts any key containing "backupcode".
@@ -92,7 +96,7 @@ export const postLoginTwoFactor = (
                     userId,
                     byBackupCode ? { factor: BACKUP_CODE_FACTOR } : undefined
                 )
-                    .then(() => withAccountView(issued, userId, { amr: proofs, provedAt }))
+                    .then(() => withAccountView(issued, userId, { amr: proofs, provedAt, epoch }))
                     .then((body) => {
                         authTwoFactorChallengeTotal.inc({ status: 'success' });
                         destroyMfaChallengeCookie(response);

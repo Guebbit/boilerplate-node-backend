@@ -67,13 +67,17 @@ const touchLastUsed = (id: string): Promise<void> =>
         .then(() => undefined);
 
 /**
- * Forget who owns every credential this user created: what an erasure owes this collection for the
- * keys it leaves working. `createdByUserId` is stored as a plain string (never `toObjectId`d —
+ * Forget who owns every credential this user created, and the session that made it: what an erasure
+ * owes this collection for the keys it leaves working. `createdByUserId` is stored as a plain string (never `toObjectId`d —
  * see `./model`), so it's matched as-is.
  */
 const clearOwner = (userId: string, session: ClientSession): Promise<void> =>
     apiKeyModel
-        .updateMany({ createdByUserId: userId }, { $unset: { createdByUserId: 1 } }, { session })
+        .updateMany(
+            { createdByUserId: userId },
+            { $unset: { createdByUserId: 1, sessionEpoch: 1 } },
+            { session }
+        )
         .exec()
         .then(() => {
             // explicit void return

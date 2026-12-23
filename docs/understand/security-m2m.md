@@ -155,7 +155,7 @@ proof of concept, built to be lifted out).
   and it spends its owner's upload and note budgets wherever a module limits per caller. From many addresses,
   N tokens still give N buckets, as N keys do; at most 50 live tokens per person bound that.
 - **It ends with the sessions.** A password change or reset, logout everywhere or an undone email change revokes
-  every token made before the moment the sessions ended or by a session that ended then, and mails the owner the list.
+  every token made by a session the change ended (one whose epoch is older than the one the change stored, or has none), and mails the owner the list.
 
 ## Read next
 

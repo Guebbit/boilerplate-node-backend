@@ -29,6 +29,7 @@ import {
     type TokenData
 } from './jwt';
 import { createSessionCookie } from './cookies';
+import { StaleProofError } from './mint-guard';
 import { getCookieMaxAgeMilliseconds } from './config';
 import { resolveProof } from './auth-context';
 import { listSessions } from './listing';
@@ -63,10 +64,18 @@ const mintSession = (
     mint(userId, amr, remember, continued).then((refreshToken) => {
         const maxAgeMs = cookieMaxAgeOf(remember, continued);
         createSessionCookie(response, refreshToken, maxAgeMs);
-        return createAccessToken(refreshToken).then((token) => ({
-            issued: { token },
-            refreshToken
-        }));
+        return createAccessToken(refreshToken).then(
+            (token) => ({ issued: { token }, refreshToken }),
+            (error: unknown) => {
+                /**
+                 * The account ended its sessions between the mint's check and the access token's
+                 * own: the session just stored is already dead, and the caller is told so.
+                 */
+                if (error instanceof TokenRejection && error.reason === 'revoked')
+                    throw new StaleProofError(userId);
+                throw error;
+            }
+        );
     });
 
 /**
@@ -207,7 +216,11 @@ const resolveWith =
     (token: string): Promise<Resolution<AuthContext | undefined>> =>
         verify(token)
             .then((claims) =>
-                resolveProof(claims.sub, { authTime: claims.auth_time, amr: claims.amr })
+                resolveProof(claims.sub, {
+                    authTime: claims.auth_time,
+                    amr: claims.amr,
+                    epoch: claims.session_epoch
+                })
             )
             .then(
                 (ok): Resolution<AuthContext | undefined> => ({ ok }),
@@ -231,7 +244,12 @@ const resolveBearer = (
                 claims.sub,
                 claims.sid,
                 'jwt',
-                () => resolveProof(claims.sub, { authTime: claims.auth_time, amr: claims.amr }),
+                () =>
+                    resolveProof(claims.sub, {
+                        authTime: claims.auth_time,
+                        amr: claims.amr,
+                        epoch: claims.session_epoch
+                    }),
                 options
             ),
         (error: unknown): Resolution<AuthContext | undefined> => {
@@ -248,26 +266,29 @@ const resolveBearer = (
 const watchRefreshCookie = (token: string): Promise<Resolution<StreamWatch>> =>
     verifyRefreshWithRow(token).then(
         ({ data, row }) =>
-            resolveProof(data.sub, { authTime: data.auth_time, amr: data.amr }).then(
-                (context): Resolution<StreamWatch> => ({
-                    ok: {
-                        context,
-                        recheck: () =>
-                            resolveInLiveFamily(
-                                data.sub,
-                                String(row.familyId),
-                                'jwt',
-                                () =>
-                                    resolveProof(data.sub, {
-                                        authTime: data.auth_time,
-                                        amr: data.amr
-                                    }),
-                                // A stream's recheck is not the person acting.
-                                { passive: true }
-                            )
-                    }
-                })
-            ),
+            resolveProof(data.sub, {
+                authTime: data.auth_time,
+                amr: data.amr,
+                epoch: data.session_epoch
+            }).then((context): Resolution<StreamWatch> => ({
+                ok: {
+                    context,
+                    recheck: () =>
+                        resolveInLiveFamily(
+                            data.sub,
+                            String(row.familyId),
+                            'jwt',
+                            () =>
+                                resolveProof(data.sub, {
+                                    authTime: data.auth_time,
+                                    amr: data.amr,
+                                    epoch: data.session_epoch
+                                }),
+                            // A stream's recheck is not the person acting.
+                            { passive: true }
+                        )
+                }
+            })),
         (error: unknown): Resolution<StreamWatch> => {
             if (error instanceof TokenRejection) return { miss: error.reason };
             throw error;
@@ -292,9 +313,9 @@ export const jwtStrategy: SessionStrategy = {
      */
     cookieAuthenticates: false,
 
-    issue: (request, response, userId, { amr, remember, provedAt }) =>
+    issue: (request, response, userId, { amr, remember, provedAt, epoch }) =>
         mintSession(response, userId, amr, remember, (id, proofs, tier) =>
-            startSession(id, proofs, tier, provedAt)
+            startSession(id, proofs, epoch, tier, provedAt)
         ).then(({ issued }) =>
             retirePresentedSession(readSessionCookie(request)).then(() => issued)
         ),
@@ -312,7 +333,8 @@ export const jwtStrategy: SessionStrategy = {
                 userId,
                 options.amr,
                 snapshot.remember,
-                continueSession,
+                (id, proofs, tier, continued) =>
+                    continueSession(id, proofs, options.epoch, tier, continued),
                 snapshot
             ).then(({ issued, refreshToken }) =>
                 // The successor joined the family: drop its other rows, never the family.
@@ -324,12 +346,12 @@ export const jwtStrategy: SessionStrategy = {
         );
     },
 
-    remint: (request, response, userId, { amr, snapshot }) =>
+    remint: (request, response, userId, { amr, epoch, snapshot }) =>
         (snapshot ? Promise.resolve(snapshot) : snapshotOf(request, userId))
             .then((snapshot) => {
                 const { remember } = snapshot;
                 const maxAgeMs = cookieMaxAgeOf(remember, snapshot);
-                return continueSession(userId, amr, remember, snapshot).then(
+                return continueSession(userId, amr, epoch, remember, snapshot).then(
                     (refreshToken): IssuedSession => {
                         createSessionCookie(response, refreshToken, maxAgeMs);
                         return {};

@@ -236,7 +236,7 @@ const viaDeletion: Trigger = async () => {
 /** refresh-reuse: the real door. */
 const viaRefreshReuse: Trigger = async () => {
     const { user, victim } = await accountWithVictim('reuse@example.com');
-    const stolen = await startSession(user.id, ['pwd']);
+    const stolen = await startSession(user.id, ['pwd'], 0);
     await rotateRefreshToken(stolen);
     return {
         userId: user.id,
@@ -320,7 +320,7 @@ describe.each(MODES)('revocation causes in %s mode', (mode) => {
             const announced = await outboxEventModel
                 .find({ name: 'account.sessions_revoked' })
                 .lean();
-            // `endedAt` is the very moment the session epoch moved to: what a subscriber compares creation times with.
+            // `endedAt` is the very moment the session epoch moved to: what a subscriber compares a credential's own epoch with.
             const stored = await userRepository.findByIdWithCredentials(userId);
             expect(announced.map(({ payload }) => payload)).toEqual(
                 row.announce

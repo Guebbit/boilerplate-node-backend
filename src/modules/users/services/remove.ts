@@ -25,7 +25,7 @@ import { userRepository } from '../repository';
 import { personalDataErasers } from '../erasure-registry';
 import { usersAuditActions } from '../audit';
 import { USER_DELETION_CANCELED, USER_ERASED, USER_REMOVED } from '../events';
-import { markSessionsEnded } from './credentials';
+import { bumpSessionEpoch } from './credentials';
 import { withClearedAccount } from './cleared-account';
 import { addressesOf, erasureSubjectOf } from './personal-data-subject';
 
@@ -154,12 +154,14 @@ export const remove = (
     if (user.deletedAt) return Promise.resolve(generateSuccess(user, 200));
 
     user.deletedAt = new Date();
-    // The epoch moves in the same save, so a restore does not bring the old tokens back.
-    markSessionsEnded(user);
     // Only the reaper's own soft delete may later be hard-deleted by it.
     if (context?.caller.system) user.deletedBy = 'reaper';
+    // The epoch moves in the same transaction, so a restore does not bring the old tokens back.
     return announceInTransaction(
-        (session) => userRepository.save(user, session),
+        (session) =>
+            bumpSessionEpoch(user.id, new Date(), session).then(() =>
+                userRepository.save(user, session)
+            ),
         (saved) => ({
             name: USER_REMOVED,
             payload: { userId: String(saved._id) },

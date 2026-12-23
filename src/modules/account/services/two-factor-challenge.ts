@@ -21,6 +21,7 @@ import type { MfaChallenge, TwoFactorDelivery } from '@types';
 import { accountAuditActions } from '../audit';
 import { issueToken, findLiveTokenEntry, findLiveToken, spendThen } from './tokens';
 import { MFA_CHALLENGE_TOKEN_TYPE } from '../token-types';
+import { epochOf, sessionEnded } from '../domain/epoch';
 import {
     armedEntries,
     audited,
@@ -60,7 +61,8 @@ export const MFA_CHALLENGE_DELIVERED_TTL_MS = 10 * MINUTE_MS;
  * JWT: `verifyLoginChallenge` spends it via `spendThen` on a right code, so a second
  * presentation of an already-answered challenge is refused outright, not merely re-checked.
  *
- * @param user - the account whose FIRST factor just checked out, with credentials loaded
+ * @param user - the account whose FIRST factor just checked out, with credentials loaded; its
+ *   session epoch is stored on the challenge
  * @param amr - how that first factor was proven — `['pwd']` for a password login, `[provider]`
  *   for an OAuth one. Stored on the challenge so `verifyLoginChallenge` can hand it back once the
  *   second factor does too.
@@ -75,13 +77,15 @@ export const buildLoginChallenge = (
     const ttlMs = armed.some(({ handler }) => handler.delivers)
         ? MFA_CHALLENGE_DELIVERED_TTL_MS
         : MFA_CHALLENGE_TTL_MS;
-    return issueToken(user.id, MFA_CHALLENGE_TOKEN_TYPE, ttlMs, amr).then((token) => ({
-        mfaRequired: true,
-        challenge: token,
-        expiresAt: new Date(Date.now() + ttlMs).toISOString(),
-        methods: armed.map(({ handler }) => summarize(handler, user)),
-        ...(armed[0] && { defaultMethod: armed[0].handler.name })
-    }));
+    return issueToken(user.id, MFA_CHALLENGE_TOKEN_TYPE, ttlMs, { amr, epoch: epochOf(user) }).then(
+        (token) => ({
+            mfaRequired: true,
+            challenge: token,
+            expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+            methods: armed.map(({ handler }) => summarize(handler, user)),
+            ...(armed[0] && { defaultMethod: armed[0].handler.name })
+        })
+    );
 };
 
 /**
@@ -172,6 +176,12 @@ export const verifyLoginChallenge = (
              */
             if (!user.twoFactorEnabledAt || !entry.amr) return generateReject(401, []);
             const { amr } = entry;
+            /**
+             * The account ended its sessions since the password checked out: this sign-in rests
+             * on a credential that no longer stands. Refused before any code is tried or spent.
+             */
+            if (sessionEnded(entry.epoch, user))
+                return generateReject(401, [t('account.two-factor.challenge-invalid')]);
 
             return verifyArmedFactor(user, code, context).then((verdict) =>
                 settleVerdict(verdict, user, (byBackupCode) =>

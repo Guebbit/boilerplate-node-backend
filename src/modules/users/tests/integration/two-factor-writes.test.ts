@@ -167,16 +167,13 @@ describe('persistTwoFactorMethods', () => {
             twoFactorMethods: ARMED
         });
         const user = await load(id);
-        const epoch = new Date();
 
         entryOf(user, 'totp').enrolledAt = undefined;
         user.twoFactorBackupCodes = ['digest-a'];
-        accountUserService.markSessionsEnded(user, epoch);
         await accountUserService.persistTwoFactorMethods(user);
 
         const after = await load(id);
         expect(after.twoFactorBackupCodes).toEqual(['digest-a']);
-        expect(after.tokensValidAfter).toEqual(epoch);
         expect(entryOf(after, 'totp').enrolledAt).toBeUndefined();
     });
 
@@ -405,7 +402,6 @@ const swapFor = (pendingId: Types.ObjectId, overrides: { notBefore?: Date } = {}
     pendingId: String(pendingId),
     notBefore: new Date(Date.now() - 600_000),
     step: 42,
-    epoch: new Date(),
     ...overrides
 });
 
@@ -460,7 +456,6 @@ describe('swapAuthenticator', () => {
         expect(app).toMatchObject({ secret: 'new-ciphertext', lastUsedStep: 42 });
         expect(String(app._id)).toBe(String(pendingId));
         expect(after.pendingAuthenticator).toBeUndefined();
-        expect(after.tokensValidAfter).toEqual(expect.any(Date));
         // The other factor is untouched.
         expect(entryOf(after, 'email').codeHash).toBe('digest');
     });

@@ -96,7 +96,8 @@ const contextFor = (
         unrestricted: false,
         system: false
     },
-    analyticsConsent: false
+    analyticsConsent: false,
+    sessionEpoch: 0
 });
 
 /** Polls until `done` holds, up to two seconds — for a mail the code under test does not await. */

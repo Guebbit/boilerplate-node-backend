@@ -11,14 +11,16 @@ import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { accountUserService } from '@modules/users/friends/account';
 import type { UserDocument } from '@modules/users';
 import type { AuthContext } from '@types';
-import { predatesSessionEpoch } from '../domain/epoch';
+import { sessionEnded } from '../domain/epoch';
 
-/** What a session has proved: when the account last actually proved itself, and how. */
+/** What a session has proved: when the account last actually proved itself, how, and against which epoch. */
 export interface SessionProof {
     /** Epoch seconds of the last real proof — copied forward on a refresh, renewed only by reauth. */
     authTime: number;
     /** How it was proved, RFC 8176 values. */
     amr: readonly string[];
+    /** The account's session epoch (ms) the session was proved under; absent on a row that has none. */
+    epoch: number | undefined;
 }
 
 /**
@@ -29,7 +31,7 @@ export interface SessionProof {
  * @param user - the account, as `findAuthenticatableById` returned it
  * @param proof - what the credential proved
  */
-const contextOf = (user: UserDocument, proof: SessionProof): Promise<AuthContext> =>
+const contextOf = (user: UserDocument, proof: Omit<SessionProof, 'epoch'>): Promise<AuthContext> =>
     accessService.rolesOf(user.id, DEPLOYMENT_TENANT_ID).then((roles): AuthContext => ({
         id: user.id,
         email: user.email,
@@ -74,8 +76,9 @@ const contextOf = (user: UserDocument, proof: SessionProof): Promise<AuthContext
  * Resolve an account and its proof into the caller context, or `undefined` when nobody may act.
  *
  * Scoped, not `findById`: a deactivated or soft-deleted account stops authenticating on its very
- * next request, not merely at its next login. A proof older than the account's session epoch is
- * refused exactly like an unknown account, so nothing downstream tells them apart.
+ * next request, not merely at its next login. A session whose epoch the account no longer holds is
+ * refused exactly like an unknown account, so nothing downstream tells them apart. The context
+ * carries that epoch, so a credential write can be refused when the session ended meanwhile.
  *
  * @param userId - the account the session belongs to
  * @param proof - what the session proved
@@ -86,15 +89,19 @@ export const resolveProof = (
     proof: SessionProof
 ): Promise<AuthContext | undefined> =>
     accountUserService.findAuthenticatableById(userId).then((user) => {
-        if (!user || predatesSessionEpoch(proof.authTime, user.tokensValidAfter)) return undefined;
-        return contextOf(user, proof);
+        if (!user || sessionEnded(proof.epoch, user)) return undefined;
+        return contextOf(user, proof).then((context) => ({
+            ...context,
+            sessionEpoch: proof.epoch
+        }));
     });
 
 /**
  * The caller context of the account a personal token belongs to, or `undefined` when it may not
  * authenticate (banned, removed, waiting for deletion). The same context a session gets, minus
- * the epoch check: a token outlives every session, and only the owner's account state decides.
- * The kernel then overrides the proof (`authTime: 0`, no `amr`), so a token never counts as a login.
+ * the epoch check and the epoch itself: a token outlives every session, and only the owner's
+ * account state decides. The kernel then overrides the proof (`authTime: 0`, no `amr`), so a
+ * token never counts as a login.
  *
  * @param userId - the token's owner
  */
@@ -102,3 +109,16 @@ export const resolveOwner = (userId: string): Promise<AuthContext | undefined> =
     accountUserService
         .findAuthenticatableById(userId)
         .then((user) => (user ? contextOf(user, { authTime: 0, amr: [] }) : undefined));
+
+/**
+ * Whether a session proved under `epoch` still counts: its account may authenticate and still holds
+ * that epoch. The check a credential's maker asks again after its insert, to catch a session that
+ * ended while it ran.
+ *
+ * @param userId - the session's account
+ * @param epoch - the account's session epoch the session was proved under, ms
+ */
+export const sessionIsCurrent = (userId: string, epoch: number): Promise<boolean> =>
+    accountUserService
+        .findAuthenticatableById(userId)
+        .then((user) => user !== null && !sessionEnded(epoch, user));

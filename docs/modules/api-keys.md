@@ -11,7 +11,7 @@ Long-lived programmatic credentials, scoped to the same permission model a sessi
 **Owns** — machine-to-machine credentials: mint, list, revoke, and the `CredentialResolver` that
 lets an `sk_...` bearer token authenticate a request the way a JWT does.
 **Depends on** — [`users`](./users.md) for the owner's account and its events, [`access`](./access.md)
-for who manages keys and the owner's role, and [`account`](./account.md) for the `account.sessions_revoked` event.
+for who manages keys and the owner's role, and [`account`](./account.md) for the `account.sessions_revoked` event and the session epoch rule.
 **Breaks if you change** — the `sk_` token prefix (`kernel/authentication.ts`'s dispatch between
 this module's credential path and `account`'s JWT path assumes it), or the creation-time permission
 check in `services/api-keys.ts` that the fixed rules in `services/resolver.ts` rely on.
@@ -170,8 +170,8 @@ a person with none live gets neither audit row nor mail), so a redelivery does n
   a password reset or an email-change undo ("this wasn't me") revoked them. These are the causes whose row in `REVOCATION` (`account/domain/revocation.ts`) announces; the list is derived there, not restated. `account` only announces the event; this module owns what it
   means for keys. An ordinary password change, where the owner typed the current password, leaves
   keys alone: it announces the same event with the reason `password-change`, which this module's subscriber ignores.
-  The event carries `endedAt`; only keys made before it are revoked, so a redelivery never revokes the replacement made after the first one.
-  A key stores no login moment, so one created by a session that was admitted just before logout everywhere, a password reset or an undone email change, and stamped after `endedAt`, is not revoked by that event. A [personal token](./personal-tokens.md#limits) stores the creating session's `auth_time` and is.
+  The event carries `endedAt`, the epoch the change stored; a key is revoked when the session epoch it was made under is older than that value, or it carries none, so a redelivery never revokes the replacement a new login made after the first one.
+  A key stores that epoch (`sessionEpoch`, never on the wire, in the export, a mail or a log; cleared with the owner), so one made by a session that was admitted just before logout everywhere, a password reset or an undone email change is revoked even if its row was stamped after `endedAt`. **Minting reads the session again after the insert**: when its epoch moved, the row is deleted and the answer is 401, so a mint that was held until the sessions ended leaves no key, a password or second-factor change included (keys made before one still survive it). Nothing reads the epoch when a key is used: a key acts as itself.
 - **Losing a staff authenticator app leaves the keys alone.** The removal still announces
   `account.authenticator_removed`, but nothing on core listens: a key holds its fixed rules whether or
   not its creator keeps an app ([Staff need an authenticator app](./account-two-factor.md#staff-need-an-authenticator-app)).
@@ -216,7 +216,7 @@ The key managers are the members holding `ApiKeyManagement` (administrators) wit
 
 | Event                      | From      | What this module does                                                                                                                                                                                            |
 | -------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account.sessions_revoked` | `account` | Revokes every live key the person created before `endedAt`, mails them the list and asks the key managers to replace each key; ignores the reason `password-change`                                              |
+| `account.sessions_revoked` | `account` | Revokes every live key the person created under an earlier epoch than `endedAt`, mails them the list and asks the key managers to replace each key; ignores the reason `password-change`                         |
 | `user.role_changed`        | `users`   | For each live key of that owner holding a rule the owner no longer holds (their role plus audience, the authenticator ignored): asks the key managers to replace it. A change that keeps every rule mails nobody |
 | `user.deactivated`         | `users`   | Asks the key managers to replace each live key of the banned owner (the ban itself suspends the keys)                                                                                                            |
 | `user.deletion_scheduled`  | `users`   | The same, for an owner who asked for deletion: the keys keep working                                                                                                                                             |

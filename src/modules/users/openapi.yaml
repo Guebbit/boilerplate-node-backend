@@ -349,7 +349,7 @@ paths:
             tags: [Users]
             summary: Deactivate user
             description: >-
-                Locks the account out and ends every session it holds in the same save, so
+                Locks the account out and ends every session it holds in the same transaction, so
                 activating it later does not bring the old tokens back. Answers 409
                 `USER_ALREADY_INACTIVE` when it is deactivated already. Needs `ban:User`. Audited as
                 `admin.user.banned`.

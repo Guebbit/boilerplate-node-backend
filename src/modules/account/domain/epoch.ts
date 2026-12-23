@@ -1,34 +1,44 @@
 /**
  * @module
- * The session epoch rule, in one place: a token, or a login's proof, is refused when it predates
- * the account's `tokensValidAfter`. Pure, so the resolver, the refresh path and the mint cannot
- * drift apart.
+ * The session epoch rule, in one place. A session carries the account's `tokensValidAfter`, in
+ * milliseconds, as it was when the session was proved (`0` when nothing ever moved it), and lives
+ * only while the account still holds the same value. A personal token or a shop key is judged by
+ * order instead: it dies unless its mark is the moment sessions ended, or later. Pure, so the
+ * resolver, the refresh path and the mint cannot drift apart.
+ *
+ * @see docs/modules/account-sessions.md#the-session-epoch
  */
 
 /**
- * Whether a token minted at `authTime` predates the account's session epoch.
+ * The account's session epoch as a mark: milliseconds, `0` when no event ever moved it.
  *
- * `auth_time` (not `iat`): `iat` is reset by one `/refresh`, `auth_time` is copied forward from the
- * login, so only a re-login or a re-mint after the epoch moves can clear it. Both sides compare in
- * whole seconds, the claim's own resolution: a token stamped in the very second of the bump is
- * kept, which is what lets the caller's re-minted session survive its own bump.
- *
- * @param authTime - the token's `auth_time` claim, epoch seconds
- * @param tokensValidAfter - the account's epoch, absent when no event ever moved it
+ * @param user - the account, as any read of it returns
+ * @param user.tokensValidAfter - when its sessions last ended, absent when they never did
  */
-export const predatesSessionEpoch = (
-    authTime: number,
-    tokensValidAfter: Date | undefined
-): boolean =>
-    tokensValidAfter !== undefined && authTime < Math.floor(tokensValidAfter.getTime() / 1000);
+export const epochOf = (user: { tokensValidAfter?: Date }): number =>
+    user.tokensValidAfter?.getTime() ?? 0;
 
 /**
- * Whether a login's proof was checked before the account's epoch moved — a password changed while
- * the old one was being verified. Milliseconds, not the claim's whole seconds: at the mint there is
- * no re-minted session of the caller's own to keep, so the same-second grace has nothing to protect.
+ * Whether a session proved under `epoch` has ended: the account holds another value now. A
+ * missing epoch differs from `0`, so a session with no mark is dead, never alive.
  *
- * @param provedAt - when the proof's check began, epoch milliseconds
- * @param tokensValidAfter - the account's epoch, absent when no event ever moved it
+ * @param epoch - the mark the session carries, absent when it carries none
+ * @param user - the account as the request just read it
+ * @param user.tokensValidAfter - its session epoch
  */
-export const proofPredatesEpoch = (provedAt: number, tokensValidAfter: Date | undefined): boolean =>
-    tokensValidAfter !== undefined && provedAt < tokensValidAfter.getTime();
+export const sessionEnded = (
+    epoch: number | undefined,
+    user: { tokensValidAfter?: Date }
+): boolean => epoch !== epochOf(user);
+
+/**
+ * Whether a personal token or a shop key made under `mark` was made by a session that the
+ * account's sessions ending at `endedAt` took with them: its mark is before `endedAt`, or it has
+ * none. Order matters, not equality: a redelivered announcement must spare what a login made
+ * after the event.
+ *
+ * @param mark - the epoch the credential was made under, absent when it carries none
+ * @param endedAt - when the sessions ended, which is also the epoch that move stored
+ */
+export const madeByEndedSession = (mark: number | undefined, endedAt: Date): boolean =>
+    mark === undefined || mark < endedAt.getTime();

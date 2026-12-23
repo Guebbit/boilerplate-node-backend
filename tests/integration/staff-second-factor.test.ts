@@ -148,7 +148,8 @@ const managerWithKey = async () => {
                 unrestricted: false,
                 system: false
             },
-            analyticsConsent: false
+            analyticsConsent: false,
+            sessionEpoch: 0
         }
     );
     if (!minted.success || !minted.data) throw new Error('mint failed in test setup');

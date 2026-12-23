@@ -33,6 +33,8 @@ const seedApiKeyCollection = (): Promise<SeedOutcome[]> => {
         hash,
         permissions: ['read:Note'],
         createdByUserId: SEED_EDITOR_ID,
+        // An account that never ended its sessions holds epoch 0.
+        sessionEpoch: 0,
         expiresAt: new Date(Date.now() + 180 * DAY_MS)
     }).then((outcome) => [outcome]);
 };

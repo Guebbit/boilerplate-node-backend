@@ -128,18 +128,15 @@ answers 404 there, an administrator's request included.
 - Every token expires: a date in the future, at most one year out (`maxExpiresAt` in the list).
 - Each rule must be one the person holds when they create it and one a token can hold, or 422 names
   the refused rules.
-- **Ending every session also ends the tokens they made; a plain logout does not.** The row stores the `auth_time` of the session that
-  made it (`sessionAuthTime`, never on the wire, in the export, a mail or a log). The wholesale
-  revoke takes every live token made before the moment the sessions ended **or** by a session that
-  moment ended, however late its row was stamped. A token made by a new login after the change
-  survives a redelivery. There are two exceptions, and both need the old password in that moment: a
-  login made in the change's own second (the epoch rule counts whole seconds, as `getAuth` does, so
-  that login counts as a new one), and a "confirm it's you" running during the change, which gives
-  the old session a fresh `auth_time`.
+- **Ending every session also ends the tokens they made; a plain logout does not.** The row stores the account's session epoch
+  that the creating session was proved under (`sessionEpoch`, never on the wire, in the export, a mail or a log). The wholesale
+  revoke takes every live token whose epoch is older than the one the change stored, however late its row was stamped; a token with
+  no epoch is taken too. A token made by a new login after the change carries the new epoch and
+  survives a redelivery. No clock is compared, so a login in the change's own second, or a "confirm it's you"
+  running during the change, makes no exception: either carries an epoch the change has already left behind.
 - **Creation reads the session again after the insert.** When the epoch has already moved, the row
-  is deleted unanswered (401) and the secret never leaves. This stays, though the stored login
-  already covers the case, because it also catches a row inserted after the revoke ran: that
-  event has been handled and would not come again.
+  is deleted unanswered (401) and the secret never leaves. It catches a row inserted after the revoke ran:
+  that event has been handled and would not come again. A caller no session carries has no epoch to make a token under, and is refused with 401.
 - **Rate limit:** a token has its own bucket (`NODE_API_KEY_RATE_LIMIT_MAX` per window), is never
   refunded by the per-address budget (the refund belongs to `api_key`), and spends its owner's
   upload and note budgets. A person with N tokens used from many addresses still has N buckets: the
@@ -163,14 +160,14 @@ manager to ask to replace it. A redelivered event revokes nothing twice and mail
 
 ## Events it listens to {#events-it-listens-to}
 
-| Event                      | From      | What this module does                                                                                                                                                                         |
-| -------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account.sessions_revoked` | `account` | On every reason (a password change or reset, logout everywhere, an email change undone): revokes the live tokens made before `endedAt` or by a session it ended, audits it and mails the list |
+| Event                      | From      | What this module does                                                                                                                                                                     |
+| -------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account.sessions_revoked` | `account` | On every reason (a password change or reset, logout everywhere, an email change undone): revokes the live tokens made under an earlier epoch than `endedAt`, audits it and mails the list |
 
-The event carries `endedAt`, the one moment the session epoch moved to. A token is revoked when
-`createdAt < endedAt` or when the session that made it (`sessionAuthTime`) predates that moment in
-whole seconds: the relay may deliver twice, and a token made after the change by a new login must
-survive the second delivery ([outbox](../understand/outbox.md)).
+The event carries `endedAt`, the epoch the change stored. A token is revoked when its `sessionEpoch`
+is before that value, or absent: the relay may deliver twice, and a token made after the change by a
+new login carries that value or a later one, so it survives the second delivery
+([outbox](../understand/outbox.md)).
 
 ## Personal data and erasure {#personal-data}
 

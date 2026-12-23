@@ -118,7 +118,7 @@ const mintable = () => {
  * Sign a fixture the way `jwt.ts` itself signs — `kid` stamped from the secret. A fixture built
  * without a `kid` would carry no `kid` at all and never match a ring member.
  *
- * `auth_time`/`amr` default in, since `TokenData` requires both on every real token — `payload`
+ * `auth_time`/`amr`/`session_epoch` default in, since `TokenData` requires them on every real token — `payload`
  * overrides either when a case is specifically about one of them.
  */
 const signAs = (
@@ -152,6 +152,7 @@ const signAs = (
         new SignJWT({
             auth_time: now,
             amr: ['pwd'],
+            session_epoch: 0,
             ...(!refresh && { client_id: FIRST_PARTY_CLIENT_ID }),
             ...(registered.iss !== null && { iss: registered.iss }),
             ...(registered.aud !== null && { aud: registered.aud }),
@@ -258,13 +259,27 @@ describe('verifyAccessToken', () => {
         await expect(verifyAccessToken(forever)).rejects.toMatchObject({ reason: 'malformed' });
     });
 
+    it('refuses a correctly signed token that carries no `session_epoch`: a session with no mark is dead', async () => {
+        const unmarked = await signAs('access-secret', {
+            sub: USER_ID,
+            sid: '507f1f77bcf86cd799439022',
+            session_epoch: undefined
+        });
+
+        await expect(verifyAccessToken(unmarked)).rejects.toMatchObject({
+            reason: 'malformed',
+            message: 'Wrong claims'
+        });
+    });
+
     it('refuses a correctly signed token that lacks the claims this app signs', async () => {
-        // Every registered claim present; the app's own `auth_time` and `amr` dropped.
+        // Every registered claim present; the app's own `auth_time`, `amr` and `session_epoch` dropped.
         const bare = await signAs('access-secret', {
             sub: USER_ID,
             sid: '507f1f77bcf86cd799439022',
             auth_time: undefined,
-            amr: undefined
+            amr: undefined,
+            session_epoch: undefined
         });
 
         await expect(verifyAccessToken(bare)).rejects.toMatchObject({
@@ -364,7 +379,7 @@ describe('the registered claims', () => {
     it('stamps a refresh token with its own `aud`, and no `client_id`', async () => {
         mintable();
 
-        const refresh = decodeJwt(await startSession(USER_ID, ['pwd']));
+        const refresh = decodeJwt(await startSession(USER_ID, ['pwd'], 0));
 
         expect(refresh).toMatchObject({
             sub: USER_ID,
@@ -473,7 +488,7 @@ describe('the signing-key ring', () => {
     it('stamps the kid of the key it actually signed with', async () => {
         mintable();
 
-        const token = await startSession(USER_ID, ['pwd']);
+        const token = await startSession(USER_ID, ['pwd'], 0);
 
         expect(decodeProtectedHeader(token).kid).toBe(keyId('refresh-secret'));
     });
@@ -495,7 +510,7 @@ describe('the signing-key ring', () => {
         setEnvironment({ NODE_TOKEN_REFRESH: 'new-refresh-secret,refresh-secret' });
         mintable();
 
-        const token = await startSession(USER_ID, ['pwd']);
+        const token = await startSession(USER_ID, ['pwd'], 0);
 
         expect(decodeProtectedHeader(token).kid).toBe(keyId('new-refresh-secret'));
     });
@@ -517,7 +532,7 @@ describe('the signing-key ring', () => {
         // "A ring of one behaves precisely as today" — the whole point of the migration.
         mintable();
 
-        const token = await startSession(USER_ID, ['pwd']);
+        const token = await startSession(USER_ID, ['pwd'], 0);
         holdingLive();
 
         await expect(verifyRefreshToken(token)).resolves.toMatchObject({ sub: USER_ID });
@@ -528,7 +543,7 @@ describe('startSession', () => {
     it('stores a `jwt` session row holding the digest of the token it returns', async () => {
         mintable();
 
-        const token = await startSession(USER_ID, ['pwd']);
+        const token = await startSession(USER_ID, ['pwd'], 0);
 
         expect(mockedSessions.insert).toHaveBeenCalledTimes(1);
         // Only the digest is stored: the token's value is as good as a password.
@@ -540,8 +555,8 @@ describe('startSession', () => {
     it('starts a new session family and stamps when the sign-in happened', async () => {
         mintable();
 
-        await startSession(USER_ID, ['pwd']);
-        await startSession(USER_ID, ['pwd']);
+        await startSession(USER_ID, ['pwd'], 0);
+        await startSession(USER_ID, ['pwd'], 0);
 
         const [first, second] = mockedSessions.insert.mock.calls.map(
             ([row]) => row as { familyId: unknown; startedAt: Date }
@@ -554,7 +569,7 @@ describe('startSession', () => {
     it('signs the id with the refresh secret, not the access one', async () => {
         mintable();
 
-        const token = await startSession(USER_ID, ['pwd']);
+        const token = await startSession(USER_ID, ['pwd'], 0);
 
         // Verifies against the refresh secret...
         holdingLive();
@@ -570,7 +585,7 @@ describe('startSession', () => {
          */
         mintable();
 
-        const token = await startSession(USER_ID, ['pwd']);
+        const token = await startSession(USER_ID, ['pwd'], 0);
 
         expect(decodeProtectedHeader(token).alg).toBe('HS256');
     });
@@ -582,8 +597,8 @@ describe('startSession', () => {
          */
         mintable();
 
-        const first = await startSession(USER_ID, ['pwd']);
-        const second = await startSession(USER_ID, ['pwd']);
+        const first = await startSession(USER_ID, ['pwd'], 0);
+        const second = await startSession(USER_ID, ['pwd'], 0);
 
         expect(first).not.toBe(second);
         expect((decodeJwt(first) as { jti: string }).jti).not.toBe(
@@ -599,7 +614,7 @@ describe('startSession', () => {
          */
         mintable();
 
-        const token = await startSession(USER_ID, ['pwd'], 'long');
+        const token = await startSession(USER_ID, ['pwd'], 0, 'long');
         const { iat, exp } = decodeJwt(token) as { iat: number; exp: number };
         const [row] = mockedSessions.insert.mock.calls[0] as [{ startedAt: Date; expiresAt: Date }];
 
@@ -610,7 +625,7 @@ describe('startSession', () => {
     it('gives a browser-session login (no tier) the short tier as its server-side limit', async () => {
         mintable();
 
-        const token = await startSession(USER_ID, ['pwd']);
+        const token = await startSession(USER_ID, ['pwd'], 0);
         const { iat, exp } = decodeJwt(token) as { iat: number; exp: number };
         const [row] = mockedSessions.insert.mock.calls[0] as [{ startedAt: Date; expiresAt: Date }];
 
@@ -622,8 +637,8 @@ describe('startSession', () => {
     it('stamps the ticked tier as a claim, and stamps none for a browser-session login', async () => {
         mintable();
 
-        const remembered = decodeJwt(await startSession(USER_ID, ['pwd'], 'long'));
-        const session = decodeJwt(await startSession(USER_ID, ['pwd']));
+        const remembered = decodeJwt(await startSession(USER_ID, ['pwd'], 0, 'long'));
+        const session = decodeJwt(await startSession(USER_ID, ['pwd'], 0));
 
         expect(remembered).toMatchObject({ remember: 'long' });
         expect(session).not.toHaveProperty('remember');
@@ -632,7 +647,7 @@ describe('startSession', () => {
     it('refuses to issue a token for a user that does not exist', async () => {
         mockedUsers.findAuthenticatableById.mockResolvedValue(null);
 
-        await expect(startSession(USER_ID, ['pwd'])).rejects.toThrow('User not found');
+        await expect(startSession(USER_ID, ['pwd'], 0)).rejects.toThrow('User not found');
         expect(mockedSessions.insert).not.toHaveBeenCalled();
     });
 });

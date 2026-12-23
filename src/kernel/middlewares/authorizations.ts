@@ -211,7 +211,8 @@ const applySession = (
         authenticatorArmed: user.authenticatorArmed,
         verified: user.verified,
         analyticsConsent: user.analyticsConsent,
-        sessionClock: user.sessionClock
+        sessionClock: user.sessionClock,
+        sessionEpoch: user.sessionEpoch
     };
     request.sessionVia = via;
     request.credentialKind = 'session';
@@ -452,7 +453,9 @@ export const getAuth = (request: Request, response: Response, next: NextFunction
                         ...resolved.owner,
                         authTime: 0,
                         amr: [],
-                        tokenRules: resolved.permissions
+                        tokenRules: resolved.permissions,
+                        // The owner's context may carry a session's epoch: a token is no session.
+                        sessionEpoch: undefined
                     };
                     request.caller = callerInScope(request.authContext, 'tenant');
                 }

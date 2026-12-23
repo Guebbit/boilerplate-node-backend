@@ -16,6 +16,7 @@ import { issueSession } from '../session/session';
 import { accountUserService } from '@modules/users/friends/account';
 import { logAntibotRefusal } from '@infrastructure/http/middlewares/antibot-log';
 import { AMR } from '../domain/session-proof';
+import { epochOf } from '../domain/epoch';
 
 /**
  * Where a signup's 201 says the new account lives. The same value for a refused address (nothing
@@ -44,10 +45,7 @@ export const postSignup = (
      * absent body (`?? {}`) answers the 422 a body of empty fields does, instead of throwing.
      */
     const body: unknown = request.body ?? {};
-    /**
-     * The password this request sets is its proof. The account is new, so no epoch can predate
-     * it; stated anyway, since every first session says when its proof began.
-     */
+    // The password this request sets is its proof; every first session says when it began.
     const proof = { amr: [AMR.password], provedAt: Date.now() };
 
     return accountService
@@ -113,7 +111,10 @@ export const postSignup = (
              * signup issues a session at all. Rung 2 is off by default, and the 409 for an
              * address in use already leaks existence.
              */
-            return issueSession(request, response, data.id, proof).then(() => {
+            return issueSession(request, response, data.id, {
+                ...proof,
+                epoch: epochOf(data)
+            }).then(() => {
                 // Self-service signup grants no role, so there is none to look up.
                 createdResponse<Account>(
                     response,

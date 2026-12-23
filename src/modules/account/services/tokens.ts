@@ -32,7 +32,8 @@ import { generateReject, type ResponseReject } from '@infrastructure/http/respon
  * @param userId - the account the token belongs to
  * @param type - which flow it is for
  * @param ttlMs - how long it works
- * @param amr - an MFA challenge only: how the first factor was proven
+ * @param challenge - a sign-in challenge only: how the first factor was proven, and the session
+ *   epoch of the account document it was checked on
  * @returns the plaintext token
  * @internal Mints a credential for any account; only this module's flows may, so it stays off `accountService`.
  */
@@ -40,7 +41,7 @@ export const issueToken = (
     userId: string,
     type: VerificationTokenType,
     ttlMs: number,
-    amr?: readonly string[]
+    challenge?: { amr: readonly string[]; epoch: number }
 ): Promise<string> => {
     // 128 bits: nothing to brute-force, and the entropy `hashToken`'s plain digest relies on.
     const token = randomBytes(16).toString('hex');
@@ -52,7 +53,7 @@ export const issueToken = (
             tokenHash: hashToken(token),
             sentAt: now,
             expiresAt: new Date(now.getTime() + ttlMs),
-            ...(amr && { amr: [...amr] })
+            ...(challenge && { amr: [...challenge.amr], epoch: challenge.epoch })
         })
         .then(() => token);
 };
@@ -82,7 +83,7 @@ export const tokenSentAt = (
 /**
  * Find the account holding a LIVE token of this type, without spending it — and the row itself,
  * for the one caller that needs more than just its holder (`verifyLoginChallenge`, which reads
- * `entry.amr` back off an MFA challenge). Live means: exists, right type, not expired.
+ * `entry.amr` and `entry.epoch` back off a sign-in challenge). Live means: exists, right type, not expired.
  *
  * @param type - which kind of token the link claims to carry
  * @param token - the token value from the link the user followed

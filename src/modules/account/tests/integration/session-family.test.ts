@@ -94,7 +94,7 @@ describe('reuse detection with a session family', () => {
             async () => {
                 freezeDate();
                 const user = await createUser({ verifiedAt: new Date() });
-                const first = await startSession(user.id, ['pwd'], RememberTier.short);
+                const first = await startSession(user.id, ['pwd'], 0, RememberTier.short);
                 const { refreshToken: successor } = await rotateRefreshToken(first);
                 // Replaying the superseded token outside the grace window is theft.
                 advanceDate(5000);

@@ -474,7 +474,7 @@ export const sessionRepository: {
 export type VerificationTokenRow = Lean<VerificationTokenDocument>;
 
 /**
- * What issuing a token needs. `amr` rides only on an MFA challenge.
+ * What issuing a token needs. `amr` and `epoch` ride only on a sign-in challenge.
  */
 export interface NewVerificationToken {
     userId: string;
@@ -483,6 +483,7 @@ export interface NewVerificationToken {
     sentAt: Date;
     expiresAt: Date;
     amr?: string[];
+    epoch?: number;
 }
 
 /**

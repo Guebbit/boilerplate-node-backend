@@ -6,8 +6,8 @@ channels:
         description:
             "The account's owner ended every session (logout everywhere), changed or recovered the
             password, or reported an email change as not theirs. `api-keys` and `personal-tokens`
-            are the subscribers: each revokes what the person made before `endedAt` (a token also
-            what a session that ended then made), since a credential outlives every session. A password change is the exception for keys:
+            are the subscribers: each revokes what the person made under a session epoch older than
+            `endedAt` (or under none), since a credential outlives every session. A password change is the exception for keys:
             `api-keys` ignores `password-change` (a key acts as itself), `personal-tokens` does not."
         x-transport: outbox
         messages:
@@ -58,7 +58,7 @@ operations:
         action: send
         channel:
             $ref: '#/channels/domain.account.sessions_revoked'
-        summary: The account's sessions ended wholesale, so what the person made before then (a token also what a session that ended then made) is revoked.
+        summary: The account's sessions ended wholesale, so every personal token, and every shop key except after a password change, made by a session the new epoch ended is revoked.
         messages:
             - $ref: '#/channels/domain.account.sessions_revoked/messages/AccountSessionsRevokedDomainEvent'
     domainAccountAuthenticatorRemoved:
@@ -144,10 +144,10 @@ components:
                     type: string
                     format: date-time
                     description: >-
-                        When the sessions ended: the same moment the session epoch moved to. A
-                        subscriber revokes only what was made before it (`personal-tokens` also
-                        what a session that ended then made), so a redelivery never reaches a
-                        credential a new login made after.
+                        When the sessions ended: the session epoch the move stored, in
+                        milliseconds. A subscriber revokes only what was made under an earlier
+                        epoch, so a redelivery never reaches a credential a new login made
+                        after.
             additionalProperties: false
         AccountAuthenticatorRemovedDomainEventPayload:
             type: object

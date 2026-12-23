@@ -26,7 +26,7 @@ flowchart TD
     O -->|"yes"| M{"Origin allowed<br/>(or absent)?"}
     M -->|"no"| F["403, nothing runs"]
     M -->|"yes"| X
-    B --> P["findByHash → row live? → account may sign in?<br/>epoch not past the proof? → roles"]
+    B --> P["findByHash → row live? → account may sign in?<br/>row's epoch the account's? → roles"]
     X --> P
     P --> A["AuthContext"]
 ```
@@ -41,7 +41,7 @@ flowchart TD
 - **Logging out** deletes the digest's whole family (`removeFamilyByHash`); "log out that device"
   deletes by `familyId`, and clears the caller's own cookies when the family is its own;
   logout-everywhere moves the epoch and deletes every row. The epoch refuses what a failed delete
-  would leave behind: a row whose `authTime` predates it never resolves.
+  would leave behind: a row whose `epoch` is not the account's never resolves.
 - **A `ses_…` Bearer** is resolved exactly like the cookie, and is how every non-browser client logs
   in (`transport: "bearer"`). Because a header is not ambient, it is not origin-checked.
 - **The origin check** is in `getAuth`, the one place a caller is resolved; see
@@ -124,7 +124,7 @@ erDiagram
   enum: a misspelt kind is refused at the write, instead of being stored and never purged.
 - **What stays on the user:** the password, the second factors, the linked providers and the session
   epoch. They are bounded, and the epoch has to commit with the credential write that moves it.
-- **Deactivating or soft-deleting an account** moves the epoch in the same save, which refuses every
+- **Deactivating or soft-deleting an account** moves the epoch in the same transaction, which refuses every
   session at once; the rows then age out by their own date. Nothing here reaches into `sessions`
   from `users`.
 
@@ -154,21 +154,32 @@ resolver checks that the family still has an unexpired row, so revoking one sess
 plain logout) stops its access tokens at once. Any unexpired row counts, rotated away or not: a
 rotation supersedes the old row before it stores the successor. Ending a session deletes its whole
 family, never only the presented row, so a predecessor inside the grace window dies with it. And
-every "I may be compromised" event also moves `tokensValidAfter` on the user, and a token whose
-`auth_time` (floored to the second) predates it is refused — by the resolver for an access token, by
-`verifyRefreshToken` and the rotation for a refresh one. `auth_time`, not `iat`, because one
-`/refresh` resets `iat` and would walk a stolen session out of the cut.
+every "I may be compromised" event also moves `tokensValidAfter` on the user. Its value, in
+milliseconds (`0` when it never moved), is the account's **epoch**, and a session carries the epoch
+it was proved under: the `session_epoch` claim in both `jwt` tokens, the `epoch` of a `cookie` row.
+A session lives only while its epoch **equals** the account's, whatever the clocks say, so a login
+in the second of a change, or in the gap between the change's stamp and its commit, dies with it.
+The resolver checks it for an access token, `verifyRefreshToken` and the rotation for a refresh one,
+and the mint for a new session. A session with no epoch is dead. `auth_time` stays, for step-up
+only. Everyone signs in once more after the release that introduced it, since old sessions carry none.
 
-| Event                                 | Epoch moves                                                                      | The caller                                                                              |
-| ------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| logout everywhere                     | yes                                                                              | signed out too                                                                          |
-| password change or reset              | yes, and pending one-time tokens and MFA challenges are purged                   | signed out too                                                                          |
-| 2FA factor armed, removed or disabled | yes                                                                              | survives: refresh cookie re-minted, the client's next `/refresh` swaps the access token |
-| email change confirmed                | yes                                                                              | the confirming request is usually the mailbox, not a session                            |
-| email change undone ("not me")        | yes, FIRST, before the address is touched, and pending links purged              | n/a: the undo link is the credential                                                    |
-| refresh reuse detected                | yes                                                                              | n/a                                                                                     |
-| admin ban or soft delete              | yes, in the same save as `active` / `deletedAt`; a ban also purges pending links | n/a: an unban or a restore does not bring the old tokens back                           |
-| plain logout                          | no, but its session family goes, so its access token stops at once               | n/a                                                                                     |
+A request carries the epoch of its session (`AuthContext.sessionEpoch`). A personal token or a shop key
+made by a session stores the epoch too, and is revoked unless its epoch is the one an event
+stored **or a later one** (order, not equality: a redelivered event must spare what a new login
+made). One with no epoch is revoked. A token's own resolver never reads it: a token acts as its
+owner, not as a session.
+
+| Event                                 | Epoch moves                                                                             | The caller                                                                              |
+| ------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| logout everywhere                     | yes                                                                                     | signed out too                                                                          |
+| password change                       | yes, and pending one-time tokens and MFA challenges are purged                          | survives: re-minted under the epoch the change stored                                   |
+| password reset                        | yes, and pending one-time tokens and MFA challenges are purged                          | n/a: the reset link is the credential                                                   |
+| 2FA factor armed, removed or disabled | yes                                                                                     | survives: refresh cookie re-minted, the client's next `/refresh` swaps the access token |
+| email change confirmed                | yes                                                                                     | the confirming request is usually the mailbox, not a session                            |
+| email change undone ("not me")        | yes, FIRST, before the address is touched, and pending links purged                     | n/a: the undo link is the credential                                                    |
+| refresh reuse detected                | yes                                                                                     | n/a                                                                                     |
+| admin ban or soft delete              | yes, in the same transaction as `active` / `deletedAt`; a ban also purges pending links | n/a: an unban or a restore does not bring the old tokens back                           |
+| plain logout                          | no, but its session family goes, so its access token stops at once                      | n/a                                                                                     |
 
 ### One table, keyed by cause {#revocation}
 
@@ -176,17 +187,20 @@ every "I may be compromised" event also moves `tokensValidAfter` on the user, an
 pending links are purged, whether it announces `account.sessions_revoked`, whether the caller is
 re-minted, and which session modes it applies to. `revokeFor(cause, userId)` in
 `services/revocation.ts` acts on a row; the reasons an event can carry (`SessionsRevokedReason`),
-and so the cases `api-keys` and `personal-tokens` mail about, are derived from the rows that announce. The event carries `endedAt`, the moment the epoch moved to; a subscriber revokes what was made before it (`personal-tokens` also what a session that ended then made), so a redelivery never reaches a credential a new login made after. Adding a cause
+and so the cases `api-keys` and `personal-tokens` mail about, are derived from the rows that announce. The event carries `endedAt`, the epoch the move stored; a subscriber revokes what was made under an earlier one, so a redelivery never reaches a credential a new login made after. Adding a cause
 means adding a row, and the compiler asks for its test trigger.
 
 `deletion-scheduled` is the row for `DELETE /account` ([scheduled deletion](./account.md#scheduled-deletion)):
-the epoch rides `users`' own save, the pending links (reset, verification, email change, login challenges)
+the epoch moves in the same transaction as the deletion stamp, the pending links (reset, verification, email change, login challenges)
 are purged, nothing is announced to `api-keys` from here (the keys keep working; `api-keys` hears `users`'
 `user.deletion_scheduled` and mails the key managers), and the caller is not re-minted. The `account-restore` link is minted after
 this purge, and is deliberately not among the links it kills.
 
-**Where the epoch is written.** In the credential's own write, so a second write failing cannot
-leave an old session live: the password's transaction, the swap's `save`, the factor's `save`. Two
+**Where the epoch is written.** By one function, `bumpSessionEpoch`, which stores
+`max(at, stored + 1 ms)` in a single atomic update and answers the value stored: the epoch never
+goes down, and two moves in one millisecond are two epochs. It runs in the transaction of the
+credential's own write, so a second write failing cannot leave an old session live: the password's,
+the authenticator swap's, the factor's, the email change's. Two
 cases stand apart. Logout everywhere writes the epoch and its `account.sessions_revoked`
 [outbox](../understand/outbox.md) row in one transaction. The email undo does the same **before**
 restoring the address: if the old address was taken meanwhile the restore answers 409, and the
@@ -195,8 +209,8 @@ thief must already be out when the owner retries (the undo link survives that 40
 failure is logged.
 
 `POST /account/reauth` deletes the session it was given when it re-mints, leaving one live
-session rather than two. A token stamped in the very second of a bump is kept, which is what lets
-the caller's re-minted session survive its own bump.
+session rather than two. The caller's re-minted session survives its own bump because it is minted
+under the epoch that bump stored.
 
 ## Read next
 

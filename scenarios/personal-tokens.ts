@@ -34,7 +34,7 @@ const seedPersonalTokenCollection = (): Promise<SeedOutcome[]> => {
         hash,
         permissions: ['read:Locale'],
         // The demo token is not made by a session: it starts at the seed, as a login of that moment would.
-        sessionAuthTime: Math.floor(Date.now() / 1000),
+        sessionEpoch: 0,
         expiresAt: new Date(Date.now() + 90 * DAY_MS)
     }).then((outcome) => [outcome]);
 };

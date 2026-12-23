@@ -22,7 +22,7 @@ import { update, type SaveHook } from './update';
 import { remove, erase } from './remove';
 import { userRepository } from '../repository';
 import { USER_DELETION_SCHEDULED } from '../events';
-import { markSessionsEnded } from './credentials';
+import { bumpSessionEpoch } from './credentials';
 import { addressesOf, erasureSubjectOf } from './personal-data-subject';
 
 /**
@@ -94,7 +94,7 @@ export const eraseInactive = (user: UserDocument, context: CallerContext): Promi
 };
 
 /**
- * Lock the caller's own account and promise its erasure at `purgeAt`: one save that stamps
+ * Lock the caller's own account and promise its erasure at `purgeAt`: one transaction that stamps
  * `deletedAt`, `deletedBy: 'owner'` and `purgeAt` and moves the session epoch, so every token the
  * account holds dies with it; `user.deletion_scheduled` commits with it. It does not go through {@link remove}, which would audit an admin
  * action; the account's caller records the owner's own.
@@ -114,11 +114,13 @@ export const scheduleOwnDeletion = (
     user.deletedAt = requestedAt;
     user.deletedBy = 'owner';
     user.purgeAt = purgeAt;
-    markSessionsEnded(user, requestedAt);
     return withTransaction((session) =>
         announceWithin(
             session,
-            () => userRepository.save(user, session),
+            () =>
+                bumpSessionEpoch(user.id, requestedAt, session).then(() =>
+                    userRepository.save(user, session)
+                ),
             (saved) => ({
                 name: USER_DELETION_SCHEDULED,
                 payload: { userId: String(saved._id) },

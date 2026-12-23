@@ -18,6 +18,7 @@ import {
 } from '@infrastructure/http/response';
 import { rejectDatabaseEnvelope } from '@infrastructure/http/errors';
 import { DELETION_RESTORE_TOKEN_TYPE } from '../token-types';
+import { epochOf, sessionEnded } from '../domain/epoch';
 import { finishRestore, restoreWrites } from './account-deletion';
 import { MFA_CHALLENGE_TTL_MS } from './two-factor-challenge';
 import { findLiveTokenEntry, issueToken, spendThen } from './tokens';
@@ -26,7 +27,8 @@ import { findLiveTokenEntry, issueToken, spendThen } from './tokens';
  * The `DeletionPending` body a sign-in answers with for an account in its grace. Minted only
  * after every factor the account has passed, so the second factor is asked once.
  *
- * @param user - the account, with `purgeAt` set (`isRestorable`)
+ * @param user - the account, with `purgeAt` set (`isRestorable`); its session epoch is stored on
+ *   the claim check, which the restore refuses once the account's sessions have ended
  * @param amr - how the sign-in was proven; stored on the claim check and handed to the session
  * @returns the body to answer with
  * @internal Mints a sign-in claim check with no password; only the login doors may, so it stays off `accountService`.
@@ -35,15 +37,16 @@ export const buildDeletionPending = (
     user: UserDocument,
     amr: readonly string[]
 ): Promise<DeletionPending> =>
-    issueToken(user.id, DELETION_RESTORE_TOKEN_TYPE, MFA_CHALLENGE_TTL_MS, amr).then(
-        (challenge) => ({
-            deletionPending: true,
-            challenge,
-            expiresAt: new Date(Date.now() + MFA_CHALLENGE_TTL_MS).toISOString(),
-            // `isRestorable` guarantees it; the optional type is the schema's, for every other row.
-            purgeAt: (user.purgeAt ?? new Date()).toISOString()
-        })
-    );
+    issueToken(user.id, DELETION_RESTORE_TOKEN_TYPE, MFA_CHALLENGE_TTL_MS, {
+        amr,
+        epoch: epochOf(user)
+    }).then((challenge) => ({
+        deletionPending: true,
+        challenge,
+        expiresAt: new Date(Date.now() + MFA_CHALLENGE_TTL_MS).toISOString(),
+        // `isRestorable` guarantees it; the optional type is the schema's, for every other row.
+        purgeAt: (user.purgeAt ?? new Date()).toISOString()
+    }));
 
 /** What a redeemed claim check hands back: the restored account and how it signed in. */
 export interface RestoredSignIn {
@@ -66,7 +69,8 @@ const redeem = (
 ): Promise<ResponseSuccess<RestoredSignIn> | ResponseReject> => {
     const refusal = generateReject(401, [t('account.login.restore-challenge-invalid')]);
     const amr = found?.entry.amr;
-    if (!found || !amr || !isRestorable(found.user)) return Promise.resolve(refusal);
+    if (!found || !amr || !isRestorable(found.user) || sessionEnded(found.entry.epoch, found.user))
+        return Promise.resolve(refusal);
     const { user } = found;
 
     // Only the request whose own write removed the claim check may restore.

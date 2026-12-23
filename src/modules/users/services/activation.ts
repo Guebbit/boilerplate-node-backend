@@ -1,7 +1,7 @@
 /**
  * @module
  * Switching an account on or off: `activate` and `deactivate`. Deactivating is a ban today, so it
- * ends every session in the same save (the `active` gate alone would let the old tokens back in
+ * ends every session in the same transaction (the `active` gate alone would let the old tokens back in
  * the moment someone activates the account again) and announces `user.deactivated` with it.
  * Each refuses a repeat with 409 rather than answering success twice.
  *
@@ -26,7 +26,7 @@ import { userRepository } from '../repository';
 import { usersAnalyticsEvents } from '../analytics';
 import { usersAuditActions } from '../audit';
 import { USER_DEACTIVATED } from '../events';
-import { markSessionsEnded } from './credentials';
+import { bumpSessionEpoch } from './credentials';
 import { withClearedAccount } from './cleared-account';
 
 /**
@@ -65,7 +65,7 @@ export const activate = (
     });
 
 /**
- * Lock an account out and end every session it holds, in one save with the `user.deactivated`
+ * Lock an account out and end every session it holds, in one transaction with the `user.deactivated`
  * announcement, so the account's one-time links are purged exactly when its sessions died.
  *
  * @param id - the account
@@ -89,11 +89,13 @@ export const deactivate = (
             );
 
         user.active = false;
-        markSessionsEnded(user);
         return withTransaction((session) =>
             announceWithin(
                 session,
-                () => userRepository.save(user, session),
+                () =>
+                    bumpSessionEpoch(user.id, new Date(), session).then(() =>
+                        userRepository.save(user, session)
+                    ),
                 (saved) => ({
                     name: USER_DEACTIVATED,
                     payload: { userId: String(saved._id) },

@@ -8,6 +8,7 @@
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import type { TenantCallerContext } from '@types';
 import { DAY_MS } from '@domain-primitives/time';
+import { userRepository } from '@modules/users/tests/factories';
 import { create } from '../services/personal-tokens';
 
 /** Install the module's resolver, as a real boot does once the module is enabled. */
@@ -35,29 +36,36 @@ export const personalTokenFor = (
     permissions: string[],
     expiresInDays = 7
 ): Promise<MadeToken> => {
-    const context: TenantCallerContext = {
-        caller: {
-            id: ownerId,
-            tenantId: DEPLOYMENT_TENANT_ID,
-            scope: 'tenant',
-            permissions,
-            unrestricted: false,
-            system: false
-        },
-        analyticsConsent: false
-    };
+    // The session of an owner who is signed in now: the epoch the account holds today.
+    return userRepository
+        .findById(ownerId)
+        .then((owner) => owner?.tokensValidAfter?.getTime() ?? 0)
+        .then((sessionEpoch) => {
+            const context: TenantCallerContext = {
+                caller: {
+                    id: ownerId,
+                    tenantId: DEPLOYMENT_TENANT_ID,
+                    scope: 'tenant',
+                    permissions,
+                    unrestricted: false,
+                    system: false
+                },
+                analyticsConsent: false,
+                sessionEpoch
+            };
 
-    return create(
-        {
-            name: 'my script',
-            permissions,
-            expiresAt: new Date(Date.now() + expiresInDays * DAY_MS).toISOString()
-        },
-        context,
-        Math.floor(Date.now() / 1000)
-    ).then((result) => {
-        if (!result.success || !result.data) throw new Error('create failed in test setup');
-        const { id, publicPrefix, secret } = result.data;
-        return { id, publicPrefix, secret };
-    });
+            return create(
+                {
+                    name: 'my script',
+                    permissions,
+                    expiresAt: new Date(Date.now() + expiresInDays * DAY_MS).toISOString()
+                },
+                context
+            );
+        })
+        .then((result) => {
+            if (!result.success || !result.data) throw new Error('create failed in test setup');
+            const { id, publicPrefix, secret } = result.data;
+            return { id, publicPrefix, secret };
+        });
 };

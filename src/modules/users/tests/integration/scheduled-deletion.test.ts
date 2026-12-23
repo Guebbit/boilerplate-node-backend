@@ -43,7 +43,9 @@ describe('scheduleOwnDeletion', () => {
         expect(saved.deletedAt).toEqual(requestedAt);
         expect(saved.deletedBy).toBe('owner');
         expect(saved.purgeAt).toEqual(purgeAt);
-        expect(saved.tokensValidAfter).toEqual(requestedAt);
+        // The epoch is stored by the bump, not carried on the copy the caller holds.
+        const reloaded = await userModel.findById(user.id).orFail().exec();
+        expect(reloaded.tokensValidAfter).toEqual(requestedAt);
         expect(isAuthenticatable(saved)).toBe(false);
         expect(isRestorable(saved)).toBe(true);
     });

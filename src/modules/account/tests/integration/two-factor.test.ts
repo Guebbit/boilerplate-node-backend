@@ -23,7 +23,7 @@ import { twoFactorService } from '@modules/account/services';
 import { buildLoginChallenge } from '@modules/account/services/two-factor-challenge';
 import { DELIVERED_CODE_MAX_ATTEMPTS } from '@modules/account/two-factor';
 import { testCallerContext } from '@tests/callers';
-import { plantToken } from '../factories';
+import { mintSession, plantToken } from '../factories';
 import { logger } from '@infrastructure/adapters/logger';
 import { authTwoFactorSecretUnreadableTotal } from '@modules/account/metrics';
 
@@ -1621,9 +1621,12 @@ describe('replacing the authenticator app', () => {
             }
         );
 
+        // A session of the account as it stands: the secret parked before the epoch is the only thing left to refuse.
+        const current = await mintSession(user.id, { amr: ['pwd', 'otp'] });
+
         const confirm = await api()
             .post('/account/2fa/methods/totp/confirm')
-            .set('Authorization', bearer)
+            .set('Authorization', current.bearer)
             .send({ code: await codeFor(next.secret, 0) });
 
         expect(confirm.status).toBe(422);

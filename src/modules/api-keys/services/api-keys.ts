@@ -21,6 +21,7 @@ import { logger } from '@infrastructure/adapters/logger';
 import { enqueueEmail } from '@infrastructure/adapters/mailer';
 import { getDefaultLocale, longUtcDateTime } from '@infrastructure/i18n';
 import { userService } from '@modules/users';
+import { sessionIsCurrent, madeByEndedSession } from '@modules/account/friends/api-keys';
 import type { TenantCallerContext } from '@types';
 import { readAll, MAX_CONFIGURED_PAGE_SIZE } from '@infrastructure/persistence/search';
 import { mayHoldOnCredential } from '@kernel/ability';
@@ -220,6 +221,10 @@ export const get = (
  * demoted afterwards leaves a key that keeps working, and the key managers are mailed to replace it
  * (`./owner-changes.ts`).
  *
+ * The key stores the session epoch its minting session was proved under, and the session is read
+ * once more after the insert: when its epoch moved, the row is deleted and the answer is 401, so a
+ * mint held until the sessions ended leaves no live key. Nothing reads that mark when a key is USED.
+ *
  * @returns a 422 on `expiresAt` when it is not in the future or is more than a year ahead, and a
  *   422 naming the offending keys when `permissions` asks for anything the minter doesn't hold,
  *   isn't a declared tenant key at all, or is one a key cannot use
@@ -257,6 +262,10 @@ export const mint = (
             ])
         );
 
+    // A caller no session carries has no epoch to make a key under: refused like a session that ended.
+    const { sessionEpoch } = context;
+    if (sessionEpoch === undefined) return Promise.resolve(generateReject(401));
+
     const { plaintext, publicPrefix, hash } = mintApiKey();
 
     return apiKeyRepository
@@ -271,9 +280,17 @@ export const mint = (
              * reached, so `id` is never the stranger case `Caller` otherwise allows for.
              */
             createdByUserId: context.caller.id!,
+            sessionEpoch,
             expiresAt
         })
+        .then((apiKey) =>
+            // Read again after the insert: a mint held until the sessions ended must not leave a live key.
+            sessionIsCurrent(context.caller.id!, sessionEpoch).then((current) =>
+                current ? apiKey : apiKeyRepository.deleteOne(apiKey).then(() => undefined)
+            )
+        )
         .then((apiKey) => {
+            if (!apiKey) return generateReject(401);
             notifyMinted(context.caller.id!, apiKey);
             recordAudit(context, {
                 action: apiKeysAuditActions.ADMIN_API_KEY_MINTED,
@@ -372,7 +389,8 @@ const notifyRevoked = (
  *
  * @param userId - the minter
  * @param reason - which `account` event asked for this
- * @param endedAt - when the sessions ended; a key made later is left alone
+ * @param endedAt - when the sessions ended, the epoch that move stored; a key made under that or a
+ *   later epoch is left alone, one with no epoch is taken
  */
 export const revokeAllMintedBy = (
     userId: string,
@@ -380,9 +398,9 @@ export const revokeAllMintedBy = (
     endedAt: Date
 ): Promise<void> =>
     apiKeyRepository.findActiveByOwner(userId).then((found) => {
-        // Only keys made before the sessions ended: a relay that delivers twice must not revoke
+        // Only keys made by a session that ended: a relay that delivers twice must not revoke
         // the replacement the person made after the first delivery.
-        const live = found.filter((key) => key.createdAt < endedAt);
+        const live = found.filter((key) => madeByEndedSession(key.sessionEpoch, endedAt));
         if (live.length === 0) return undefined;
 
         return apiKeyRepository

@@ -12,6 +12,7 @@
 import { asStub } from '@tests/stub';
 import {
     ConflictError,
+    SessionEndedError,
     databaseErrorInterpreter,
     isInfrastructureError,
     rejectDatabaseEnvelope,
@@ -271,6 +272,41 @@ describe('ConflictError branch', () => {
             409,
             'Unknown error'
         ]);
+    });
+});
+
+describe('SessionEndedError branch', () => {
+    it('answers 401 with its own message, and a subclass the same', () => {
+        class ModuleOwnedEnd extends SessionEndedError {}
+
+        expect(databaseErrorInterpreter(new SessionEndedError())).toEqual([
+            401,
+            'The session ended while the request was running'
+        ]);
+        expect(databaseErrorInterpreter(new ModuleOwnedEnd('proof is stale'))).toEqual([
+            401,
+            'proof is stale'
+        ]);
+    });
+
+    it('sends the plain 401 and logs the message as a warning, through the response door', () => {
+        const response = makeResponseStub();
+
+        rejectDatabaseError(response, 'changePassword', new SessionEndedError('proof is stale'));
+
+        expect(response.status).toHaveBeenCalledWith(401);
+        expect(JSON.stringify(response.json.mock.calls[0][0])).not.toContain('proof is stale');
+        expect(mockedLogger.warn).toHaveBeenCalledWith(
+            'changePassword - proof is stale',
+            expect.objectContaining({ status: 401 })
+        );
+        expect(mockedLogger.error).not.toHaveBeenCalled();
+    });
+
+    it('answers a 401 envelope through the other door', () => {
+        expect(rejectDatabaseEnvelope('login', new SessionEndedError())).toMatchObject({
+            status: 401
+        });
     });
 });
 
