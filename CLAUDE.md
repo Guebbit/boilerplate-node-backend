@@ -145,8 +145,8 @@ barrel may not export and a module importing its own barrel. The full rules and 
 - **Stage.** With `Stage: pre-release` at the top of this file: no deprecations, bridges, aliases or
   compatibility layers; replace directly, and remove old compatibility code you touch. Without it, a
   breaking change asks the user whether to keep the old version, and how.
-- **Tiers and updates.** empty, core and the shop are branches today and become three linked repos,
-  each a fork of the one below.
+- **Tiers and updates.** empty and core are branches of this repo and the shop is its own repo; each is
+  a fork of the one below.
   - A change to shared code (kernel, infrastructure, `shared/`, docs) is built on the lowest tier
     that has it and merged up to core; the shop pulls it from core like any fork.
   - Module work stays on its own tier.
@@ -175,8 +175,8 @@ barrel may not export and a module importing its own barrel. The full rules and 
 
 ## Tiers
 
-- Three tiers: empty → core → shop; the shop becomes its own repo, a fork of core. Today they are
-  four branches here: `hand/fork-empty`, `core`, `main` (becomes empty) and `demo-shop` (the shop).
+- Three tiers: empty → core → shop. Empty is `main` and core is `core`, both branches of this repo; the
+  shop is a separate repo (`poc-shop-backend`, `poc-shop-frontend`), a fork of core.
 - Build on the lowest tier that has the code, then pick or merge it up, one commit per tier.
 - A conflict keeps both tiers' lines. Every line the result drops is named with its reason, or put back.
 - The check, after staging a tier merge: `git diff --cached $(git -c merge.directoryRenames=false
