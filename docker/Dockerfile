@@ -39,7 +39,7 @@ RUN set -eu; \
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # `tag@sha256:digest`: the digest is what is pulled, the tag is a label that Dependabot moves with it.
 # https://docs.docker.com/reference/dockerfile/#from
-FROM docker.io/library/node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS dev
+FROM docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS dev
 
 # bash, because Debian's `/bin/sh` is dash and has no `pipefail`: a failing left side of a pipe fails the build.
 # https://docs.docker.com/reference/dockerfile/#shell
@@ -97,7 +97,7 @@ EXPOSE 3000
 # build: installs everything and is the type-check gate. Not a target on its own.
 # Alpine: no test runs here, so no `mongod`, so no glibc.
 # ────────────────────────────────────────────────────────────────────────────────────────────────
-FROM docker.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM docker.io/library/node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build
 
 WORKDIR /app
 
@@ -146,7 +146,7 @@ RUN --mount=type=bind,from=gitdir,target=/app/.git,readonly \
 # docs: the documentation site served by nginx (compose profile `docs`).
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # `alpine-slim`: nginx without the xslt, geoip and image-filter modules, so libxslt and its CVEs are not in the image.
-FROM docker.io/library/nginx:1.31.8-alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8 AS docs
+FROM docker.io/library/nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 AS docs
 
 # `apk upgrade` stays for good: it pulls the Alpine fixes published since the pinned tag was built.
 # Not given `APK_REFRESH` like `runtime`: `docker/deploy.sh` never builds this stage.
@@ -166,7 +166,7 @@ CMD ["nginx", "-g", "daemon off;"]
 # runtime: what ships. Production dependencies, the type-checked source, `node` as the user.
 # Last stage on purpose: it is what a build without `--target` produces.
 # ────────────────────────────────────────────────────────────────────────────────────────────────
-FROM docker.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime
+FROM docker.io/library/node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS runtime
 
 # Chromium (~200 MB) ships only where the browser module does.
 # The glob matches only when the browser module is in the tree (the Dockerfile itself keeps the COPY valid).
