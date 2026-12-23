@@ -11,6 +11,7 @@ import { hashToken } from '@infrastructure/security/hash-token';
 import { asStub } from '@tests/stub';
 import { api, loginCompleting } from '@tests/http';
 import { cookieHeader } from '@tests/cookies';
+import { gated } from '@tests/gate';
 import {
     PLAIN_PASSWORD,
     REPLACEMENT_PASSWORD,
@@ -268,6 +269,21 @@ export const epochOfAccount = (userId: string): Promise<number> =>
  */
 export const endSessions = (cause: RevocationCause, userId: string): Promise<void> =>
     revokeFor(cause, userId);
+
+/**
+ * Hold the email undo at its restore, as a slow write would, until `release` is called. What the
+ * undo's transaction wrote before it is not committed yet.
+ *
+ * @returns `arrived`, once the restore is reached, and `release`
+ */
+export const holdRestoreOpen = (): { arrived: Promise<undefined>; release: () => void } => {
+    const hold = gated();
+    const restore = accountUserService.restorePreviousEmail.bind(accountUserService);
+    jest.spyOn(accountUserService, 'restorePreviousEmail').mockImplementationOnce(
+        hold.before(restore)
+    );
+    return { arrived: hold.reached, release: hold.release };
+};
 
 /** A session opened straight through the active strategy, in whichever mode the suite runs. */
 export interface MintedSession {

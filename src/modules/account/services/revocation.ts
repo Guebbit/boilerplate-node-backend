@@ -4,7 +4,7 @@
  * (`../domain/revocation.ts`), which says what each cause moves, purges and announces.
  *
  * The epoch is the part that matters (it kills live ACCESS tokens too). A cause either rides it in
- * the credential's own write, or {@link revokeFor} moves it in its own transaction. The row and
+ * the flow's own write, or {@link revokeFor} moves it in its own transaction. The row and
  * link deletion that follows is housekeeping.
  *
  * @see docs/modules/account-sessions.md#revocation
@@ -53,8 +53,8 @@ export const sessionsRevokedAnnouncement = (
 /**
  * The one-time token kinds a cause with `pending` kills, listed by name rather than "everything":
  * a kind added later must opt IN to being purged, and the email-change undo token deliberately
- * never does (its own flow ends the sessions first and spends the link right after, in the
- * restore's transaction; purging it here would kill the link before its action ran).
+ * never does (its own flow purges these first and spends the link right after, in the restore's
+ * transaction; purging it here would kill the link before its action ran).
  */
 const PENDING_TOKEN_TYPES: readonly VerificationTokenType[] = [
     PASSWORD_RESET_TOKEN_TYPE,
@@ -109,6 +109,22 @@ const settle = (cause: RevocationCause, userId: string): Promise<void> =>
                 error
             });
         });
+
+/**
+ * Delete the pending one-time links AHEAD of a write that a live one could undo: a confirmation
+ * link would swap back in the address an email undo is restoring. Best effort, like the clean-up
+ * after the epoch: a failure is logged, and the flow goes on to end the sessions.
+ *
+ * @param userId - the account
+ */
+export const purgePendingLinks = (userId: string): Promise<void> =>
+    removeTokens(userId, PENDING_TOKEN_TYPES).catch((error: unknown) => {
+        logger.warn({
+            message: 'Deleting the pending links ahead of an email undo failed.',
+            userId,
+            error
+        });
+    });
 
 /**
  * End the account's sessions for a cause: move the epoch if the cause owns it, then delete the

@@ -176,7 +176,7 @@ owner, not as a session.
 | password reset                        | yes, and pending one-time tokens and MFA challenges are purged                          | n/a: the reset link is the credential                                                   |
 | 2FA factor armed, removed or disabled | yes                                                                                     | survives: refresh cookie re-minted, the client's next `/refresh` swaps the access token |
 | email change confirmed                | yes                                                                                     | the confirming request is usually the mailbox, not a session                            |
-| email change undone ("not me")        | yes, FIRST, before the address is touched, and pending links purged                     | n/a: the undo link is the credential                                                    |
+| email change undone ("not me")        | yes, with the restore (alone if that fails), and pending links are purged first         | n/a: the undo link is the credential                                                    |
 | refresh reuse detected                | yes                                                                                     | n/a                                                                                     |
 | admin ban or soft delete              | yes, in the same transaction as `active` / `deletedAt`; a ban also purges pending links | n/a: an unban or a restore does not bring the old tokens back                           |
 | plain logout                          | no, but its session family goes, so its access token stops at once                      | n/a                                                                                     |
@@ -202,11 +202,13 @@ goes down, and two moves in one millisecond are two epochs. It runs in the trans
 credential's own write, so a second write failing cannot leave an old session live: the password's,
 the authenticator swap's, the factor's, the email change's. Two
 cases stand apart. Logout everywhere writes the epoch and its `account.sessions_revoked`
-[outbox](../understand/outbox.md) row in one transaction. The email undo does the same **before**
-restoring the address: if the old address was taken meanwhile the restore answers 409, and the
-thief must already be out when the owner retries (the undo link survives that 409, see
-[Spending a link](./account-sessions-step-up.md#spending-a-link)). Deleting the session rows afterwards is housekeeping; its
-failure is logged.
+[outbox](../understand/outbox.md) row in one transaction. The email undo commits the epoch, that row
+and the restored address in **one** transaction, so no subscriber reads the account before its old
+address is back, and the list of what was revoked is mailed there. When the restore does not go
+through (409: the old address was taken meanwhile), epoch and row commit on their own: the thief is
+out when the owner retries (the undo link survives that 409, see
+[Spending a link](./account-sessions-step-up.md#spending-a-link)), and the list goes to the address
+the account still holds. Deleting the session rows afterwards is housekeeping; its failure is logged.
 
 ### A credential write asks again {#credential-writes}
 

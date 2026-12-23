@@ -32,12 +32,14 @@ import {
     SESSION_MODES,
     FRONTEND_ORIGIN,
     fireEndingRoute,
+    holdRestoreOpen,
     signInAs
 } from '@modules/account/tests/factories';
 import { apiKeyModel } from '../../model';
 import { apiKeyRepository } from '../../repository';
 import { armAuthenticator } from '@tests/authenticator';
 import { gated } from '@tests/gate';
+import { eventually } from '@tests/eventually';
 import { observePort } from '@tests/ports';
 import * as auditPort from '@infrastructure/observability/audit';
 import { apiKeysAuditActions } from '../../audit';
@@ -109,6 +111,14 @@ const adminWithKey = async () => {
 };
 
 describe('keys end with the sessions that may be compromised', () => {
+    let releaseHeld: (() => void) | undefined;
+
+    afterEach(() => {
+        // A failed case must not leave the held transaction open.
+        releaseHeld?.();
+        jest.restoreAllMocks();
+    });
+
     it('logging out everywhere revokes the keys the person minted, and the key managers are asked to replace them', async () => {
         const { bearer, secret } = await adminWithKey();
         const manager = await createUser(
@@ -184,21 +194,35 @@ describe('keys end with the sessions that may be compromised', () => {
         expect(await credentialOf(secret)).toBeUndefined();
     });
 
-    it('reporting an email change as not theirs revokes them too', async () => {
+    it('reporting an email change as not theirs revokes them too, and mails the restored address', async () => {
         const { user, secret } = await adminWithKey();
         await userRepository.updateMany(
             { _id: user.id },
             { $set: { previousEmail: 'before@example.com' } }
         );
         await plantToken(user.id, 'email-change-undo', 'undo-revokes-keys', { ttlMs: 3_600_000 });
+        const hold = holdRestoreOpen();
+        releaseHeld = hold.release;
+        const revokedMails = () =>
+            mockOutbox.filter((mail) => mail.template === 'api-keys.revoked');
+        mockOutbox.length = 0;
 
-        const response = await api()
+        const pending = api()
             .post('/account/email-change/undo')
-            .send({ token: 'undo-revokes-keys' });
+            .send({ token: 'undo-revokes-keys' })
+            .then((response) => response);
+        await hold.arrived;
         await settleOutboxNudges();
+        expect(revokedMails()).toEqual([]);
+        hold.release();
+        const response = await pending;
+        await settleOutboxNudges();
+        // The mail is fire-and-forget: the relay settling does not mean it is queued yet.
+        await eventually(() => revokedMails().length > 0);
 
         expect(response.status).toBe(204);
         expect(await credentialOf(secret)).toBeUndefined();
+        expect(revokedMails().map((mail) => mail.to)).toEqual(['before@example.com']);
     });
 
     it('a replayed refresh token signs every device out but leaves the keys alone', async () => {

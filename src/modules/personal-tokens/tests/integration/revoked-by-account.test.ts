@@ -13,7 +13,7 @@ import { codeFor } from '@tests/totp';
 import { emitDomainEvent, type DomainEventMap } from '@kernel/events';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
 import { ACCOUNT_SESSIONS_REVOKED } from '@modules/account';
-import { plantToken } from '@modules/account/tests/factories';
+import { holdRestoreOpen, plantToken } from '@modules/account/tests/factories';
 import { accessService, DEPLOYMENT_TENANT_SLUG } from '@modules/access';
 import {
     userRepository,
@@ -69,7 +69,7 @@ const revokedMails = () => mockOutbox.filter((mail) => mail.template === 'person
 const expectBothRevoked = async (
     person: Awaited<ReturnType<typeof personWithTwoTokens>>,
     fire: () => Promise<unknown>,
-    mailedTo: readonly string[] = [person.user.email]
+    mailedTo: string = person.user.email
 ) => {
     expect(await works(person.first.secret)).toBe(true);
     expect(await works(person.second.secret)).toBe(true);
@@ -82,10 +82,18 @@ const expectBothRevoked = async (
     expect(await works(person.second.secret)).toBe(false);
     const mails = revokedMails();
     expect(mails).toHaveLength(1);
-    expect(mailedTo).toContain(mails[0]?.to);
+    expect(mails[0]?.to).toBe(mailedTo);
 };
 
 describe('tokens end with the sessions', () => {
+    let release: (() => void) | undefined;
+
+    afterEach(() => {
+        // A failed case must not leave the held transaction open.
+        release?.();
+        jest.restoreAllMocks();
+    });
+
     it('a password change revokes every live token and mails the list once', async () => {
         const person = await personWithTwoTokens();
 
@@ -122,7 +130,7 @@ describe('tokens end with the sessions', () => {
         );
     });
 
-    it('reporting an email change as not theirs does too', async () => {
+    it('reporting an email change as not theirs does too, and mails the restored address', async () => {
         const person = await personWithTwoTokens();
         await userRepository.updateMany(
             { _id: person.user.id },
@@ -131,12 +139,26 @@ describe('tokens end with the sessions', () => {
         await plantToken(person.user.id, 'email-change-undo', 'undo-revokes-tokens', {
             ttlMs: 3_600_000
         });
+        const hold = holdRestoreOpen();
+        release = hold.release;
 
-        // One mail, to the old or the new address: the relay may run before the address is restored.
         await expectBothRevoked(
             person,
-            () => api().post('/account/email-change/undo').send({ token: 'undo-revokes-tokens' }),
-            ['before@example.com', person.user.email]
+            async () => {
+                const pending = api()
+                    .post('/account/email-change/undo')
+                    .send({ token: 'undo-revokes-tokens' })
+                    .then((response) => response);
+                await hold.arrived;
+                // The mail is fire-and-forget, so counting mails now would be luck; the row is not.
+                expect(
+                    await outboxEventModel.countDocuments({ name: 'account.sessions_revoked' })
+                ).toBe(0);
+                hold.release();
+                const response = await pending;
+                expect(response.status).toBe(204);
+            },
+            'before@example.com'
         );
     });
 

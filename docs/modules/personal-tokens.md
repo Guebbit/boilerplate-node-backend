@@ -158,6 +158,10 @@ Revoking your own token sends none. The list is kept by hand, with the
 The owner, in their own language, and nobody else: a token acts as one person, so there is no
 manager to ask to replace it. A redelivered event revokes nothing twice and mails nothing twice.
 
+After an email-change undo, the list goes to the restored address; when the restore was refused
+(409), to the address the account still holds
+([Where the epoch is written](./account-sessions-cookie.md#revocation)).
+
 ## Events it listens to {#events-it-listens-to}
 
 | Event                      | From      | What this module does                                                                                                                                                                     |

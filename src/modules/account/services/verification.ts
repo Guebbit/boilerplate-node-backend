@@ -26,9 +26,11 @@ import {
     spendLiveToken
 } from './tokens';
 import { withTransaction } from '@infrastructure/runtime/database';
+import { logger } from '@infrastructure/adapters/logger';
+import { announceWithin, nudgeOutbox } from '@kernel/outbox';
 import { verifyRequestEmail, recipientLocale, greetableName } from '../emails';
 import { sendAccountMail } from './mail';
-import { revokeFor } from './revocation';
+import { revokeFor, purgePendingLinks, sessionsRevokedAnnouncement } from './revocation';
 import {
     EMAIL_VERIFY_TOKEN_TYPE,
     EMAIL_CHANGE_TOKEN_TYPE,
@@ -381,6 +383,56 @@ const undoWrite = (userId: string, session: ClientSession): Promise<UserDocument
     });
 
 /**
+ * End the sessions for an undone email change and say so, inside the caller's transaction: the
+ * epoch moves, and the `account.sessions_revoked` row carries the value stored.
+ *
+ * @param userId - the account
+ * @param session - the transaction both writes join
+ */
+const revokeForUndo = (userId: string, session: ClientSession): Promise<Date> =>
+    announceWithin(
+        session,
+        (own) => accountUserService.bumpSessionEpoch(userId, new Date(), own),
+        (endedAt) => sessionsRevokedAnnouncement(userId, 'email-change-undo', endedAt)
+    );
+
+/**
+ * Spend an undo link: epoch, event and restore in ONE transaction, so subscribers cannot read
+ * the account before its old address is back. The event is written first: the relay sends one
+ * account's rows in order, and a failing `user.profile_changed` consumer must not hold it back.
+ *
+ * When that does not go through (a refused restore, a link gone since the lookup), epoch and
+ * event are written on their own: what a thief holds must stop working all the same.
+ *
+ * @param token - the token from the mailed link
+ * @param userId - the link's holder
+ * @returns the saved account, or `undefined` when this request did not win the spend
+ * @throws the restore's own error; a failure of the stand-in revoke is only logged beside it
+ */
+const spendUndoLink = (token: string, userId: string): Promise<UserDocument | undefined> => {
+    const revokeAlone = () =>
+        withTransaction((session) => revokeForUndo(userId, session)).then(() => nudgeOutbox());
+
+    return spendThen(EMAIL_CHANGE_UNDO_TOKEN_TYPE, token, (session) =>
+        revokeForUndo(userId, session).then(() => undoWrite(userId, session))
+    ).then(
+        (saved) => saved ?? revokeAlone().then(() => undefined),
+        (error: unknown) =>
+            revokeAlone()
+                .catch((revokeError: unknown) => {
+                    logger.error({
+                        message: 'Email undo failed, and so did ending the sessions.',
+                        userId,
+                        error: revokeError
+                    });
+                })
+                .then(() => {
+                    throw error;
+                })
+    );
+};
+
+/**
  * `POST /account/email-verification/confirm` — spend the verification link and mark the address
  * verified, in one transaction: a failing write leaves the link live for a retry. Of two
  * simultaneous clicks only one wins the spend; the loser gets the same "token not found" an
@@ -456,11 +508,12 @@ export const confirmEmailChange = (
  * account back as it was. Refusals are recorded like every other flow's: the endpoint is public
  * and the token is the credential.
  *
- * Order: find, end every session, then spend and restore in one transaction. The owner is saying
- * "this was not me", so what a thief holds must stop working even if the restore then fails; every
- * pending link dies with the sessions, the confirmation link included (it would swap back in the
- * address the owner just refused). A failed restore (409) rolls the spend back, so the undo link
- * stays live for a retry.
+ * Order: find, purge the pending links, {@link spendUndoLink}, then delete the session rows. The
+ * links go first: a confirmation link left live would swap back in the address the owner just
+ * refused. A failed restore (409) rolls the spend back, so the undo link stays live for a retry.
+ *
+ * Accepted limit: after a failed restore the account still holds the refused address, so the list
+ * of what was revoked (names and public ids, no secret) is mailed there.
  *
  * @param token - the token from the mailed link
  * @param context - the caller
@@ -473,12 +526,10 @@ export const undoEmailChangeByToken = (
 ): Promise<ResponseSuccess<undefined> | ResponseReject> =>
     findLiveToken(EMAIL_CHANGE_UNDO_TOKEN_TYPE, token).then((user) =>
         user
-            ? revokeFor('email-change-undo', user.id)
-                  .then(() =>
-                      spendThen(EMAIL_CHANGE_UNDO_TOKEN_TYPE, token, (session) =>
-                          undoWrite(user.id, session)
-                      )
-                  )
+            ? purgePendingLinks(user.id)
+                  .then(() => spendUndoLink(token, user.id))
+                  // Restored or not, the rows go (and any link asked for meanwhile).
+                  .finally(() => revokeFor('email-change-undo', user.id))
                   .then((saved) =>
                       saved
                           ? auditProvenAddress(

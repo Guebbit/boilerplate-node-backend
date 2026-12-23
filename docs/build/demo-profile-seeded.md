@@ -126,7 +126,7 @@ edge byte for byte and from the bucket, and that the host's LAN address refuses 
 - **A SEEDED row** (a user, a locale entry — anything built through `identityOf`,
   `src/infrastructure/persistence/factories.ts`, with no explicit override) — `createdAt` is the
   row's own PINNED `_id`'s embedded timestamp (`objectId.getTimestamp()`), not the moment
-  `scenario:apply` happened to run. `scenarios/accounts.ts`'s comment on `SEED_OWNER_ID` — "its
+  `scenario:apply` happened to run. `scenarios/accounts.ts`'s comment on `SEED_ADMIN_ID` — "its
   leading bytes date it to February 2024" — is this, stated at the call site. A restore's
   `insertMany` writes the captured value back unchanged. The seeded notes are the explicit override:
   they all carry one fixed `createdAt`, so the list's order (newest first, then `_id`) is the same on

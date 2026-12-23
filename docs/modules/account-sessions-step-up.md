@@ -147,8 +147,8 @@ Consequences worth knowing:
 
 - **A refused action no longer burns its link.** An email-change confirm or undo that answers 409
   (the address was taken meanwhile) leaves the link live; the owner frees the address and follows
-  the same link again. The undo ends every session first, as its own write, so the thief stays out
-  even though the restore failed.
+  the same link again. A refused undo still ends every session, in a transaction of its own, so
+  the thief stays out even though the restore failed.
 - **The undo reads the account inside its transaction.** Restore-or-cancel is decided from that
   fresh copy, not from the one read when the link was looked up: a confirmation that lands between
   the two is restored, not skipped.

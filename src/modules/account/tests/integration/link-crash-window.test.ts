@@ -268,6 +268,42 @@ describe('email change undo link', () => {
     });
 });
 
+/** How many `account.sessions_revoked` rows are stored. */
+const revokeRows = () => outboxEventModel.countDocuments({ name: 'account.sessions_revoked' });
+
+describe('email change undo link, the revoke row', () => {
+    it('leaves the address and the link as they were, and still ends the sessions, when it cannot be written', async () => {
+        const user = await changedAccount();
+        const login = await api()
+            .post('/account/login')
+            .send({ email: user.email, password: PLAIN_PASSWORD });
+        jest.spyOn(outboxEventModel, 'create').mockRejectedValueOnce(connectionReset());
+
+        const failed = await api().post('/account/email-change/undo').send({ token: 'undo-me' });
+
+        expect(failed.status).toBeGreaterThanOrEqual(500);
+        expect(await storedField(user.id, 'email')).toBe('new@example.com');
+        expect(await holds(user.id, 'email-change-undo')).toBe(true);
+        const refresh = await api()
+            .post('/account/refresh')
+            .set('Cookie', cookieHeader(login, '__Host-session'));
+        expect(refresh.status).toBe(401);
+        expect(await revokeRows()).toBe(1);
+    });
+
+    it('announces once when a transient error runs the transaction again', async () => {
+        const user = await changedAccount();
+        // Fails after the revoke row of the first attempt was written: the abort takes it back.
+        jest.spyOn(userRepository, 'save').mockRejectedValueOnce(transientFailure());
+
+        const response = await api().post('/account/email-change/undo').send({ token: 'undo-me' });
+
+        expect(response.status).toBe(204);
+        expect(await storedField(user.id, 'email')).toBe('old@example.com');
+        expect(await revokeRows()).toBe(1);
+    });
+});
+
 describe('email change undo link racing a confirmation', () => {
     it('restores the old address when the change was confirmed after the link was found', async () => {
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });

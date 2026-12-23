@@ -137,7 +137,7 @@ flowchart LR
     F -->|yes| E{"expiresAt in the future and ≤ 1 year ahead?"}
     E -->|no| U["422"]
     E -->|yes| K["key minted · creator mailed"]
-    L["logout everywhere /<br/>password reset /<br/>email change undone"] --> T["one transaction:<br/>epoch + credential + outbox row"]
+    L["logout everywhere /<br/>password reset /<br/>email change undone"] --> T["one transaction:<br/>epoch + credential or address + outbox row"]
     T --> V["account.sessions_revoked"]
     V -->|"relay delivers; a failing consumer is retried"| X["every live key the person minted revoked · list mailed"]
 ```
@@ -211,6 +211,8 @@ The list is kept by hand, with the [mails page](../understand/email-and-renderin
 ## Who is told {#who-is-told}
 
 The key managers are the members holding `ApiKeyManagement` (administrators) with an authenticator app armed, since without one their role is withheld (`userService.staffContacts`). A mail names the key and its public id, never the person; each reader gets it in their own language. When nobody is left to tell, a warning in the log names the key and why: nobody else would notice it needs replacing. A redelivered event costs a second mail, which is accepted ([outbox](../understand/outbox.md)).
+
+After an email-change undo, the owner's `api-keys.revoked` list goes to the restored address; when the restore was refused (409), to the address the account still holds ([Where the epoch is written](./account-sessions-cookie.md#revocation)).
 
 ## Events it listens to {#events-it-listens-to}
 

@@ -13,13 +13,22 @@ import { cookieHeader } from '@tests/cookies';
 import { accountUserService } from '@modules/users/friends/account';
 import { accountService } from '../../services';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
+import { markDomainEventsWired, onDomainEvent } from '@kernel/events';
+import { logger } from '@infrastructure/adapters/logger';
+import { verificationTokenRepository } from '../../repository';
 import {
     createUser,
     userRepository,
     PLAIN_PASSWORD,
     REPLACEMENT_PASSWORD
 } from '@modules/users/tests/factories';
-import { plantToken, sessionRowsOf, tokenRowsOf } from '../factories';
+import {
+    holdRestoreOpen,
+    plantToken,
+    sessionRowsOf,
+    tokenRowsOf,
+    tokenTypesOf
+} from '../factories';
 
 setupTestDb();
 
@@ -326,13 +335,45 @@ describe('the moment a password change cuts the old sessions off', () => {
     });
 });
 
-describe('"this wasn\'t me" ends the sessions before it touches the address', () => {
+/** The `account.sessions_revoked` rows stored, oldest first. */
+const revokeRows = () =>
+    outboxEventModel.find({ name: 'account.sessions_revoked' }).sort({ createdAt: 1 }).lean();
+
+/** The epoch the account holds now, as the event spells it. */
+const storedEpoch = (userId: string): Promise<string | undefined> =>
+    userRepository
+        .findByIdWithCredentials(userId)
+        .then((account) => account?.tokensValidAfter?.toISOString());
+
+/** The one row an undo announced for this account, at the epoch it stored. */
+const undoRevocation = async (userId: string) => ({
+    userId,
+    reason: 'email-change-undo',
+    endedAt: await storedEpoch(userId)
+});
+
+/** `POST /account/email-change/undo` with the planted link. */
+const undo = () => api().post('/account/email-change/undo').send({ token: 'undo-me' });
+
+/** The old address has another owner now, so the restore answers 409. */
+const takeOldAddress = () =>
+    createUser({ verifiedAt: new Date(), email: 'old@example.com', username: 'taker' });
+
+describe('"this wasn\'t me" ends the sessions with the restore', () => {
+    let release: (() => void) | undefined;
+
+    afterEach(() => {
+        // A failed case must not leave the held transaction open.
+        release?.();
+        jest.restoreAllMocks();
+    });
+
     it('refuses every old token even when the old address was taken meanwhile (409)', async () => {
         const user = await changedAccount();
-        await createUser({ verifiedAt: new Date(), email: 'old@example.com', username: 'taker' });
+        await takeOldAddress();
         const thief = await loginAs(user.email);
 
-        const response = await api().post('/account/email-change/undo').send({ token: 'undo-me' });
+        const response = await undo();
 
         expect(response.status).toBe(409);
         expect(await statusWith(thief.bearer)).toBe(401);
@@ -340,17 +381,107 @@ describe('"this wasn\'t me" ends the sessions before it touches the address', ()
         expect(refresh.status).toBe(401);
     });
 
-    it('announces the revoke with its own reason, even when the restore fails', async () => {
+    it('announces the revoke only once the address is restored', async () => {
         const user = await changedAccount();
-        await createUser({ verifiedAt: new Date(), email: 'old@example.com', username: 'taker' });
+        await plantToken(user.id, 'email-change', 'confirm-me');
+        const hold = holdRestoreOpen();
+        release = hold.release;
+        const pending = undo().then((response) => response);
+        await hold.arrived;
 
-        await api().post('/account/email-change/undo').send({ token: 'undo-me' });
+        // A row here could be delivered now, and its mail would go to the refused address.
+        expect(await revokeRows()).toEqual([]);
+        // The confirmation link is already dead: it would swap the refused address back in.
+        expect(await tokenTypesOf(user.id)).not.toContain('email-change');
+
+        hold.release();
+        const response = await pending;
+
+        expect(response.status).toBe(204);
+        const rows = await revokeRows();
+        expect(rows.map((row) => row.payload)).toEqual([await undoRevocation(user.id)]);
+    });
+
+    it('restores the address and ends the sessions when the pending links cannot be purged', async () => {
+        const user = await changedAccount();
+        const thief = await loginAs(user.email);
+        jest.spyOn(verificationTokenRepository, 'removeOfTypes').mockRejectedValueOnce(
+            new Error('tokens down')
+        );
+
+        const response = await undo();
+
+        expect(response.status).toBe(204);
+        expect(await statusWith(thief.bearer)).toBe(401);
+        const restored = await userRepository.findByIdWithCredentials(user.id);
+        expect(restored?.email).toBe('old@example.com');
+    });
+
+    it('announces the revoke even when the restore fails, and the retry restores the address', async () => {
+        const user = await changedAccount();
+        const taker = await takeOldAddress();
+
+        await undo();
+
+        const rows = await revokeRows();
+        expect(rows.map((row) => row.payload)).toEqual([await undoRevocation(user.id)]);
+
+        // The owner frees the address and follows the same link again.
+        await userRepository.updateMany(
+            { _id: taker.id },
+            { $set: { email: 'elsewhere@example.com' } }
+        );
+        const retried = await undo();
+
+        expect(retried.status).toBe(204);
+        const restored = await userRepository.findByIdWithCredentials(user.id);
+        expect(restored?.email).toBe('old@example.com');
+    });
+
+    it('ends the sessions all the same when the link vanished after it was found', async () => {
+        const user = await changedAccount();
+        const thief = await loginAs(user.email);
+        // A second click of the same link spent it between the lookup and this spend.
+        jest.spyOn(verificationTokenRepository, 'spend').mockResolvedValueOnce(false);
+
+        const response = await undo();
+
+        expect(response.status).toBe(422);
+        expect(await statusWith(thief.bearer)).toBe(401);
+        const rows = await revokeRows();
+        expect(rows.map((row) => row.payload)).toEqual([await undoRevocation(user.id)]);
+    });
+
+    it('logs a revoke that fails after a refused restore, and still answers the 409', async () => {
+        const user = await changedAccount();
+        await takeOldAddress();
+        const logged = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+        // The first transaction writes its row and is refused; the one that stands in for it fails.
+        const create = outboxEventModel.create.bind(outboxEventModel);
+        jest.spyOn(outboxEventModel, 'create')
+            .mockImplementationOnce(create)
+            .mockRejectedValueOnce(new Error('outbox down'));
+
+        const response = await undo();
+
+        expect(response.status).toBe(409);
+        expect(await revokeRows()).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(
+            expect.objectContaining({ userId: user.id, error: new Error('outbox down') })
+        );
+    });
+
+    it('is not held back by a subscriber of the address change that keeps failing', async () => {
+        await changedAccount();
+        markDomainEventsWired();
+        onDomainEvent('user.profile_changed', jest.fn().mockRejectedValueOnce(new Error('down')));
+
+        await undo();
         await settleOutboxNudges();
 
-        const rows = await outboxEventModel.find({ name: 'account.sessions_revoked' }).lean();
-        expect(rows.map((row) => row.payload)).toEqual([
-            { userId: user.id, reason: 'email-change-undo', endedAt: expect.any(String) }
-        ]);
+        const changed = await outboxEventModel.find({ name: 'user.profile_changed' }).lean();
+        expect(changed).toMatchObject([{ status: 'pending', attempts: 1 }]);
+        expect(await revokeRows()).toMatchObject([{ status: 'published' }]);
     });
 });
 

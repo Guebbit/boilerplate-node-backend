@@ -12,7 +12,7 @@ import type { SameMembers, SessionsRevokedReason as ContractedReason } from '@ty
 /**
  * What one cause does. Every cause ends every session of the account.
  *
- * - `epoch`:      `with-write` — the credential's own write moves the session epoch;
+ * - `epoch`:      `with-write` — the flow itself moves the session epoch, in its own write;
  *                 `own` — `revokeFor` moves it, in its own transaction.
  * - `pending`:    also purge the one-time links and challenges issued under the old credential.
  * - `announce`:   tell `account.sessions_revoked` subscribers: `personal-tokens` revokes what the
@@ -60,8 +60,9 @@ export const REVOCATION = {
         callerKeeps: false,
         modes: 'both'
     },
+    // The undo moves the epoch in the restore's transaction, or alone when that fails.
     'email-change-undo': {
-        epoch: 'own',
+        epoch: 'with-write',
         pending: true,
         announce: true,
         callerKeeps: false,
