@@ -22,8 +22,10 @@ import {
     findLiveToken,
     redeemLiveToken,
     spendThen,
-    refuseLink
+    refuseLink,
+    spendLiveToken
 } from './tokens';
+import { withTransaction } from '@infrastructure/runtime/database';
 import { verifyRequestEmail, recipientLocale, greetableName } from '../emails';
 import { sendAccountMail } from './mail';
 import { revokeFor } from './revocation';
@@ -44,7 +46,9 @@ import { recordAudit } from '@infrastructure/observability/audit';
 import type { AuditAction } from '@infrastructure/observability/audit';
 import { accountAuditActions } from '../audit';
 import { emailChangeNext, emailChangeStateOf, undoRestoresPreviousEmail } from '../domain';
-import { recordAccountAudit, withOwnAccount } from './caller';
+import { auditRefusedWrite, recordAccountAudit, withOwnAccount } from './caller';
+import { StaleProofError } from '../session/mint-guard';
+import { sessionEnded } from '../domain/epoch';
 
 /**
  * Seconds between two verification emails for one account — what the client counts down before
@@ -58,7 +62,7 @@ type VerifyLinkType = typeof EMAIL_VERIFY_TOKEN_TYPE | typeof EMAIL_CHANGE_TOKEN
 
 /**
  * Which address a token kind proves, and which frontend route its link points at — one lookup so
- * {@link sendVerificationEmail} cannot drift between a token's TYPE and the mailbox it targets.
+ * {@link mailVerificationLink} cannot drift between a token's TYPE and the mailbox it targets.
  */
 const VERIFICATION_TARGETS: Record<
     VerifyLinkType,
@@ -69,54 +73,71 @@ const VERIFICATION_TARGETS: Record<
 };
 
 /**
- * Issue a fresh verification token for `user` and enqueue the email carrying it.
- * @param user - the account to verify; must carry `pendingEmail` when `type` is
- *   {@link EMAIL_CHANGE_TOKEN_TYPE}
+ * Issue the one live link of this kind, replacing the previous one atomically, so "the newest email
+ * is the one that works". Both kinds share a lifetime, tunable because the safe direction is
+ * SHORTER and how long an unclaimed mailbox stays trustworthy is a deployment's call.
+ *
+ * @param userId - the account
+ * @param type - which address the link proves
+ * @param session - the transaction the link commits with, if any
+ * @returns the plaintext token
+ * @internal Mints a link for any account; only this module's flows may, so it stays off `accountService`.
+ */
+export const issueVerificationLink = (
+    userId: string,
+    type: VerifyLinkType,
+    session?: ClientSession
+): Promise<string> =>
+    issueToken(userId, type, accountConfig().NODE_EMAIL_VERIFY_TTL_MS, { session });
+
+/**
+ * Enqueue the mail that carries an issued link.
+ *
+ * @param user - the account; must carry `pendingEmail` when `type` is {@link EMAIL_CHANGE_TOKEN_TYPE}
  * @param context - caller context; its `locale` is the fallback when the account has none
- * @param type - which address is being proven — defaults to the signup/re-send kind
+ * @param type - which address is being proven
+ * @param token - the issued link's plaintext
  * @returns resolves when the job is queued — the send itself happens in the email worker
  */
-export const sendVerificationEmail = (
+export const mailVerificationLink = (
     user: UserDocument,
     context: CallerContext,
-    type: VerifyLinkType = EMAIL_VERIFY_TOKEN_TYPE
+    type: VerifyLinkType,
+    token: string
 ): Promise<void> => {
     const target = VERIFICATION_TARGETS[type];
     const address = target.addressOf(user);
-    /**
-     * Defensive: an `email-change` send with no `pendingEmail` set is a caller bug (nothing was
-     * ever requested), not a state worth mailing about.
-     */
     if (!address) return Promise.resolve();
 
     /**
-     * Issuing replaces the kind's one live link atomically, so "the newest email is the one that works".
-     * How long a verification link works, shared by both token kinds. Tunable because the safe
-     * direction is SHORTER, and how long an unclaimed mailbox stays trustworthy is a deployment's
-     * call, not this file's.
+     * The recipient's OWN language, exactly as the reset and delete emails choose theirs: the copy
+     * is finished before the job is published, so the worker needs no locale at all.
      */
-    return issueToken(user.id, type, accountConfig().NODE_EMAIL_VERIFY_TTL_MS).then((token) => {
-        /**
-         * The recipient's OWN language, exactly as the reset and delete emails choose
-         * theirs: the copy is finished before the job is published, so the worker needs no
-         * locale at all.
-         */
-        const mail = verifyRequestEmail(
-            recipientLocale(user.locale, context),
-            greetableName(user, address),
-            token,
-            target.route
-        );
-        // Urgent: a token-bearing link the user is actively waiting on, not a notification.
-        return sendAccountMail(address, mail, { urgent: true });
-    });
+    const mail = verifyRequestEmail(
+        recipientLocale(user.locale, context),
+        greetableName(user, address),
+        token,
+        target.route
+    );
+    // Urgent: a token-bearing link the user is actively waiting on, not a notification.
+    return sendAccountMail(address, mail, { urgent: true });
 };
 
 /**
- * The explicit re-send, `POST /account/email-verification/resend` — the one of this function's three
- * callers that is a user asking for something, not a side effect of signup or an email change.
- * A wrapper around {@link sendVerificationEmail} rather than an emit inside it: signup and the
- * email-change path call that function too, and neither counts as "a request" for this audit action.
+ * Issue a fresh verification link for `user` and enqueue the email carrying it.
+ * @param user - the account to verify
+ * @param context - caller context; its `locale` is the fallback when the account has none
+ * @returns resolves when the job is queued
+ */
+export const sendVerificationEmail = (user: UserDocument, context: CallerContext): Promise<void> =>
+    issueVerificationLink(user.id, EMAIL_VERIFY_TOKEN_TYPE).then((token) =>
+        mailVerificationLink(user, context, EMAIL_VERIFY_TOKEN_TYPE, token)
+    );
+
+/**
+ * The explicit re-send, `POST /account/email-verification/resend`: a user asking for the mail.
+ * A wrapper around {@link sendVerificationEmail} rather than an emit inside it: signup calls that
+ * function too, and does not count as "a request" for this audit action.
  */
 export const requestEmailVerification = (
     user: UserDocument,
@@ -214,14 +235,41 @@ export const requestEmailVerificationFor = (
     });
 
 /**
+ * A resend writes only a link, so nothing conflicts with a change ending the sessions: read the
+ * epoch again once the link exists, and take the link back before it is mailed. A request no
+ * session carries (a personal token) has no epoch and skips this.
+ *
+ * @param userId - the caller's account
+ * @param sessionEpoch - the request's
+ * @param token - the link just issued
+ * @throws {StaleProofError} when the sessions ended since the request was let in
+ */
+const withdrawIfSessionsEnded = (
+    userId: string,
+    sessionEpoch: number | undefined,
+    token: string
+): Promise<void> =>
+    sessionEpoch === undefined
+        ? Promise.resolve()
+        : accountUserService.findByIdWithCredentials(userId).then((current) => {
+              if (!current || !sessionEnded(sessionEpoch, current)) return;
+              return withTransaction((session) =>
+                  spendLiveToken(EMAIL_CHANGE_TOKEN_TYPE, token, session)
+              ).then(() => {
+                  throw new StaleProofError(userId);
+              });
+          });
+
+/**
  * `POST /account/email-change/resend` end to end: mails the NEW (pending) address a fresh link and
  * nothing else — the old address was told once, when the change was requested, and hearing it
  * again reads like a takeover alert. A no-op (`resendAfter` 0, nothing sent, nothing audited) when
  * no change is pending, so a client need not read the profile first.
  *
  * Same cooldown as {@link requestEmailVerificationFor}, anchored on
- * the `email-change` token, since that is the one the last send minted. `sendVerificationEmail`
- * revokes the previous link, so only the newest one ever confirms.
+ * the `email-change` token, since that is the one the last send minted.
+ * {@link issueVerificationLink} replaces the previous link, so only the newest one ever confirms,
+ * and {@link mailVerificationLink} sends it after the epoch check.
  *
  * @param userId - the caller's own account
  * @param context - caller context, for the mail's locale fallback and the audit record
@@ -237,16 +285,25 @@ export const resendPendingEmailVerificationFor = (
 
         // The recipient is the stored pending address.
         return pacedSend(user, EMAIL_CHANGE_TOKEN_TYPE, pendingEmail, context, () =>
-            sendVerificationEmail(user, context, EMAIL_CHANGE_TOKEN_TYPE).then(() => {
-                recordAudit(context, {
-                    action: accountAuditActions.AUTH_EMAIL_CHANGE_RESENT,
-                    outcome: 'success'
-                });
-                return generateSuccess<EmailVerificationRequested>(
-                    { resendAfter: VERIFY_RESEND_SECONDS },
-                    200
-                );
-            })
+            issueVerificationLink(user.id, EMAIL_CHANGE_TOKEN_TYPE)
+                .then((token) =>
+                    withdrawIfSessionsEnded(user.id, context.sessionEpoch, token).then(() =>
+                        mailVerificationLink(user, context, EMAIL_CHANGE_TOKEN_TYPE, token)
+                    )
+                )
+                .catch((error: unknown) =>
+                    auditRefusedWrite(error, context, accountAuditActions.AUTH_EMAIL_CHANGE_RESENT)
+                )
+                .then(() => {
+                    recordAudit(context, {
+                        action: accountAuditActions.AUTH_EMAIL_CHANGE_RESENT,
+                        outcome: 'success'
+                    });
+                    return generateSuccess<EmailVerificationRequested>(
+                        { resendAfter: VERIFY_RESEND_SECONDS },
+                        200
+                    );
+                })
         );
     });
 

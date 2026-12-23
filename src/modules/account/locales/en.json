@@ -18,7 +18,7 @@
             "token-not-found": "Invalid or expired token, please try again."
         },
         "password-change": {
-            "wrong-current": "The current password is incorrect."
+            "wrong-current": "The current password is incorrect. If you changed it recently, use the new one."
         },
         "reauth": {
             "wrong-password": "The password is incorrect.",

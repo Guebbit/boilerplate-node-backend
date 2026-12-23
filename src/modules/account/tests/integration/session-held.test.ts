@@ -193,10 +193,11 @@ describe.each(SESSION_MODES)('a request held while the sessions end, in %s mode'
     it('refuses a deletion claim check made before the sessions ended, and restores nothing', async () => {
         const user = await createUser({ verifiedAt: new Date() }, 'customer');
         const now = new Date();
+        const found = await userRepository.findByIdWithCredentials(user.id);
         await accountUserService.scheduleOwnDeletion(
-            await userRepository.findByIdWithCredentials(user.id).then((found) => found!),
             now,
-            new Date(now.getTime() + 30 * 86_400_000)
+            new Date(now.getTime() + 30 * 86_400_000),
+            () => Promise.resolve(found!)
         );
         await plantToken(user.id, 'deletion-restore', 'old-claim', {
             ttlMs: 3_600_000,

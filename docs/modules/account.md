@@ -195,6 +195,8 @@ account, ends its sessions (revocation cause `deletion-scheduled`), mails a rest
 `202 {requestedAt, purgeAt}`. `purgeAt` is `min(requestedAt + NODE_ACCOUNT_DELETION_GRACE_DAYS,
 one calendar month later)`: the reasoning, the GDPR clock and the table of what a locked account
 loses are in [the retention page](../understand/data-retention-accounts.md#self-deletion-a-grace-under-one-month).
+A request whose session ended while it ran is refused with `401` and locks nothing
+([credential writes](./account-sessions-cookie.md#credential-writes)).
 
 Full detail: [Proving an address, deletion and data export](./account-proof-and-export.md#scheduled-deletion).
 

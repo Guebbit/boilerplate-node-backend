@@ -30,7 +30,10 @@ confirmation racing it is restored, not skipped.
 
 A change never writes `user.email` directly. It parks the requested address in `pendingEmail`, so
 the account keeps its current, proven address — and its `verified` flag, which describes that
-proven address — until the new one is confirmed.
+proven address — until the new one is confirmed. The request parks the address and issues both links
+in one transaction, under the request's session epoch
+([credential writes](./account-sessions-cookie.md#credential-writes)), and mails them after the
+commit: sessions that end meanwhile leave neither a pending address nor a live link.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 50}}}%%

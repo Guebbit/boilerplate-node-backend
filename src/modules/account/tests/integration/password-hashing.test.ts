@@ -6,7 +6,7 @@
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
-import { testCallerContext } from '@tests/callers';
+import { sessionCallerContext } from '@tests/callers';
 import { createUser, PASSPHRASE_PASSWORD, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { accountService } from '@modules/account/services';
 import { accountUserService } from '@modules/users/friends/account';
@@ -56,7 +56,7 @@ describe('the password shape', () => {
             PLAIN_PASSWORD,
             PASSPHRASE_PASSWORD,
             PASSPHRASE_PASSWORD,
-            testCallerContext
+            sessionCallerContext
         );
         const login = await accountService.login({
             email: user.email,

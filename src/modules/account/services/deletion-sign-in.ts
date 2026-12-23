@@ -38,8 +38,7 @@ export const buildDeletionPending = (
     amr: readonly string[]
 ): Promise<DeletionPending> =>
     issueToken(user.id, DELETION_RESTORE_TOKEN_TYPE, MFA_CHALLENGE_TTL_MS, {
-        amr,
-        epoch: epochOf(user)
+        challenge: { amr, epoch: epochOf(user) }
     }).then((challenge) => ({
         deletionPending: true,
         challenge,

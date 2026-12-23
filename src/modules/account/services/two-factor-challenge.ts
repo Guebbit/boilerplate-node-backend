@@ -77,15 +77,15 @@ export const buildLoginChallenge = (
     const ttlMs = armed.some(({ handler }) => handler.delivers)
         ? MFA_CHALLENGE_DELIVERED_TTL_MS
         : MFA_CHALLENGE_TTL_MS;
-    return issueToken(user.id, MFA_CHALLENGE_TOKEN_TYPE, ttlMs, { amr, epoch: epochOf(user) }).then(
-        (token) => ({
-            mfaRequired: true,
-            challenge: token,
-            expiresAt: new Date(Date.now() + ttlMs).toISOString(),
-            methods: armed.map(({ handler }) => summarize(handler, user)),
-            ...(armed[0] && { defaultMethod: armed[0].handler.name })
-        })
-    );
+    return issueToken(user.id, MFA_CHALLENGE_TOKEN_TYPE, ttlMs, {
+        challenge: { amr, epoch: epochOf(user) }
+    }).then((token) => ({
+        mfaRequired: true,
+        challenge: token,
+        expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+        methods: armed.map(({ handler }) => summarize(handler, user)),
+        ...(armed[0] && { defaultMethod: armed[0].handler.name })
+    }));
 };
 
 /**

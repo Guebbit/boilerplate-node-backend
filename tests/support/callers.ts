@@ -80,6 +80,12 @@ export const testCallerContext: CallerContext = {
 };
 
 /**
+ * {@link testCallerContext} as a request a session carries, for an account whose sessions never
+ * ended: a credential write applies only under the account's session epoch.
+ */
+export const sessionCallerContext: CallerContext = { ...testCallerContext, sessionEpoch: 0 };
+
+/**
  * The same actors as a `Caller` — what an authorization decision, an audit row or an analytics
  * event actually sees, rather than the whole session behind it.
  *

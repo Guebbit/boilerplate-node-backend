@@ -99,42 +99,40 @@ export const eraseInactive = (user: UserDocument, context: CallerContext): Promi
  * account holds dies with it; `user.deletion_scheduled` commits with it. It does not go through {@link remove}, which would audit an admin
  * action; the account's caller records the owner's own.
  *
- * @param user - the loaded account, the caller's own
  * @param requestedAt - when the owner asked; becomes `deletedAt`
  * @param purgeAt - when the erasure falls due, decided by the caller (the grace rule is `account`'s)
- * @param alsoInTransaction - a write that must commit with the lock or not at all (`account`'s
- *   erasure-ledger row)
+ * @param lockedAccount - runs FIRST in the transaction and answers the account to lock, the
+ *   caller's own, read there: `account` checks the session epoch and writes its erasure-ledger row
  */
 export const scheduleOwnDeletion = (
-    user: UserDocument,
     requestedAt: Date,
     purgeAt: Date,
-    alsoInTransaction?: InTransaction
-): Promise<UserDocument> => {
-    user.deletedAt = requestedAt;
-    user.deletedBy = 'owner';
-    user.purgeAt = purgeAt;
-    return withTransaction((session) =>
-        announceWithin(
-            session,
-            () =>
-                bumpSessionEpoch(user.id, requestedAt, session).then(() =>
-                    userRepository.save(user, session)
-                ),
-            (saved) => ({
-                name: USER_DELETION_SCHEDULED,
-                payload: { userId: String(saved._id) },
-                aggregateId: String(saved._id)
-            })
-        ).then((saved) =>
-            (alsoInTransaction ? alsoInTransaction(session) : Promise.resolve()).then(() => saved)
-        )
+    lockedAccount: (session: ClientSession) => Promise<UserDocument>
+): Promise<UserDocument> =>
+    withTransaction((session) =>
+        lockedAccount(session).then((user) => {
+            // Assigned here, on the account just read: a retried attempt writes them again.
+            user.deletedAt = requestedAt;
+            user.deletedBy = 'owner';
+            user.purgeAt = purgeAt;
+            return announceWithin(
+                session,
+                () =>
+                    bumpSessionEpoch(user.id, requestedAt, session).then(() =>
+                        userRepository.save(user, session)
+                    ),
+                (saved) => ({
+                    name: USER_DELETION_SCHEDULED,
+                    payload: { userId: String(saved._id) },
+                    aggregateId: String(saved._id)
+                })
+            );
+        })
     ).then((saved) => {
         // After the commit, never inside: the relay reads what the transaction wrote.
         nudgeOutbox();
         return saved;
     });
-};
 
 /**
  * Bring back an account whose owner scheduled its deletion, if the grace has not run out. The
@@ -179,9 +177,6 @@ export const eraseScheduledDeletion = (
  */
 export const findDueScheduledDeletions = (now: Date = new Date()): Promise<UserDocument[]> =>
     userRepository.findScheduledDeletionsDue(now);
-
-/** A write another module needs to commit in the same transaction as a lock change. */
-type InTransaction = (session: ClientSession) => Promise<void>;
 
 /**
  * Refuse any caller but the system one. The two restore doors below rewrite an account's fate from

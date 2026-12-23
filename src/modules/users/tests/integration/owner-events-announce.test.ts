@@ -58,9 +58,9 @@ describe('user.deletion_scheduled', () => {
         const user = await createUser({ email: 'leaving@example.com', username: 'leaving' });
 
         await accountUserService.scheduleOwnDeletion(
-            user,
             new Date(),
-            new Date(Date.now() + 86_400_000)
+            new Date(Date.now() + 86_400_000),
+            () => Promise.resolve(user)
         );
 
         expect(await rowsOf('user.deletion_scheduled')).toEqual([[user.id, { userId: user.id }]]);

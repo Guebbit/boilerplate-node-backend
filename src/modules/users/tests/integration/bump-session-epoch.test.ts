@@ -105,9 +105,9 @@ const WRITERS: [string, (ahead: Date) => Promise<string>][] = [
             const copy = await accountUserService.findByIdWithCredentials(user.id);
             await accountUserService.bumpSessionEpoch(user.id, ahead);
             await accountUserService.scheduleOwnDeletion(
-                copy!,
                 new Date(),
-                new Date(Date.now() + 86_400_000)
+                new Date(Date.now() + 86_400_000),
+                () => Promise.resolve(copy!)
             );
             return user.id;
         }

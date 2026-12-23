@@ -28,7 +28,7 @@ const DAY_MS = 86_400_000;
 /** An account its owner scheduled for erasure at `purgeAt`. */
 const scheduled = async (email: string, purgeAt: Date) => {
     const user = await createUser({ email, username: email.split('@', 1)[0] });
-    await accountUserService.scheduleOwnDeletion(user, new Date(), purgeAt);
+    await accountUserService.scheduleOwnDeletion(new Date(), purgeAt, () => Promise.resolve(user));
     return user;
 };
 

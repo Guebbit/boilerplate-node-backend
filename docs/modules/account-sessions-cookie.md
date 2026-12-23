@@ -208,6 +208,34 @@ thief must already be out when the owner retries (the undo link survives that 40
 [Spending a link](./account-sessions-step-up.md#spending-a-link)). Deleting the session rows afterwards is housekeeping; its
 failure is logged.
 
+### A credential write asks again {#credential-writes}
+
+`getAuth` checks the session once, and the write that follows lands later. So every write that
+changes how the account is signed in to or recovered reads the account inside its own transaction
+(`loadCurrentAccount`, `services/caller.ts`) and applies only while the account's epoch equals the
+**request's**: a password change, an authenticator app armed, replaced or removed, 2FA turned off,
+new backup codes, an email-change request, a provider connected or disconnected, and a deletion
+request. The write goes to the same document, so a change that commits in between is a write
+conflict: the driver runs the transaction again, and the read refuses.
+
+```mermaid
+sequenceDiagram
+    participant R as a request on its way
+    participant U as the user document
+    participant O as the owner
+    R->>U: in a transaction: read, epoch = the request's
+    O->>U: change the password: the epoch moves, commits
+    R->>U: write: conflict, the transaction runs again
+    R->>U: read: the epoch is not the request's
+    Note over R: 401, nothing written
+```
+
+A refusal is a plain `401` (`link_expired` for a provider connect, which has no request session of
+its own to answer), audited as a failure, with no mail. The resend of an email-change link writes
+only the link, so nothing conflicts: it reads the epoch again after issuing it and takes the link
+back before the mail. A password reset rests on its link, not on a session, and is not checked.
+Starting a factor setup is not checked either: it does nothing without its confirm.
+
 `POST /account/reauth` deletes the session it was given when it re-mints, leaving one live
 session rather than two. The caller's re-minted session survives its own bump because it is minted
 under the epoch that bump stored.

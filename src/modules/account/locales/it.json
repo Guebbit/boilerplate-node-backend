@@ -18,7 +18,7 @@
             "token-not-found": "Token non valido o scaduto, riprova."
         },
         "password-change": {
-            "wrong-current": "La password attuale non è corretta."
+            "wrong-current": "La password attuale non è corretta. Se l'hai cambiata di recente, usa quella nuova."
         },
         "reauth": {
             "wrong-password": "La password non è corretta.",

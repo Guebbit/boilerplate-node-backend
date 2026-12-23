@@ -8,6 +8,7 @@
  */
 
 import type { Request, Response } from 'express';
+import type { AuthContext } from '@types';
 import { t } from '@infrastructure/i18n';
 import { rejectResponse } from '@infrastructure/http/response';
 import { logger } from '@infrastructure/adapters/logger';
@@ -82,12 +83,12 @@ const clearOAuthCookies = (response: Response): void => {
  *
  * @param request - the callback request
  */
-const signedInUserId = (request: Request): Promise<string | undefined> => {
+const signedInSession = (request: Request): Promise<AuthContext | undefined> => {
     const sessionToken = readSessionCookie(request);
     if (!sessionToken) return Promise.resolve(undefined);
 
     return resolveCookie(sessionToken).then((resolved) =>
-        'ok' in resolved ? resolved.ok?.id : undefined
+        'ok' in resolved ? resolved.ok : undefined
     );
 };
 
@@ -193,14 +194,12 @@ export const getOAuthCallback = (request: Request, response: Response) => {
                 codeVerifier: verifier
             })
             .then((identity) =>
-                signedInUserId(request).then((sessionUserId) =>
-                    linkProviderToSignedInAccount(
-                        linkToken,
-                        sessionUserId,
-                        provider.name,
-                        identity,
-                        context
-                    )
+                signedInSession(request).then((session) =>
+                    // No auth middleware runs here: the session's own epoch stands for the request's.
+                    linkProviderToSignedInAccount(linkToken, session?.id, provider.name, identity, {
+                        ...context,
+                        sessionEpoch: session?.sessionEpoch
+                    })
                 )
             )
             .then(() => {

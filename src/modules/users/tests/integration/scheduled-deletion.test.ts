@@ -28,7 +28,7 @@ const restore = (user: Awaited<ReturnType<typeof scheduled>>) =>
 /** An account its owner scheduled for erasure at `purgeAt`. */
 const scheduled = async (email: string, purgeAt: Date) => {
     const user = await createUser({ email, username: email });
-    await accountUserService.scheduleOwnDeletion(user, new Date(), purgeAt);
+    await accountUserService.scheduleOwnDeletion(new Date(), purgeAt, () => Promise.resolve(user));
     return userModel.findById(user.id).orFail().exec();
 };
 
@@ -38,7 +38,9 @@ describe('scheduleOwnDeletion', () => {
         const requestedAt = new Date();
         const purgeAt = daysFromNow(30);
 
-        const saved = await accountUserService.scheduleOwnDeletion(user, requestedAt, purgeAt);
+        const saved = await accountUserService.scheduleOwnDeletion(requestedAt, purgeAt, () =>
+            Promise.resolve(user)
+        );
 
         expect(saved.deletedAt).toEqual(requestedAt);
         expect(saved.deletedBy).toBe('owner');

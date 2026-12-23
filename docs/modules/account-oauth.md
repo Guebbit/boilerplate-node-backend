@@ -168,6 +168,10 @@ for a signed-in caller, neither public:
 | `POST /account/oauth/links/:provider`   | starts connecting one; fresh session (sensitive tier); the consent URL |
 | `DELETE /account/oauth/links/:provider` | removes the link; fresh session (sensitive tier); `404` if absent      |
 
+Both apply only while the account's sessions have not ended since the request was let in
+([credential writes](./account-sessions-cookie.md#credential-writes)): a removal answers `401`, and a
+connect whose session ended during the round trip to the provider comes back as `link_expired`.
+
 Both the connect and the removal mail the account's address (`account.sign-in-method-changed`, no link
 that acts): NIST SP 800-63C-4 §3.8 says the account holder SHALL be told when a federated identifier
 is added or removed, and a change made from a stolen session is otherwise silent. An account made

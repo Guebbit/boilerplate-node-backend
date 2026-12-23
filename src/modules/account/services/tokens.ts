@@ -32,8 +32,8 @@ import { generateReject, type ResponseReject } from '@infrastructure/http/respon
  * @param userId - the account the token belongs to
  * @param type - which flow it is for
  * @param ttlMs - how long it works
- * @param challenge - a sign-in challenge only: how the first factor was proven, and the session
- *   epoch of the account document it was checked on
+ * @param options - `challenge` for a sign-in challenge only: how the first factor was proven, and
+ *   the session epoch of the account document it was checked on; `session` to join a transaction
  * @returns the plaintext token
  * @internal Mints a credential for any account; only this module's flows may, so it stays off `accountService`.
  */
@@ -41,20 +41,27 @@ export const issueToken = (
     userId: string,
     type: VerificationTokenType,
     ttlMs: number,
-    challenge?: { amr: readonly string[]; epoch: number }
+    options: {
+        challenge?: { amr: readonly string[]; epoch: number };
+        session?: ClientSession;
+    } = {}
 ): Promise<string> => {
+    const { challenge, session } = options;
     // 128 bits: nothing to brute-force, and the entropy `hashToken`'s plain digest relies on.
     const token = randomBytes(16).toString('hex');
     const now = new Date();
     return verificationTokenRepository
-        .issue({
-            userId,
-            type,
-            tokenHash: hashToken(token),
-            sentAt: now,
-            expiresAt: new Date(now.getTime() + ttlMs),
-            ...(challenge && { amr: [...challenge.amr], epoch: challenge.epoch })
-        })
+        .issue(
+            {
+                userId,
+                type,
+                tokenHash: hashToken(token),
+                sentAt: now,
+                expiresAt: new Date(now.getTime() + ttlMs),
+                ...(challenge && { amr: [...challenge.amr], epoch: challenge.epoch })
+            },
+            session
+        )
         .then(() => token);
 };
 

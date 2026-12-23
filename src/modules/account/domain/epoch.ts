@@ -4,7 +4,7 @@
  * milliseconds, as it was when the session was proved (`0` when nothing ever moved it), and lives
  * only while the account still holds the same value. A personal token or a shop key is judged by
  * order instead: it dies unless its mark is the moment sessions ended, or later. Pure, so the
- * resolver, the refresh path and the mint cannot drift apart.
+ * resolver, the refresh path, the mint and the credential writes cannot drift apart.
  *
  * @see docs/modules/account-sessions.md#the-session-epoch
  */

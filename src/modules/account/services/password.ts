@@ -29,6 +29,7 @@ import type { CallerContext } from '@types';
 import { recordAudit } from '@infrastructure/observability/audit';
 import { accountAuditActions } from '../audit';
 import { greetableName, passwordChangedEmail, recipientLocale } from '../emails';
+import { loadCurrentAccount } from './caller';
 import { verifyOwnPassword } from './login';
 import { sendAccountMail } from './mail';
 
@@ -84,12 +85,14 @@ type PasswordCause = Extract<RevocationCause, 'password-change' | 'password-rese
  * @param user - the account, carrying its credential fields
  * @param password - the new password, as typed
  * @param passwordConfirm - the repeat, which must match
+ * @param sessionEpoch - the request's: the write applies only while the account still holds it
  * @internal Writes a new password with no check of the current one; only `passwordChangeWithCurrent` may reach it.
  */
 export const passwordChange = (
     user: UserDocument,
     password: string,
-    passwordConfirm: string
+    passwordConfirm: string,
+    sessionEpoch: number | undefined
 ): Promise<ResponseSuccess<UserDocument> | ResponseReject> => {
     const errors = validatePasswordChange(password, passwordConfirm);
 
@@ -100,7 +103,11 @@ export const passwordChange = (
         if (breachErrors.length > 0) return generateReject(422, breachErrors);
 
         // The write, then the housekeeping that follows its commit.
-        return withTransaction(passwordWrite(user, password, undefined, 'password-change'))
+        return withTransaction((session) =>
+            loadCurrentAccount(user.id, sessionEpoch, session).then((current) =>
+                passwordWrite(current, password, undefined, 'password-change')(session)
+            )
+        )
             .then((saved) => {
                 if (announces('password-change')) nudgeOutbox();
                 return afterPasswordWrite(saved, 'password-change');
@@ -201,7 +208,12 @@ export const passwordChangeWithCurrent = (
             : verifyOwnPassword(userId, currentPassword, 'account.password-change.wrong-current')
                   .then((verified) =>
                       verified.success
-                          ? passwordChange(verified.data, password, passwordConfirm)
+                          ? passwordChange(
+                                verified.data,
+                                password,
+                                passwordConfirm,
+                                context.sessionEpoch
+                            )
                           : verified
                   )
                   .catch((error: unknown) => rejectDatabaseEnvelope('auth', error));

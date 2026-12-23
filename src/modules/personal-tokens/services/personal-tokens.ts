@@ -388,18 +388,18 @@ export const revokeAny = (
     });
 
 /**
- * Revoke every live token a person made before their sessions ended: what `account` asks for when
+ * Revoke every live token a person's ended sessions made: what `account` asks for when
  * sessions end wholesale (a password change or reset, logout everywhere, an email change undone).
  * A token outlives every session. Audited as the system's act, then the owner is mailed the list.
  * A person with nothing live gets neither.
  *
- * Only tokens made by a session `endedAt` ended: the relay may deliver twice, and a token made
+ * Only tokens made by a session the change ended: the relay may deliver twice, and a token made
  * after the change by a new login must survive the second delivery, while one made after it by an
  * old session (stamped after `endedAt`, the commit still to come) must not.
  *
  * @param userId - the owner
  * @param reason - which `account` event asked for this
- * @param endedAt - when the sessions ended
+ * @param endedAt - the epoch the change stored
  */
 export const revokeAllMadeBy = (
     userId: string,

@@ -17,7 +17,7 @@ import { setEnvironment } from '@tests/environment';
 import { codeFor } from '@tests/totp';
 import { cookieHeader } from '@tests/cookies';
 import { forgetSessionEpoch } from '@tests/session-epoch';
-import { testCallerContext } from '@tests/callers';
+import { sessionCallerContext } from '@tests/callers';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
 import {
     createUser,
@@ -363,13 +363,19 @@ describe('OAuth connect link', () => {
         jest.spyOn(userRepository, 'linkOAuthAccount').mockRejectedValueOnce(connectionReset());
 
         await expect(
-            linkProviderToSignedInAccount(link, user.id, 'google', identity, testCallerContext)
+            linkProviderToSignedInAccount(link, user.id, 'google', identity, sessionCallerContext)
         ).rejects.toThrow('ECONNRESET');
 
         expect(await holds(user.id, 'oauth-link')).toBe(true);
         expect((await storedField(user.id, 'oauthAccounts')) ?? []).toEqual([]);
 
-        await linkProviderToSignedInAccount(link, user.id, 'google', identity, testCallerContext);
+        await linkProviderToSignedInAccount(
+            link,
+            user.id,
+            'google',
+            identity,
+            sessionCallerContext
+        );
 
         expect(await holds(user.id, 'oauth-link')).toBe(false);
         expect(await storedField(user.id, 'oauthAccounts')).toHaveLength(1);
@@ -394,7 +400,7 @@ describe('OAuth connect link', () => {
         );
 
         await expect(
-            linkProviderToSignedInAccount(link, user.id, 'google', identity, testCallerContext)
+            linkProviderToSignedInAccount(link, user.id, 'google', identity, sessionCallerContext)
         ).rejects.toBeInstanceOf(OAuthIdentityTakenError);
 
         expect(await holds(user.id, 'oauth-link')).toBe(true);
@@ -411,7 +417,7 @@ describe('OAuth connect link', () => {
                 'someone-else',
                 'google',
                 identity,
-                testCallerContext
+                sessionCallerContext
             )
         ).rejects.toThrow();
 

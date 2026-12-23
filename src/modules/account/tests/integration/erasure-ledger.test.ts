@@ -9,7 +9,7 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { registerModules } from '@kernel/registry';
 import accountModule from '@modules/account/module';
 import usersModule from '@modules/users/module';
-import { testCallerContext } from '@tests/callers';
+import { sessionCallerContext, testCallerContext } from '@tests/callers';
 import { observePort } from '@tests/ports';
 import { markDomainEventsWired, onDomainEvent, resetDomainEvents } from '@kernel/events';
 import { createUser, eraseAsScheduled, userRepository } from '@modules/users/tests/factories';
@@ -409,7 +409,7 @@ describe('reapplyErasures — deletion locks', () => {
     it('stores the promised purgeAt when the owner schedules, and an older event never overwrites a newer one', async () => {
         const user = await createUser({ email: 'promised@example.com', verifiedAt: new Date() });
 
-        const schedule = await accountService.scheduleAccountDeletion(user, testCallerContext);
+        const schedule = await accountService.scheduleAccountDeletion(user, sessionCallerContext);
         // A stale write (an older request arriving late) must not move the stored date.
         await recordSchedule(user.id, new Date(schedule.requestedAt.getTime() - DAY), new Date(0));
 
@@ -434,7 +434,7 @@ describe('the lock and its ledger row commit together', () => {
         jest.spyOn(erasureLedgerRepository, 'upsert').mockRejectedValueOnce(new Error('simulated'));
 
         await expect(
-            accountService.scheduleAccountDeletion(user, testCallerContext)
+            accountService.scheduleAccountDeletion(user, sessionCallerContext)
         ).rejects.toThrow('simulated');
 
         const reloaded = await userRepository.findById(user.id);

@@ -7,7 +7,11 @@
 import { emailChangeNoticeEmail, greetableName, recipientLocale } from '../emails';
 import { sendAccountMail } from './mail';
 import { emailChangeNext, emailChangeStateOf } from '../domain';
-import { sendVerificationEmail, resendCooldownRemaining } from './verification';
+import {
+    issueVerificationLink,
+    mailVerificationLink,
+    resendCooldownRemaining
+} from './verification';
 import {
     EMAIL_CHANGE_TOKEN_TYPE,
     EMAIL_CHANGE_UNDO_TOKEN_TYPE,
@@ -27,7 +31,8 @@ import type { CallerContext } from '@types';
 import { recordAudit } from '@infrastructure/observability/audit';
 import { accountAuditActions } from '../audit';
 import { issueToken, removeTokens } from './tokens';
-import { withOwnAccount } from './caller';
+import { auditRefusedWrite, loadCurrentAccount, withOwnAccount } from './caller';
+import { withTransaction } from '@infrastructure/runtime/database';
 import { mailRecipientRefusal } from '../mail-budget';
 import { resendTooSoon } from '../cooldown';
 import { ERROR_CODES, type ErrorCode } from '@api/error-codes';
@@ -115,11 +120,17 @@ const saveRequestedEmail = (
         return mailRecipientRefusal(requestedEmail, context).then(
             (refusal) =>
                 refusal ??
-                accountUserService
-                    .setPendingEmail(user, requestedEmail)
-                    .then((saved) =>
-                        notifyEmailChangeRequested(saved, context).then(() =>
-                            generateSuccess(saved, 200)
+                storeRequestedEmail(user.id, requestedEmail, context.sessionEpoch)
+                    .catch((error: unknown) =>
+                        auditRefusedWrite(
+                            error,
+                            context,
+                            accountAuditActions.AUTH_EMAIL_CHANGE_REQUESTED
+                        )
+                    )
+                    .then((requested) =>
+                        notifyEmailChangeRequested(requested, context).then(() =>
+                            generateSuccess(requested.saved, 200)
                         )
                     )
         );
@@ -171,40 +182,69 @@ const revokeCanceledChange = (
     });
 };
 
-/**
- * The two mails a genuine `pendingEmail` request sends: a notice to the OLD address carrying a
- * 7-day undo link, see {@link emailChangeNoticeEmail}, and the verification link to the new one.
- * Only the newest request's undo link lives: issuing replaces an older one, since it would restore
- * an address this change no longer leaves behind.
- * AWAITED, unlike most account mail: the verification half issues its token first
- * (`sendVerificationEmail`'s own `issueToken`), matching `requestEmailVerificationFor`'s treatment
- * of the identical function — responding before either finishes would race the token with
- * whatever the client does next.
- */
-const sendEmailChangeMail = (user: UserDocument, context: CallerContext): Promise<void> =>
-    issueToken(user.id, EMAIL_CHANGE_UNDO_TOKEN_TYPE, EMAIL_CHANGE_UNDO_TTL_MS)
-        .then((undoToken) =>
-            sendAccountMail(
-                user.email,
-                emailChangeNoticeEmail(
-                    recipientLocale(user.locale, context),
-                    greetableName(user, user.email),
-                    user.pendingEmail ?? '',
-                    undoToken
-                )
-            )
-        )
-        .then(() => sendVerificationEmail(user, context, EMAIL_CHANGE_TOKEN_TYPE));
+/** A stored request: the account as saved, and the two links its mails carry. */
+interface RequestedEmail {
+    saved: UserDocument;
+    undoToken: string;
+    confirmToken: string;
+}
 
 /**
- * Sends the two mails a genuine change owes, then records that it was requested. The audit event
- * follows the mail rather than the write: what is worth auditing is that a confirmation is now in
- * someone's inbox, not that a field was set.
+ * Park the address and issue both links in ONE transaction, read first under the request's epoch:
+ * a change that ends the sessions in between leaves neither the address nor a live link.
+ * Only the newest request's undo link lives: issuing replaces an older one, since it would restore
+ * an address this change no longer leaves behind.
+ *
+ * @param userId - the caller
+ * @param requestedEmail - the validated address
+ * @param sessionEpoch - the request's
  */
-const notifyEmailChangeRequested = (user: UserDocument, context: CallerContext): Promise<void> =>
-    sendEmailChangeMail(user, context).then(() => {
-        recordAudit(context, {
-            action: accountAuditActions.AUTH_EMAIL_CHANGE_REQUESTED,
-            outcome: 'success'
+const storeRequestedEmail = (
+    userId: string,
+    requestedEmail: string,
+    sessionEpoch: number | undefined
+): Promise<RequestedEmail> =>
+    withTransaction((session) =>
+        loadCurrentAccount(userId, sessionEpoch, session)
+            .then((current) => accountUserService.setPendingEmail(current, requestedEmail, session))
+            .then((saved) =>
+                issueToken(userId, EMAIL_CHANGE_UNDO_TOKEN_TYPE, EMAIL_CHANGE_UNDO_TTL_MS, {
+                    session
+                }).then((undoToken) =>
+                    issueVerificationLink(userId, EMAIL_CHANGE_TOKEN_TYPE, session).then(
+                        (confirmToken) => ({ saved, undoToken, confirmToken })
+                    )
+                )
+            )
+    );
+
+/**
+ * Sends the two mails a genuine change owes, after the commit: a notice to the OLD address carrying
+ * a 7-day undo link, see {@link emailChangeNoticeEmail}, and the verification link to the new one.
+ * Then records that it was requested: what is worth auditing is that a confirmation is now in
+ * someone's inbox, not that a field was set. AWAITED, unlike most account mail, so the response
+ * does not race the mails.
+ *
+ * @param requested - the committed request
+ * @param context - the caller
+ */
+const notifyEmailChangeRequested = (
+    { saved, undoToken, confirmToken }: RequestedEmail,
+    context: CallerContext
+): Promise<void> =>
+    sendAccountMail(
+        saved.email,
+        emailChangeNoticeEmail(
+            recipientLocale(saved.locale, context),
+            greetableName(saved, saved.email),
+            saved.pendingEmail ?? '',
+            undoToken
+        )
+    )
+        .then(() => mailVerificationLink(saved, context, EMAIL_CHANGE_TOKEN_TYPE, confirmToken))
+        .then(() => {
+            recordAudit(context, {
+                action: accountAuditActions.AUTH_EMAIL_CHANGE_REQUESTED,
+                outcome: 'success'
+            });
         });
-    });

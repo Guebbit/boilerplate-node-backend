@@ -6,7 +6,7 @@
 import { setupTestDb } from '@tests/setup-test-db';
 import { registerModules } from '@kernel/registry';
 import { resetDomainEvents } from '@kernel/events';
-import { testCallerContext, TEST_TENANT_ID } from '@tests/callers';
+import { sessionCallerContext, TEST_TENANT_ID } from '@tests/callers';
 import { collectionsNaming, KEPT_BY_LAW } from '@tests/erasure-sweep';
 import accessModule from '@modules/access/module';
 import accountModule from '@modules/account/module';
@@ -116,7 +116,7 @@ describe('a scheduled self-deletion that has run', () => {
             ])
         );
         const loaded = await userRepository.findById(user.id);
-        await accountService.scheduleAccountDeletion(loaded!, testCallerContext);
+        await accountService.scheduleAccountDeletion(loaded!, sessionCallerContext);
         // The app clock reaches the date: the grace is the only thing that decides when.
         await userRepository.updateMany(
             { _id: user.id },

@@ -234,6 +234,7 @@ describe('a step-up code, in parallel', () => {
     });
 });
 
+// The first confirm ends the sessions the second was made under: one factor is armed, not two.
 describe('the first backup-code set, when two factors are confirmed in parallel', () => {
     it('stores one set, and every code that was handed out works', async () => {
         const { user, bearer } = await signedIn();
@@ -255,13 +256,14 @@ describe('the first backup-code set, when two factors are confirmed in parallel'
         ]);
         await forgetSessionEpoch(bearer);
 
-        expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+        expect(responses.map(({ status }) => status).toSorted()).toEqual([200, 401]);
         const handedOut = responses.flatMap(
             ({ body }) => (body as { backupCodes?: string[] }).backupCodes ?? []
         );
         const stored = await userRepository.findByIdWithCredentials(user.id);
         const salt = stored!.twoFactorBackupCodeSalt!;
-        // One request carries the set that was stored; the other carries none.
+        expect(stored!.twoFactorMethods.filter((entry) => entry.enrolledAt)).toHaveLength(1);
+        // The winner carries the set that was stored; the refused request carries none.
         expect(handedOut).toHaveLength(stored!.twoFactorBackupCodes.length);
         expect(handedOut.map((code) => hashBackupCode(code, salt)).toSorted()).toEqual(
             stored!.twoFactorBackupCodes.toSorted()

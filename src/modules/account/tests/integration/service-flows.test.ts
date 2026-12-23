@@ -249,14 +249,14 @@ describe('issueToken', () => {
 describe('passwordChange', () => {
     it('changes the password when both fields match and meet requirements', async () => {
         const user = await createUser();
-        const result = await passwordChange(user, REPLACEMENT_PASSWORD, REPLACEMENT_PASSWORD);
+        const result = await passwordChange(user, REPLACEMENT_PASSWORD, REPLACEMENT_PASSWORD, 0);
 
         expect(result.success).toBe(true);
     });
 
     it('rejects when passwords do not match', async () => {
         const user = await createUser();
-        const result = await passwordChange(user, REPLACEMENT_PASSWORD, PLAIN_PASSWORD);
+        const result = await passwordChange(user, REPLACEMENT_PASSWORD, PLAIN_PASSWORD, 0);
 
         expect(result.success).toBe(false);
         expect((result as ResponseReject).status).toBe(422);
@@ -264,7 +264,7 @@ describe('passwordChange', () => {
 
     it('rejects when the new password is too short', async () => {
         const user = await createUser();
-        const result = await passwordChange(user, 'abc', 'abc');
+        const result = await passwordChange(user, 'abc', 'abc', 0);
 
         expect(result.success).toBe(false);
         expect((result as ResponseReject).status).toBe(422);
@@ -274,7 +274,7 @@ describe('passwordChange', () => {
         const user = await createUser({ email: 'pwdchange@example.com' });
         const id = user._id.toString();
 
-        await passwordChange(user, 'BrandNew1!', 'BrandNew1!');
+        await passwordChange(user, 'BrandNew1!', 'BrandNew1!', 0);
 
         const refreshed = await userRepository.findById(id);
         const loginResult = await accountService.login({

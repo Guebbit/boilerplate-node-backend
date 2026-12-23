@@ -6,7 +6,7 @@
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
-import { testCallerContext } from '@tests/callers';
+import { sessionCallerContext, testCallerContext } from '@tests/callers';
 import { createUser } from '@modules/users/tests/factories';
 import { userRepository } from '@modules/users/tests/factories';
 import * as auditPort from '@infrastructure/observability/audit';
@@ -209,7 +209,7 @@ describe('connecting a provider from a signed-in session', () => {
             user.id,
             'google',
             identity({ email: 'a-different-address@example.com' }),
-            testCallerContext
+            sessionCallerContext
         );
 
         expect(linked.id).toBe(user.id);
@@ -232,7 +232,7 @@ describe('connecting a provider from a signed-in session', () => {
             user.id,
             'github',
             identity(),
-            testCallerContext
+            sessionCallerContext
         );
 
         const mails = mockOutbox.filter(
@@ -252,7 +252,7 @@ describe('connecting a provider from a signed-in session', () => {
             user.id,
             'google',
             identity(),
-            testCallerContext
+            sessionCallerContext
         );
 
         await expect(
@@ -261,7 +261,7 @@ describe('connecting a provider from a signed-in session', () => {
                 user.id,
                 'github',
                 identity({ providerId: 'subject-2' }),
-                testCallerContext
+                sessionCallerContext
             )
         ).rejects.toBeInstanceOf(OAuthLinkExpiredError);
 
@@ -275,7 +275,7 @@ describe('connecting a provider from a signed-in session', () => {
                 undefined,
                 'google',
                 identity(),
-                testCallerContext
+                sessionCallerContext
             )
         ).rejects.toBeInstanceOf(OAuthLinkExpiredError);
         await expect(
@@ -284,7 +284,7 @@ describe('connecting a provider from a signed-in session', () => {
                 undefined,
                 'google',
                 identity(),
-                testCallerContext
+                sessionCallerContext
             )
         ).rejects.toBeInstanceOf(OAuthLinkExpiredError);
     });
@@ -294,7 +294,13 @@ describe('connecting a provider from a signed-in session', () => {
         const other = await createUser({ email: 'victim@example.com', verifiedAt: new Date() });
 
         await expect(
-            linkProviderToSignedInAccount(token, other.id, 'google', identity(), testCallerContext)
+            linkProviderToSignedInAccount(
+                token,
+                other.id,
+                'google',
+                identity(),
+                sessionCallerContext
+            )
         ).rejects.toBeInstanceOf(OAuthLinkExpiredError);
 
         expect(await oauthAccountsOf(user.id)).toEqual([]);
@@ -305,7 +311,13 @@ describe('connecting a provider from a signed-in session', () => {
         const { user, token } = await connecting();
 
         await expect(
-            linkProviderToSignedInAccount(token, undefined, 'google', identity(), testCallerContext)
+            linkProviderToSignedInAccount(
+                token,
+                undefined,
+                'google',
+                identity(),
+                sessionCallerContext
+            )
         ).rejects.toBeInstanceOf(OAuthLinkExpiredError);
 
         expect(await oauthAccountsOf(user.id)).toEqual([]);
@@ -321,7 +333,13 @@ describe('connecting a provider from a signed-in session', () => {
         const { user, token } = await connecting();
 
         await expect(
-            linkProviderToSignedInAccount(token, user.id, 'google', identity(), testCallerContext)
+            linkProviderToSignedInAccount(
+                token,
+                user.id,
+                'google',
+                identity(),
+                sessionCallerContext
+            )
         ).rejects.toBeInstanceOf(OAuthIdentityTakenError);
 
         expect(await oauthAccountsOf(user.id)).toEqual([]);
@@ -342,7 +360,7 @@ describe('connecting a provider from a signed-in session', () => {
             user.id,
             'google',
             identity(),
-            testCallerContext
+            sessionCallerContext
         );
 
         expect(await oauthAccountsOf(user.id)).toHaveLength(1);
@@ -355,7 +373,13 @@ describe('connecting a provider from a signed-in session', () => {
         await userRepository.updateMany({ _id: user.id }, { active: false });
 
         await expect(
-            linkProviderToSignedInAccount(token, user.id, 'google', identity(), testCallerContext)
+            linkProviderToSignedInAccount(
+                token,
+                user.id,
+                'google',
+                identity(),
+                sessionCallerContext
+            )
         ).rejects.toBeInstanceOf(OAuthAccountUnavailableError);
 
         expect(await oauthAccountsOf(user.id)).toEqual([]);
@@ -369,7 +393,7 @@ describe('connecting a provider from a signed-in session', () => {
             connectedAt: new Date()
         });
 
-        const removed = await unlinkOAuthProvider(user.id, 'google', testCallerContext);
+        const removed = await unlinkOAuthProvider(user.id, 'google', sessionCallerContext);
 
         expect(removed).toBe(true);
         const mail = mockOutbox.find(
@@ -382,7 +406,7 @@ describe('connecting a provider from a signed-in session', () => {
     it('mails nobody for a provider that was never linked', async () => {
         const user = await createUser({ email: 'owner@example.com', verifiedAt: new Date() });
 
-        expect(await unlinkOAuthProvider(user.id, 'google', testCallerContext)).toBe(false);
+        expect(await unlinkOAuthProvider(user.id, 'google', sessionCallerContext)).toBe(false);
         expect(mockOutbox).toEqual([]);
     });
 

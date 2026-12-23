@@ -61,7 +61,7 @@ import {
     type ProofNote
 } from './two-factor-outcomes';
 import { verifyArmedFactor, settleVerdict, withVerifiedCode } from './two-factor-lockout';
-import { withOwnAccount, type Epoched } from './caller';
+import { loadCurrentAccount, withOwnAccount, type Epoched } from './caller';
 
 /** This account's entry for one method, created empty if it has never had one. */
 const entryFor = (user: UserDocument, method: string): TwoFactorMethodRecord => {
@@ -104,27 +104,31 @@ const PENDING_AUTHENTICATOR_TTL_MS = 10 * MINUTE_MS;
 const writeRemoval = (
     user: UserDocument,
     options: { dropped: readonly string[] | 'all'; discardCodesIfDisarmed: true },
-    hadAuthenticator: boolean
+    hadAuthenticator: boolean,
+    sessionEpoch: number | undefined
 ): Promise<number> => {
     const lostAuthenticator =
         hadAuthenticator && user.twoFactorMethods.every((entry) => !isArmedAuthenticator(entry));
 
     return announceInTransaction(
         (session) =>
-            (lostAuthenticator
-                ? accessService
-                      .rolesOf(user.id, DEPLOYMENT_TENANT_ID)
-                      .then(({ tenant, platform }) => tenant !== null || platform !== null)
-                : Promise.resolve(false)
-            ).then((staff) =>
-                accountUserService
-                    .bumpSessionEpoch(user.id, new Date(), session)
-                    .then((epoch) =>
-                        accountUserService
-                            .writeTwoFactorOutcome(user, options, session)
-                            .then((outcome) => ({ outcome, staff, epoch }))
-                    )
-            ),
+            loadCurrentAccount(user.id, sessionEpoch, session)
+                .then(() =>
+                    lostAuthenticator
+                        ? accessService
+                              .rolesOf(user.id, DEPLOYMENT_TENANT_ID)
+                              .then(({ tenant, platform }) => tenant !== null || platform !== null)
+                        : false
+                )
+                .then((staff) =>
+                    accountUserService
+                        .bumpSessionEpoch(user.id, new Date(), session)
+                        .then((epoch) =>
+                            accountUserService
+                                .writeTwoFactorOutcome(user, options, session)
+                                .then((outcome) => ({ outcome, staff, epoch }))
+                        )
+                ),
         ({ staff }) =>
             staff
                 ? {
@@ -343,7 +347,12 @@ export const confirmTwoFactorMethod = (
     const outcome = withOwnAccount(userId, (user) => {
         // A replace in progress is confirmed against the pending secret, never the armed entry.
         if (user.pendingAuthenticator && handler.name === AUTHENTICATOR_METHOD)
-            return confirmReplace(user, user.pendingAuthenticator, typed).then((swapped) => {
+            return confirmReplace(
+                user,
+                user.pendingAuthenticator,
+                typed,
+                context.sessionEpoch
+            ).then((swapped) => {
                 if (swapped.success) notifyChange(user, 'enrolled', method, context);
                 return swapped;
             });
@@ -356,7 +365,7 @@ export const confirmTwoFactorMethod = (
             .verify(user, entry, typed)
             .then<Epoched<TwoFactorConfirmed> | ResponseReject>((check) =>
                 check === 'matched'
-                    ? armMethod(user, entry).then((armed) => {
+                    ? armMethod(user, entry, context.sessionEpoch).then((armed) => {
                           notifyChange(user, 'enrolled', method, context);
                           return armed;
                       })
@@ -404,7 +413,8 @@ const armedResponse = (
  */
 const armMethod = (
     user: UserDocument,
-    entry: TwoFactorMethodRecord
+    entry: TwoFactorMethodRecord,
+    sessionEpoch: number | undefined
 ): Promise<Epoched<TwoFactorConfirmed>> => {
     const minted = mintIfNone(user);
     // Stored only if the account still has no code when the write lands: two first confirms mint one set.
@@ -414,8 +424,8 @@ const armMethod = (
 
     // The epoch moves in the factor's own transaction: a second write failing cannot leave old sessions live.
     return withTransaction((session) =>
-        accountUserService
-            .bumpSessionEpoch(user.id, new Date(), session)
+        loadCurrentAccount(user.id, sessionEpoch, session)
+            .then(() => accountUserService.bumpSessionEpoch(user.id, new Date(), session))
             .then((epoch) =>
                 accountUserService
                     .writeTwoFactorOutcome(user, options, session)
@@ -441,7 +451,8 @@ const armMethod = (
 const confirmReplace = (
     user: UserDocument,
     pending: PendingAuthenticator,
-    typed: string
+    typed: string,
+    sessionEpoch: number | undefined
 ): Promise<Epoched<TwoFactorConfirmed> | ResponseReject> => {
     const now = new Date();
     const notBefore = new Date(now.getTime() - PENDING_AUTHENTICATOR_TTL_MS);
@@ -459,16 +470,18 @@ const confirmReplace = (
             const { timeStep } = result;
             // The swap and the epoch move commit together, or neither does.
             return withTransaction((session) =>
-                accountUserService
-                    .swapAuthenticator(
-                        user,
-                        {
-                            pendingId: String(pending._id),
-                            notBefore,
-                            step: timeStep,
-                            ...(minted && { mintCodes: minted.stored })
-                        },
-                        session
+                loadCurrentAccount(user.id, sessionEpoch, session)
+                    .then(() =>
+                        accountUserService.swapAuthenticator(
+                            user,
+                            {
+                                pendingId: String(pending._id),
+                                notBefore,
+                                step: timeStep,
+                                ...(minted && { mintCodes: minted.stored })
+                            },
+                            session
+                        )
                     )
                     .then((stored) =>
                         stored
@@ -545,7 +558,8 @@ export const removeTwoFactorMethod = (
             return writeRemoval(
                 user,
                 { dropped: [method], discardCodesIfDisarmed: true },
-                hadAuthenticator
+                hadAuthenticator,
+                context.sessionEpoch
             ).then((epoch) =>
                 revokeFor('two-factor-change', user.id).then(() => {
                     // Removing the last factor is 2FA going off: say that, not just "a method left".
@@ -596,7 +610,8 @@ export const disableTwoFactor = (
             return writeRemoval(
                 user,
                 { dropped: 'all', discardCodesIfDisarmed: true },
-                hadAuthenticator
+                hadAuthenticator,
+                context.sessionEpoch
             ).then((epoch) =>
                 revokeFor('two-factor-change', user.id).then(() => {
                     notifyChange(user, 'disabled', '', context);
@@ -638,7 +653,13 @@ export const regenerateBackupCodes = (
             const salt = generateBackupCodeSalt();
             user.twoFactorBackupCodeSalt = salt;
             user.twoFactorBackupCodes = hashBackupCodes(backupCodes, salt);
-            return accountUserService.persistTwoFactorMethods(user).then(() => {
+            // Adopted after the commit, so a retried callback finds the copy unsettled and writes again.
+            return withTransaction((session) =>
+                loadCurrentAccount(user.id, context.sessionEpoch, session).then(() =>
+                    accountUserService.writeTwoFactorOutcome(user, {}, session)
+                )
+            ).then((stored) => {
+                accountUserService.adoptTwoFactorOutcome(user, stored, {});
                 notifyChange(user, 'codes-regenerated', '', context);
                 return generateSuccess({
                     backupCodes,

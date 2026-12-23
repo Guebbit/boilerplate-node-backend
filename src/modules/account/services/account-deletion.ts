@@ -30,6 +30,8 @@ import {
 } from '../emails';
 import { authAccountDeleteTotal } from '../metrics';
 import { ACCOUNT_RESTORE_TOKEN_TYPE } from '../token-types';
+import { auditRefusedWrite, loadCurrentAccount } from './caller';
+import { StaleProofError } from '../session/mint-guard';
 import { recordCancellation, recordSchedule } from './erasure-ledger';
 import { sendAccountMail } from './mail';
 import { revokeFor } from './revocation';
@@ -67,10 +69,24 @@ export const scheduleAccountDeletion = (
 
     return (
         accountUserService
-            // The ledger row joins the lock's transaction: committed together, or neither.
-            .scheduleOwnDeletion(user, requestedAt, purgeAt, (session) =>
-                recordSchedule(user.id, requestedAt, purgeAt, session)
+            /**
+             * The account is read under the request's epoch inside the lock's own transaction, and
+             * the ledger row joins it: committed together, or neither.
+             */
+            .scheduleOwnDeletion(requestedAt, purgeAt, (session) =>
+                loadCurrentAccount(user.id, context.sessionEpoch, session).then((current) =>
+                    recordSchedule(user.id, requestedAt, purgeAt, session).then(() => current)
+                )
             )
+            .catch((error: unknown) => {
+                if (error instanceof StaleProofError)
+                    authAccountDeleteTotal.inc({ status: 'failure' });
+                return auditRefusedWrite(
+                    error,
+                    context,
+                    accountAuditActions.AUTH_ACCOUNT_DELETE_SCHEDULED
+                );
+            })
             .then(() => revokeFor('deletion-scheduled', user.id))
             .then(() =>
                 issueToken(

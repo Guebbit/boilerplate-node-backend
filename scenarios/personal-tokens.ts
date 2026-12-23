@@ -33,7 +33,7 @@ const seedPersonalTokenCollection = (): Promise<SeedOutcome[]> => {
         publicPrefix,
         hash,
         permissions: ['read:Locale'],
-        // The demo token is not made by a session: it starts at the seed, as a login of that moment would.
+        // An account that never ended its sessions holds epoch 0.
         sessionEpoch: 0,
         expiresAt: new Date(Date.now() + 90 * DAY_MS)
     }).then((outcome) => [outcome]);

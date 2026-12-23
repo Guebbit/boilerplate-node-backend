@@ -98,7 +98,7 @@ const account = async (mode: (typeof MODES)[number], email = 'person@example.com
 /**
  * What a session answers to its own credential, in the way each mode keeps one alive: a `GET
  * /account` in `cookie` mode, a refresh in `jwt` mode. Not the access token: it is stateless, so
- * for up to ten minutes (and, within the second a revocation lands in, past the epoch) it outlives
+ * for up to ten minutes it outlives
  * the session it came from — what a revocation ends is the way to get a NEXT one.
  */
 const statusOfSession = (session: SignedIn, mode: (typeof MODES)[number]): Promise<number> =>

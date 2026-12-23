@@ -32,9 +32,6 @@ beforeEach(() => {
     });
 });
 
-/** One second and a little, so tokens already minted fall before an epoch set now. */
-const PAST_THE_SECOND_MS = 1100;
-
 /** Sleeps `ms`. */
 const sleep = (ms: number): Promise<void> =>
     new Promise((resolve) => {
@@ -307,7 +304,6 @@ describe.each(MODES)('revocation causes in %s mode', (mode) => {
 
         it('ends the other device, as its row says', async () => {
             const { userId, victim, fire } = await TRIGGERS[cause]();
-            await sleep(PAST_THE_SECOND_MS);
 
             await fire();
             await settleOutboxNudges();

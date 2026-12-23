@@ -5,7 +5,7 @@
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
-import { testCallerContext } from '@tests/callers';
+import { sessionCallerContext, testCallerContext } from '@tests/callers';
 import {
     createUser,
     PASSPHRASE_PASSWORD,
@@ -57,7 +57,7 @@ describe('the notice after a signed-in password change', () => {
             PASSPHRASE_PASSWORD,
             REPLACEMENT_PASSWORD,
             REPLACEMENT_PASSWORD,
-            testCallerContext
+            sessionCallerContext
         );
 
         const [mail, ...rest] = mailsOf('account.password-changed');
@@ -79,7 +79,7 @@ describe('the notice after a signed-in password change', () => {
             current,
             password,
             confirm,
-            testCallerContext
+            sessionCallerContext
         );
 
         expect(outcome.success).toBe(false);

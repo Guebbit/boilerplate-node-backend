@@ -467,7 +467,7 @@ describe('passwordChange', () => {
             password: PASSPHRASE_PASSWORD
         });
 
-        const response = asSuccess(await passwordChange(user, PLAIN_PASSWORD, PLAIN_PASSWORD));
+        const response = asSuccess(await passwordChange(user, PLAIN_PASSWORD, PLAIN_PASSWORD, 0));
 
         expect(response.status).toBe(200);
 
@@ -492,7 +492,9 @@ describe('passwordChange', () => {
             password: PASSPHRASE_PASSWORD
         });
 
-        const response = asReject(await passwordChange(user, PLAIN_PASSWORD, REPLACEMENT_PASSWORD));
+        const response = asReject(
+            await passwordChange(user, PLAIN_PASSWORD, REPLACEMENT_PASSWORD, 0)
+        );
 
         expect(response.status).toBe(422);
 

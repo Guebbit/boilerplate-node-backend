@@ -131,9 +131,9 @@ const lockedAccountWith = async (stored: boolean | undefined, slug: string) => {
     });
     const found = await userRepository.findById(user.id);
     await accountUserService.scheduleOwnDeletion(
-        found!,
         new Date(Date.now() - 60_000),
-        new Date(Date.now() + 20 * 86_400_000)
+        new Date(Date.now() + 20 * 86_400_000),
+        () => Promise.resolve(found!)
     );
     return user;
 };

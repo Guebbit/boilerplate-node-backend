@@ -45,7 +45,7 @@ export const assertSecondFactor = (
 };
 
 /**
- * A session was about to be minted on a proof the account's
+ * A session was about to be minted, or a credential write about to land, on a proof the account's
  * epoch has passed: a password change, a logout everywhere, landed while the request was in flight.
  * A {@link SessionEndedError}, so a route that does not map it itself answers the plain 401.
  */

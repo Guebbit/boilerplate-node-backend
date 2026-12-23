@@ -229,7 +229,11 @@ export const userRepository: Repository<UserDocument, UserWire> & {
         account: OAuthAccount,
         session?: ClientSession
     ) => Promise<boolean>;
-    unlinkOAuthAccount: (userId: string, provider: string) => Promise<boolean>;
+    unlinkOAuthAccount: (
+        userId: string,
+        provider: string,
+        session?: ClientSession
+    ) => Promise<boolean>;
     reserveMfaAttempt: (id: string, policy: MfaLockPolicy) => Promise<MfaReservation>;
     countFactorMiss: (id: string) => Promise<number>;
     resetMfaAttempts: (id: string) => Promise<void>;
@@ -494,12 +498,12 @@ export const userRepository: Repository<UserDocument, UserWire> & {
      * @param provider - the registry name to disconnect
      * @returns whether a link was actually removed (false: it was never linked)
      */
-    unlinkOAuthAccount: (userId: string, provider: string) =>
+    unlinkOAuthAccount: (userId: string, provider: string, session?: ClientSession) =>
         userModel
             .updateOne(
                 { _id: toObjectId(userId) },
                 { $pull: { oauthAccounts: { provider } } },
-                { timestamps: false }
+                { timestamps: false, session }
             )
             .exec()
             .then(({ modifiedCount }) => modifiedCount > 0),

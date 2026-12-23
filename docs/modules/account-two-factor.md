@@ -118,6 +118,13 @@ the same record, and which half a method uses follows from its `delivers`.
 
 ## Concurrent writes
 
+A factor is armed, replaced, removed or turned off, and backup codes are replaced, only while the
+account's session epoch is still the request's ([credential writes](./account-sessions-cookie.md#credential-writes)).
+Arming moves the epoch, so of two factors confirmed at the same instant one is armed (`200`) and
+the other is refused (`401`) and confirmed again with a new code. The write itself stays planned
+from the copy loaded before it, so it sends only what this request changed: a code a sign-in spent
+meanwhile stays spent.
+
 Two requests on one account run side by side: a login that is mailing a code, a confirm, a TOTP
 check. A `save()` of the whole `twoFactorMethods` array would let the slower one write back what it
 loaded, which undid a TOTP step the faster one had just claimed (the RFC 6238 §5.2 replay window)

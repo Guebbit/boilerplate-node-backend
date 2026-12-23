@@ -191,7 +191,9 @@ timeout already signs out anyone away for half an hour.
 
 Both modes share the **session epoch**: logging out everywhere, a password change or reset, a second-factor change and an undone email
 change move one value on the account, and a session lives only while the account still holds the value it was proved under, so a login that
-raced the change, in the same second or in the gap before its commit, is refused too. An API key (`sk_…`) is untouched by either mode. A personal token (`pat_…`) is not a session either: neither mode touches it, but logging out everywhere, a password change or reset, and an undone email change revoke every live token of the account, through the `account.sessions_revoked` event.
+raced the change, in the same second or in the gap before its commit, is refused too. A write the session makes that rests on
+it (a password, a factor, the email, a linked provider, the deletion request) applies only while that value is unchanged: see
+[credential writes](../modules/account-sessions-cookie.md#credential-writes). An API key (`sk_…`) is untouched by either mode. A personal token (`pat_…`) is not a session either: neither mode touches it, but logging out everywhere, a password change or reset, and an undone email change revoke every live token of the account, through the `account.sessions_revoked` event.
 
 ## What it costs a deployment
 

@@ -13,7 +13,7 @@ import { withTransaction } from '@infrastructure/runtime/database';
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
-import { testCallerContext } from '@tests/callers';
+import { sessionCallerContext, testCallerContext } from '@tests/callers';
 import {
     createUser,
     PASSPHRASE_PASSWORD,
@@ -126,7 +126,11 @@ describe('updateProfile', () => {
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
 
         const response = asSuccess(
-            await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext)
+            await accountService.requestEmailChange(
+                user.id,
+                'after@example.com',
+                sessionCallerContext
+            )
         );
 
         expect(response.data.email).toBe('before@example.com');
@@ -138,7 +142,11 @@ describe('updateProfile', () => {
         const user = await createUser({ email: 'same@example.com', verifiedAt: new Date() });
 
         const response = asReject(
-            await accountService.requestEmailChange(user.id, 'same@example.com', testCallerContext)
+            await accountService.requestEmailChange(
+                user.id,
+                'same@example.com',
+                sessionCallerContext
+            )
         );
 
         expect(response.status).toBe(409);
@@ -152,7 +160,11 @@ describe('updateProfile', () => {
         const user = await createUser({ email: 'same@example.com', verifiedAt: new Date() });
 
         const response = asReject(
-            await accountService.requestEmailChange(user.id, 'SAME@Example.com', testCallerContext)
+            await accountService.requestEmailChange(
+                user.id,
+                'SAME@Example.com',
+                sessionCallerContext
+            )
         );
 
         expect(response.errors[0]?.code).toBe('EMAIL_ALREADY_CURRENT');
@@ -160,13 +172,13 @@ describe('updateProfile', () => {
 
     it('asking for the CURRENT address does not cancel a pending change', async () => {
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
 
         const response = asReject(
             await accountService.requestEmailChange(
                 user.id,
                 'before@example.com',
-                testCallerContext
+                sessionCallerContext
             )
         );
 
@@ -177,7 +189,7 @@ describe('updateProfile', () => {
 
     it('refuses the PENDING address with 409 EMAIL_CHANGE_ALREADY_PENDING — the link already mailed stays valid', async () => {
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
         const emailChangeToken = () =>
             readTokens(user.id).then(
                 (tokens) =>
@@ -186,7 +198,11 @@ describe('updateProfile', () => {
         const mailed = await emailChangeToken();
 
         const response = asReject(
-            await accountService.requestEmailChange(user.id, 'AFTER@example.com', testCallerContext)
+            await accountService.requestEmailChange(
+                user.id,
+                'AFTER@example.com',
+                sessionCallerContext
+            )
         );
 
         expect(response.status).toBe(409);
@@ -200,7 +216,11 @@ describe('updateProfile', () => {
         const user = await createUser({ email: 'second@example.com', username: 'second' });
 
         const response = asReject(
-            await accountService.requestEmailChange(user.id, 'taken@example.com', testCallerContext)
+            await accountService.requestEmailChange(
+                user.id,
+                'taken@example.com',
+                sessionCallerContext
+            )
         );
 
         expect(response.status).toBe(409);
@@ -212,7 +232,7 @@ describe('updateProfile', () => {
         await accountService.requestEmailChange(
             first.id,
             'contested@example.com',
-            testCallerContext
+            sessionCallerContext
         );
         const second = await createUser({ email: 'second@example.com', username: 'second' });
 
@@ -220,7 +240,7 @@ describe('updateProfile', () => {
             await accountService.requestEmailChange(
                 second.id,
                 'contested@example.com',
-                testCallerContext
+                sessionCallerContext
             )
         );
 
@@ -231,7 +251,7 @@ describe('updateProfile', () => {
 describe('cancelPendingEmailChange', () => {
     it('clears a pending change explicitly', async () => {
         const user = await createUser({ email: 'before@example.com' });
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
 
         const response = asSuccess(
             await accountService.cancelPendingEmailChange(user.id, testCallerContext)
@@ -255,7 +275,7 @@ describe('cancelPendingEmailChange', () => {
 
     it('revokes the live email-change token, so the old link can no longer swap the address in', async () => {
         const user = await createUser({ email: 'before@example.com' });
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
         const beforeCancel = await readTokens(user.id);
         expect(beforeCancel.some((token) => token.type === EMAIL_CHANGE_TOKEN_TYPE)).toBe(true);
 
@@ -274,7 +294,7 @@ describe('cancelPendingEmailChange', () => {
             expect.objectContaining({ action: accountAuditActions.AUTH_EMAIL_CHANGE_CANCELED })
         );
 
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
         await accountService.cancelPendingEmailChange(user.id, testCallerContext);
 
         expect(auditSpy).toHaveBeenCalledWith(
@@ -291,7 +311,7 @@ describe('confirmEmailChange', () => {
         const auditSpy = observePort(auditPort.emitAuditEvent);
         const user = await createUser({ email: 'before@example.com' });
         await plantSession(user.id, 'live-session', { ttlMs: 60_000 });
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
         await plantToken(user.id, EMAIL_CHANGE_TOKEN_TYPE, 'swap-token', { ttlMs: 3_600_000 });
 
         const result = await confirmEmailChange('swap-token', testCallerContext);
@@ -331,19 +351,6 @@ describe("`verify` and `email-change` tokens do not do each other's work", () =>
             findLiveToken(EMAIL_VERIFY_TOKEN_TYPE, 'shared-value')
         ).resolves.toBeUndefined();
     });
-
-    it('sendVerificationEmail(..., EMAIL_CHANGE_TOKEN_TYPE) does nothing without a pendingEmail', async () => {
-        const user = await createUser({ email: 'a@example.com' });
-
-        await accountService.sendVerificationEmail(
-            user,
-            testCallerContext,
-            EMAIL_CHANGE_TOKEN_TYPE
-        );
-
-        const tokens = await readTokens(user.id);
-        expect(tokens.some((token) => token.type === EMAIL_CHANGE_TOKEN_TYPE)).toBe(false);
-    });
 });
 
 describe('passwordChangeWithCurrent', () => {
@@ -356,7 +363,7 @@ describe('passwordChangeWithCurrent', () => {
                 PASSPHRASE_PASSWORD,
                 REPLACEMENT_PASSWORD,
                 REPLACEMENT_PASSWORD,
-                testCallerContext
+                sessionCallerContext
             )
         );
 
@@ -385,7 +392,7 @@ describe('passwordChangeWithCurrent', () => {
                 'wrong-guess',
                 REPLACEMENT_PASSWORD,
                 REPLACEMENT_PASSWORD,
-                testCallerContext
+                sessionCallerContext
             )
         );
 
@@ -407,7 +414,7 @@ describe('passwordChangeWithCurrent', () => {
                 'wrong-guess',
                 REPLACEMENT_PASSWORD,
                 'different',
-                testCallerContext
+                sessionCallerContext
             )
         );
 
@@ -690,7 +697,7 @@ const ageEmailChangeSend = (userId: string): Promise<void> =>
 describe('resendPendingEmailVerificationFor', () => {
     it('answers 200 with the cooldown to count down and replaces the live link with a fresh one', async () => {
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
         const emailChangeToken = () =>
             readTokens(user.id).then(
                 (tokens) =>
@@ -716,7 +723,7 @@ describe('resendPendingEmailVerificationFor', () => {
 
     it('leaves the pending address and the current one as they were', async () => {
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
         await ageEmailChangeSend(user.id);
 
         await accountService.resendPendingEmailVerificationFor(user.id, testCallerContext);
@@ -745,7 +752,7 @@ describe('resendPendingEmailVerificationFor', () => {
     it('refuses a second send inside the cooldown, with the seconds to wait', async () => {
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
         // The request itself mailed the first link, so the cooldown is already running.
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
 
         const response = asReject(
             await accountService.resendPendingEmailVerificationFor(user.id, testCallerContext)
@@ -766,7 +773,7 @@ describe('resendPendingEmailVerificationFor', () => {
          */
         const user = await createUser({ email: 'before@example.com' }, 'unverified');
         await accountService.requestEmailVerificationFor(user.id, testCallerContext);
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
         await ageEmailChangeSend(user.id);
 
         const response = asSuccess(
@@ -779,7 +786,7 @@ describe('resendPendingEmailVerificationFor', () => {
     it('audits AUTH_EMAIL_CHANGE_RESENT when a link was actually sent', async () => {
         const auditSpy = observePort(auditPort.emitAuditEvent);
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
-        await accountService.requestEmailChange(user.id, 'after@example.com', testCallerContext);
+        await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
         await ageEmailChangeSend(user.id);
 
         await accountService.resendPendingEmailVerificationFor(user.id, testCallerContext);
@@ -842,7 +849,7 @@ describe('scheduleAccountDeletion', () => {
         const analyticsSpy = observePort(analyticsPort.emitAnalyticsEvent);
         const user = await createUser();
 
-        const schedule = await accountService.scheduleAccountDeletion(user, testCallerContext);
+        const schedule = await accountService.scheduleAccountDeletion(user, sessionCallerContext);
 
         expect(schedule.purgeAt.getTime()).toBeGreaterThan(schedule.requestedAt.getTime());
         expect(await userRepository.findById(user.id)).not.toBeNull();
@@ -864,7 +871,7 @@ describe('scheduleAccountDeletion', () => {
     it('stores exactly one restore token, the plaintext of which is only in the mail', async () => {
         const user = await createUser();
 
-        await accountService.scheduleAccountDeletion(user, testCallerContext);
+        await accountService.scheduleAccountDeletion(user, sessionCallerContext);
 
         const tokens = await readTokens(user.id);
         expect(tokens.filter(({ type }) => type === 'account-restore')).toHaveLength(1);
@@ -1034,14 +1041,14 @@ describe('an email change is paced per account', () => {
         await accountService.requestEmailChange(
             user.id,
             'first-new@example.com',
-            testCallerContext
+            sessionCallerContext
         );
 
         const refused = asReject(
             await accountService.requestEmailChange(
                 user.id,
                 'second-new@example.com',
-                testCallerContext
+                sessionCallerContext
             )
         );
 
@@ -1056,13 +1063,17 @@ describe('an email change is paced per account', () => {
 
     it('allows another change once the window has passed', async () => {
         const user = await createUser({ email: 'pace-later@example.com', verifiedAt: new Date() });
-        await accountService.requestEmailChange(user.id, 'one-new@example.com', testCallerContext);
+        await accountService.requestEmailChange(
+            user.id,
+            'one-new@example.com',
+            sessionCallerContext
+        );
         await ageEmailChangeSend(user.id);
 
         const result = await accountService.requestEmailChange(
             user.id,
             'two-new@example.com',
-            testCallerContext
+            sessionCallerContext
         );
 
         expect(result.success).toBe(true);
@@ -1073,7 +1084,7 @@ describe('an email change is paced per account', () => {
         await accountService.requestEmailChange(
             user.id,
             'pending-new@example.com',
-            testCallerContext
+            sessionCallerContext
         );
 
         const result = await accountService.updateProfile(

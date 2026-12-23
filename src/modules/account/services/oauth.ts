@@ -20,7 +20,9 @@ import { recordAudit } from '@infrastructure/observability/audit';
 import { isDuplicateKey } from '@infrastructure/persistence/mongo-errors';
 import { accountAnalyticsEvents } from '../analytics';
 import { accountAuditActions } from '../audit';
-import { recordAccountAudit } from './caller';
+import { auditRefusedWrite, loadCurrentAccount, recordAccountAudit } from './caller';
+import { StaleProofError } from '../session/mint-guard';
+import { withTransaction } from '@infrastructure/runtime/database';
 import type { OAuthIdentity } from '../oauth/providers/port';
 import { termsAcceptance } from '../consent-record';
 import { OAUTH_LINK_TOKEN_TYPE, OAUTH_LINK_TTL_MS } from '../token-types';
@@ -206,12 +208,16 @@ export const linkProviderToSignedInAccount = (
                 if (owner && owner.id !== user.id) throw new OAuthIdentityTakenError(provider);
 
                 return spendThen(OAUTH_LINK_TOKEN_TYPE, linkToken ?? '', (session) =>
-                    accountUserService.linkOAuthAccount(
-                        user.id,
-                        { provider, providerId: identity.providerId, connectedAt: new Date() },
-                        session
+                    loadCurrentAccount(user.id, context.sessionEpoch, session).then(() =>
+                        accountUserService.linkOAuthAccount(
+                            user.id,
+                            { provider, providerId: identity.providerId, connectedAt: new Date() },
+                            session
+                        )
                     )
                 ).catch((error: unknown) => {
+                    // The sessions ended while the provider answered: the connect died with them.
+                    if (error instanceof StaleProofError) throw new OAuthLinkExpiredError();
                     /**
                      * Another account took this identity between the check above and the write:
                      * `users_oauth_identity` (unique) refuses it, the only unique index this
@@ -474,18 +480,26 @@ export const unlinkOAuthProvider = (
     provider: string,
     context: CallerContext
 ): Promise<boolean> =>
-    accountUserService.unlinkOAuthAccount(userId, provider).then((removed) => {
-        if (!removed) return removed;
+    withTransaction((session) =>
+        loadCurrentAccount(userId, context.sessionEpoch, session).then(() =>
+            accountUserService.unlinkOAuthAccount(userId, provider, session)
+        )
+    )
+        .catch((error: unknown) =>
+            auditRefusedWrite(error, context, accountAuditActions.AUTH_OAUTH_UNLINKED)
+        )
+        .then((removed) => {
+            if (!removed) return removed;
 
-        recordAudit(context, {
-            action: accountAuditActions.AUTH_OAUTH_UNLINKED,
-            actorUserId: userId,
-            outcome: 'success',
-            metadata: { via: provider }
+            recordAudit(context, {
+                action: accountAuditActions.AUTH_OAUTH_UNLINKED,
+                actorUserId: userId,
+                outcome: 'success',
+                metadata: { via: provider }
+            });
+            // Told after the fact, like a connect: whoever removed it, the owner reads about it.
+            return accountUserService.findByIdWithCredentials(userId).then((user) => {
+                if (user) notifySignInMethod(user, 'unlinked', provider, context);
+                return removed;
+            });
         });
-        // Told after the fact, like a connect: whoever removed it, the owner reads about it.
-        return accountUserService.findByIdWithCredentials(userId).then((user) => {
-            if (user) notifySignInMethod(user, 'unlinked', provider, context);
-            return removed;
-        });
-    });

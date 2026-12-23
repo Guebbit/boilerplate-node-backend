@@ -169,9 +169,13 @@ export const cancelPendingEmail = (
  * touched: it changes only when {@link applyEmailChange} swaps a proven address in. No collision or
  * pacing check here; `account` asked both before calling.
  */
-export const setPendingEmail = (user: UserDocument, email: string): Promise<UserDocument> => {
+export const setPendingEmail = (
+    user: UserDocument,
+    email: string,
+    session?: ClientSession
+): Promise<UserDocument> => {
     user.pendingEmail = email;
-    return userRepository.save(user);
+    return userRepository.save(user, session);
 };
 
 /**
@@ -303,12 +307,13 @@ export const swapAuthenticator = (
     });
 
 /**
- * Persist the 2FA changes a request made on its loaded copy — `account/services/two-factor-enrollment.ts`
- * calls this as the last step of every enrollment, confirmation, removal, disable and backup-code
- * action. The mutation stays `account`'s; this writes only what changed, per method and in one
- * atomic update, so a request holding an older copy cannot undo what a concurrent one wrote (a
- * claimed TOTP step above all) nor fail it with a lost-race error. A write that changes nothing
- * sends nothing.
+ * Persist the 2FA changes a request made on its loaded copy, where no session ends with them:
+ * `account` calls this for a factor setup, a delivered code sent, a sign-in's second factor, a code
+ * proof and what a wrong code spent. Arming, removing, disabling and new backup codes use
+ * {@link writeTwoFactorOutcome}, in their own transaction. This writes only what changed, per
+ * method and in one atomic update, so a request holding an older copy cannot undo what a concurrent
+ * one wrote (a claimed TOTP step above all) nor fail it with a lost-race error. A write that changes
+ * nothing sends nothing.
  *
  * The armed flag is not the copy's to say: the database derives it from the entries as stored,
  * and the copy takes the result back. See {@link persistTwoFactorWrite} for what that returns.

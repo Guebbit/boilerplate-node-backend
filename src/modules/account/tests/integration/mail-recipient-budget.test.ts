@@ -12,7 +12,7 @@ import type { RequestHandler } from 'express';
 import supertest from 'supertest';
 import { setupTestDb } from '@tests/setup-test-db';
 import { withEnvironmentOverrides } from '@tests/environment';
-import { testCallerContext } from '@tests/callers';
+import { sessionCallerContext, testCallerContext } from '@tests/callers';
 import { asReject } from '@tests/response';
 import { createUser, userRepository } from '@modules/users/tests/factories';
 import { accountService } from '@modules/account/services';
@@ -188,12 +188,12 @@ describe('the service doors — the recipient is chosen by the server', () => {
             await accountService.requestEmailChange(
                 first.id,
                 'pending+1@example.com',
-                testCallerContext
+                sessionCallerContext
             );
             await accountService.requestEmailChange(
                 second.id,
                 'pending+2@example.com',
-                testCallerContext
+                sessionCallerContext
             );
 
             const refused = await accountService.resendPendingEmailVerificationFor(
@@ -211,13 +211,13 @@ describe('the service doors — the recipient is chosen by the server', () => {
             await accountService.requestEmailChange(
                 first.id,
                 'change+1@example.com',
-                testCallerContext
+                sessionCallerContext
             );
 
             const refused = await accountService.requestEmailChange(
                 second.id,
                 'change+2@example.com',
-                testCallerContext
+                sessionCallerContext
             );
 
             expect(asReject(refused).status).toBe(429);
@@ -228,17 +228,21 @@ describe('the service doors — the recipient is chosen by the server', () => {
     it('answers the current or the already-pending address with its own 409, not a 429 from the budget', () =>
         withBudget(1, async () => {
             const user = await createUser({ email: 'one@example.com', verifiedAt: new Date() });
-            await accountService.requestEmailChange(user.id, 'noop@example.com', testCallerContext);
+            await accountService.requestEmailChange(
+                user.id,
+                'noop@example.com',
+                sessionCallerContext
+            );
 
             const again = await accountService.requestEmailChange(
                 user.id,
                 'noop@example.com',
-                testCallerContext
+                sessionCallerContext
             );
             const current = await accountService.requestEmailChange(
                 user.id,
                 'one@example.com',
-                testCallerContext
+                sessionCallerContext
             );
 
             expect(asReject(again).status).toBe(409);

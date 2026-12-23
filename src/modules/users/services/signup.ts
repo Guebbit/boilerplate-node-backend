@@ -83,10 +83,14 @@ export const registerFromOAuth = (data: OAuthSignupFields) => userRepository.cre
 /**
  * Detach one provider from an account.
  *
+ * @param session - the caller's transaction
  * @returns whether a link was removed; `false` when `provider` was never linked
  */
-export const unlinkOAuthAccount = (userId: string, provider: string): Promise<boolean> =>
-    userRepository.unlinkOAuthAccount(userId, provider);
+export const unlinkOAuthAccount = (
+    userId: string,
+    provider: string,
+    session: ClientSession
+): Promise<boolean> => userRepository.unlinkOAuthAccount(userId, provider, session);
 
 /**
  * Attach a federated identity to an existing account.

@@ -35,9 +35,9 @@ const pendingAccount = async (overrides: Parameters<typeof createUser>[0] = {}) 
     });
     const stored = await userRepository.findById(user.id);
     await accountUserService.scheduleOwnDeletion(
-        stored!,
         new Date(Date.now() - 60_000),
-        daysFromNow(20)
+        daysFromNow(20),
+        () => Promise.resolve(stored!)
     );
     return user;
 };
@@ -171,9 +171,9 @@ describe('a pending account with a second factor', () => {
         const secret = await armTotp(user.email);
         const armed = await userRepository.findById(user.id);
         await accountUserService.scheduleOwnDeletion(
-            armed!,
             new Date(Date.now() - 60_000),
-            daysFromNow(20)
+            daysFromNow(20),
+            () => Promise.resolve(armed!)
         );
 
         const first = await signIn(user.email);
