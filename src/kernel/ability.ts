@@ -21,6 +21,7 @@
 
 import { AbilityBuilder, createMongoAbility, subject, type MongoAbility } from '@casl/ability';
 import type { Caller } from '@types';
+import type { BearerCredentialKind } from '@kernel/authentication';
 import {
     findRule,
     isRuleId,
@@ -245,4 +246,26 @@ export const permitsOnRows = <TAction extends string>(
              * `actions` member.
              */
         ) as Record<TAction, boolean>;
+};
+
+/**
+ * May a credential of this kind be made holding this rule? The five conditions every credential
+ * module asks at creation: the rule is declared, it is a tenant rule (a credential never acts over
+ * the installation), it has no `stepUp` tier (a credential cannot re-authenticate), it is not
+ * marked off for this kind, and the person making it holds it themselves.
+ *
+ * @param id - the rule id, e.g. `read:Note`; an unknown one is refused
+ * @param kind - the kind of credential being made
+ * @param caller - who makes it, in tenant scope
+ */
+export const mayHoldOnCredential = (
+    id: string,
+    kind: BearerCredentialKind,
+    caller: Caller
+): boolean => {
+    const rule = findRule(id);
+    if (rule?.scope !== 'tenant' || rule.stepUp !== undefined) return false;
+    if (rule.credential === false) return false;
+    if (rule.credential?.notFor.includes(kind)) return false;
+    return heldRules(caller).has(rule.id);
 };

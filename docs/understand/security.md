@@ -26,7 +26,7 @@ A build signs callers in through the sign-in modules it installs; each module's 
 
 ## Machine-to-machine credentials
 
-A person's sign-in proves a PERSON; a partner integration calling back into the API has no person behind it. The kernel keeps a second port for that, an opaque `sk_` credential (`registerCredentialResolver`), and a guard for the routes such a credential may also reach (`isAuthOrCredential`). With no resolver installed, a bearer starting `sk_` is refused. The same rule as for sign-in holds: a second, different resolver refuses to start.
+A person's sign-in proves a PERSON; a partner integration calling back into the API has no person behind it. The kernel keeps a second port for that, one opaque credential per kind (`registerCredentialResolver`): an `sk_` integration key, which acts as itself, and a `pat_` personal token, which acts as its owner. A guard names the routes each may also reach (`isAuthOrCredential` admits both, `isAuthOrOwnerToken` a session or a token). With no resolver installed for a kind, a bearer with its prefix is refused. The same rule as for sign-in holds: a second, different resolver for one kind refuses to start.
 
 ## Why the SSE endpoints authenticate by cookie
 
@@ -87,19 +87,23 @@ configured, and one at a time per worker (`prefetch: 1`) when one is. Like `subm
 Default `NODE_UPLOAD_RATE_LIMIT_MAX=20` — generous enough for someone editing several
 images in a row, well under the global brake. Keyed on the UPLOADER, not the address: the api-key
 credential, else the signed-in account (`getAuth` has resolved one by the time an upload route runs),
-else the address block. A session behind a proxy pool does not get 20 per address, and staff behind
-one office NAT do not share 20.
+else the address block. A personal token is its owner, so it spends the owner's bucket, the one their
+session uses: tokens never add uploads (nor note writes). A session behind a proxy pool does not get 20
+per address, and staff behind one office NAT do not share 20.
 
 **Keyed on a credential, not an address.** With no credential resolver installed none of this runs; it is what a build with an `api-keys` module gets. `apiKeyLimiter` bounds a request authenticated via
-an api-key, keyed on the credential itself rather than the
+an api-key or a personal token, keyed on the credential itself rather than the
 caller's address — a partner behind one NAT is one caller, and ten partners behind one CDN are ten,
 which an address-keyed budget can't tell apart. Run from inside `getAuth`'s credential branch
 rather than mounted on any one route, so every route reached through `getAuth` gets it for free; it
 layers on top of the address-keyed global brake. That brake runs first, before anyone is known,
-and refunds a request once its response finishes if a key resolved for it: partners sharing one
+and refunds a request once its response finishes if an `sk_` key resolved for it: partners sharing one
 exit address (a corporate NAT, an automation service) get 120 each, and a fake `Bearer sk_` header
 earns no refund, so anonymous and fake-key traffic stays at 100 per address. "Resolved" is the
-test, not the status code.
+test, not the status code. A personal token is never refunded: it acts for its owner, from the owner's
+address, so a refund per token would give one address a fresh budget for every token it holds. Each
+token has its own bucket of 120, and what stays open is said plainly: from many addresses, N tokens give
+N buckets, as N keys do.
 
 The refund is not a guarantee. Until it lands, the request counts against the address, so browsing,
 signed-in staff and fake keys behind the same address can spend that address's 100 and refuse a
@@ -126,12 +130,12 @@ See [shared rules](shared-rules.md#rule-data-the-twin-will-need-yaml-generated-t
 
 <!-- rate-limit-budgets:start -->
 
-| Budget            | Namespace     | Owner            | Env var                       | Default | Window                      | Keyed by                                                                                                   | Audited          |
-| ----------------- | ------------- | ---------------- | ----------------------------- | ------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------- |
-| Note creation     | `note-create` | `notes`          | `NODE_NOTE_RATE_LIMIT_MAX`    | 30      | `NODE_RATE_LIMIT_WINDOW_MS` | the api-key credential, else the authenticated account (falls back to address block when neither resolved) | yes              |
-| Browsing (global) | `global`      | `infrastructure` | `NODE_RATE_LIMIT_MAX`         | 100     | `NODE_RATE_LIMIT_WINDOW_MS` | address (IPv6 /56)                                                                                         | no               |
-| Api-key requests  | `api-key`     | `infrastructure` | `NODE_API_KEY_RATE_LIMIT_MAX` | 120     | `NODE_RATE_LIMIT_WINDOW_MS` | the api-key credential                                                                                     | first per window |
-| Image uploads     | `uploads`     | `infrastructure` | `NODE_UPLOAD_RATE_LIMIT_MAX`  | 20      | `NODE_RATE_LIMIT_WINDOW_MS` | the api-key credential, else the authenticated account (falls back to address block when neither resolved) | yes              |
+| Budget            | Namespace     | Owner            | Env var                       | Default | Window                      | Keyed by                                                                                                                                        | Audited          |
+| ----------------- | ------------- | ---------------- | ----------------------------- | ------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Note creation     | `note-create` | `notes`          | `NODE_NOTE_RATE_LIMIT_MAX`    | 30      | `NODE_RATE_LIMIT_WINDOW_MS` | the api-key credential, else the authenticated account (a personal token spends its owner's; falls back to address block when neither resolved) | yes              |
+| Browsing (global) | `global`      | `infrastructure` | `NODE_RATE_LIMIT_MAX`         | 100     | `NODE_RATE_LIMIT_WINDOW_MS` | address (IPv6 /56)                                                                                                                              | no               |
+| Api-key requests  | `api-key`     | `infrastructure` | `NODE_API_KEY_RATE_LIMIT_MAX` | 120     | `NODE_RATE_LIMIT_WINDOW_MS` | the api-key or personal-token credential                                                                                                        | first per window |
+| Image uploads     | `uploads`     | `infrastructure` | `NODE_UPLOAD_RATE_LIMIT_MAX`  | 20      | `NODE_RATE_LIMIT_WINDOW_MS` | the api-key credential, else the authenticated account (a personal token spends its owner's; falls back to address block when neither resolved) | yes              |
 
 <!-- rate-limit-budgets:end -->
 

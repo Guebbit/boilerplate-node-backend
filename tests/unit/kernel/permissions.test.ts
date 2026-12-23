@@ -97,6 +97,36 @@ describe('keysDocumentSchema', () => {
         expect(result.success).toBe(false);
     });
 
+    it.each([
+        [false],
+        [{ notFor: ['api_key'] }],
+        [{ notFor: ['personal_token'] }],
+        [{ notFor: ['api_key', 'personal_token'] }]
+    ])('accepts the credential mark %j', (credential) => {
+        const result = keysDocumentSchema.safeParse({
+            ...validKeysDocument,
+            rules: [{ ...validKeysDocument.rules[0], credential }]
+        });
+
+        expect(result.success).toBe(true);
+    });
+
+    it.each([
+        ['true', true],
+        ['an empty list', { notFor: [] }],
+        ['the session kind', { notFor: ['session'] }],
+        ['an unknown kind', { notFor: ['api-key'] }],
+        ['a list that is not one', { notFor: 'api_key' }],
+        ['a key the schema does not know', { notFor: ['api_key'], only: ['personal_token'] }]
+    ])('refuses a credential mark of %s', (_label, credential) => {
+        const result = keysDocumentSchema.safeParse({
+            ...validKeysDocument,
+            rules: [{ ...validKeysDocument.rules[0], credential }]
+        });
+
+        expect(result.success).toBe(false);
+    });
+
     it('refuses conditions that are not an object', () => {
         const result = keysDocumentSchema.safeParse({
             ...validKeysDocument,

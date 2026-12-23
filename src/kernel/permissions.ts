@@ -32,6 +32,7 @@ import type {
     TenantCaller
 } from '@types';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
+import { BEARER_CREDENTIAL_KINDS, type BearerCredentialKind } from '@kernel/authentication';
 import {
     AUTHORIZATION_SCOPES,
     PERMISSION_ACTIONS,
@@ -125,11 +126,13 @@ export interface PermissionRule {
      */
     deniedCode?: string;
     /**
-     * `false` for a rule no route a credential reaches asks for, so an API key minted with it
-     * would hold something that grants nothing. Absent means it may be minted — unless it is a
-     * platform rule or carries a `stepUp` tier, which a credential can never satisfy.
+     * Which credentials may hold the rule. `false` for a rule no route a credential reaches asks
+     * for, so one minted with it would hold something that grants nothing: no credential at all.
+     * `{ notFor }` names the kinds that may not, and every other kind may. Absent means every kind
+     * may — unless it is a platform rule or carries a `stepUp` tier, which a credential can never
+     * satisfy.
      */
-    credential?: boolean;
+    credential?: false | { notFor: BearerCredentialKind[] };
 }
 
 /** Runtime shape for one entry of `shared/authorization-keys.generated.yaml`'s `rules` list. */
@@ -143,7 +146,12 @@ const permissionRuleSchema = z.object({
     stepUp: stepUpTierSchema.optional(),
     conditions: z.record(z.string(), z.unknown()).optional(),
     deniedCode: z.string().optional(),
-    credential: z.boolean().optional()
+    credential: z
+        .union([
+            z.literal(false),
+            z.object({ notFor: z.array(z.enum(BEARER_CREDENTIAL_KINDS)).min(1) }).strict()
+        ])
+        .optional()
 }) satisfies z.ZodType<PermissionRule>;
 
 /**
@@ -550,7 +558,7 @@ export const assertDeclared = (action: string, subject: string): DeclaredRule =>
  *
  * @param roleName - the staff role held in this scope, or `null` for none
  * @param scope - which world the rules are for
- * @param audience - the request's audience; `guest` when none is given, which is what an API key gets
+ * @param audience - the request's audience; `guest` when none is given, which is the baseline every credential gets
  */
 export const keysInScope = (
     roleName: string | null,
@@ -629,13 +637,33 @@ export function callerInScope(context: AuthContext, scope: AuthorizationScope): 
      * A staff role grants nothing until an authenticator app is armed: the account keeps what its
      * audience holds (a customer's own rows) and can enrol, nothing more.
      */
-    const permissions = keysInScope(
-        staffRoleWithheld(context) ? null : held,
-        scope,
-        audienceOf(context)
-    );
-    return assembleCaller(context.id, tenantId, scope, permissions);
+    const owned = keysInScope(staffRoleWithheld(context) ? null : held, scope, audienceOf(context));
+    return assembleCaller(context.id, tenantId, scope, cappedByToken(context, scope, owned));
 }
+
+/**
+ * A personal token's rules: what its owner holds right now, intersected with what the token was
+ * made with, plus the baseline every credential gets (the guest rules). The one place the cap is
+ * applied, so a guard and a read rebuilding the caller per subject both see it. Rule ids are
+ * compared literally, the test creation makes (`heldRules`). A token never acts over the
+ * installation, so platform scope is empty.
+ *
+ * @param context - the resolved context; a session has no `tokenRules` and keeps `owned` whole
+ * @param scope - which of the two worlds the caller is built for
+ * @param owned - every rule the owner holds in `scope` at this moment
+ */
+const cappedByToken = (
+    context: AuthContext,
+    scope: AuthorizationScope,
+    owned: readonly string[]
+): readonly string[] => {
+    const { tokenRules } = context;
+    if (tokenRules === undefined) return owned;
+    if (scope === 'platform') return [];
+    return [
+        ...new Set([...owned.filter((id) => tokenRules.includes(id)), ...keysInScope(null, scope)])
+    ];
+};
 
 /**
  * Whether the account's staff role is switched off for want of an authenticator app.

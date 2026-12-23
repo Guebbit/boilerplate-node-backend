@@ -121,7 +121,7 @@ const applyPersonalFieldMode = (value: string): string => {
 /**
  * Recursively redact sensitive fields from objects and arrays.
  * Any key present in SENSITIVE_FIELDS is replaced with the literal `[REDACTED]`; in every other
- * string, a credential's shape (an API key, a session id) loses its secret part.
+ * string, a credential's shape (an API key, a personal token, a session id) loses its secret part.
  *
  * Exported for direct unit testing. Note it returns *copies* rather than mutating: the caller
  * usually passes live request/domain objects, and mutating them would corrupt the actual request.

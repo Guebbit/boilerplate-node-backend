@@ -87,9 +87,10 @@ export interface AuditEvent {
      */
     actorRoleName?: string;
     /**
-     * The key's public id, e.g. `sk_a1b2c3d4` (the public prefix only, never the secret), beside
-     * the key's own `actorUserId`: a key's act records its own id as actor. On a refusal, the key
-     * that was presented (only when its secret was right).
+     * The credential's public id, e.g. `sk_a1b2c3d4` or `pat_a1b2c3d4` (the public prefix only, never
+     * the secret), beside `actorUserId`: a key's act records the key's own id as actor, a personal
+     * token's act its owner's. On a refusal, the credential that was presented (only when its
+     * secret was right).
      * Sibling to `actorRoleName`, absent for a request that resolved a human session instead.
      */
     actorCredentialId?: string;

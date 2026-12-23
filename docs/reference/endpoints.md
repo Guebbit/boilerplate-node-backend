@@ -36,7 +36,7 @@ An unknown path answers 404. A path the contract knows, asked with a method it d
 
 > The domain behind these routes: [`notes`](../modules/notes.md) · routes and middleware: `src/modules/notes/routes.ts`
 
-A note's life is `draft`, `published`, `archived`: each step is its own route (`POST /notes/{id}/publish`, `/archive`, `/unarchive`), not a field a client sets, so the guard of a transition is the guard of one URL. `PUT` and `PATCH` change the content, never the status. Every write needs the sign-in the deployment has: whichever sign-in module the deployment ships (an admin key as a bearer token, a session, or an API key holding the rule where the deployment ships them), and a request without it answers 401.
+A note's life is `draft`, `published`, `archived`: each step is its own route (`POST /notes/{id}/publish`, `/archive`, `/unarchive`), not a field a client sets, so the guard of a transition is the guard of one URL. `PUT` and `PATCH` change the content, never the status. Every write needs the sign-in the deployment has: whichever sign-in module the deployment ships (an admin key as a bearer token, a session, or an API key or a personal token holding the rule where the deployment ships them), and a request without it answers 401.
 
 ## Read next
 

@@ -282,10 +282,12 @@ const moduleBody = (pageModules: readonly string[]): string => {
             const sets = PERMISSION_SETS.filter((set) => set.rules.includes(rule.id))
                 .map((set) => `\`${set.name}\``)
                 .join(', ');
+            const holdable = rule.scope === 'tenant' && rule.stepUp === undefined;
+            // `notFor` names the kinds that may not hold the rule; the cell says which, never the ones that may.
             const credential =
-                rule.scope === 'tenant' && rule.stepUp === undefined && rule.credential !== false
-                    ? '✅'
-                    : '—';
+                !holdable || rule.credential === false
+                    ? '—'
+                    : `✅${rule.credential ? ` not \`${rule.credential.notFor.join('`, `')}\`` : ''}`;
 
             return `| \`${rule.id}\` | ${sets} | ${callers
                 .map((caller) => ruleCell(rule, caller))
@@ -299,7 +301,7 @@ const moduleBody = (pageModules: readonly string[]): string => {
         ...rows,
         '',
         '✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·',
-        'Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in',
+        'Credential: ✅ when an API key or a personal token can hold the rule, ✅ not `kind` when that kind cannot, — when none can (a tier without a credential module makes none). Generated from the rules and sets in',
         '`src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the',
         'evaluator — [Authorization](../understand/authorization.md) explains the model.'
     ].join('\n');

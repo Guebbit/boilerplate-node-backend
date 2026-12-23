@@ -365,6 +365,12 @@ const budgetNamed = (name: string) => {
     return found;
 };
 
+/** The api-key budget's bucket for a personal token with this public id. */
+const tokenBucketOf = (credentialId: string) =>
+    budgetNamed('Api-key requests').keyGenerator?.(
+        asStub<Request>({ credentialId, credentialKind: 'personal_token' })
+    );
+
 describe('the three budgets this file owns — what each one declares', () => {
     it.each([
         ['Browsing (global)', 'global', 'NODE_RATE_LIMIT_MAX', DEFAULT_RATE_LIMIT_MAX, false],
@@ -410,9 +416,47 @@ describe('the three budgets this file owns — what each one declares', () => {
         ).toBe('key-1');
     });
 
+    it.each([
+        ['an sk_ key', 'api_key', true],
+        ['a personal token', 'personal_token', false],
+        ['a session', 'session', false]
+    ] as const)('refunds the address limit for %s: %s', (_label, credentialKind, refunded) => {
+        const request = asStub<Request>({ credentialKind, credentialId: 'cred-1' });
+
+        expect(
+            budgetNamed('Browsing (global)').requestWasSuccessful?.(request, asStub<Response>({}))
+        ).toBe(refunded);
+    });
+
+    it('keys the api-key budget on the credential, so each token has a bucket of its own', () => {
+        expect(tokenBucketOf('pat_aaaaaaaa')).toBe('pat_aaaaaaaa');
+        expect(tokenBucketOf('pat_bbbbbbbb')).toBe('pat_bbbbbbbb');
+    });
+
     describe('the upload budget key', () => {
         it('counts an api-key upload against its credential', () => {
-            expect(uploaderKey({ credentialId: 'key-1', ip: '203.0.113.5' })).toBe('key:key-1');
+            expect(
+                uploaderKey({
+                    credentialId: 'key-1',
+                    credentialKind: 'api_key',
+                    ip: '203.0.113.5'
+                })
+            ).toBe('key:key-1');
+        });
+
+        it("counts a personal token's upload against its owner's account, the bucket the session uses", () => {
+            const authContext = asStub<NonNullable<Request['authContext']>>({ id: 'user-1' });
+            const token = {
+                authContext,
+                credentialId: 'pat_abcdefgh',
+                credentialKind: 'personal_token',
+                ip: '203.0.113.5'
+            } as const;
+
+            expect(uploaderKey(token)).toBe('account:user-1');
+            expect(uploaderKey({ authContext, credentialKind: 'session', ip: '203.0.113.5' })).toBe(
+                'account:user-1'
+            );
         });
 
         it('counts a signed-in upload against the account, whatever address it comes from', () => {

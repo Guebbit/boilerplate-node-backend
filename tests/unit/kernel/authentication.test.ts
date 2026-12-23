@@ -11,7 +11,8 @@ import {
     resolveBearer,
     resolveCookie,
     watchCookie,
-    cookieAuthenticatesRequests
+    cookieAuthenticatesRequests,
+    bearerCredentialKindOf
 } from '@kernel/authentication';
 
 describe('resolveBearer / resolveCookie / watchCookie with no resolver registered', () => {
@@ -70,15 +71,64 @@ describe('a second sign-in module', () => {
         }).not.toThrow();
     });
 
-    it('is refused for the machine-credential resolver too', async () => {
+    it('is refused for the machine-credential resolver of the same kind too', async () => {
         const kernel = await freshKernel();
-        kernel.registerCredentialResolver({
+        kernel.registerCredentialResolver('api_key', {
             fromBearerToken: () => Promise.resolve({ miss: 'malformed' })
         });
         expect(() => {
-            kernel.registerCredentialResolver({
+            kernel.registerCredentialResolver('api_key', {
                 fromBearerToken: () => Promise.resolve({ miss: 'malformed' })
             });
         }).toThrow('two sign-in modules installed');
+    });
+});
+
+describe('credential resolvers of different kinds', () => {
+    it('sit side by side, and a token reaches the resolver its prefix names', async () => {
+        const kernel = await freshKernel();
+        const seen: string[] = [];
+        kernel.registerCredentialResolver('api_key', {
+            fromBearerToken: (token) => {
+                seen.push(`api_key:${token}`);
+                return Promise.resolve({ miss: 'revoked' });
+            }
+        });
+        kernel.registerCredentialResolver('personal_token', {
+            fromBearerToken: (token) => {
+                seen.push(`personal_token:${token}`);
+                return Promise.resolve({ miss: 'expired' });
+            }
+        });
+
+        await expect(kernel.resolveCredential('api_key', 'sk_a')).resolves.toEqual({
+            miss: 'revoked'
+        });
+        await expect(kernel.resolveCredential('personal_token', 'pat_b')).resolves.toEqual({
+            miss: 'expired'
+        });
+        expect(seen).toEqual(['api_key:sk_a', 'personal_token:pat_b']);
+    });
+
+    it('answer a malformed miss for a kind nobody registered', async () => {
+        const kernel = await freshKernel();
+        kernel.registerCredentialResolver('api_key', {
+            fromBearerToken: () => Promise.resolve({ miss: 'revoked' })
+        });
+
+        await expect(kernel.resolveCredential('personal_token', 'pat_b')).resolves.toEqual({
+            miss: 'malformed'
+        });
+    });
+});
+
+describe('the bearer prefix table', () => {
+    it.each([
+        ['sk_a1b2c3d4_secret', 'api_key'],
+        ['pat_a1b2c3d4_secret', 'personal_token'],
+        ['ses_abcdef', undefined],
+        ['eyJhbGciOi', undefined]
+    ])('reads %s as %s', (token, kind) => {
+        expect(bearerCredentialKindOf(token)).toBe(kind);
     });
 });

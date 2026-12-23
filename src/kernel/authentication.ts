@@ -15,7 +15,7 @@
  */
 
 import type { Response } from 'express';
-import type { AuthContext, Caller, Resolution, ResolveOptions } from '@types';
+import type { AuthContext, Caller, CredentialKind, Resolution, ResolveOptions } from '@types';
 
 export type { Resolution, ResolveMissReason } from '@types';
 
@@ -36,7 +36,7 @@ export interface StreamWatch {
  * on the request it travels.
  */
 export interface AuthResolver {
-    /** The value of `Authorization: Bearer …`, when it is not an `sk_…` key. */
+    /** The value of `Authorization: Bearer …`, when it is not an `sk_…` key or a `pat_…` token. */
     fromBearer: (
         token: string,
         options?: ResolveOptions
@@ -66,32 +66,77 @@ let resolver: AuthResolver | undefined;
 /**
  * The prefix every opaque session id carries — `ses_<random>`. Like {@link API_KEY_TOKEN_PREFIX} it
  * is a plain string the dispatch can test, and it can collide with neither a JWT (`eyJ…`) nor a
- * machine key.
+ * machine credential.
  */
 export const SESSION_TOKEN_PREFIX = 'ses_';
 
 /**
- * The prefix every machine credential carries — `sk_<prefix>_<secret>`. A JWT is base64url of
+ * The prefix every integration key carries — `sk_<prefix>_<secret>`. A JWT is base64url of
  * `{"alg"`, so it always begins `eyJ`; the two can never collide, which is what lets `getAuth`
  * dispatch on this string alone instead of attempting a JWT parse first. Lives here, not in
- * a credential module, because the DISPATCH between the two credential paths is a kernel concern — the same
+ * a credential module, because the DISPATCH between the credential paths is a kernel concern — the same
  * reason the `AuthResolver` port itself lives here rather than in a sign-in module.
  */
 export const API_KEY_TOKEN_PREFIX = 'sk_';
 
-/** What a credential resolves to: a `Caller` already floored to the credential's own permissions, and the credential's id for the audit trail. */
-export interface ResolvedCredential {
+/**
+ * The prefix every personal token carries — `pat_<prefix>_<secret>`. A fork that brands its tokens
+ * changes this one constant.
+ */
+export const PERSONAL_TOKEN_PREFIX = 'pat_';
+
+/** The credential kinds a bearer prefix names: everything but a session. */
+export const BEARER_CREDENTIAL_KINDS = [
+    'api_key',
+    'personal_token'
+] as const satisfies readonly Exclude<CredentialKind, 'session'>[];
+
+/** One of the kinds {@link BEARER_CREDENTIAL_KINDS} lists: the credentials a bearer prefix names. */
+export type BearerCredentialKind = (typeof BEARER_CREDENTIAL_KINDS)[number];
+
+/** One prefix per kind: the record is exhaustive, so a new kind cannot be added without one. */
+const BEARER_PREFIXES: Record<BearerCredentialKind, string> = {
+    api_key: API_KEY_TOKEN_PREFIX,
+    personal_token: PERSONAL_TOKEN_PREFIX
+};
+
+/**
+ * Which credential kind a bearer token's prefix names, or `undefined` for a session credential.
+ *
+ * @param token - the value of `Authorization: Bearer …`
+ */
+export const bearerCredentialKindOf = (token: string): BearerCredentialKind | undefined =>
+    BEARER_CREDENTIAL_KINDS.find((kind) => token.startsWith(BEARER_PREFIXES[kind]));
+
+/** What an integration key resolves to: a `Caller` already floored to the key's own permissions. */
+export interface ResolvedApiKey {
+    kind: 'api_key';
     caller: Caller;
     credentialId: string;
 }
 
-/** Turns an opaque bearer credential into the caller it names. Implemented by a credential module, when present. */
+/**
+ * What a personal token resolves to: the person it acts for and the rules it was made with. The
+ * kernel builds the request's context from these (never a fresh login, rules capped at the owner's
+ * current ones), so a resolver cannot hand out more than the token holds.
+ */
+export interface ResolvedPersonalToken {
+    kind: 'personal_token';
+    owner: AuthContext;
+    permissions: readonly string[];
+    credentialId: string;
+}
+
+/** What a credential resolves to, and the credential's id for the audit trail. */
+export type ResolvedCredential = ResolvedApiKey | ResolvedPersonalToken;
+
+/** Turns an opaque bearer credential into what it names. Implemented by a credential module, when present. */
 export interface CredentialResolver {
     fromBearerToken: (token: string) => Promise<Resolution<ResolvedCredential>>;
 }
 
-/** The currently registered credential resolver, or `undefined` when no credential module is part of this build. */
-let credentialResolver: CredentialResolver | undefined;
+/** The currently registered credential resolvers, one per kind; a kind with none is not part of this build. */
+const credentialResolvers: Partial<Record<BearerCredentialKind, CredentialResolver>> = {};
 
 /**
  * Install the resolver. Called by the owning module's `onRegistered`.
@@ -109,17 +154,23 @@ export const registerAuthResolver = (implementation: AuthResolver): void => {
 };
 
 /**
- * Install the credential resolver. Called by a credential module's `onRegistered` — mirrors
- * {@link registerAuthResolver}, including the throw on a second, different object.
+ * Install the resolver of one credential kind. Called by a credential module's `onRegistered` —
+ * mirrors {@link registerAuthResolver}, per kind: two kinds register side by side, a different
+ * object for the same kind throws.
  *
+ * @param kind - the credential kind this resolver answers
  * @param implementation - the module's resolver, one constant object per module
- * @throws {Error} when a different resolver is already installed
+ * @throws {Error} when a different resolver is already installed for that kind
  */
-export const registerCredentialResolver = (implementation: CredentialResolver): void => {
-    if (credentialResolver !== undefined && credentialResolver !== implementation) {
+export const registerCredentialResolver = (
+    kind: BearerCredentialKind,
+    implementation: CredentialResolver
+): void => {
+    const installed = credentialResolvers[kind];
+    if (installed !== undefined && installed !== implementation) {
         throw new Error('two sign-in modules installed');
     }
-    credentialResolver = implementation;
+    credentialResolvers[kind] = implementation;
 };
 
 /** What a session credential resolves to in a build with no sign-in module: nobody. */
@@ -161,14 +212,20 @@ export const clearDeadSessionCookie = (response: Response): void => {
 export const cookieAuthenticatesRequests = (): boolean => resolver?.cookieAuthenticates() ?? false;
 
 /**
- * Resolve an `sk_...` credential, for the machine-to-machine path.
+ * Resolve an `sk_…` or `pat_…` credential, for the machine path.
  *
  * Unlike {@link resolveBearer}, an unregistered resolver is NOT an error: a sign-in module is
  * load-bearing for every build, but a credential module is deletable like any other module. A build without
- * it simply has nothing that can ever mint an `sk_...` token, so one arriving anyway is a
+ * it simply has nothing that can ever mint such a token, so one arriving anyway is a
  * `malformed` miss — the same "no caller" outcome — rather than a throw.
+ *
+ * @param kind - the kind the token's prefix names ({@link bearerCredentialKindOf})
+ * @param token - the whole bearer value
  */
-export const resolveCredential = (token: string): Promise<Resolution<ResolvedCredential>> =>
+export const resolveCredential = (
+    kind: BearerCredentialKind,
+    token: string
+): Promise<Resolution<ResolvedCredential>> =>
     Promise.resolve().then(
-        () => credentialResolver?.fromBearerToken(token) ?? { miss: 'malformed' as const }
+        () => credentialResolvers[kind]?.fromBearerToken(token) ?? { miss: 'malformed' as const }
     );

@@ -212,11 +212,12 @@ there for non-OAuth schemes, [spec](https://spec.openapis.org/oas/v3.1.0#securit
 security:
     - bearerAuth: ['read:User']
     - apiKeyAuth: ['read:User']
+    - personalTokenAuth: ['read:User']
 ```
 
 - Several guards on one route list several names (all must hold). A `router.use` guard counts for
   every operation under it.
-- `apiKeyAuth` is listed only where an API key may reach the route, and carries the same names.
+- `apiKeyAuth` is listed only where an API key may reach the route, `personalTokenAuth` only where a personal token may; both carry the same names.
 - The bundler (`scripts/contracts/permission-security.ts`) reads the names through the kernel's
   rules and merges into the operation's `x-error-codes`: the rule's `deniedCode` (else `FORBIDDEN`)
   and `SECOND_FACTOR_ENROLLMENT_REQUIRED` under 403, `REAUTH_REQUIRED` under 401 for a `stepUp`

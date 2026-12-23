@@ -6,7 +6,7 @@
  */
 
 import type { TFunction } from 'i18next';
-import type { AuthContext, Caller, Resolution } from './types/auth-context';
+import type { AuthContext, Caller, CredentialKind, Resolution } from './types/auth-context';
 
 declare module 'express-serve-static-core' {
     interface Request {
@@ -16,24 +16,32 @@ declare module 'express-serve-static-core' {
          * The same caller as an authorization decision sees them, in TENANT scope — resolved once
          * by the auth guard so nothing below has to turn two role names into keys again.
          *
-         * Set together with {@link authContext} and absent for the same requests. Platform-scope
+         * Set with {@link authContext} for a session or a personal token, alone for an API key; absent
+         * for an anonymous request. Platform-scope
          * questions are resolved per key inside the guard and never travel on the request: a
          * request acts in one scope, and which one is settled by what is being asked.
          */
         caller?: Caller;
         /**
-         * The resolved api-key's id, set only on the CREDENTIAL path (`getAuth`'s `sk_...` branch)
-         * — absent whenever {@link authContext} is set, since the two paths are mutually exclusive.
+         * The resolved credential's public id (`sk_` or `pat_` plus eight characters), set only on
+         * the CREDENTIAL path (`getAuth`'s `sk_…` and `pat_…` branches) and absent for a session.
          * Carried onto `CallerContext.actorCredentialId` for the audit trail, and read by
          * `apiKeyLimiter` (`@infrastructure/http/middlewares/rate-limit`) to key its budget on the
          * credential rather than the caller's address.
          */
         credentialId?: string;
         /**
+         * Which credential family `getAuth` resolved this request from. Set by `getAuth` alone;
+         * every guard that asks "a person, or a machine?" reads it, and a request that carries a
+         * caller with no kind (the cookie guard of an SSE stream sets none, on purpose) is refused
+         * by the identity guards, by a platform rule and by step-up.
+         */
+        credentialKind?: CredentialKind;
+        /**
          * Which credential carried the human session `getAuth` resolved: the `Authorization` header
          * or, in a deployment whose sessions live in a cookie, the cookie. Absent on an anonymous
-         * request, an API-key request, and one `requirePermissionViaCookie` resolved for an SSE
-         * stream — which is what keeps that cookie from counting as a session elsewhere.
+         * request, a credential request, and one `requirePermissionViaCookie` resolved for an SSE
+         * stream.
          */
         sessionVia?: 'bearer' | 'cookie';
         /** Set by `getAuth` when the credential it refused was a staff session that idled out. */

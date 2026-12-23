@@ -67,7 +67,7 @@ const routes = everyMountedRoute();
 const signature = ({ method, path }: { method: string; path: string }) => `${method} ${path}`;
 
 describe('every route requiring a caller (contract-derived)', () => {
-    // Both identity guards: `isAuth` and `isAuthOrCredential` (a session or an API key).
+    // Every identity guard: `isAuth`, `isAuthOrOwnerToken` and `isAuthOrCredential` (a session, a personal token or an API key).
     const requiresAuth = routes.filter((route) => identityGuardIndex(route.guards) >= 0);
 
     it.each(requiresAuth.map((route) => [signature(route), route] as const))(

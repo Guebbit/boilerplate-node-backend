@@ -20,7 +20,7 @@ rateLimits:
             the traffic most worth braking, same as a browsing session. A request that carried a
             valid api-key is refunded once it ends and counts against that key instead, so partners
             sharing one exit address do not spend each other's allowance; a fake key does not earn
-            the refund.
+            the refund, and a personal token never does (it acts for its owner, on the owner's address).
         audited: false
     apiKey:
         name: Api-key requests
@@ -29,9 +29,9 @@ rateLimits:
         defaultMax: 120
         windowMs: shared
         bounds:
-            'A request authenticated via an api-key — keyed on the CREDENTIAL, not the address: a
-            partner behind one NAT is one caller, and ten partners behind one CDN are ten, which an
-            address-keyed budget cannot tell apart.'
+            'A request authenticated via an api-key or a personal token — keyed on the CREDENTIAL, not
+            the address: a partner behind one NAT is one caller, and ten partners behind one CDN are
+            ten, which an address-keyed budget cannot tell apart. Each token has its own bucket.'
         # A key over its limit refuses every request until the window ends: one stored row per key
         # and window says it, the other refusals would only be a write per request.
         audited: first

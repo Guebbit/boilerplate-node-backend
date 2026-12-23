@@ -34,7 +34,8 @@
 # `unverified`, one with it is `customer` — and unioned with the staff role the account holds. So
 # a staff member reads their own data exactly like anyone else; a staff role only ADDS the staff
 # rules. An API key acts as itself: the `guest` rules plus its own fixed rules, never the audience of
-# the account that created it.
+# the account that created it. A personal token acts as its owner: the rules the owner holds right
+# now that the token also names, plus the `guest` rules.
 #
 # Every role below is a demo persona, run against every screen, except
 # `admin`, the one superuser account rather than a job. Reusing the others means the permission

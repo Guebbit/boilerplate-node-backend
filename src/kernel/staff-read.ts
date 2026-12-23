@@ -3,8 +3,8 @@
  * The audit entry for staff reading someone else's record: `admin.<resource>.viewed`. A customer
  * reading their own note is not an event, so only a caller holding the resource's staff read rule
  * (`readAll:<Subject>` or `read:<Subject>`) is recorded, and not when the record is their own.
- * "Own" means a session caller's own record: a key carries its own id, never an account's, so a key
- * reading an account's record is recorded. Detail reads only — a list
+ * "Own" means a session caller's own record: a key carries its own id, never an account's, and a
+ * personal token is a script rather than the person, so a read through either is recorded. Detail reads only — a list
  * would write one entry per page, and the entry that matters is the one naming a record.
  *
  * @see docs/understand/defences/authorization.md#a-rule-is-not-a-licence-over-everyone
@@ -44,10 +44,10 @@ export interface StaffReadTarget {
 export const recordStaffRead = (request: Request, target: StaffReadTarget): void => {
     const { caller } = request;
     if (!caller || !heldRules(caller).has(target.key)) return;
-    // A key is not an account: only a session reads its own record (a person's token will carry
-    // its owner's id, so the credential check stays).
+    // A key is not an account: only a session reads its own record (a personal token carries
+    // its owner's id, so the kind check stays).
     if (
-        request.credentialId === undefined &&
+        request.credentialKind === 'session' &&
         target.subjectId !== undefined &&
         target.subjectId === caller.id
     )

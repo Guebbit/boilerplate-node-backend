@@ -108,8 +108,8 @@ const fingerprintOf = (request: Request): string => {
  * Who is asking, for the `(key, caller)` composite the unique index enforces — an authenticated
  * caller's account id, or the address for a public route with no account to name. Scoping by
  * caller is what stops one person from reading another's cached reply merely by guessing or
- * observing their key. A credential's caller is the account that minted it, so one person's keys
- * and sessions share one memory, on purpose.
+ * observing their key. An API key acts as itself, so it has a memory of its own; a personal token
+ * is its owner, so it shares the owner's memory with their session, on purpose.
  *
  * @see docs/understand/idempotency.md#which-id
  * @param request - the incoming request

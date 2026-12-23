@@ -195,8 +195,8 @@ describe('securityRequiresAuth', () => {
         ['a session that is optional', [{}, { bearerAuth: [] }], false],
         ['a single required scheme', [{ bearerAuth: [] }], true],
         [
-            'two alternative schemes, neither optional',
-            [{ bearerAuth: [] }, { apiKeyAuth: [] }],
+            'three alternative schemes, none optional',
+            [{ bearerAuth: [] }, { apiKeyAuth: [] }, { personalTokenAuth: [] }],
             true
         ],
         ['a cookie-only scheme', [{ cookieAuth: [] }], true]
