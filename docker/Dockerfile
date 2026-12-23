@@ -11,7 +11,7 @@
 # The source build is permanent. `docker/Dockerfile.backup` builds its own copy: bump both together.
 # https://github.com/aptible/supercronic
 # ────────────────────────────────────────────────────────────────────────────────────────────────
-FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS supercronic
+FROM docker.io/library/golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS supercronic
 
 # The release to build and the SHA-256 of its source tarball (one digest for every CPU). Bump both together.
 # Also bump `SUPERCRONIC_VERSION` and its SHA-256 in `docker/Dockerfile.backup`.
@@ -39,7 +39,7 @@ RUN set -eu; \
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # `tag@sha256:digest`: the digest is what is pulled, the tag is a label that Dependabot moves with it.
 # https://docs.docker.com/reference/dockerfile/#from
-FROM docker.io/library/node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS dev
+FROM docker.io/library/node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS dev
 
 # bash, because Debian's `/bin/sh` is dash and has no `pipefail`: a failing left side of a pipe fails the build.
 # https://docs.docker.com/reference/dockerfile/#shell
@@ -97,7 +97,7 @@ EXPOSE 3000
 # build: installs everything and is the type-check gate. Not a target on its own.
 # Alpine: no test runs here, so no `mongod`, so no glibc.
 # ────────────────────────────────────────────────────────────────────────────────────────────────
-FROM docker.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM docker.io/library/node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 
 WORKDIR /app
 
@@ -166,7 +166,7 @@ CMD ["nginx", "-g", "daemon off;"]
 # runtime: what ships. Production dependencies, the type-checked source, `node` as the user.
 # Last stage on purpose: it is what a build without `--target` produces.
 # ────────────────────────────────────────────────────────────────────────────────────────────────
-FROM docker.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime
+FROM docker.io/library/node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime
 
 # Chromium (~200 MB) ships only where the browser module does.
 # The glob matches only when the browser module is in the tree (the Dockerfile itself keeps the COPY valid).

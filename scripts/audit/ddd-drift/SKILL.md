@@ -44,10 +44,10 @@ with, and a hand-kept fix is the whole point.
 
 ## Tier words (D9)
 
-The boilerplate ships in three tiers: `empty`, `core` and `shop`. Core adds ten modules to empty and
-drops `admin-key`; the shop adds the shop modules.
+This repository holds two tiers: `empty` and `core`. Core adds ten modules to empty and drops
+`admin-key`. The shop is its own repository, a fork of core, and adds the shop modules.
 A file shared by the tiers reads the same on each, and neither lint nor `tsc` reads words. A comment
-in `src/kernel` that names `orders` is true on the shop tier and false on the other two. The rule is
+in `src/kernel` that names `orders` is true in the shop and false here. The rule is
 `docs/understand/branches-and-forks.md#no-shop-words-in-core-modules`.
 
 Known module names, by the first tier that has them. This is the one list; a new module is added by
@@ -90,8 +90,8 @@ tier lacks, and a name worded "on a tier that has …" there is the house form.
 
 Words are one half of "a shared file reads the same on each tier". The other half is a script:
 `npm run audit:tier-parity` compares `src/` outside the modules, `scripts/`, `shared/` and the root
-files across the tier branches (`main`, `core`, `demo-shop`), minus what
-`scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It needs those three branches in
+files across the tier branches (`main`, `core`), minus what
+`scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It needs those two branches in
 this checkout; a missing one stops it, and the report says `not run` and why.
 
 Paste its output as a _Tier parity_ section of the report. Every unexplained difference is a

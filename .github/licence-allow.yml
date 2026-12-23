@@ -1,0 +1,56 @@
+# What `scripts/ci/licence-check.ts` reads (the `licences` job of ci.yml). It never fails a build: whatever is
+# not covered here is listed in the job summary for a person to look at.
+# The frontend carries a byte-identical copy; an entry for a package this repository does not have is ignored.
+# How to record a decision: docs/build/dependency-audit.md#licence-report
+
+# SPDX ids a package may carry. An expression passes when its terms are all met by this list:
+# `(MIT OR X)` with MIT here passes, `A AND B` needs both.
+allow:
+    - MIT
+    - MIT-0
+    - ISC
+    - BSD-2-Clause
+    - BSD-3-Clause
+    - 0BSD
+    - Apache-2.0
+    - CC0-1.0
+    - Unlicense
+    - BlueOak-1.0.0
+    - MPL-2.0
+    - LGPL-3.0-only
+    - LGPL-3.0-or-later
+    - GPL-3.0-only
+    - GPL-3.0-or-later
+    - AGPL-3.0-only
+    - AGPL-3.0-or-later
+    - Python-2.0
+    - PSF-2.0
+    - CC-BY-4.0
+    - CC-BY-3.0
+
+# A package that states no licence in its `package.json`, whose licence a person read in its own files.
+# It counts only while the field is missing: a package that later states one is judged on that.
+corrections:
+    - { package: busboy, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+    - { package: streamsearch, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+    - { package: khroma, licence: MIT, source: license, checked: 2026-12-20 }
+    - { package: memorystream, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+    - { package: compute-gcd, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+    - { package: compute-lcm, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+    - { package: reserved, licence: MIT, source: LICENSE-MIT, checked: 2026-12-20 }
+    - { package: validate.io-function, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+    - { package: validate.io-integer, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+    - { package: validate.io-integer-array, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+    - { package: validate.io-number, licence: MIT, source: LICENSE, checked: 2026-12-20 }
+
+# A package whose licence is not on the list and was accepted. `licence` is the exact string of the lock: a
+# package that changes it is a finding again. Past `reviewBy` it is a finding again too.
+exceptions:
+    - package: '@fontsource/roboto'
+      licence: OFL-1.1
+      reason: the font itself; allowed for this package only
+      reviewBy: 2027-06-20
+    - package: '@guebbit/js-toolkit'
+      licence: AGPLv3.0
+      reason: our own package, AGPL-3.0 spelled the old way; 2.3.1 fixes it, drop this with the bump
+      reviewBy: 2027-06-20

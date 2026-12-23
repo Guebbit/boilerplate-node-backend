@@ -18,7 +18,8 @@ Open source first. Before writing anything non-trivial, check whether it already
    dependency we already pay for.
 2. **A maintained library** — search npm before designing. Judge it on support, not stars:
    released in the last ~12 months, open issues actually answered, typed (or has `@types/*`),
-   a licence we can use, and a dependency tree that isn't a liability.
+   a licence we can use ([the licence report](./dependency-audit.md#licence-report) lists what needs a look),
+   and a dependency tree that isn't a liability.
 3. **Only then write it ourselves** — and say why in one line: nothing exists, everything that
    exists is unmaintained, or the fit is genuinely wrong.
 
@@ -169,9 +170,12 @@ the chain `@stoplight/prism-cli` → `prism-http` → `@stoplight/http-spec` →
 
 Why that is acceptable here, and the two conditions that would change it:
 
-- **It is not in any gate.** The `audit` job runs `npm audit --omit=dev --audit-level=moderate` —
+- **The existing chain is not in any gate.** The `audit` job runs `npm audit --omit=dev --audit-level=moderate` —
   production dependencies only — and every package in that chain is a devDependency. See the
   job's own comment in `.github/workflows/ci.yml` for why it is an alert rather than a gate.
+  `dependency-review` is the one gate that reads development packages, but only what a pull request adds or
+  moves: a pull request that adds or moves a package with a known `high` advisory, runtime or development,
+  fails it, and it is in the `ci` gate ([Dependency review](./dependency-audit.md#dependency-review)).
 - **The advisory is not reachable.** `helpers.fake` executes attacker-controlled template strings.
   Prism renders examples out of our own `openapi.yaml`; `npm run test:prism` boots it, asks for
   one route and stops.

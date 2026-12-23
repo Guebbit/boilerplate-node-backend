@@ -66,9 +66,19 @@ const noteFixtures: PinnedNote[] = [
     }
 ];
 
+/**
+ * One creation date for every note. The seed inserts in parallel, so stamped by the clock the rows
+ * differ by milliseconds and the list (newest first, then `_id`) would come back in a different order each run.
+ */
+const SEED_CREATED_AT = new Date('2026-12-13T09:00:00Z');
+
 /** Seed this collection. Collected into `moduleFixtures` (`./module-fixtures`); run by the furnished seed (also behind `shop`). */
 const seedNoteCollection = (): Promise<SeedOutcome[]> =>
-    Promise.all(noteFixtures.map((fixture) => insertIfAbsent(noteRepository, fixture)));
+    Promise.all(
+        noteFixtures.map((fixture) =>
+            insertIfAbsent(noteRepository, { ...fixture, createdAt: SEED_CREATED_AT })
+        )
+    );
 
 /**
  * This module's entry in the `shop` fixture table. Picked up by `npm run regenerate`
