@@ -19,7 +19,9 @@ import {
     PLAIN_PASSWORD,
     REPLACEMENT_PASSWORD
 } from '@modules/users/tests/factories';
-import { settleOutboxNudges } from '@kernel/outbox';
+import { emitDomainEvent, type DomainEventMap } from '@kernel/events';
+import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
+import { ACCOUNT_SESSIONS_REVOKED } from '@modules/account';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { permissionsOfRole } from '@kernel/permissions';
 import type { TenantCallerContext } from '@types';
@@ -80,6 +82,7 @@ const adminWithKey = async () => {
         .send({ email: user.email, password: PLAIN_PASSWORD });
     return {
         user,
+        context,
         bearer: `Bearer ${login.body.token as string}`,
         secret: minted.data?.secret ?? ''
     };
@@ -106,6 +109,39 @@ describe('keys end with the sessions that may be compromised', () => {
         const replace = mockOutbox.filter((mail) => mail.template === 'api-keys.replace');
         expect(replace.map((mail) => mail.to)).toEqual(['key-manager@example.com']);
         expect(String(replace[0].data.body)).toContain('may be compromised');
+    });
+
+    it('delivered twice, it leaves the replacement the person made after the first delivery alone, and mails once', async () => {
+        const { bearer, context, secret } = await adminWithKey();
+        mockOutbox.length = 0;
+
+        await api().delete('/account/sessions').set('Authorization', bearer);
+        await settleOutboxNudges();
+        expect(await credentialOf(secret)).toBeUndefined();
+
+        const replacement = await mint(
+            {
+                name: 'ci again',
+                permissions: ['read:WebhookSubscription'],
+                expiresAt: new Date(Date.now() + 7 * 24 * 3_600_000).toISOString()
+            },
+            context
+        );
+        const replacementSecret = replacement.data?.secret ?? '';
+        expect(await credentialOf(replacementSecret)).toBeDefined();
+        mockOutbox.length = 0;
+
+        // The relay may deliver the same row again: the very payload it stored.
+        const stored = await outboxEventModel.findOne({ name: 'account.sessions_revoked' }).lean();
+        // Narrows: the stored row of this very event, which the outbox validated when it wrote it.
+        await emitDomainEvent(
+            ACCOUNT_SESSIONS_REVOKED,
+            stored?.payload as DomainEventMap[typeof ACCOUNT_SESSIONS_REVOKED]
+        );
+
+        expect(await credentialOf(replacementSecret)).toBeDefined();
+        expect(await credentialOf(secret)).toBeUndefined();
+        expect(mockOutbox.filter((mail) => mail.template === 'api-keys.revoked')).toEqual([]);
     });
 
     it('a completed password reset revokes them too', async () => {
@@ -177,6 +213,8 @@ describe('keys end with the sessions that may be compromised', () => {
             password: REPLACEMENT_PASSWORD,
             passwordConfirm: REPLACEMENT_PASSWORD
         });
+        // The change announces `account.sessions_revoked`; the keys' subscriber ignores that reason.
+        await settleOutboxNudges();
 
         expect(response.status).toBe(200);
         expect(await credentialOf(secret)).toBeDefined();

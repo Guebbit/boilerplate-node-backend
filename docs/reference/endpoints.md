@@ -74,13 +74,19 @@ responses are cached for an hour — the copy changes only on deploy.
 
 > The domain behind these routes: [`webhooks`](../modules/webhooks.md) · routes and middleware: `src/modules/webhooks/routes.ts`
 
-Subscription CRUD (`/webhooks/subscriptions`, including secret rotation), the delivery log (`GET /webhooks/deliveries`) and the event catalogue (`GET /webhooks/events`, served from `asyncapi.public.yaml`). Reachable by a session or an API key.
+Subscription CRUD (`/webhooks/subscriptions`, including secret rotation), the delivery log (`GET /webhooks/deliveries`) and the event catalogue (`GET /webhooks/events`, served from `asyncapi.public.yaml`). Reachable by a session, an API key or a personal token.
 
 ## API keys
 
 > The domain behind these routes: [`api-keys`](../modules/api-keys.md) · routes and middleware: `src/modules/api-keys/routes.ts`
 
 Mint, list, read one and revoke machine credentials (`/api-keys`), each behind `read:ApiKey`, `create:ApiKey` or `delete:ApiKey`. Only a digest of the token is stored.
+
+## Personal tokens
+
+> The domain behind these routes: [`personal-tokens`](../modules/personal-tokens.md) · routes and middleware: `src/modules/personal-tokens/routes.ts`
+
+A person's own tokens (`/account/personal-tokens`: list, read one, create, revoke) and the staff door (`GET /personal-tokens`, `DELETE /personal-tokens/{id}`). A session only: a token never manages tokens. Only a digest of the token is stored.
 
 ## Audit
 
@@ -104,7 +110,7 @@ There is no WebSocket endpoint. SSE covers the push case without upgrade handlin
 
 > The domain behind these routes: [`notes`](../modules/notes.md) · routes and middleware: `src/modules/notes/routes.ts`
 
-A note's life is `draft`, `published`, `archived`: each step is its own route (`POST /notes/{id}/publish`, `/archive`, `/unarchive`), not a field a client sets, so the guard of a transition is the guard of one URL. `PUT` and `PATCH` change the content, never the status. Every write needs the sign-in the deployment has: whichever sign-in module the deployment ships (an admin key as a bearer token, a session, or an API key holding the rule where the deployment ships them), and a request without it answers 401.
+A note's life is `draft`, `published`, `archived`: each step is its own route (`POST /notes/{id}/publish`, `/archive`, `/unarchive`), not a field a client sets, so the guard of a transition is the guard of one URL. `PUT` and `PATCH` change the content, never the status. Every write needs the sign-in the deployment has: whichever sign-in module the deployment ships (an admin key as a bearer token, a session, or an API key or a personal token holding the rule where the deployment ships them), and a request without it answers 401.
 
 ## Read next
 

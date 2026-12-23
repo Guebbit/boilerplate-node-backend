@@ -1,0 +1,32 @@
+{
+    "personal-tokens": {
+        "permission-not-allowed": "Uno o più permessi richiesti non possono essere dati a un token personale, o non sono nella tua disponibilità.",
+        "expiry-past": "La data di fine deve essere nel futuro.",
+        "expiry-too-far": "Un token personale può scadere al massimo tra un anno.",
+        "limit-reached": "Hai già il numero massimo di token personali consentito. Revocane uno prima.",
+        "email-created": {
+            "subject": "È stato creato un token personale sul tuo account",
+            "meta-title": "Token personale creato",
+            "greeting": "Ciao!",
+            "body": "Sul tuo account è stato creato un token personale chiamato \"{{name}}\" ({{credential}}). Smette di funzionare il {{expires}}.",
+            "advice": "Se non sei stato tu, revocalo dai tuoi token personali e cambia subito la password."
+        },
+        "email-revoked": {
+            "subject": "I tuoi token personali sono stati revocati",
+            "meta-title": "Token personali revocati",
+            "greeting": "Ciao!",
+            "body-password-change": "Hai cambiato la password, quindi i token personali che hai creato sono stati revocati:",
+            "body-password-reset": "La tua password è stata reimpostata, quindi i token personali che hai creato sono stati revocati:",
+            "body-logout-all": "Ti sei disconnesso da ogni dispositivo, quindi i token personali che hai creato sono stati revocati:",
+            "body-email-change-undo": "Hai segnalato un cambio di email come non tuo, quindi i token personali che hai creato sono stati revocati:",
+            "advice": "Crea nuovi token quando sei sicuro che l'account sia tuo."
+        },
+        "email-revoked-by-staff": {
+            "subject": "Un token personale è stato revocato",
+            "meta-title": "Token personale revocato",
+            "greeting": "Ciao!",
+            "body": "Il tuo token personale {{token}} è stato revocato da {{revoker}}.",
+            "advice": "Se uno script lo usa ancora, crea un nuovo token e mettilo in quello script."
+        }
+    }
+}

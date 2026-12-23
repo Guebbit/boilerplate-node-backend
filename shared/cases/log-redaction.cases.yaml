@@ -13,9 +13,9 @@
 #                 kind `message`).
 #
 # A credential's SHAPE is hidden in kinds `message` and `traceUrl`, wherever it sits (a path, a name, a
-# value, a sentence): `sk_` + 8 characters + `_` + 43 or more of `[A-Za-z0-9_-]` (an API key), or `ses_` +
-# 43 or more of them (a session id). The secret part becomes the marker; the prefix stays, so the public
-# name of a key is still readable. `[REDACTED]` in a message, `REDACTED` in a traceUrl. No word boundary:
+# value, a sentence): `sk_` or `pat_` + 8 characters + `_` + 43 or more of `[A-Za-z0-9_-]` (an API key or a
+# personal token), or `ses_` + 43 or more of them (a session id). The secret part becomes the marker; the
+# prefix stays, so the public name of a key or token is still readable. `[REDACTED]` in a message, `REDACTED` in a traceUrl. No word boundary:
 # a shape glued to other text is hidden too. Shorter text is left alone.
 cases:
     - name: a plain password key is redacted
@@ -206,6 +206,10 @@ cases:
       kind: message
       input: 'key sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA refused'
       expect: 'key sk_a1b2c3d4_[REDACTED] refused'
+    - name: a personal token in a message loses its secret and keeps its public name
+      kind: message
+      input: 'token pat_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA refused'
+      expect: 'token pat_a1b2c3d4_[REDACTED] refused'
     - name: a session id in a message loses its secret
       kind: message
       input: 'session ses_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA expired'
@@ -214,6 +218,10 @@ cases:
       kind: message
       input: 'sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA and ses_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
       expect: 'sk_a1b2c3d4_[REDACTED] and ses_[REDACTED]'
+    - name: a key and a personal token in one message are both hidden
+      kind: message
+      input: 'sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA and pat_e5f6a7b8_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: 'sk_a1b2c3d4_[REDACTED] and pat_e5f6a7b8_[REDACTED]'
     - name: a secret one character short of a key's is left alone
       kind: message
       input: 'sk_a1b2c3d4_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'
@@ -254,6 +262,18 @@ cases:
       kind: traceUrl
       input: '/orders?sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=1'
       expect: '/orders?sk_a1b2c3d4_REDACTED=1'
+    - name: a personal token under a parameter nobody listed loses its secret
+      kind: traceUrl
+      input: '/orders?ref=pat_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: '/orders?ref=pat_a1b2c3d4_REDACTED'
+    - name: a personal token in the path is hidden
+      kind: traceUrl
+      input: '/users/pat_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: '/users/pat_a1b2c3d4_REDACTED'
+    - name: a short pat_ text is left alone
+      kind: message
+      input: 'pat_a1b2c3d4_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'
+      expect: 'pat_a1b2c3d4_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'
     - name: a key in the path is hidden
       kind: traceUrl
       input: '/users/sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'

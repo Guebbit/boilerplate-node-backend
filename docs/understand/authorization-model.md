@@ -94,8 +94,8 @@ change and remove one's own things, and it includes `read` with the same conditi
 - A customer-side `update` would need an own `create` and `delete` beside it, and could be held without `read`.
 - The permission check ignores conditions, so one staff check left on a plain `update` would let every
   customer act as an operator. `write` is declared only on subjects whose plain `read` is an own-rows rule
-  (never `Return`, `TaxRule`, `Translation` or `InvoicingSetting`), and a `write:X` is `credential: false`
-  whenever `read:X` is. `tests/cross-cutting/authorization-keys.test.ts` checks all of it.
+  (never `Return`, `TaxRule`, `Translation` or `InvoicingSetting`), and a `write:X` is marked off for every
+  kind of credential `read:X` is. `tests/cross-cutting/authorization-keys.test.ts` checks all of it.
 
 `write` never answers `update` or `delete`.
 
@@ -132,6 +132,23 @@ deletes them; and **roles are data, permissions are code** — a role's sets liv
 and a deployment may never invent a rule, because a rule nothing checks grants nothing while looking
 like it grants something. A role's ASSIGNMENT — who holds it, where — is the one thing the database
 stores; see [Where it lives](./authorization.md#where-it-lives).
+
+### Which credentials may hold a rule
+
+A rule says which kinds of credential may hold it, with `credential:` beside its other fields:
+
+| Mark                    | Meaning                                                                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| absent                  | an `sk_` integration key and a `pat_` personal token may both hold it                                                       |
+| `false`                 | no credential at all: no route a credential reaches asks for it                                                             |
+| `{ notFor: [api_key] }` | every kind but the listed ones (`api_key`, `personal_token`; a session is never listed): a token may hold it, a key may not |
+
+A platform rule, and a rule with a `stepUp` tier, are held by no credential whatever its mark.
+`mayHoldOnCredential(ruleId, kind, caller)` in `kernel/ability.ts` is the one question a credential module
+asks at creation: declared, tenant scope, no `stepUp`, not marked off for the kind, and held by the person
+making it. A personal token also never holds more than its owner holds at the moment of each call:
+`callerInScope` applies the cap (the owner's rules now, intersected with the token's, plus the guest
+rules), so a guard and a read agree.
 
 ### A module adds to the roles
 

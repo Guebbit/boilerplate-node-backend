@@ -339,7 +339,7 @@ components:
             description: >-
                 A session credential: an access JWT (`jwt` mode), an opaque `ses_…` session id
                 (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API
-                key (see `apiKeyAuth`). In `cookie` mode the `__Host-session` cookie authenticates
+                key (see `apiKeyAuth`) or a `pat_…` personal token (see `personalTokenAuth`). In `cookie` mode the `__Host-session` cookie authenticates
                 the same routes without a header (see `cookieAuth`).
         apiKeyAuth:
             type: http
@@ -349,6 +349,15 @@ components:
             # prefix alone (a JWT always begins `eyJ`). See
             # docs/understand/security.md#machine-to-machine-credentials.
             description: An opaque `sk_...` machine-to-machine credential, minted via `POST /api-keys`.
+        personalTokenAuth:
+            type: http
+            scheme: bearer
+            # No `bearerFormat`, for the same reason as `apiKeyAuth`. `pat_<prefix>_<secret>`, opaque,
+            # distinguished from a JWT and from an `sk_` key by that prefix alone.
+            description: >-
+                An opaque `pat_...` personal token, made by a person in their own account. It acts as
+                that person, holding at most the rules it was made with and at most what the person
+                holds at the moment of each call; it never counts as a fresh login.
         cookieAuth:
             type: apiKey
             in: cookie
@@ -362,7 +371,7 @@ components:
         metricsBearer:
             type: http
             scheme: bearer
-            description: The static scrape credential Prometheus sends to `GET /observability/metrics`. Not a session token and not an `sk_...` key.
+            description: The static scrape credential Prometheus sends to `GET /observability/metrics`. Not a session token, not an `sk_...` key and not a `pat_...` token.
 
     parameters:
         # `Accept-Language` is honoured by every operation and is documented in

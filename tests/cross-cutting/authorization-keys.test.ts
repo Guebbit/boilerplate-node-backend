@@ -25,6 +25,7 @@ import {
     ruleId,
     type RoleLookup
 } from '@kernel/permissions';
+import { BEARER_CREDENTIAL_KINDS, type BearerCredentialKind } from '@kernel/authentication';
 import { ERROR_CODES } from '@api/error-codes';
 
 /** Every permission rule id the code declares. */
@@ -91,16 +92,20 @@ interface WriteCheckRule {
     action: string;
     subject: string;
     conditions?: Record<string, unknown>;
-    credential?: boolean;
+    credential?: false | { notFor: BearerCredentialKind[] };
 }
 
 /** Subjects whose plain `read` is a staff "every row" check, which `holds` answers without conditions. */
 const STAFF_READ_SUBJECTS = new Set(['Return', 'TaxRule', 'Translation', 'InvoicingSetting']);
 
+/** The credential kinds a rule's mark refuses: all of them for `false`, the named ones for `notFor`, none unmarked. */
+const refusedKinds = (rule: WriteCheckRule): readonly BearerCredentialKind[] =>
+    rule.credential === false ? BEARER_CREDENTIAL_KINDS : (rule.credential?.notFor ?? []);
+
 /**
  * The ids of the `write` rules that break the verb's contract: no `read` beside it with the same
- * conditions, no own-rows condition, a subject whose plain `read` is a staff check, or an unmarked
- * `write` whose `read` a credential may not hold (the implied `read` would reach it).
+ * conditions, no own-rows condition, a subject whose plain `read` is a staff check, or a `write` that
+ * does not refuse every kind its `read` refuses (the implied `read` would reach it).
  *
  * @param rules - the rules to check
  * @returns the offending rule ids, in order
@@ -116,7 +121,7 @@ const brokenWriteRules = (rules: readonly WriteCheckRule[]): string[] =>
                 !isDeepStrictEqual(read.conditions, rule.conditions) ||
                 rule.conditions?.userId !== '$caller.id' ||
                 STAFF_READ_SUBJECTS.has(rule.subject) ||
-                (read.credential === false && rule.credential !== false)
+                refusedKinds(read).some((kind) => !refusedKinds(rule).includes(kind))
             );
         })
         .map(({ id }) => id);
@@ -157,6 +162,56 @@ describe('a `write` rule', () => {
             },
             { id: 'write:Marked', action: 'write', subject: 'Marked', conditions: own },
             {
+                id: 'read:KeyOnly',
+                action: 'read',
+                subject: 'KeyOnly',
+                conditions: own,
+                credential: { notFor: ['api_key'] }
+            },
+            { id: 'write:KeyOnly', action: 'write', subject: 'KeyOnly', conditions: own },
+            {
+                id: 'read:KeyOnlyBoth',
+                action: 'read',
+                subject: 'KeyOnlyBoth',
+                conditions: own,
+                credential: { notFor: ['api_key'] }
+            },
+            {
+                id: 'write:KeyOnlyBoth',
+                action: 'write',
+                subject: 'KeyOnlyBoth',
+                conditions: own,
+                credential: { notFor: ['api_key'] }
+            },
+            {
+                id: 'read:WrongKind',
+                action: 'read',
+                subject: 'WrongKind',
+                conditions: own,
+                credential: { notFor: ['api_key'] }
+            },
+            {
+                id: 'write:WrongKind',
+                action: 'write',
+                subject: 'WrongKind',
+                conditions: own,
+                credential: { notFor: ['personal_token'] }
+            },
+            {
+                id: 'read:WholeThenPart',
+                action: 'read',
+                subject: 'WholeThenPart',
+                conditions: own,
+                credential: false
+            },
+            {
+                id: 'write:WholeThenPart',
+                action: 'write',
+                subject: 'WholeThenPart',
+                conditions: own,
+                credential: { notFor: ['api_key'] }
+            },
+            {
                 id: 'read:MarkedBoth',
                 action: 'read',
                 subject: 'MarkedBoth',
@@ -177,7 +232,10 @@ describe('a `write` rule', () => {
             'write:OtherConditions',
             'write:NoOwner',
             'write:Return',
-            'write:Marked'
+            'write:Marked',
+            'write:KeyOnly',
+            'write:WrongKind',
+            'write:WholeThenPart'
         ]);
     });
 });

@@ -12,6 +12,7 @@ import { sessionRepository, verificationTokenRepository } from '../repository';
 import { presentExportSession } from '../presenter';
 import { newestPerFamily } from '../session/listing';
 import { activeStrategy, type SessionRequest } from '../session/strategy';
+import { sessionCredentialOf } from '../session/session';
 
 /**
  * The authenticated user's live sessions of the active mode.
@@ -23,8 +24,7 @@ import { activeStrategy, type SessionRequest } from '../session/strategy';
  * @returns the sessions, newest sign-in first
  */
 export const sessionsList = (userId: string, request: SessionRequest): Promise<Session[]> => {
-    const strategy = activeStrategy();
-    return strategy.list(userId, strategy.credentialOf(request));
+    return activeStrategy().list(userId, sessionCredentialOf(request));
 };
 
 /**

@@ -8,8 +8,8 @@
  *                  `owned-ids.ts`, and every list entry is still derived. Whole app, derived
  *                  from the mounted routes and `openapi.yaml`, never written down. The same
  *                  holds for every customer read with no id (a list), both ways.
- *   the sweep      the core family: login sessions.
- *   the lists      the core lists (sessions, OAuth links) and the one core write with no id.
+ *   the sweep      the core family: login sessions and personal tokens.
+ *   the lists      the core lists (sessions, OAuth links, personal tokens) and the one core write with no id.
  *
  * Differs from `authorization-contract.test.ts`, which sweeps PERMISSIONS (does this role reach
  * this route). This file sweeps OWNERSHIP: a role that does reach it, aimed at someone else's row.
@@ -40,6 +40,7 @@ import { judgeList, judgeWrite, reader, world } from '@tests/list-sweep';
 import type { ListCase, WriteCase } from '@tests/list-sweep';
 import { userRepository } from '@modules/users/tests/factories';
 import { auditLogRepository } from '@modules/audit-logs/repository';
+import { personalTokenFor } from '@modules/personal-tokens/tests/factories';
 import { randomUUID } from 'node:crypto';
 import { judge } from '@tests/ownership-sweep';
 import type { OwnedCase, Verb } from '@tests/ownership-sweep';
@@ -219,17 +220,23 @@ describe('every list a customer reads is classified (derived from the routes)', 
     });
 });
 
-/** A's login session, built the way a client would. */
+/** A's login session and personal token, built the way a client would. */
 const seedCore = async () => {
     const victim = await authenticateAs('user');
+    const token = await personalTokenFor(victim.user.id, ['read:Locale']);
     const sessions = await api().get('/account/sessions').set('Authorization', victim.bearer);
     const attacker = await authenticateAsRole('customer');
-    return { victim, attacker, sessionId: String(sessions.body.sessions[0].id) };
+    return {
+        victim,
+        attacker,
+        sessionId: String(sessions.body.sessions[0].id),
+        tokenId: token.id
+    };
 };
 
 /** The cases of the core families, one per `OWNED_PATH` entry of `account`. */
 const coreCases = (world: Awaited<ReturnType<typeof seedCore>>): OwnedCase[] => {
-    const { attacker, sessionId } = world;
+    const { attacker, sessionId, tokenId } = world;
     /** A path case: `key`'s method and `template`, aimed at `victimId` or at nothing. */
     const at = (key: string, template: string, victimId: string, body?: object): OwnedCase => ({
         key,
@@ -243,26 +250,33 @@ const coreCases = (world: Awaited<ReturnType<typeof seedCore>>): OwnedCase[] => 
     });
     return [
         at('GET /account/sessions/:sessionId', '/account/sessions/:sessionId', sessionId),
-        at('DELETE /account/sessions/:sessionId', '/account/sessions/:sessionId', sessionId)
+        at('DELETE /account/sessions/:sessionId', '/account/sessions/:sessionId', sessionId),
+        at('GET /account/personal-tokens/:id', '/account/personal-tokens/:id', tokenId),
+        at('DELETE /account/personal-tokens/:id', '/account/personal-tokens/:id', tokenId)
     ];
 };
 
-describe('another customer’s login session answers like a missing one', () => {
-    it('refuses the session path id, and leaves the victim’s rows as they were', async () => {
+describe('another customer’s login session or personal token answers like a missing one', () => {
+    it('refuses the path id, and leaves the victim’s rows as they were', async () => {
         const world = await seedCore();
         const cases = coreCases(world);
         const { bearer } = world.victim;
         const watch = () =>
-            api()
-                .get('/account/sessions')
-                .set('Authorization', bearer)
+            Promise.all([
+                api().get('/account/sessions').set('Authorization', bearer),
+                api().get('/account/personal-tokens').set('Authorization', bearer)
+            ]).then(([sessions, tokens]) => ({
                 // `lastUsedAt` moves with the victim's own reads, so only the handles are compared.
-                .then((sessions) => ({
-                    sessions: (sessions.body.sessions as { id: string }[]).map((one) => one.id)
-                }));
+                sessions: (sessions.body.sessions as { id: string }[]).map((one) => one.id),
+                tokens: (tokens.body.items as { id: string; status: string }[]).map(
+                    (one) => `${one.id} ${one.status}`
+                )
+            }));
 
         expect(cases.map((one) => one.key).toSorted()).toEqual(
-            deployed(OWNED_PATH.filter(({ module }) => module === 'account')).toSorted()
+            deployed(
+                OWNED_PATH.filter(({ module }) => ['account', 'personal-tokens'].includes(module))
+            ).toSorted()
         );
         const problems: string[] = [];
         for (const one of cases) problems.push(...(await judge(one, watch)));
@@ -318,6 +332,17 @@ const coreListCases: ListCase[] = [
         read: reader('GET', '/account/consultations'),
         paged: true,
         rows: (body) => body.items as unknown[]
+    },
+    {
+        key: 'GET /account/personal-tokens',
+        // The token's public prefix is shown in the list, so it is the marker.
+        seed: (owner) =>
+            personalTokenFor(String(owner._id), ['read:Locale']).then(
+                (token) => token.publicPrefix
+            ),
+        read: reader('GET', '/account/personal-tokens'),
+        paged: true,
+        rows: (body) => body.items as unknown[]
     }
 ];
 
@@ -340,12 +365,14 @@ const coreWriteCases: WriteCase[] = [
 ];
 
 describe('another customer’s rows never show in a list, or move under a write', () => {
-    it('keeps B’s sessions, sign-in providers and consultations out of A’s lists', async () => {
+    it('keeps B’s sessions, sign-in providers, consultations and personal tokens out of A’s lists', async () => {
         const own = await authenticateAs('user');
         const other = await authenticateAsRole('customer');
         expect(coreListCases.map((one) => one.key).toSorted()).toEqual(
             deployed(
-                OWNED_LIST.filter(({ module }) => ['account', 'audit-logs'].includes(module))
+                OWNED_LIST.filter(({ module }) =>
+                    ['account', 'audit-logs', 'personal-tokens'].includes(module)
+                )
             ).toSorted()
         );
         const problems: string[] = [];

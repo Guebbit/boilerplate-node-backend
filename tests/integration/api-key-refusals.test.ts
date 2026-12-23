@@ -60,13 +60,14 @@ const resolveKey =
     (apiKeyLimiter: RequestHandler): RequestHandler =>
     (request, response, next) => {
         const token = request.header('authorization')?.replace('Bearer ', '') ?? '';
-        resolveCredential(token)
+        resolveCredential('api_key', token)
             .then((resolution) => {
                 if (!('ok' in resolution)) {
                     next();
                     return;
                 }
                 request.credentialId = resolution.ok.credentialId;
+                request.credentialKind = resolution.ok.kind;
                 apiKeyLimiter(request, response, next);
             })
             .catch(next);
@@ -83,7 +84,7 @@ const rowsOf = (credentialId: string) =>
  * @throws {Error} when the secret does not resolve
  */
 const idOf = (secret: string) =>
-    resolveCredential(secret).then((resolution) => {
+    resolveCredential('api_key', secret).then((resolution) => {
         if (!('ok' in resolution)) throw new Error('the test key did not resolve');
         return resolution.ok.credentialId;
     });

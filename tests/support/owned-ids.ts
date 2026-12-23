@@ -59,7 +59,11 @@ export const NOT_AN_ID_BY_NAME: readonly string[] = [];
 
 /** Path ids: another customer's row must answer 404, like a missing one. */
 export const OWNED_PATH: readonly OwnedId[] = [
-    ...of('account', ['GET /account/sessions/:sessionId', 'DELETE /account/sessions/:sessionId'])
+    ...of('account', ['GET /account/sessions/:sessionId', 'DELETE /account/sessions/:sessionId']),
+    ...of('personal-tokens', [
+        'GET /account/personal-tokens/:id',
+        'DELETE /account/personal-tokens/:id'
+    ])
 ];
 
 /** Body ids: another customer's row must answer like a missing one, with the documented status. */
@@ -95,7 +99,8 @@ export const NOT_A_LIST: readonly NotAList[] = of('account', [
  */
 export const OWNED_LIST: readonly OwnedId[] = [
     ...of('account', ['GET /account/sessions', 'GET /account/oauth/links']),
-    ...of('audit-logs', ['GET /account/consultations'])
+    ...of('audit-logs', ['GET /account/consultations']),
+    ...of('personal-tokens', ['GET /account/personal-tokens'])
 ];
 
 /**

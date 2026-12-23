@@ -1,0 +1,7 @@
+summary: 'Personal access tokens: a person makes a `pat_…` token for their own script, which acts as them within the rules they gave it.'
+subdomain: generic
+tags: [tier:core]
+dependsOn:
+    - access # who may revoke any token (the staff door) and the owner's rules at each call
+    - account # the sessions-revoked event it listens to, and the owner's caller context
+    - users # the owner's name and address for the mails, and the erase hook's account

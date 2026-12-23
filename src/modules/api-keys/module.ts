@@ -42,7 +42,7 @@ const credentialResolver = { fromBearerToken };
  * `sk_...` authentication for the whole app.
  */
 const onRegistered = (): void => {
-    registerCredentialResolver(credentialResolver);
+    registerCredentialResolver('api_key', credentialResolver);
 };
 
 /** This module's manifest entry. */
@@ -56,8 +56,11 @@ export default {
          * person minted. `account/domain/revocation.ts` owns the list of causes. Owned here:
          * `account` knows nothing about keys, it only announces.
          */
-        onDomainEvent(ACCOUNT_SESSIONS_REVOKED, ({ userId, reason }) =>
-            revokeAllMintedBy(userId, reason)
+        onDomainEvent(ACCOUNT_SESSIONS_REVOKED, ({ userId, reason, endedAt }) =>
+            // A password change ends sessions and leaves keys alone: a key does not hold the password.
+            reason === 'password-change'
+                ? undefined
+                : revokeAllMintedBy(userId, reason, new Date(endedAt))
         );
         // The owner's own changes never touch a key: the managers are told, the key keeps its rules.
         onDomainEvent(USER_ROLE_CHANGED, ({ userId }) => ownerRoleChanged(userId));

@@ -4,10 +4,11 @@ channels:
     domain.account.sessions_revoked:
         address: account.sessions_revoked
         description:
-            'The account''s owner ended every session (logout everywhere), recovered the account
-            through a password reset, or reported an email change as not theirs: each means "I may
-            be compromised". `api-keys` is the subscriber, revoking what the person minted, since a
-            key outlives every session.'
+            "The account's owner ended every session (logout everywhere), changed or recovered the
+            password, or reported an email change as not theirs. `api-keys` and `personal-tokens`
+            are the subscribers: each revokes what the person made before `endedAt`, since a
+            credential outlives every session. A password change is the exception for keys:
+            `api-keys` ignores `password-change` (a key acts as itself), `personal-tokens` does not."
         x-transport: outbox
         messages:
             AccountSessionsRevokedDomainEvent:
@@ -57,7 +58,7 @@ operations:
         action: send
         channel:
             $ref: '#/channels/domain.account.sessions_revoked'
-        summary: The account's owner may be compromised, so what their sessions minted is revoked.
+        summary: The account's sessions ended wholesale, so what the person made before then is revoked.
         messages:
             - $ref: '#/channels/domain.account.sessions_revoked/messages/AccountSessionsRevokedDomainEvent'
     domainAccountAuthenticatorRemoved:
@@ -127,6 +128,7 @@ components:
             required:
                 - userId
                 - reason
+                - endedAt
             properties:
                 userId:
                     type: string
@@ -134,9 +136,16 @@ components:
                     title: SessionsRevokedReason
                     type: string
                     enum:
+                        - password-change
                         - password-reset
                         - logout-all
                         - email-change-undo
+                endedAt:
+                    type: string
+                    format: date-time
+                    description: >-
+                        When the sessions ended: the same moment the session epoch moved to. A
+                        subscriber revokes only what was made before it.
             additionalProperties: false
         AccountAuthenticatorRemovedDomainEventPayload:
             type: object

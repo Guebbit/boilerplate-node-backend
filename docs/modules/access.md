@@ -56,7 +56,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 | `assign:Role` | `RoleManagement` | —       | —            | —          | —         | —         | —        | —           | ✅ ⚡c  | —          | —          | Hand a staff role to an account or take it away, and change an account that holds one — edit, ban, erase. Held by administrators. |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
-Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in
+Credential: ✅ when an API key or a personal token can hold the rule, ✅ not `kind` when that kind cannot, — when none can (a tier without a credential module makes none). Generated from the rules and sets in
 `src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 
@@ -130,12 +130,13 @@ stored or granted, and unioned with the one staff role the account may hold:
 ```mermaid
 flowchart LR
     accTitle: Effective rules are the audience's plus the staff role's
-    accDescr: The session and the account's verifiedAt pick one audience, a membership may add one staff role, and the caller holds the union. An API key gets only the guest rules and what it was minted with.
+    accDescr: The session and the account's verifiedAt pick one audience, a membership may add one staff role, and the caller holds the union. An API key gets only the guest rules and what it was minted with; a personal token gets what it was made with, cut down to what its owner holds now, plus the guest rules.
     S["session + verifiedAt"] --> A["audience<br/>guest · unverified · customer"]
     M["membership<br/>0 or 1 staff role"] --> R["staff role sets"]
     A --> U["effective rules"]
     R --> U
     K["API key"] -. "guest rules + its minted rules" .-> U
+    T["personal token"] -. "its rules ∩ the owner's now + guest rules" .-> U
 ```
 
 So a staff role lists only the staff sets it adds, and the audience roles in
@@ -265,6 +266,7 @@ It declares no `mounts`, so it publishes no routes of its own: the one shape of 
 
 - [`account`](./account.md) — resolves a bearer token into an `AuthContext` via `rolesOf`
 - [`api-keys`](./api-keys.md) — asks who manages keys, and the owner's role when it checks a key after a role change
+- [`personal-tokens`](./personal-tokens.md) — asks the owner's rules at each call, through the kernel's cap
 - [`users`](./users.md) — writes a membership on create and on a role change (`services/create.ts`, `services/role.ts`), and runs `eraseMemberships` in a hard delete
 - [Authorization](../understand/authorization.md) — the whole model, kernel half and module half together
 - [Tenancy](../understand/tenancy.md) — why one deployment pins one tenant id

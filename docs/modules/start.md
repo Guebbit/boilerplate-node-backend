@@ -53,6 +53,7 @@ flowchart TD
     locales
     notes
     observability
+    personal_tokens["personal-tokens"]
     site
     users
     webhooks
@@ -63,29 +64,32 @@ flowchart TD
     api_keys --> account
     api_keys --> users
     observability --> audit_logs
+    personal_tokens --> account
+    personal_tokens --> users
     users --> access
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;
-    class access,account,api_keys,audit_logs,observability,users generic;
+    class access,account,api_keys,audit_logs,observability,personal_tokens,users generic;
     class antibot,locales,notes,site,webhooks isolated;
 ```
 
-|                 | Reaches                | Reached by               |
-| --------------- | ---------------------- | ------------------------ |
-| `access`        | —                      | account, api-keys, users |
-| `account`       | access, users          | api-keys                 |
-| `api-keys`      | access, account, users | —                        |
-| `users`         | access                 | account, api-keys        |
-| `audit-logs`    | —                      | observability            |
-| `observability` | audit-logs             | —                        |
-| `antibot`       | —                      | —                        |
-| `locales`       | —                      | —                        |
-| `notes`         | —                      | —                        |
-| `site`          | —                      | —                        |
-| `webhooks`      | —                      | —                        |
+|                   | Reaches                | Reached by                         |
+| ----------------- | ---------------------- | ---------------------------------- |
+| `account`         | access, users          | api-keys, personal-tokens          |
+| `users`           | access                 | account, api-keys, personal-tokens |
+| `access`          | —                      | account, api-keys, users           |
+| `api-keys`        | access, account, users | —                                  |
+| `personal-tokens` | account, users         | —                                  |
+| `audit-logs`      | —                      | observability                      |
+| `observability`   | audit-logs             | —                                  |
+| `antibot`         | —                      | —                                  |
+| `locales`         | —                      | —                                  |
+| `notes`           | —                      | —                                  |
+| `site`            | —                      | —                                  |
+| `webhooks`        | —                      | —                                  |
 
 <!-- module-graph:end -->
 
@@ -145,6 +149,7 @@ Ships with every deployment, whatever the project becomes.
 - [`locales`](./locales.md) — Language discovery and the API's own message dictionary.
 - [`notes`](./notes.md) — The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
+- [`personal-tokens`](./personal-tokens.md) — Personal access tokens: a person makes a `pat_…` token for their own script, which acts as them within the rules they gave it.
 - [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes once it is set, and other modules print.
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).
 - [`webhooks`](./webhooks.md) — Outbound event delivery to a subscriber's own URL. Deeper: [Webhook delivery, switches and updates](./webhooks-delivery.md).

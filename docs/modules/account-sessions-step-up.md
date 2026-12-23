@@ -155,8 +155,8 @@ Consequences worth knowing:
 - **The login challenge's spend has no action of its own.** The code was consumed by its own
   atomic write before the spend; a crash after that burns the code, and the user signs in again
   with the next one.
-- **The password reset** hands `passwordWrite` (password, epoch and the `account.sessions_revoked`
-  row) to the same transaction; `afterPasswordWrite` (session rows, links) follows the commit.
+- **The password reset and the password change** hand `passwordWrite` (password, epoch and the `account.sessions_revoked`
+  row, both carrying one `endedAt`) to the same transaction; `afterPasswordWrite` (session rows, links) follows the commit.
 
 ## Read next
 

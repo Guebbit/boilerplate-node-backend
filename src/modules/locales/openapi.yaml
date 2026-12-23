@@ -136,6 +136,7 @@ paths:
             security:
                 - bearerAuth: ['create:Locale']
                 - apiKeyAuth: ['create:Locale']
+                - personalTokenAuth: ['create:Locale']
             requestBody:
                 required: true
                 content:
@@ -281,6 +282,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
             requestBody:
@@ -317,6 +319,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
             requestBody:
@@ -356,6 +359,7 @@ paths:
             security:
                 - bearerAuth: ['delete:Locale']
                 - apiKeyAuth: ['delete:Locale']
+                - personalTokenAuth: ['delete:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
             responses:
@@ -386,6 +390,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
             responses:
@@ -423,6 +428,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
             responses:
@@ -517,6 +523,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
@@ -565,6 +572,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
                 - $ref: '#/components/parameters/AppPathParam'
@@ -597,6 +605,7 @@ paths:
             security:
                 - bearerAuth: ['create:Locale']
                 - apiKeyAuth: ['create:Locale']
+                - personalTokenAuth: ['create:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
                 - $ref: '#/components/parameters/AppPathParam'
@@ -647,6 +656,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
                 - $ref: '#/components/parameters/AppPathParam'
@@ -689,6 +699,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
                 - $ref: '#/components/parameters/AppPathParam'
@@ -735,6 +746,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
                 - $ref: '#/components/parameters/AppPathParam'
@@ -764,6 +776,7 @@ paths:
             security:
                 - bearerAuth: ['update:Locale']
                 - apiKeyAuth: ['update:Locale']
+                - personalTokenAuth: ['update:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
                 - $ref: '#/components/parameters/AppPathParam'
@@ -795,6 +808,7 @@ paths:
             security:
                 - bearerAuth: ['delete:Locale']
                 - apiKeyAuth: ['delete:Locale']
+                - personalTokenAuth: ['delete:Locale']
             parameters:
                 - $ref: '#/components/parameters/LocalePathParam'
                 - $ref: '#/components/parameters/AppPathParam'
@@ -828,6 +842,7 @@ paths:
             security:
                 - bearerAuth: ['read:Translation']
                 - apiKeyAuth: ['read:Translation']
+                - personalTokenAuth: ['read:Translation']
             parameters:
                 - $ref: '#/components/parameters/TranslatableEntityTypePathParam'
                 - $ref: '#/components/parameters/TranslationEntityIdPathParam'
@@ -867,6 +882,7 @@ paths:
             security:
                 - bearerAuth: ['update:Translation']
                 - apiKeyAuth: ['update:Translation']
+                - personalTokenAuth: ['update:Translation']
             parameters:
                 - $ref: '#/components/parameters/TranslatableEntityTypePathParam'
                 - $ref: '#/components/parameters/TranslationEntityIdPathParam'
@@ -922,6 +938,7 @@ paths:
             security:
                 - bearerAuth: ['update:Translation']
                 - apiKeyAuth: ['update:Translation']
+                - personalTokenAuth: ['update:Translation']
             parameters:
                 - $ref: '#/components/parameters/TranslatableEntityTypePathParam'
                 - $ref: '#/components/parameters/TranslationEntityIdPathParam'

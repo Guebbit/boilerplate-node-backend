@@ -1,0 +1,61 @@
+rules:
+    # -- personal-tokens -------------------------------------------------------------------------
+    # A token never manages tokens: every rule here but `create` is `credential: false`, and
+    # `create` carries a step-up tier, so no token can hold it either. The plain actions are the
+    # caller's own rows (the condition rides into the query); `readAll` and `deleteAll` are the
+    # staff doors.
+    - action: read
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      credential: false
+      description: List and read the caller's own personal tokens. Never returns a token's secret.
+      conditions:
+          userId: $caller.id
+    - action: create
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      description: Make a personal token for one's own scripts. It can hold only rules the person holds.
+      # A token outlives the session that made it, as an API key does: a stolen access token that
+      # could make one would turn ten minutes of access into a long-lived credential.
+      stepUp: critical
+    - action: delete
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      credential: false
+      description: Revoke one's own personal token. Soft and immediate; the row stays readable.
+      conditions:
+          userId: $caller.id
+    - action: readAll
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      credential: false
+      description: List every person's personal tokens, with the owner's name. Never returns a secret.
+    - action: deleteAll
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      credential: false
+      description: Revoke any person's personal token. The owner is mailed who did it.
+
+sets:
+    - name: PersonalTokenOwn
+      module: personal-tokens
+      description: List, make and revoke one's own personal tokens.
+      rules:
+          - read:PersonalToken
+          - create:PersonalToken
+          - delete:PersonalToken
+    - name: PersonalTokenDisplay
+      module: personal-tokens
+      description: List every person's personal tokens.
+      rules:
+          - readAll:PersonalToken
+    - name: PersonalTokenManagement
+      module: personal-tokens
+      description: Revoke any person's personal token.
+      rules:
+          - deleteAll:PersonalToken

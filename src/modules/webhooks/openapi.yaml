@@ -32,6 +32,7 @@ paths:
             security:
                 - bearerAuth: ['read:WebhookSubscription']
                 - apiKeyAuth: ['read:WebhookSubscription']
+                - personalTokenAuth: ['read:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
@@ -86,6 +87,7 @@ paths:
             security:
                 - bearerAuth: ['create:WebhookSubscription']
                 - apiKeyAuth: ['create:WebhookSubscription']
+                - personalTokenAuth: ['create:WebhookSubscription']
             requestBody:
                 required: true
                 content:
@@ -119,6 +121,7 @@ paths:
             security:
                 - bearerAuth: ['read:WebhookSubscription']
                 - apiKeyAuth: ['read:WebhookSubscription']
+                - personalTokenAuth: ['read:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -149,6 +152,7 @@ paths:
             security:
                 - bearerAuth: ['update:WebhookSubscription']
                 - apiKeyAuth: ['update:WebhookSubscription']
+                - personalTokenAuth: ['update:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             requestBody:
@@ -185,6 +189,7 @@ paths:
             security:
                 - bearerAuth: ['update:WebhookSubscription']
                 - apiKeyAuth: ['update:WebhookSubscription']
+                - personalTokenAuth: ['update:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             requestBody:
@@ -215,6 +220,7 @@ paths:
             security:
                 - bearerAuth: ['delete:WebhookSubscription']
                 - apiKeyAuth: ['delete:WebhookSubscription']
+                - personalTokenAuth: ['delete:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -241,6 +247,7 @@ paths:
             security:
                 - bearerAuth: ['update:WebhookSubscription']
                 - apiKeyAuth: ['update:WebhookSubscription']
+                - personalTokenAuth: ['update:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -272,6 +279,7 @@ paths:
             security:
                 - bearerAuth: ['update:WebhookSubscription']
                 - apiKeyAuth: ['update:WebhookSubscription']
+                - personalTokenAuth: ['update:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -312,6 +320,7 @@ paths:
             security:
                 - bearerAuth: ['update:WebhookSubscription']
                 - apiKeyAuth: ['update:WebhookSubscription']
+                - personalTokenAuth: ['update:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -338,6 +347,7 @@ paths:
             security:
                 - bearerAuth: ['update:WebhookSubscription']
                 - apiKeyAuth: ['update:WebhookSubscription']
+                - personalTokenAuth: ['update:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
                 - name: secretId
@@ -361,6 +371,7 @@ paths:
             security:
                 - bearerAuth: ['read:WebhookSubscription']
                 - apiKeyAuth: ['read:WebhookSubscription']
+                - personalTokenAuth: ['read:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
@@ -394,6 +405,7 @@ paths:
             security:
                 - bearerAuth: ['read:WebhookSubscription']
                 - apiKeyAuth: ['read:WebhookSubscription']
+                - personalTokenAuth: ['read:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -427,6 +439,7 @@ paths:
             security:
                 - bearerAuth: ['update:WebhookSubscription']
                 - apiKeyAuth: ['update:WebhookSubscription']
+                - personalTokenAuth: ['update:WebhookSubscription']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -457,6 +470,7 @@ paths:
             security:
                 - bearerAuth: ['read:WebhookSubscription']
                 - apiKeyAuth: ['read:WebhookSubscription']
+                - personalTokenAuth: ['read:WebhookSubscription']
             responses:
                 '200':
                     description: Every event a subscription may filter on

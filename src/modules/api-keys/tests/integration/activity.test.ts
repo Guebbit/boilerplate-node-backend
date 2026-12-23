@@ -69,7 +69,7 @@ describe('an api key in use', () => {
         const created = Date.now();
         advanceDate(3 * DAY_MS);
 
-        const resolution = await resolveCredential(secret);
+        const resolution = await resolveCredential('api_key', secret);
         // The key's own stamp is fire-and-forget: once it landed, any stamp on the creator would have too.
         await eventually(() => keyStampOf(keyId).then((stamp) => stamp !== undefined));
         const idleSince = new Date(created + DAY_MS);
@@ -85,14 +85,14 @@ describe('an api key in use', () => {
         const keyWrites = jest.spyOn(apiKeyRepository, 'touchLastUsed');
         const start = Date.now();
 
-        await resolveCredential(secret);
+        await resolveCredential('api_key', secret);
         await eventually(() => keyStampOf(keyId).then((stamp) => stamp?.getTime() === start));
-        await resolveCredential(secret);
+        await resolveCredential('api_key', secret);
 
         expect(keyWrites).toHaveBeenCalledTimes(1);
 
         advanceDate(61_000);
-        await resolveCredential(secret);
+        await resolveCredential('api_key', secret);
         await eventually(() =>
             keyStampOf(keyId).then((stamp) => stamp?.getTime() === start + 61_000)
         );

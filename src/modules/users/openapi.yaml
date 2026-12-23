@@ -38,6 +38,7 @@ paths:
             security:
                 - bearerAuth: ['read:User']
                 - apiKeyAuth: ['read:User']
+                - personalTokenAuth: ['read:User']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
@@ -93,6 +94,7 @@ paths:
             security:
                 - bearerAuth: ['create:User']
                 - apiKeyAuth: ['create:User']
+                - personalTokenAuth: ['create:User']
             requestBody:
                 required: true
                 content:
@@ -132,6 +134,7 @@ paths:
             security:
                 - bearerAuth: ['read:User']
                 - apiKeyAuth: ['read:User']
+                - personalTokenAuth: ['read:User']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -154,6 +157,7 @@ paths:
             security:
                 - bearerAuth: ['update:User']
                 - apiKeyAuth: ['update:User']
+                - personalTokenAuth: ['update:User']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             requestBody:
@@ -188,6 +192,7 @@ paths:
             security:
                 - bearerAuth: ['update:User']
                 - apiKeyAuth: ['update:User']
+                - personalTokenAuth: ['update:User']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             requestBody:
@@ -322,6 +327,7 @@ paths:
             security:
                 - bearerAuth: ['ban:User']
                 - apiKeyAuth: ['ban:User']
+                - personalTokenAuth: ['ban:User']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -355,6 +361,7 @@ paths:
             security:
                 - bearerAuth: ['ban:User']
                 - apiKeyAuth: ['ban:User']
+                - personalTokenAuth: ['ban:User']
             parameters:
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
             responses:
@@ -433,6 +440,7 @@ paths:
             security:
                 - bearerAuth: ['read:User']
                 - apiKeyAuth: ['read:User']
+                - personalTokenAuth: ['read:User']
             requestBody:
                 required: true
                 content:

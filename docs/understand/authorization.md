@@ -62,7 +62,7 @@ Full detail: [The model](./authorization-model.md).
 Each module's page carries a **Who can do what** table, generated from the model and not written by
 hand: one row per rule the module declares, the set that bundles it, and a column per role as the
 evaluator answers it (`own` where a condition pins the rule to the caller's own rows, `⚡` where a
-freshly proved session is demanded, and whether an API key can be minted with it).
+freshly proved session is demanded, and whether an API key or a personal token can hold it).
 `npm run regenerate` rewrites them; `npm run check:contracts` fails the build on drift.
 
 ## The role matrix
@@ -72,19 +72,19 @@ freshly proved session is demanded, and whether an API key can be minted with it
 The roles after the evaluator has had them, the `customer` audience folded into every
 signed-in row. This is what a route guard and a listing actually answer.
 
-| Role         | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | notes                         |
-| ------------ | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------- | ----------------------------- |
-| `guest`      | r           | —    | —       | —      | —          | —        | —        | —             | —                             |
-| `unverified` | r           | —    | —       | —      | —          | —        | —        | —             | —                             |
-| `customer`   | r           | —    | —       | —      | —          | —        | —        | —             | —                             |
-| `manager`    | RREADALLCUD | RU   | —       | —      | —          | RCUD     | —        | —             | rCud                          |
-| `support`    | r           | —    | RU      | —      | —          | —        | —        | —             | rCud                          |
-| `editor`     | RREADALLCUD | RU   | —       | —      | —          | —        | —        | —             | rCud                          |
-| `moderator`  | r           | —    | RCUBAND | —      | —          | —        | —        | —             | RCudREADALL                   |
-| `admin`      | RREADALLCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | —             | RCUDREADALLUPDATEALLDELETEALL |
-| `operator`   | —           | —    | —       | —      | —          | —        | —        | R             | —                             |
+| Role         | locales     | core | users   | access | audit-logs | webhooks | api-keys | personal-tokens     | observability | notes                         |
+| ------------ | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------------- | ------------- | ----------------------------- |
+| `guest`      | r           | —    | —       | —      | —          | —        | —        | —                   | —             | —                             |
+| `unverified` | r           | —    | —       | —      | —          | —        | —        | rCd                 | —             | —                             |
+| `customer`   | r           | —    | —       | —      | —          | —        | —        | rCd                 | —             | —                             |
+| `manager`    | RREADALLCUD | RU   | —       | —      | —          | RCUD     | —        | rCd                 | —             | rCud                          |
+| `support`    | r           | —    | RU      | —      | —          | —        | —        | rCd                 | —             | rCud                          |
+| `editor`     | RREADALLCUD | RU   | —       | —      | —          | —        | —        | rCd                 | —             | rCud                          |
+| `moderator`  | r           | —    | RCUBAND | —      | —          | —        | —        | rCd                 | —             | RCudREADALL                   |
+| `admin`      | RREADALLCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | RCDREADALLDELETEALL | —             | RCUDREADALLUPDATEALLDELETEALL |
+| `operator`   | —           | —    | —       | —      | —          | —        | —        | —                   | R             | —                             |
 
-UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `readAll` `ban` `assign` `updateAll` `deleteAll` written out in full · — nothing
+UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `readAll` `ban` `assign` `deleteAll` `updateAll` written out in full · — nothing
 
 Read down a column to see who touches one part of the app; read across a row to see one
 person’s whole job. `operator` is the only row outside the tenant entirely: it runs the

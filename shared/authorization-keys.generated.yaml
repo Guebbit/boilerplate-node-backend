@@ -118,13 +118,17 @@ stepUp:
     critical: 300
     sensitive: 900
 
-# Credential — whether an API key can be minted with the rule.
+# Credential — whether an API key or a personal token can be made with the rule.
 #
-# A rule may carry `credential: false`: no route a credential reaches asks for it, so minting a key
+# A rule may carry `credential: false`: no route a credential reaches asks for it, so making a key
 # with it would grant nothing while looking like it grants something. That is the same argument as
 # "a rule nothing checks", applied to the other end. A rule with a `stepUp` tier is never mintable
 # either (a credential cannot re-authenticate), and neither is a platform rule. Absent means the
-# rule may be minted.
+# rule may be held by every kind.
+#
+# A rule may instead carry `credential: { notFor: [api_key] }` (or `personal_token`, or both): the
+# listed kinds may not hold it, the others may. `false` means no kind. A session is never listed:
+# a person signed in holds what their role holds.
 
 # Conditions — the ABAC half, and the reason this is not pure RBAC.
 #
@@ -165,10 +169,12 @@ stepUp:
 # thing.
 #
 # Modules absent from this list have no rules, and that is deliberate rather than an omission:
-# A module whose rows are only ever *your own things* (`account`, on every tier) has none. What
-# you may do with them follows from being signed in, not from a role, and giving them rules would
-# invite a role that grants access to someone else's. Such a module may still declare a rule about
-# the ACCOUNT (has this address been proven?), never about its rows.
+# A module whose rows are only ever *your own things* (`account`, on every tier) needs no staff
+# rule. What you may do with them follows from being signed in, not from a role, and giving them a
+# staff rule would invite a role that grants access to someone else's. Such a module may still
+# declare own-rows `read` and `write` rules (`userId: $caller.id`), so a personal token can be
+# narrowed to part of them, and a rule about the ACCOUNT (has this address been proven?). Never a
+# rule that reaches another person's rows.
 rules:
     # -- locales -------------------------------------------------------------------------------
     - action: read
@@ -331,6 +337,48 @@ rules:
       credential: false
       description: Revoke a credential. Soft and immediate; the row stays readable.
 
+    # -- personal-tokens -------------------------------------------------------------------------
+    # A token never manages tokens: every rule here but `create` is `credential: false`, and
+    # `create` carries a step-up tier, so no token can hold it either. The plain actions are the
+    # caller's own rows (the condition rides into the query); `readAll` and `deleteAll` are the
+    # staff doors.
+    - action: read
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      credential: false
+      description: List and read the caller's own personal tokens. Never returns a token's secret.
+      conditions:
+          userId: $caller.id
+    - action: create
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      description: Make a personal token for one's own scripts. It can hold only rules the person holds.
+      # A token outlives the session that made it, as an API key does: a stolen access token that
+      # could make one would turn ten minutes of access into a long-lived credential.
+      stepUp: critical
+    - action: delete
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      credential: false
+      description: Revoke one's own personal token. Soft and immediate; the row stays readable.
+      conditions:
+          userId: $caller.id
+    - action: readAll
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      credential: false
+      description: List every person's personal tokens, with the owner's name. Never returns a secret.
+    - action: deleteAll
+      subject: PersonalToken
+      module: personal-tokens
+      scope: tenant
+      credential: false
+      description: Revoke any person's personal token. The owner is mailed who did it.
+
     # -- observability -------------------------------------------------------------------------
     # The only platform-scope module in the boilerplate, and it is what makes the invariant
     # testable here rather than only in a downstream project: health, metrics and the operational
@@ -482,6 +530,24 @@ sets:
       rules:
           - create:ApiKey
           - delete:ApiKey
+
+    - name: PersonalTokenOwn
+      module: personal-tokens
+      description: List, make and revoke one's own personal tokens.
+      rules:
+          - read:PersonalToken
+          - create:PersonalToken
+          - delete:PersonalToken
+    - name: PersonalTokenDisplay
+      module: personal-tokens
+      description: List every person's personal tokens.
+      rules:
+          - readAll:PersonalToken
+    - name: PersonalTokenManagement
+      module: personal-tokens
+      description: Revoke any person's personal token.
+      rules:
+          - deleteAll:PersonalToken
 
     - name: ObservabilityDisplay
       module: observability

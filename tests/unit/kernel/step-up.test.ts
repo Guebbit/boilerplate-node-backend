@@ -20,7 +20,11 @@ import { asStub } from '@tests/stub';
 import { asCustomer, asAdmin } from '../../support/callers';
 import { callerInScope } from '@kernel/permissions';
 import type { AuthContext } from '@types';
-import { requireFreshAuth, requirePermission } from '@kernel/middlewares/authorizations';
+import {
+    requireFreshAuth,
+    requireFreshAuthWhen,
+    requirePermission
+} from '@kernel/middlewares/authorizations';
 import { withEnvironmentOverrides } from '@tests/environment';
 
 /** Stands in for the audit emitter; the cases assert how it was called. */
@@ -67,6 +71,7 @@ const makeRequest = (context: AuthContext) =>
     asStub<Request>({
         authContext: context,
         caller: callerInScope(context, 'tenant'),
+        credentialKind: 'session',
         path: '/users/u1',
         method: 'DELETE',
         headers: {}
@@ -216,6 +221,18 @@ const auditedReason = (): unknown =>
     (emitAuditEvent.mock.calls[0]?.[0] as { metadata?: { reason?: unknown } } | undefined)?.metadata
         ?.reason;
 
+/** The request a personal token leaves behind: its owner's context, never a fresh login. */
+const makeTokenRequest = () =>
+    asStub<Request>({
+        authContext: { ...asAdmin('u1'), authTime: 0, amr: [], tokenRules: ['update:Note'] },
+        caller: callerInScope({ ...asAdmin('u1'), tokenRules: ['update:Note'] }, 'tenant'),
+        credentialId: 'pat_abcdefgh',
+        credentialKind: 'personal_token',
+        path: '/notes/n1',
+        method: 'PUT',
+        headers: {}
+    });
+
 describe('requireFreshAuth with no session on the request', () => {
     it('refuses an API key as forbidden and audits why, since a key cannot step up', () => {
         const response = makeResponse();
@@ -225,6 +242,7 @@ describe('requireFreshAuth with no session on the request', () => {
             asStub<Request>({
                 caller: callerInScope(asAdmin('u1'), 'tenant'),
                 credentialId: 'key-1',
+                credentialKind: 'api_key',
                 path: '/users/u1',
                 method: 'PUT',
                 headers: {}
@@ -255,5 +273,90 @@ describe('requireFreshAuth with no session on the request', () => {
         expect(emitAuditEvent).not.toHaveBeenCalled();
         expect(logAuditLine).toHaveBeenCalledTimes(1);
         expect(next).not.toHaveBeenCalled();
+    });
+});
+
+describe('a personal token and step-up', () => {
+    beforeEach(() => {
+        emitAuditEvent.mockClear();
+    });
+
+    it('is refused 403 by requireFreshAuth, audited as a credential that cannot step up', () => {
+        const next = jest.fn();
+        // The same token passes the guard of a rule with no step-up first.
+        requirePermission('update', 'Note')(
+            makeTokenRequest(),
+            makeResponse(),
+            asStub<NextFunction>(next)
+        );
+        expect(next).toHaveBeenCalledTimes(1);
+
+        const response = makeResponse();
+        const refused = jest.fn();
+        requireFreshAuth('critical')(makeTokenRequest(), response, asStub<NextFunction>(refused));
+
+        expect(response.status).toHaveBeenCalledWith(403);
+        expect(response.setHeader).not.toHaveBeenCalledWith('WWW-Authenticate', expect.anything());
+        expect(auditedReason()).toBe('credential_cannot_step_up');
+        expect(refused).not.toHaveBeenCalled();
+    });
+
+    it('is refused 403 by requireFreshAuthWhen once its predicate asks for a fresh login, and passes when it does not', () => {
+        const passed = jest.fn();
+        requireFreshAuthWhen(() => false, 'sensitive')(
+            makeTokenRequest(),
+            makeResponse(),
+            asStub<NextFunction>(passed)
+        );
+        expect(passed).toHaveBeenCalledTimes(1);
+
+        const response = makeResponse();
+        const refused = jest.fn();
+        requireFreshAuthWhen(() => true, 'sensitive')(
+            makeTokenRequest(),
+            response,
+            asStub<NextFunction>(refused)
+        );
+
+        expect(response.status).toHaveBeenCalledWith(403);
+        expect(auditedReason()).toBe('credential_cannot_step_up');
+        expect(refused).not.toHaveBeenCalled();
+    });
+
+    it('is refused 403, not challenged, even with a context that looks as fresh as a login', () => {
+        const request = makeTokenRequest();
+        request.authContext = {
+            ...asAdmin('u1'),
+            authTime: Math.floor(Date.now() / 1000),
+            amr: ['pwd']
+        };
+        const response = makeResponse();
+
+        requireFreshAuth('critical')(request, response, asStub<NextFunction>(jest.fn()));
+
+        expect(response.status).toHaveBeenCalledWith(403);
+    });
+});
+
+describe('requireFreshAuth with a caller and no credential kind', () => {
+    it('refuses 403 a context that carries no kind, and passes the same context once it says session', () => {
+        const context = { ...asAdmin('u1'), authTime: Math.floor(Date.now() / 1000) };
+        const request = asStub<Request>({
+            authContext: context,
+            caller: callerInScope(context, 'tenant'),
+            path: '/notes/n1',
+            method: 'PUT',
+            headers: {}
+        });
+        const response = makeResponse();
+        const next = jest.fn();
+
+        requireFreshAuth('critical')(request, response, asStub<NextFunction>(next));
+        expect(response.status).toHaveBeenCalledWith(403);
+        expect(next).not.toHaveBeenCalled();
+
+        request.credentialKind = 'session';
+        requireFreshAuth('critical')(request, makeResponse(), asStub<NextFunction>(next));
+        expect(next).toHaveBeenCalledTimes(1);
     });
 });

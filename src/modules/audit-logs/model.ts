@@ -78,9 +78,9 @@ export const auditLogSchema = new Schema<AuditLogDocument, AuditLogModel>(
             required: true
         },
         /**
-         * The api-key's public prefix when a credential acted, or, on a refusal, the key that was
-         * presented (only when its secret was right), so a stored row can say "done with a key" as
-         * well as the log line. Optional: a person acting directly has none.
+         * The api key's or personal token's public name (`sk_` or `pat_` + 8) when a credential
+         * acted, or, on a refusal, the one presented (only when its secret was right), so a stored
+         * row can say "done with a key" as well as the log line. Optional: a person acting directly has none.
          */
         actorCredentialId: {
             type: String

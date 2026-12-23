@@ -38,6 +38,7 @@ const resolveKey =
             return;
         }
         request.credentialId = header;
+        request.credentialKind = 'api_key';
         apiKeyLimiter(request, response, next);
     };
 

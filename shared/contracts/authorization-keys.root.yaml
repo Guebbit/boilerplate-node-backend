@@ -119,13 +119,17 @@ stepUp:
     critical: 300
     sensitive: 900
 
-# Credential — whether an API key can be minted with the rule.
+# Credential — whether an API key or a personal token can be made with the rule.
 #
-# A rule may carry `credential: false`: no route a credential reaches asks for it, so minting a key
+# A rule may carry `credential: false`: no route a credential reaches asks for it, so making a key
 # with it would grant nothing while looking like it grants something. That is the same argument as
 # "a rule nothing checks", applied to the other end. A rule with a `stepUp` tier is never mintable
 # either (a credential cannot re-authenticate), and neither is a platform rule. Absent means the
-# rule may be minted.
+# rule may be held by every kind.
+#
+# A rule may instead carry `credential: { notFor: [api_key] }` (or `personal_token`, or both): the
+# listed kinds may not hold it, the others may. `false` means no kind. A session is never listed:
+# a person signed in holds what their role holds.
 
 # Conditions — the ABAC half, and the reason this is not pure RBAC.
 #
@@ -166,10 +170,12 @@ stepUp:
 # thing.
 #
 # Modules absent from this list have no rules, and that is deliberate rather than an omission:
-# A module whose rows are only ever *your own things* (`account`, on every tier) has none. What
-# you may do with them follows from being signed in, not from a role, and giving them rules would
-# invite a role that grants access to someone else's. Such a module may still declare a rule about
-# the ACCOUNT (has this address been proven?), never about its rows.
+# A module whose rows are only ever *your own things* (`account`, on every tier) needs no staff
+# rule. What you may do with them follows from being signed in, not from a role, and giving them a
+# staff rule would invite a role that grants access to someone else's. Such a module may still
+# declare own-rows `read` and `write` rules (`userId: $caller.id`), so a personal token can be
+# narrowed to part of them, and a rule about the ACCOUNT (has this address been proven?). Never a
+# rule that reaches another person's rows.
 
 # %AUTHORIZATION_RULES%
 

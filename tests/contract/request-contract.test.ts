@@ -129,6 +129,8 @@ const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
         }
     },
     'GET /api-keys': { request: adminQuery('/api-keys') },
+    'GET /account/personal-tokens': { request: adminQuery('/account/personal-tokens') },
+    'GET /personal-tokens': { request: adminQuery('/personal-tokens') },
     'GET /webhooks/subscriptions': { request: adminQuery('/webhooks/subscriptions') }
 };
 
@@ -258,6 +260,7 @@ const STRICT_2XX = new Set([
     ]),
     ...idsOwnedBy('api-keys', ['createApiKey']),
     ...idsOwnedBy('locales', ['replaceEntityTranslations', 'updateEntityTranslations']),
+    ...idsOwnedBy('personal-tokens', ['createPersonalToken']),
     ...idsOwnedBy('notes', ['createNote', 'replaceNoteById', 'searchNotes', 'updateNoteById']),
     ...idsOwnedBy('users', [
         'assignUserRole',
@@ -349,6 +352,12 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
     // The generated end date is a constant in the past; a mint refuses that, so the legal body ends a week out.
     ...ownedBy('api-keys', {
         createApiKey: {
+            permissions: () => ['read:User'],
+            expiresAt: () => new Date(Date.now() + 7 * 86_400_000).toISOString()
+        }
+    }),
+    ...ownedBy('personal-tokens', {
+        createPersonalToken: {
             permissions: () => ['read:User'],
             expiresAt: () => new Date(Date.now() + 7 * 86_400_000).toISOString()
         }

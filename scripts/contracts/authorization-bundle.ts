@@ -46,6 +46,7 @@ const PREFERRED_ORDER = [
     'audit-logs',
     'webhooks',
     'api-keys',
+    'personal-tokens',
     'observability'
 ];
 

@@ -1,8 +1,8 @@
 /**
  * @module
  * In any module: the route table. Public routes sit ABOVE one
- * `router.use(getAuth, isAuthOrCredential)` and everything below it is signed-in (a session or an
- * api-key), so which half a route is in is decided by where it is typed.
+ * `router.use(getAuth, isAuthOrCredential)` and everything below it is signed-in (a session, an
+ * api-key or a personal token), so which half a route is in is decided by where it is typed.
  * Each mount states the one key its own action needs. Here: one open read, then the caller's
  * own notes (or everyone's, for a key that says so).
  *
@@ -41,7 +41,8 @@ router.get('/:id', getAuth, previewDraftLanguage, privateNoCache, getNote);
 /**
  * Everything below is signed-in, and POSITIONAL: the guard covers routes under it, not above.
  * `isAuthOrCredential`: an API key acts as itself, so the own-rows rules narrow it to the notes it
- * owns, the same way they narrow a session to its own.
+ * owns, the same way they narrow a session to its own. A personal token acts as its owner, so they
+ * narrow it to its owner's notes, within the rules the token holds.
  */
 router.use(getAuth, isAuthOrCredential);
 

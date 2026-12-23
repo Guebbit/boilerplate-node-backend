@@ -27,6 +27,8 @@ Five details carry the rule:
   so a key acting on the staff account that created it meets the same rule as on any other.
 - **A role is only a list of sets.** There is no `level`, no rank between staff roles, and no
   "outranks": what a role can do is exactly the rules its sets bundle.
+- **A personal token acts as its owner, so an administrator's token gets 403 on every staff account,
+  its owner's included**: no token can hold `assign:Role` (`credential: false` and a step-up tier).
 - **An API key never manages staff.** `assign:Role` is `credential: false`, so no key can be minted
   with it and none can change a staff account, whoever minted it (Stripe and Shopify keep team
   management out of API keys the same way). The role door is mounted behind `isAuth` rather than

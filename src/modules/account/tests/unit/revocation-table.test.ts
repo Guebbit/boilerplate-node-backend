@@ -9,10 +9,11 @@ import { REVOCATION, announces, type RevocationCause } from '../../domain/revoca
 const CAUSES = Object.keys(REVOCATION) as RevocationCause[];
 
 describe('the revocation table', () => {
-    it('announces exactly the causes a subscriber must treat as a compromise', () => {
+    it('announces exactly the causes that also revoke the personal tokens of the person (and their keys, but for a password change)', () => {
         expect(CAUSES.filter(announces).toSorted()).toEqual([
             'email-change-undo',
             'logout-all',
+            'password-change',
             'password-reset'
         ]);
     });
@@ -33,10 +34,10 @@ describe('the revocation table', () => {
         expect(keepers.filter((cause) => REVOCATION[cause].epoch !== 'with-write')).toEqual([]);
     });
 
-    it('never tells a caller that keeps its session that it was compromised', () => {
+    it('announces to a caller that keeps its session only for a password change, whose caller proved the old password', () => {
         const keepers = CAUSES.filter((cause) => REVOCATION[cause].callerKeeps);
 
-        expect(keepers.filter((cause) => REVOCATION[cause].announce)).toEqual([]);
+        expect(keepers.filter((cause) => REVOCATION[cause].announce)).toEqual(['password-change']);
     });
 
     it('limits one cause to a single session mode: refresh-token reuse, which only `jwt` has', () => {

@@ -25,7 +25,7 @@ import {
     clearDeadSessionCookie,
     resolveCredential,
     cookieAuthenticatesRequests,
-    API_KEY_TOKEN_PREFIX,
+    bearerCredentialKindOf,
     type Resolution,
     type ResolveMissReason
 } from '@kernel/authentication';
@@ -61,7 +61,13 @@ import {
     type SecurityEventAction
 } from '@infrastructure/observability/security-events';
 import { reauthWindowSeconds } from '@kernel/config';
-import type { AuthContext, CallerContext, ResolveOptions } from '@types';
+import type {
+    AuthContext,
+    AuthorizationScope,
+    CallerContext,
+    CredentialKind,
+    ResolveOptions
+} from '@types';
 
 /**
  * The `errors[].code` locale key follows one rule everywhere in this codebase: `FORBIDDEN` reads
@@ -111,14 +117,13 @@ const logRefusal = (
     fields: Omit<Parameters<typeof buildAuditEvent>[1], 'outcome'>
 ): void => recordAuditLine(context, refusalFields(request, fields));
 
-/** Which credential family a refused token belonged to — a metric label, and audit metadata. */
-type CredentialKind = 'session' | 'api_key';
-
 /**
  * The attack a refusal names, or `undefined` when a customer plausibly holds the credential.
  * A bad signature and a malformed value are forgeries; a revoked `sk_` key is a retired secret
  * still in circulation. An expired or revoked session JWT is only a stale tab, and so is a
- * `suspended` key: its owner's ban may be lifted, so it is a counter and a line.
+ * `suspended` key: its owner's ban may be lifted, so it is a counter and a line. A personal token
+ * is revoked by its owner as routine and anyone could fill the trail with one, so a revoked or
+ * expired one is a counter and a line too, never a stored row.
  */
 const securityActionFor = (
     kind: CredentialKind,
@@ -184,7 +189,7 @@ export const getTokenBearer = (request: Request) => bearerOf(request.header('Aut
 /**
  * Put a resolved caller on the request, and say how it was authenticated.
  *
- * @param request - populated with `authContext`, `caller` and `sessionVia`
+ * @param request - populated with `authContext`, `caller`, `sessionVia` and `credentialKind`
  * @param user - what the resolver answered
  * @param via - which credential carried the session: the header, or the cookie
  */
@@ -209,6 +214,7 @@ const applySession = (
         sessionClock: user.sessionClock
     };
     request.sessionVia = via;
+    request.credentialKind = 'session';
     // Resolved once, here, so nothing below turns two role names into keys again.
     request.caller = callerInScope(request.authContext, 'tenant');
 };
@@ -280,7 +286,7 @@ const takesNoSignIn = (request: Request): boolean => {
 /**
  * The 401 for a bearer that names no live session (expired, revoked, malformed, idle, or its user
  * gone). A bearer is a credential somebody chose to present, so a bad one is told so — RFC 6750
- * §3.1, as {@link refuseInvalidApiKey} does for a key — and the client can refresh and retry,
+ * §3.1, as {@link refuseInvalidCredential} does for a key or a token — and the client can refresh and retry,
  * instead of the page quietly answering as a guest. An idle staff session answers `SESSION_IDLE`.
  * An operation that takes no sign-in is not refused.
  * https://www.rfc-editor.org/rfc/rfc6750#section-3.1
@@ -351,14 +357,14 @@ const continueWithCookie = (request: Request, response: Response, next: NextFunc
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * The 401 for an `sk_...` key that does not resolve (unknown, revoked, expired, its owner banned).
- * A key is a credential somebody chose to present, so a bad one is told so — as GitHub and Stripe
- * do — instead of quietly browsing as anonymous. `WWW-Authenticate` per RFC 6750 §3.1.
- * https://www.rfc-editor.org/rfc/rfc6750#section-3.1
+ * The 401 for an `sk_...` key or a `pat_...` token that does not resolve (unknown, revoked,
+ * expired, its owner banned). A credential is something somebody chose to present, so a bad one is
+ * told so — as GitHub and Stripe do — instead of quietly browsing as anonymous. `WWW-Authenticate`
+ * per RFC 6750 §3.1. https://www.rfc-editor.org/rfc/rfc6750#section-3.1
  *
  * @param response - answered here
  */
-const refuseInvalidApiKey = (response: Response): void => {
+const refuseInvalidCredential = (response: Response): void => {
     response.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
     rejectResponse(response, 401, cookieUnauthorizedErrors());
 };
@@ -379,11 +385,15 @@ const refuseInvalidApiKey = (response: Response): void => {
  *             proceeds anonymous. The global handler answers 503 for an outage
  *             (RFC 9110 §15.5.4; see `infrastructure/http/errors.ts#isInfrastructureError`), 500
  *             for anything else, and logs it — never "your credentials are wrong" (§15.5.2).
- * Credential: `sk_...` (resolved by a credential module when one is present) that does not resolve is
- *             refused here with a 401 and `WWW-Authenticate: Bearer error="invalid_token"`; a
- *             valid one also gets `apiKeyLimiter`'s 429 for one over its own request budget.
+ * Credential: `sk_...` or `pat_...` (resolved by a credential module when one is present) that does
+ *             not resolve is refused here with a 401 and `WWW-Authenticate: Bearer error="invalid_token"`;
+ *             a valid one also gets `apiKeyLimiter`'s 429 for one over its own request budget.
  *
- * @param request - populated with `authContext` (a session) or `caller`/`credentialId` (credential) on success
+ * Kind:       the only writer of `request.credentialKind`, which every guard below reads.
+ *
+ * @param request - populated with `authContext` and `credentialKind: 'session'` (a session), `caller`/`credentialId`
+ *   and `credentialKind: 'api_key'` (a key), or the owner's `authContext` capped by the token's rules and
+ *   `credentialKind: 'personal_token'` (a personal token) on success
  * @param response - answers 429 on the credential path's own rate limit, 403 on a cookie-authenticated
  *   unsafe request from a foreign origin
  * @param next - called once on every path but a refused request — with the error for any failure
@@ -401,8 +411,8 @@ export const getAuth = (request: Request, response: Response, next: NextFunction
      * Two modules can share a URL prefix (e.g. two modules both under `/account`),
      * each mounting this guard on its own router. An unmatched request in the first router falls
      * through Express to the second, which would otherwise redo the verify / user read /
-     * membership read — and spend a second unit of an `sk_` caller's request budget — for work
-     * already done. A caller already resolved (session or API key) is left exactly as-is.
+     * membership read — and spend a second unit of a credential caller's request budget — for work
+     * already done. A caller already resolved (session, API key or personal token) is left exactly as-is.
      */
     if (request.authContext ?? request.caller) {
         next();
@@ -419,18 +429,35 @@ export const getAuth = (request: Request, response: Response, next: NextFunction
     /**
      * Checked before any session resolution is attempted: a JWT is always base64url of `{"alg"`
      * (`eyJ...`), so the prefixes can never collide, and this skips a wasted parse attempt on an
-     * opaque token. See `API_KEY_TOKEN_PREFIX`'s own doc comment.
+     * opaque token. See `API_KEY_TOKEN_PREFIX`'s own doc comment, and `PERSONAL_TOKEN_PREFIX`.
      */
-    if (token.startsWith(API_KEY_TOKEN_PREFIX)) {
-        resolveCredential(token)
+    const kind = bearerCredentialKindOf(token);
+    if (kind) {
+        resolveCredential(kind, token)
             .then((resolution) => {
                 if ('miss' in resolution) {
-                    noteMiss(request, 'api_key', resolution);
-                    refuseInvalidApiKey(response);
+                    noteMiss(request, kind, resolution);
+                    refuseInvalidCredential(response);
                     return;
                 }
-                request.caller = resolution.ok.caller;
-                request.credentialId = resolution.ok.credentialId;
+                const resolved = resolution.ok;
+                if (resolved.kind === 'api_key') {
+                    request.caller = resolved.caller;
+                } else {
+                    /**
+                     * A token acts as its owner and never counts as a fresh login: no `authTime`,
+                     * no proof method. `callerInScope` caps the owner's rules to the token's.
+                     */
+                    request.authContext = {
+                        ...resolved.owner,
+                        authTime: 0,
+                        amr: [],
+                        tokenRules: resolved.permissions
+                    };
+                    request.caller = callerInScope(request.authContext, 'tenant');
+                }
+                request.credentialId = resolved.credentialId;
+                request.credentialKind = resolved.kind;
                 apiKeyLimiter(request, response, next);
             })
             .catch(next);
@@ -448,7 +475,7 @@ export const getAuth = (request: Request, response: Response, next: NextFunction
 };
 
 /**
- * The 401 both identity guards answer with. Logged before rejecting, and not stored: the request
+ * The 401 the identity guards answer with. Logged before rejecting, and not stored: the request
  * carried no usable credential, which is routine and costs the caller nothing to repeat. A request
  * whose credential {@link noteMiss} already logged (stale, forged) is not logged again.
  */
@@ -483,38 +510,38 @@ const cookieUnauthorizedErrors = (): ResponseErrorItem[] => [
  * Whether `getAuth` resolved a human SESSION — by bearer header, or by cookie in a deployment whose
  * sessions live in one.
  *
- * `sessionVia` is what says so, and `authContext` alone does not: {@link requirePermissionViaCookie}
+ * `credentialKind` is what says so, and `authContext` alone does not: {@link requirePermissionViaCookie}
  * writes `authContext` from the session cookie for the one route a browser cannot send a header
- * on. In `jwt` mode that cookie must not become a second way to hold a session on every route that
- * checks for one, including ones never built to accept it — so the flag is set only by `getAuth`,
- * and only for a credential the deployment accepts on ordinary routes.
+ * on, and a personal token carries its owner's `authContext` too. In `jwt` mode that cookie must
+ * not become a second way to hold a session on every route that checks for one, including ones
+ * never built to accept it — so the kind is set only by `getAuth`, and only for a credential the
+ * deployment accepts on ordinary routes. A request with no kind is never a session.
  *
  * @param request - read, never mutated
  * @returns whether this request carries a session `getAuth` accepted
  */
-const hasSession = (request: Request): boolean =>
-    request.authContext !== undefined && request.sessionVia !== undefined;
+const hasSession = (request: Request): boolean => request.credentialKind === 'session';
 
 /**
- * Whether `caller` was resolved from an `sk_...` API-key credential rather than a human session.
+ * Whether `getAuth` resolved an `sk_...` key or a `pat_...` token rather than a human session.
  *
  * `caller`'s own presence cannot tell the two apart: {@link requirePermissionViaCookie} sets it
- * too, alongside `authContext`. `credentialId` is the one field only the credential branch of
- * `getAuth` ever writes — see its own doc comment in `globals.d.ts`.
+ * too, alongside `authContext`. The kind is the one field only `getAuth` ever writes — see its own
+ * doc comment in `globals.d.ts`.
  *
  * @param request - read, never mutated
- * @returns whether this request carries a resolved API-key credential
+ * @returns whether this request carries a resolved credential
  */
 const isCredentialCaller = (request: Request): boolean =>
-    request.caller !== undefined && request.credentialId !== undefined;
+    request.credentialKind === 'api_key' || request.credentialKind === 'personal_token';
 
 /**
  * Reject with 401 unless `getAuth` resolved a human SESSION onto the request.
  *
- * Session only, deliberately. An `sk_...` credential resolves to `request.caller` and no
- * `authContext`, so it is refused here — which is the right answer for every route whose subject
- * is the caller's own session state (their account, cart or sessions). A machine credential has no
- * per-user state, no sessions and no second factor,
+ * Session only, deliberately. An `sk_...` key resolves to `request.caller` and no `authContext`,
+ * and a `pat_...` token to its owner's `authContext` with no fresh login, so both are refused here
+ * — which is the right answer for every route whose subject is the caller's own session state
+ * (their account, cart or sessions). A machine credential has no sessions and no second factor,
  * and the controllers behind these routes say so in their types: they read
  * `request.authContext!.id`, an assertion that is sound precisely BECAUSE this guard admits
  * nothing else.
@@ -524,7 +551,7 @@ const isCredentialCaller = (request: Request): boolean =>
  * `caller.id` is its own id, so an own-rows condition narrows it to the rows it owns.
  *
  * @see docs/understand/security.md#machine-to-machine-credentials
- * @param request - must already carry `authContext`, set upstream by `getAuth`
+ * @param request - must already carry `credentialKind`, set upstream by `getAuth`
  * @param response - answered 401 when no bearer-authenticated session was resolved
  * @param next - called only once a session is confirmed present
  */
@@ -538,17 +565,38 @@ export const isAuth = (request: Request, response: Response, next: NextFunction)
 };
 
 /**
- * {@link isAuth} for a route an API KEY may also reach: rejects with 401 unless `getAuth`
- * resolved EITHER a human session (a genuine bearer one, same as {@link isAuth}) or an `sk_...`
- * credential.
+ * {@link isAuth} for a route a PERSONAL TOKEN may also reach: rejects with 401 unless `getAuth`
+ * resolved a human session or a `pat_...` token. An `sk_...` key gets the same 401 as with no login.
  *
- * Why a second guard, where to mount it, and how both halves of that decision are kept honest
+ * A token is its owner under the owner's current rights, so an own-rows route can answer it, and
+ * `request.authContext!` stays sound behind this guard because a token carries its owner's context.
+ *
+ * @see docs/understand/security.md#machine-to-machine-credentials
+ * @param request - must already carry `credentialKind`, set upstream by `getAuth`
+ * @param response - answered 401 when neither was resolved
+ * @param next - called once either is confirmed present
+ */
+export const isAuthOrOwnerToken = (request: Request, response: Response, next: NextFunction) => {
+    if (!hasSession(request) && request.credentialKind !== 'personal_token') {
+        refuseUnauthenticated(request, response);
+        return;
+    }
+
+    next();
+};
+
+/**
+ * {@link isAuth} for a route any credential may also reach: rejects with 401 unless `getAuth`
+ * resolved a human session (a genuine bearer one, same as {@link isAuth}), an `sk_...` key or a
+ * `pat_...` token.
+ *
+ * Why more than one guard, where to mount each, and how both halves of that decision are kept honest
  * is the linked page's.
  *
  * @see docs/understand/security.md#machine-to-machine-credentials
- * @param request - must already carry `authContext` or `caller`, set upstream by `getAuth`
- * @param response - answered 401 when neither was resolved
- * @param next - called once either is confirmed present
+ * @param request - must already carry `credentialKind`, set upstream by `getAuth`
+ * @param response - answered 401 when none was resolved
+ * @param next - called once any is confirmed present
  */
 export const isAuthOrCredential = (request: Request, response: Response, next: NextFunction) => {
     if (!hasSession(request) && !isCredentialCaller(request)) {
@@ -597,6 +645,32 @@ const challengeForFreshAuth = (
              */
             details: { maxAge: maxAgeSeconds, ...(methods.length > 0 && { methods }) }
         }
+    ]);
+};
+
+/**
+ * The 403 for any credential that is not a session, on a step that wants a fresh login. A key or a
+ * token cannot re-authenticate (nobody types a password into one), so it is refused as forbidden,
+ * not challenged: a 401 would tell it to authenticate again, which it cannot do.
+ *
+ * @param request - for the audit row
+ * @param response - answered 403 here
+ * @param tier - the tier the rule or guard asked for
+ * @param scope - the scope the audit row names; the guard's own default when absent
+ */
+const refuseCredentialStepUp = (
+    request: Request,
+    response: Response,
+    tier: StepUpTier,
+    scope?: AuthorizationScope
+): void => {
+    auditRefusal(request, {
+        action: coreAuditActions.SECURITY_FORBIDDEN,
+        ...(scope && { actorScope: scope }),
+        metadata: { reason: 'credential_cannot_step_up', tier }
+    });
+    rejectResponse(response, 403, [
+        { code: ERROR_CODES.FORBIDDEN, message: t(errorLocaleKeyFor(ERROR_CODES.FORBIDDEN)) }
     ]);
 };
 
@@ -662,8 +736,8 @@ export const requirePermission = <TSubject extends PermissionSubject>(
         /**
          * No credentials at all — 401, not 403. Unreachable through the current routes, which all
          * mount `isAuth` first; it guards a future mount that forgets. Two paths resolve a
-         * caller: `authContext` (a human session) or `caller` alone (an api-key — see `getAuth`'s
-         * `sk_...` branch); neither present is genuinely unauthenticated.
+         * caller: `authContext` (a human session, or a personal token's owner) or `caller` alone (an
+         * api-key — see `getAuth`'s credential branch); neither present is genuinely unauthenticated.
          *
          * @see docs/understand/security.md#_401-or-403-and-why-the-guards-agree
          */
@@ -680,12 +754,13 @@ export const requirePermission = <TSubject extends PermissionSubject>(
         }
 
         /**
-         * An api-key is tenant-scoped by construction
-         * and can never satisfy a platform rule. Refused here, distinctly from a missing
+         * A key or a token is tenant-scoped by construction and can never satisfy a platform rule,
+         * even a token whose owner is an operator. Refused here, distinctly from a missing
          * permission, rather than left to fall through to `holds` for the same 403 — the audit
-         * trail should say WHY, not just that the check failed.
+         * trail should say WHY, not just that the check failed. A request with no kind is refused
+         * too: only `getAuth` says a session is one.
          */
-        if (!request.authContext && scope === 'platform') {
+        if (request.credentialKind !== 'session' && scope === 'platform') {
             auditRefusal(request, {
                 action: coreAuditActions.SECURITY_FORBIDDEN,
                 actorScope: scope,
@@ -703,13 +778,13 @@ export const requirePermission = <TSubject extends PermissionSubject>(
          *
          * `authContext` re-derives the caller PER SUBJECT, because a human may hold both a tenant
          * and a platform role and the subject being checked is what decides which
-         * (`callerForSubject`'s own docblock). An api-key's caller has no such ambiguity — tenant-scoped only — and is
-         * already fixed at credential-resolve time, so it is used as-is.
+         * (`callerForSubject`'s own docblock); a personal token's context carries its rules, so the
+         * owner cap applies on every rebuild. An api-key's caller has no such ambiguity —
+         * tenant-scoped only — and is already fixed at credential-resolve time, so it is used as-is.
          *
-         * `!` is safe, not a suppression: the two guards above already returned for "neither
-         * present" and "no `authContext` and a platform rule", so reaching here with no
-         * `authContext` guarantees `request.caller` is set — a fact the compiler cannot follow
-         * across the two earlier `if`s and their side-effecting calls.
+         * `!` is safe, not a suppression: the guard above returned for "neither present", so
+         * reaching here with no `authContext` guarantees `request.caller` is set — a fact the
+         * compiler cannot follow across the earlier `if`s and their side-effecting calls.
          */
         const caller = request.authContext
             ? callerForSubject(request.authContext, subject)
@@ -721,6 +796,11 @@ export const requirePermission = <TSubject extends PermissionSubject>(
          * to re-authenticate for an action they could never take either way hands them a fact
          * about the permission model they had not earned. Refused first, challenged second.
          */
+        if (allowed && declared.stepUp && request.credentialKind !== 'session') {
+            refuseCredentialStepUp(request, response, declared.stepUp, scope);
+            return;
+        }
+
         if (allowed && declared.stepUp && !provedRecentlyEnough(request, declared.stepUp)) {
             auditRefusal(request, {
                 action: coreAuditActions.SECURITY_REAUTH_REQUIRED,
@@ -1036,23 +1116,14 @@ export const requireFreshAuth =
         const { authContext } = request;
 
         /**
-         * No session to age. An API key can never step up (nobody types a password into a key), so
-         * it is refused as forbidden, not challenged: a 401 here would tell it to authenticate
-         * again, which it cannot do. With no caller at all a route mounted this guard without
-         * `isAuth` first, so it answers like any other unauthenticated request.
+         * No session to age. A key or a token can never step up, so it is refused as forbidden
+         * (see {@link refuseCredentialStepUp}); a request with no kind is no session either. With
+         * no caller at all a route mounted this guard without `isAuth` first, so it answers like
+         * any other unauthenticated request.
          */
-        if (!authContext) {
-            if (isCredentialCaller(request)) {
-                auditRefusal(request, {
-                    action: coreAuditActions.SECURITY_FORBIDDEN,
-                    metadata: { reason: 'credential_cannot_step_up', tier }
-                });
-                rejectResponse(response, 403, [
-                    {
-                        code: ERROR_CODES.FORBIDDEN,
-                        message: t(errorLocaleKeyFor(ERROR_CODES.FORBIDDEN))
-                    }
-                ]);
+        if (request.credentialKind !== 'session' || !authContext) {
+            if (request.caller || authContext) {
+                refuseCredentialStepUp(request, response, tier);
                 return;
             }
             refuseUnauthenticated(request, response, cookieUnauthorizedErrors());

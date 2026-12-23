@@ -11,6 +11,7 @@ import { collectionsNaming, KEPT_BY_LAW } from '@tests/erasure-sweep';
 import accessModule from '@modules/access/module';
 import accountModule from '@modules/account/module';
 import apiKeysModule from '@modules/api-keys/module';
+import personalTokensModule from '@modules/personal-tokens/module';
 import noteModule from '@modules/notes/module';
 import localesModule from '@modules/locales/module';
 import usersModule from '@modules/users/module';
@@ -20,6 +21,7 @@ import { createUser, userRepository } from '@modules/users/tests/factories';
 import { accountService } from '@modules/account/services';
 import { plantSession, plantToken } from '@modules/account/tests/factories';
 import { createNote } from '@modules/notes/tests/factories';
+import { personalTokenFor } from '@modules/personal-tokens/tests/factories';
 import { webhookSubscriptionRepository } from '@modules/webhooks/repository';
 import { mintRingSecret } from '@modules/webhooks/secrets';
 import { mint } from '@modules/api-keys/services/api-keys';
@@ -37,7 +39,8 @@ beforeEach(() => {
         localesModule,
         noteModule,
         accessModule,
-        apiKeysModule
+        apiKeysModule,
+        personalTokensModule
     ]);
 });
 
@@ -68,6 +71,7 @@ describe('a scheduled self-deletion that has run', () => {
                 analyticsConsent: false
             }
         );
+        await personalTokenFor(user.id, ['read:Locale']);
         await webhookSubscriptionRepository.create({
             tenant: TEST_TENANT_ID,
             url: 'https://hooks.example.com/full-life',
@@ -102,6 +106,7 @@ describe('a scheduled self-deletion that has run', () => {
             expect.arrayContaining([
                 'apikeys',
                 'notes',
+                'personaltokens',
                 'memberships',
                 'sessions',
                 'translations',

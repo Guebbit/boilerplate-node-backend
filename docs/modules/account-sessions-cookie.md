@@ -17,7 +17,7 @@ a minute, so a busy tab does not write on every request.
 ```mermaid
 flowchart TD
     R["a request"] --> H{"Authorization: Bearer?"}
-    H -->|"sk_…"| K["API key"]
+    H -->|"sk_… or pat_…"| K["API key or personal token"]
     H -->|"ses_… or a JWT"| B["resolveBearer"]
     H -->|"no header"| C{"cookie authenticates<br/>in this mode?"}
     C -->|"no (jwt)"| N["anonymous"]
@@ -176,7 +176,7 @@ every "I may be compromised" event also moves `tokensValidAfter` on the user, an
 pending links are purged, whether it announces `account.sessions_revoked`, whether the caller is
 re-minted, and which session modes it applies to. `revokeFor(cause, userId)` in
 `services/revocation.ts` acts on a row; the reasons an event can carry (`SessionsRevokedReason`),
-and so the cases `api-keys` mails about, are derived from the rows that announce. Adding a cause
+and so the cases `api-keys` and `personal-tokens` mail about, are derived from the rows that announce. The event carries `endedAt`, the moment the epoch moved to; a subscriber revokes only what was made before it. Adding a cause
 means adding a row, and the compiler asks for its test trigger.
 
 `deletion-scheduled` is the row for `DELETE /account` ([scheduled deletion](./account.md#scheduled-deletion)):

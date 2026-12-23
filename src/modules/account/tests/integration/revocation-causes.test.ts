@@ -270,7 +270,7 @@ const EXPECTED: Record<
     RevocationCause,
     { pending: boolean; announce: boolean; callerKeeps: boolean }
 > = {
-    'password-change': { pending: true, announce: false, callerKeeps: true },
+    'password-change': { pending: true, announce: true, callerKeeps: true },
     'password-reset': { pending: true, announce: true, callerKeeps: false },
     'logout-all': { pending: false, announce: true, callerKeeps: false },
     'email-change-confirm': { pending: false, announce: false, callerKeeps: false },
@@ -320,8 +320,12 @@ describe.each(MODES)('revocation causes in %s mode', (mode) => {
             const announced = await outboxEventModel
                 .find({ name: 'account.sessions_revoked' })
                 .lean();
+            // `endedAt` is the very moment the session epoch moved to: what a subscriber compares creation times with.
+            const stored = await userRepository.findByIdWithCredentials(userId);
             expect(announced.map(({ payload }) => payload)).toEqual(
-                row.announce ? [{ userId, reason: cause }] : []
+                row.announce
+                    ? [{ userId, reason: cause, endedAt: stored?.tokensValidAfter?.toISOString() }]
+                    : []
             );
         });
     });

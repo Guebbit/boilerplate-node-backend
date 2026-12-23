@@ -64,7 +64,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 | `delete:ApiKey` | `ApiKeyManagement` | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | —          | Revoke a credential. Soft and immediate; the row stays readable.                                                        |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
-Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in
+Credential: ✅ when an API key or a personal token can hold the rule, ✅ not `kind` when that kind cannot, — when none can (a tier without a credential module makes none). Generated from the rules and sets in
 `src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 
@@ -85,7 +85,7 @@ it is what turns verification into one indexed lookup instead of a collection sc
 secret.
 
 **A key acts as itself, with rights fixed at creation.** The subset is checked once, when the key
-is created (`services/api-keys.ts#isMintable`, against what the requesting caller holds right now):
+is created (`mayHoldOnCredential(id, 'api_key', caller)` in `@kernel/ability`, against what the requesting caller holds right now):
 a key is never given more than its creator holds. After that the key holds exactly those rules, plus
 what a stranger holds (`services/resolver.ts`, the `CredentialResolver` that `module.ts` registers),
 and nothing about its creator is re-read to shrink or widen them. Its caller id is the key's own id,
@@ -169,7 +169,8 @@ a person with none live gets neither audit row nor mail), so a redelivery does n
 - **The creator is mailed** when a key is created (the mail gives the end as date, time and UTC), and again — with the list — when logout-everywhere,
   a password reset or an email-change undo ("this wasn't me") revoked them. These are the causes whose row in `REVOCATION` (`account/domain/revocation.ts`) announces; the list is derived there, not restated. `account` only announces the event; this module owns what it
   means for keys. An ordinary password change, where the owner typed the current password, leaves
-  keys alone.
+  keys alone: it announces the same event with the reason `password-change`, which this module's subscriber ignores.
+  The event carries `endedAt`; only keys made before it are revoked, so a redelivery never revokes the replacement made after the first one.
 - **Losing a staff authenticator app leaves the keys alone.** The removal still announces
   `account.authenticator_removed`, but nothing on core listens: a key holds its fixed rules whether or
   not its creator keeps an app ([Staff need an authenticator app](./account-two-factor.md#staff-need-an-authenticator-app)).
@@ -214,7 +215,7 @@ The key managers are the members holding `ApiKeyManagement` (administrators) wit
 
 | Event                      | From      | What this module does                                                                                                                                                                                            |
 | -------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account.sessions_revoked` | `account` | Revokes every live key the person created, mails them the list and asks the key managers to replace each key                                                                                                     |
+| `account.sessions_revoked` | `account` | Revokes every live key the person created before `endedAt`, mails them the list and asks the key managers to replace each key; ignores the reason `password-change`                                              |
 | `user.role_changed`        | `users`   | For each live key of that owner holding a rule the owner no longer holds (their role plus audience, the authenticator ignored): asks the key managers to replace it. A change that keeps every rule mails nobody |
 | `user.deactivated`         | `users`   | Asks the key managers to replace each live key of the banned owner (the ban itself suspends the keys)                                                                                                            |
 | `user.deletion_scheduled`  | `users`   | The same, for an owner who asked for deletion: the keys keep working                                                                                                                                             |

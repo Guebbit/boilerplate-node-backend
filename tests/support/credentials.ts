@@ -7,7 +7,7 @@
  */
 
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
-import { resolveCredential, type ResolvedCredential } from '@kernel/authentication';
+import { resolveCredential, type ResolvedApiKey } from '@kernel/authentication';
 import type { TenantCallerContext } from '@types';
 import { createUser } from '@modules/users/tests/factories';
 import { mint } from '@modules/api-keys/services/api-keys';
@@ -59,9 +59,10 @@ export const credentialHolding = async (permissions: string[]): Promise<string> 
  *
  * @param secret - the plaintext `sk_...` credential
  */
-export const credentialOf = (secret: string): Promise<ResolvedCredential | undefined> =>
-    resolveCredential(secret).then((resolution) =>
-        'ok' in resolution ? resolution.ok : undefined
+export const credentialOf = (secret: string): Promise<ResolvedApiKey | undefined> =>
+    resolveCredential('api_key', secret).then((resolution) =>
+        // `ok` of the `api_key` resolver is the `api_key` member: the kernel dispatches on the kind.
+        'ok' in resolution && resolution.ok.kind === 'api_key' ? resolution.ok : undefined
     );
 
 /**

@@ -3,8 +3,10 @@
  *
  * An operation lists `apiKeyAuth` in its `security` exactly when its route mounts
  * `isAuthOrCredential` and its permission has no step-up: a key can never re-authenticate, so the
- * four `users` deletes it cannot finish are not offered to it. Derived from the mounted routers,
- * so a route that gains or loses the guard fails here until the spec follows.
+ * four `users` deletes it cannot finish are not offered to it. It lists `personalTokenAuth` exactly
+ * when its route mounts `isAuthOrCredential` or `isAuthOrOwnerToken`, on the same condition (a
+ * token never counts as a fresh login). Derived from the mounted routers, so a route that gains or
+ * loses the guard fails here until the spec follows.
  *
  * An optional read mounts no identity guard at all (`getAuth` alone: an anonymous caller reads
  * what is public, a key holding the wider rule sees drafts), so the guards cannot name it. Such
@@ -48,6 +50,10 @@ const specSecurity = (): Map<string, Security | undefined> => {
 const listsApiKey = (security: Security | undefined): boolean =>
     security?.some((requirement) => 'apiKeyAuth' in requirement) ?? false;
 
+/** Whether an operation's security lists the personal-token scheme. */
+const listsPersonalToken = (security: Security | undefined): boolean =>
+    security?.some((requirement) => 'personalTokenAuth' in requirement) ?? false;
+
 /** The security scheme each operation declares, from the contract. */
 const security = specSecurity();
 
@@ -59,7 +65,7 @@ const mounted = everyMountedRoute()
     }))
     .filter(({ operation }) => security.has(operation));
 
-describe('apiKeyAuth in the contract matches the routes that admit a key', () => {
+describe('apiKeyAuth and personalTokenAuth in the contract match the routes that admit a key or a token', () => {
     it('reads a route table and a spec, rather than comparing two empty lists', () => {
         expect(mounted.length).toBeGreaterThan(100);
         expect([...security.values()].filter((entry) => listsApiKey(entry)).length).toBeGreaterThan(
@@ -76,8 +82,18 @@ describe('apiKeyAuth in the contract matches the routes that admit a key', () =>
                     (ask) => findRule(ruleId(ask.action, ask.subject))?.stepUp === undefined
                 );
 
+            const admitsToken =
+                (route.guards.includes('isAuthOrCredential') ||
+                    route.guards.includes('isAuthOrOwnerToken')) &&
+                route.permissions.every(
+                    (ask) => findRule(ruleId(ask.action, ask.subject))?.stepUp === undefined
+                );
+
             expect(listsApiKey(security.get(operation))).toBe(
                 admitsKey || KEY_AWARE_OPTIONAL_READS.has(operation)
+            );
+            expect(listsPersonalToken(security.get(operation))).toBe(
+                admitsToken || KEY_AWARE_OPTIONAL_READS.has(operation)
             );
         }
     );
@@ -92,6 +108,9 @@ describe('apiKeyAuth in the contract matches the routes that admit a key', () =>
         for (const operation of KEY_AWARE_OPTIONAL_READS) expect(optional).toContain(operation);
         expect(
             optional.filter((operation) => listsApiKey(security.get(operation))).toSorted()
+        ).toEqual([...KEY_AWARE_OPTIONAL_READS].toSorted());
+        expect(
+            optional.filter((operation) => listsPersonalToken(security.get(operation))).toSorted()
         ).toEqual([...KEY_AWARE_OPTIONAL_READS].toSorted());
     });
 });

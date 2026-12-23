@@ -69,6 +69,7 @@ paths:
             security:
                 - bearerAuth: ['read:${names.entity}']
                 - apiKeyAuth: ['read:${names.entity}']
+                - personalTokenAuth: ['read:${names.entity}']
             parameters:
                 - $ref: '${ROOT}#/components/parameters/PageParam'
                 - $ref: '${ROOT}#/components/parameters/PageSizeParam'
@@ -96,6 +97,7 @@ ${KEYED_ERRORS}
             security:
                 - bearerAuth: ['create:${names.entity}']
                 - apiKeyAuth: ['create:${names.entity}']
+                - personalTokenAuth: ['create:${names.entity}']
             requestBody:
                 required: true
                 content:
@@ -123,6 +125,7 @@ ${KEYED_ERRORS}
             security:
                 - bearerAuth: ['read:${names.entity}']
                 - apiKeyAuth: ['read:${names.entity}']
+                - personalTokenAuth: ['read:${names.entity}']
             parameters:
                 - $ref: '${ROOT}#/components/parameters/IdPathParam'
             responses:
@@ -141,6 +144,7 @@ ${PATH_ONLY_ERRORS}
             security:
                 - bearerAuth: ['update:${names.entity}']
                 - apiKeyAuth: ['update:${names.entity}']
+                - personalTokenAuth: ['update:${names.entity}']
             parameters:
                 - $ref: '${ROOT}#/components/parameters/IdPathParam'
             requestBody:
@@ -165,6 +169,7 @@ ${KEYED_ERRORS_WITH_NOT_FOUND}
             security:
                 - bearerAuth: ['update:${names.entity}']
                 - apiKeyAuth: ['update:${names.entity}']
+                - personalTokenAuth: ['update:${names.entity}']
             parameters:
                 - $ref: '${ROOT}#/components/parameters/IdPathParam'
             requestBody:
@@ -192,6 +197,7 @@ ${KEYED_ERRORS_WITH_NOT_FOUND}
             security:
                 - bearerAuth: ['delete:${names.entity}']
                 - apiKeyAuth: ['delete:${names.entity}']
+                - personalTokenAuth: ['delete:${names.entity}']
             parameters:
                 - $ref: '${ROOT}#/components/parameters/IdPathParam'
             responses:

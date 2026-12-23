@@ -53,7 +53,8 @@ export const staffHoldersAmong = (userIds: readonly string[]): Promise<Set<strin
  *   - a holder of `assign:Role`.
  *
  * The caller's own account is judged like any other: a staff member without `assign:Role` does
- * not change their own, and a key never changes its minter's.
+ * not change their own. A key is not its minter, and a personal token is its owner, who is judged
+ * the same way: no token holds `assign:Role`.
  *
  * The caller is required, not optional: a missing one would have to answer yes or no, and a "yes"
  * by convention is a protection that fails open. A path with no request behind it (self-erasure)

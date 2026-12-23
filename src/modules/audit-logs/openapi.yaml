@@ -37,6 +37,7 @@ paths:
             security:
                 - bearerAuth: ['read:AuditLog']
                 - apiKeyAuth: ['read:AuditLog']
+                - personalTokenAuth: ['read:AuditLog']
             parameters:
                 - name: actor
                   in: query
@@ -63,7 +64,7 @@ paths:
                 - name: credential
                   in: query
                   schema: { type: string, maxLength: 32 }
-                  description: "Filter by the API key behind the entry: its public name, e.g. `sk_a1b2c3d4`. A key made something that outlives it (a webhook) is found this way. Entries are kept for the retention period."
+                  description: "Filter by the API key or personal token behind the entry: its public name, e.g. `sk_a1b2c3d4` or `pat_a1b2c3d4`. A key made something that outlives it (a webhook) is found this way. Entries are kept for the retention period."
                 - name: since
                   in: query
                   schema:
@@ -142,7 +143,7 @@ components:
                 actorCredentialId:
                     {
                         type: string,
-                        description: 'The API key the action was done with, or, on a refused key, the key that was presented (only when its secret was right). Absent when a person did it themselves.'
+                        description: 'The API key or personal token the action was done with, or, on a refused credential, the one that was presented (only when its secret was right). Absent when a person did it with a session.'
                     }
                 actorRole:
                     type: string

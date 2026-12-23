@@ -1,0 +1,348 @@
+openapi: 3.1.0
+info:
+    title: personal-tokens — module contract
+    version: '0.1.0'
+
+# The tags this module's operations file themselves under, with what each is for.
+tags:
+    - name: PersonalTokens
+      x-family: Core
+      description: Personal access tokens — a person's own scripts, acting as them within the rules they gave it.
+
+x-error-codes:
+    PERSONAL_TOKEN_LIMIT_REACHED: { status: 409, description: 'This person already holds the most live personal tokens allowed; revoke one first.' }
+
+# This module's section of the account data export (`POST /account/export`): the bundler adds it
+# to `AccountExportResponse`. Metadata only: no hash and no public prefix, so nothing in the
+# download can be used to find or forge a token.
+x-personal-data:
+    personalTokens:
+        schema:
+            type: array
+            items:
+                $ref: '#/components/schemas/ExportPersonalToken'
+
+paths:
+    /account/personal-tokens:
+        get:
+            tags: [PersonalTokens]
+            summary: List the caller's own personal tokens
+            description: 'Newest first unless `sort` says otherwise. Only the caller''s own tokens, whatever else the caller holds. Never returns a token''s secret — that exists only in the response of the call that made it. Reached with a session only: a token never manages tokens.'
+            operationId: listPersonalTokens
+            security:
+                - bearerAuth: ['read:PersonalToken']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
+                - name: sort
+                  in: query
+                  required: false
+                  style: form
+                  explode: false
+                  schema:
+                      $ref: '#/components/schemas/PersonalTokenSort'
+            responses:
+                '200':
+                    description: The caller's tokens
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PersonalTokensResponse'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+        post:
+            tags: [PersonalTokens]
+            summary: Create a personal token
+            description: |
+                Makes `pat_<prefix>_<secret>` and returns it in plaintext, once — the only response
+                that ever carries it. `permissions` must be a non-empty subset of the rules the
+                caller holds right now and one a token can hold; the token then holds the rules it
+                was made with, capped at what its owner holds at the moment of each call. It never
+                counts as a fresh login and never reaches account security or money.
+
+                Needs a critically fresh session (`401 REAUTH_REQUIRED`): a token outlives the
+                session that made it. `expiresAt` is required, in the future and at most one year
+                ahead, or the request is refused with 422. A person may hold at most 50 live tokens
+                (409 `PERSONAL_TOKEN_LIMIT_REACHED`). The owner is mailed that a token was created, and
+                every token a person made is revoked (and listed to them by mail) when they change
+                or reset their password, log out everywhere or report an email change as not theirs.
+            operationId: createPersonalToken
+            x-error-codes:
+                '409': [PERSONAL_TOKEN_LIMIT_REACHED]
+            security:
+                - bearerAuth: ['create:PersonalToken']
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreatePersonalTokenRequest'
+            responses:
+                '201':
+                    description: The new token, with its one-time secret
+                    headers:
+                        Location: { $ref: '../../../shared/contracts/openapi.root.yaml#/components/headers/Location' }
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PersonalTokenCreated'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+
+    /account/personal-tokens/{id}:
+        get:
+            tags: [PersonalTokens]
+            summary: Get one of the caller's personal tokens
+            description: One of the caller's own tokens, never its secret. Another person's token, an unknown id and a malformed one are the same 404, an administrator's request included.
+            operationId: getPersonalToken
+            security:
+                - bearerAuth: ['read:PersonalToken']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            responses:
+                '200':
+                    description: The token
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PersonalToken'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+        delete:
+            tags: [PersonalTokens]
+            summary: Revoke one of the caller's personal tokens
+            description: 'A soft state change, not a delete: `revokedAt` is stamped and every future presentation of the token is refused, but its row stays readable. Immediate, and idempotent. Revoking your own token sends no mail. Another person''s token is a 404, an administrator''s request included; staff revoke through `DELETE /personal-tokens/{id}`.'
+            operationId: revokePersonalToken
+            security:
+                - bearerAuth: ['delete:PersonalToken']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            responses:
+                '204': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NoContent' }
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+
+    /personal-tokens:
+        get:
+            tags: [PersonalTokens]
+            summary: List every person's personal tokens
+            description: The staff list, each row with the owner's id and name. Newest first unless `sort` says otherwise. Never returns a secret.
+            operationId: listAllPersonalTokens
+            security:
+                - bearerAuth: ['readAll:PersonalToken']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
+                - name: sort
+                  in: query
+                  required: false
+                  style: form
+                  explode: false
+                  schema:
+                      $ref: '#/components/schemas/PersonalTokenSort'
+            responses:
+                '200':
+                    description: Every token of the tenant
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PersonalTokensResponse'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+
+    /personal-tokens/{id}:
+        delete:
+            tags: [PersonalTokens]
+            summary: Revoke any person's personal token
+            description: A soft state change, immediate and idempotent. The owner is mailed that it was revoked and by whom, unless they revoked it themselves.
+            operationId: revokePersonalTokenAsStaff
+            security:
+                - bearerAuth: ['deleteAll:PersonalToken']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            responses:
+                '204': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NoContent' }
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+
+components:
+    schemas:
+        PersonalTokenSort:
+            type: array
+            minItems: 1
+            maxItems: 3
+            items:
+                type: string
+                enum: [createdAt, -createdAt, expiresAt, -expiresAt, lastUsedAt, -lastUsedAt]
+
+        PersonalTokenStatus:
+            type: string
+            enum: [active, expired, revoked, suspended]
+            description: >-
+                Whether the token works right now, decided by the server. `revoked` and `expired`
+                are final. `suspended` means its owner may not sign in (banned, removed or waiting
+                for deletion): the token is refused with 401 and comes back by itself when the
+                account does. Checked in that order, so a revoked token never reads as `suspended`.
+
+        PersonalToken:
+            type: object
+            additionalProperties: false
+            required: [id, name, publicPrefix, permissions, status, expiresAt, createdAt, updatedAt, actions]
+            properties:
+                id:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                name:
+                    type: string
+                publicPrefix:
+                    type: string
+                    description: The token's non-secret prefix, e.g. `a1b2c3d4`; the audit trail names the token `pat_` plus this.
+                status:
+                    $ref: '#/components/schemas/PersonalTokenStatus'
+                owner:
+                    type: object
+                    additionalProperties: false
+                    required: [id, username]
+                    description: Who the token acts for. Present on the staff list only.
+                    properties:
+                        id:
+                            $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                        username:
+                            type: string
+                permissions:
+                    type: array
+                    items: { type: string }
+                    minItems: 1
+                    description: The rules the token was made with, each spelled `<action>:<Subject>`. At every call it holds these AND only what its owner holds at that moment.
+                lastUsedAt:
+                    type: string
+                    format: date-time
+                expiresAt:
+                    type: string
+                    format: date-time
+                revokedAt:
+                    type: string
+                    format: date-time
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+                actions:
+                    $ref: '#/components/schemas/PersonalTokenActions'
+
+        PersonalTokenActions:
+            type: object
+            additionalProperties: false
+            required: [revoke]
+            description: What the requesting caller may do to this token, decided by the server.
+            properties:
+                revoke:
+                    type: boolean
+                    description: Whether revoking this token would change anything for this caller. False for a token that is revoked already, and for a caller who may not revoke it.
+
+        ExportPersonalToken:
+            type: object
+            additionalProperties: false
+            required: [id, name, permissions, status, expiresAt, createdAt]
+            properties:
+                id:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                name:
+                    type: string
+                status:
+                    $ref: '#/components/schemas/PersonalTokenStatus'
+                permissions:
+                    type: array
+                    items: { type: string }
+                    minItems: 1
+                lastUsedAt:
+                    type: string
+                    format: date-time
+                expiresAt:
+                    type: string
+                    format: date-time
+                revokedAt:
+                    type: string
+                    format: date-time
+                createdAt:
+                    type: string
+                    format: date-time
+
+        PersonalTokenCreated:
+            # Flat, not `allOf`: two siblings each declaring `additionalProperties: false` fail
+            # validation (see `api-keys/openapi.yaml`'s `ApiKeyCreated`).
+            type: object
+            additionalProperties: false
+            required: [id, name, publicPrefix, permissions, expiresAt, secret, createdAt, updatedAt]
+            properties:
+                id:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                name:
+                    type: string
+                publicPrefix:
+                    type: string
+                permissions:
+                    type: array
+                    items: { type: string }
+                    minItems: 1
+                lastUsedAt:
+                    type: string
+                    format: date-time
+                expiresAt:
+                    type: string
+                    format: date-time
+                revokedAt:
+                    type: string
+                    format: date-time
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+                secret:
+                    type: string
+                    description: The new token in plaintext, `pat_<prefix>_<secret>`. Shown here once, on creation, and never again.
+
+        CreatePersonalTokenRequest:
+            type: object
+            additionalProperties: false
+            required: [name, permissions, expiresAt]
+            properties:
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: A label — what this token is for, shown back in the list.
+                permissions:
+                    type: array
+                    items: { type: string, maxLength: 100 }
+                    minItems: 1
+                    description: The rules to make the token with, each spelled `<action>:<Subject>`. Each must be one the caller holds now and one a token can hold, or the request is refused with 422 naming the refused rules.
+                expiresAt:
+                    type: string
+                    format: date-time
+                    description: Required, in the future, and at most one year from now (422 otherwise). Once past, the token is refused exactly like a revoked one.
+
+        PersonalTokensResponse:
+            type: object
+            additionalProperties: false
+            required: [items, meta, maxExpiresAt]
+            properties:
+                items:
+                    type: array
+                    items: { $ref: '#/components/schemas/PersonalToken' }
+                meta:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/PaginationMeta'
+                maxExpiresAt:
+                    type: string
+                    format: date-time
+                    description: The latest `expiresAt` a creation accepts right now (one calendar year from this response), so a form can bound its date picker without copying the rule.

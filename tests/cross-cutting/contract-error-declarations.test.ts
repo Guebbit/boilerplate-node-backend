@@ -245,7 +245,7 @@ describe('declared error codes', () => {
                 spec.paths[path]?.[method] as { security?: Record<string, string[]>[] } | undefined
             )?.security;
             return (security ?? []).flatMap((alternative) =>
-                ['bearerAuth', 'apiKeyAuth'].flatMap((scheme) =>
+                ['bearerAuth', 'apiKeyAuth', 'personalTokenAuth'].flatMap((scheme) =>
                     scheme in alternative ? [[...(alternative[scheme] ?? [])].toSorted()] : []
                 )
             );

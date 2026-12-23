@@ -27,9 +27,11 @@ flowchart LR
     access["access"]
     account["account"]
     api_keys["api-keys"]
+    personal_tokens["personal-tokens"]
 
     account --> users
     api_keys --> users
+    personal_tokens --> users
     users --> access
     users -. "user.deactivated" .-> account
     users -. "user.deletion_canceled" .-> account
@@ -43,7 +45,7 @@ flowchart LR
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class access,account,api_keys generic;
+    class access,account,api_keys,personal_tokens generic;
     class users centre;
 ```
 
@@ -64,7 +66,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 | `delete:User` | `UserErasure`  | —       | —            | —          | —         | —         | —        | ✅ ⚡c      | ✅ ⚡c  | —          | —          | Erase someone else's account.                                                                                                                           |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
-Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in
+Credential: ✅ when an API key or a personal token can hold the rule, ✅ not `kind` when that kind cannot, — when none can (a tier without a credential module makes none). Generated from the rules and sets in
 `src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 

@@ -123,7 +123,7 @@ const standIn = (address: string): string => {
 /**
  * One raw `name=value` pair of a query string. The value is hidden when the name is a
  * {@link QUERY_SECRETS} entry or a sensitive key name; otherwise a credential's shape and any
- * email or IP address in it get their stand-in. A shape in the NAME (`?sk_…=1`) is masked too;
+ * email or IP address in it get their stand-in. A shape in the NAME (`?sk_…=1`, `?pat_…=1`) is masked too;
  * otherwise the name is kept as sent.
  *
  * @param pair - the pair as it appears in the request target, still percent-encoded

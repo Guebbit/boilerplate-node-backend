@@ -12,8 +12,11 @@ import type { EmailContent } from '@infrastructure/adapters/mailer';
 import { translator } from '@infrastructure/i18n';
 import type { SessionsRevokedReason } from '@modules/account';
 
-/** Why a person's keys were revoked wholesale: their sessions were ended. */
-export type KeysRevokedReason = SessionsRevokedReason;
+/**
+ * Why a person's keys were revoked wholesale: their sessions were ended by something that means
+ * "I may be compromised". A password change is not one: the key acts as itself, with fixed rights.
+ */
+export type KeysRevokedReason = Exclude<SessionsRevokedReason, 'password-change'>;
 
 /** Why the people who manage keys are asked to replace one: what happened to the account that created it. */
 export type KeysReplaceReason =

@@ -39,11 +39,5 @@
             "body": "La chiave API {{key}} è stata revocata da {{revoker}}.",
             "advice": "Se un programma la usa ancora, crea una nuova chiave, mettila in quel programma e controlla che funzioni."
         }
-    },
-    "validation": {
-        "attributes": {
-            "expiresAt": "data di scadenza",
-            "permissions": "permessi"
-        }
     }
 }

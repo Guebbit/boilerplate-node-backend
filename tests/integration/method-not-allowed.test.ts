@@ -55,7 +55,8 @@ describe('every path of the spec, asked with every method it does not declare', 
             [
                 'userId',
                 ...(isDeployed('account') ? ['sessionId'] : []),
-                ...(isDeployed('notes') ? ['noteId'] : [])
+                ...(isDeployed('notes') ? ['noteId'] : []),
+                ...(isDeployed('personal-tokens') ? ['personalTokenId'] : [])
             ].toSorted()
         );
     });

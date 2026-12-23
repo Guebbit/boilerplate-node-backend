@@ -20,6 +20,7 @@ export type {
     AuthorizationScope,
     Caller,
     CallerContext,
+    CredentialKind,
     Resolution,
     ResolveMissReason,
     ResolveOptions,

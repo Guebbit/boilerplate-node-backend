@@ -124,7 +124,7 @@ export const unknownEventTypes = (eventTypes: readonly string[]): string[] => {
 /**
  * The catalogue events in a filter that the caller may not receive. A subscription is a standing
  * hand-off of an event stream to a machine, like an API key, so it needs the same "only what you
- * hold" (`api-keys` `isMintable`). `*` stands for every catalogue event. Unknown names are the
+ * hold" (`mayHoldOnCredential`, `@kernel/ability`). `*` stands for every catalogue event. Unknown names are the
  * 422's business and are skipped here.
  *
  * @param eventTypes - a subscription's filter, stored, requested, or both

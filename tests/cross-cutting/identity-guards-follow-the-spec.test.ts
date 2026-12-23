@@ -9,9 +9,9 @@
  * - A route that mounts an identity guard is one the spec marks as needing a credential. An
  *   undocumented lock is a route a client was never told about.
  *
- * Which guard a scheme names is read off the spec's own scheme names (`bearerAuth` and
- * `apiKeyAuth` are the identity guards, `cookieAuth` the cookie guard, `metricsBearer` the scrape
- * token), not off a second list of routes. An operation with `security: []`, or with an empty
+ * Which guard a scheme names is read off the spec's own scheme names (`bearerAuth`,
+ * `apiKeyAuth` and `personalTokenAuth` are the identity guards, `cookieAuth` the cookie guard,
+ * `metricsBearer` the scrape token), not off a second list of routes. An operation with `security: []`, or with an empty
  * alternative that makes the credential optional, must mount none of them.
  *
  * Route table and bundled spec only: no database, so it runs in the commit gate and under Stryker,
@@ -41,8 +41,8 @@ const GUARDS_OF_SCHEME = {
     metricsBearer: ['isMetricsScraper']
 } as const;
 
-/** The two schemes a session or an API key travels under: both are checked by an identity guard. */
-const IDENTITY_SCHEMES = new Set(['bearerAuth', 'apiKeyAuth']);
+/** The schemes a session, an API key or a personal token travels under: each is checked by an identity guard. */
+const IDENTITY_SCHEMES = new Set(['bearerAuth', 'apiKeyAuth', 'personalTokenAuth']);
 
 /** How the spec says an operation is reached. */
 interface Access {

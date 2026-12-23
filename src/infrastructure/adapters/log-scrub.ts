@@ -178,17 +178,19 @@ export const maskMessage = (text: string, pseudonym: (address: string) => string
 
 /**
  * A credential's own shape: an API key (`sk_` + 8-character public name + `_` + the 43-character
- * secret) or a session id (`ses_` + 43 characters). Both are base64url, so `[\w-]`.
+ * secret), a personal token (`pat_`, same layout) or a session id (`ses_` + 43 characters). All are
+ * base64url, so `[\w-]`.
  *
- * - Group 1 is the prefix: for a key it holds the public name, which the audit trail shows anyway.
+ * - Group 1 is the prefix: for a key or a token it holds the public name, which the audit trail
+ *   shows anyway.
  * - `{43,}` and no word boundary: a key glued to other text is hidden too. The price is that any
  *   word ending in `ses_` followed by 43 or more such characters is masked; a UUID or an ObjectId
  *   is too short to be.
  */
-const CREDENTIAL_SHAPE = /(sk_[\w-]{8}_|ses_)[\w-]{43,}/g;
+const CREDENTIAL_SHAPE = /((?:sk|pat)_[\w-]{8}_|ses_)[\w-]{43,}/g;
 
 /**
- * Replaces the secret part of every API key and session id in `text` with `marker`, keeping the
+ * Replaces the secret part of every API key, personal token and session id in `text` with `marker`, keeping the
  * prefix (`sk_a1b2c3d4_[REDACTED]`, `ses_[REDACTED]`). The kept part names which key to revoke.
  * Unconditional: `NODE_LOG_PERSONAL_FIELDS=plain` does not turn it off. The result never matches
  * again, so a second pass changes nothing.

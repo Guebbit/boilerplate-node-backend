@@ -23,10 +23,9 @@ import { getDefaultLocale } from '@infrastructure/i18n';
 import { userService } from '@modules/users';
 import type { TenantCallerContext } from '@types';
 import { readAll, MAX_CONFIGURED_PAGE_SIZE } from '@infrastructure/persistence/search';
-import { heldRules } from '@kernel/ability';
+import { mayHoldOnCredential } from '@kernel/ability';
 import type { AfterErase, PersonalDataSubject } from '@kernel/registry';
-import { findRule, systemCallerContext } from '@kernel/permissions';
-import type { Caller } from '@types';
+import { systemCallerContext } from '@kernel/permissions';
 import type {
     CreateApiKeyRequest,
     ApiKeyCreated,
@@ -34,6 +33,7 @@ import type {
     ApiKeysResponse,
     ExportApiKey
 } from '@types';
+import { latestExpiry } from '@infrastructure/security/opaque-credential';
 import { apiKeyRepository, type StoredApiKey } from '../repository';
 import { mintApiKey, displayIdOf } from '../credentials';
 import { apiKeysAuditActions } from '../audit';
@@ -43,42 +43,6 @@ import { actionsForRows } from './actions';
 import { notifyReplace, notifyRevokedByManager } from './notices';
 import { apiKeyMintedEmail, apiKeysRevokedEmail, type KeysRevokedReason } from '../emails';
 import type { ApiKeyDocument } from '../model';
-
-/**
- * Is the rule `id` something `caller` may hand out on a credential?
- *
- * Five conditions, all required: the rule must be DECLARED (an invented string grants nothing
- * while looking like it does — `assertDeclared`'s own reasoning), TENANT-scoped (a credential is
- * tenant-scoped only, see `docs/understand/security.md#machine-to-machine-credentials`), free of a
- * STEP-UP tier (a credential can never re-authenticate, so it would hold a permission that is
- * always refused), one a credential can use at all (`credential: false` marks the rules whose
- * routes are session-only), and actually HELD by the minter right now.
- *
- * `heldRules` is the literal rules the ability was built from, so a minter holding the own-rows
- * `read:Note` cannot mint a credential for the staff `readAll:Note` they lack. Checked once, at
- * creation: the key then holds exactly these rules, fixed.
- */
-const isMintable = (id: string, caller: Caller): boolean => {
-    const declared = findRule(id);
-    return (
-        declared?.scope === 'tenant' &&
-        declared.stepUp === undefined &&
-        declared.credential !== false &&
-        heldRules(caller).has(declared.id)
-    );
-};
-
-/**
- * The latest moment a credential may expire at: one year from `now`. A calendar year, not a count
- * of days, so "one year" means what a person reading the contract thinks it means.
- *
- * @param now - the clock, injectable for tests
- */
-export const latestExpiry = (now: Date = new Date()): Date => {
-    const limit = new Date(now);
-    limit.setFullYear(limit.getFullYear() + 1);
-    return limit;
-};
 
 /**
  * Tell the minter, out of band, that a credential now exists. Fire-and-forget: the key already
@@ -294,7 +258,9 @@ export const mint = (
             generateReject(422, [fieldError('expiresAt', t('api-keys.expiry-too-far'))])
         );
 
-    const invalid = body.permissions.filter((key) => !isMintable(key, context.caller));
+    const invalid = body.permissions.filter(
+        (key) => !mayHoldOnCredential(key, 'api_key', context.caller)
+    );
     if (invalid.length > 0)
         return Promise.resolve(
             // `permissions` beside `field`: a client gives each refused key its own message.
@@ -423,9 +389,17 @@ const notifyRevoked = (
  *
  * @param userId - the minter
  * @param reason - which `account` event asked for this
+ * @param endedAt - when the sessions ended; a key made later is left alone
  */
-export const revokeAllMintedBy = (userId: string, reason: KeysRevokedReason): Promise<void> =>
-    apiKeyRepository.findActiveByOwner(userId).then((live) => {
+export const revokeAllMintedBy = (
+    userId: string,
+    reason: KeysRevokedReason,
+    endedAt: Date
+): Promise<void> =>
+    apiKeyRepository.findActiveByOwner(userId).then((found) => {
+        // Only keys made before the sessions ended: a relay that delivers twice must not revoke
+        // the replacement the person made after the first delivery.
+        const live = found.filter((key) => key.createdAt < endedAt);
         if (live.length === 0) return undefined;
 
         return apiKeyRepository

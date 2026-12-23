@@ -11,6 +11,7 @@ import { setEnvironment } from '@tests/environment';
 import { codeFor } from '@tests/totp';
 import { cookieHeader } from '@tests/cookies';
 import { accountUserService } from '@modules/users/friends/account';
+import { accountService } from '../../services';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
 import {
     createUser,
@@ -245,6 +246,104 @@ const changedAccount = async () => {
     return user;
 };
 
+/** A promise someone else settles: `open` resolves it. */
+const deferred = () => {
+    const opener = { open: () => undefined };
+    const promise = new Promise<undefined>((resolve) => {
+        opener.open = () => {
+            resolve(undefined);
+        };
+    });
+    return { promise, open: () => opener.open() };
+};
+
+/**
+ * Holds the password save open until `release` is called, the way a slow argon2 hash does, and
+ * says when the save has been reached.
+ */
+const holdSaveOpen = () => {
+    const gate = deferred();
+    const arrived = deferred();
+    const original = accountUserService.setPassword.bind(accountUserService);
+    jest.spyOn(accountUserService, 'setPassword').mockImplementation((...args) => {
+        arrived.open();
+        return gate.promise.then(() => original(...args));
+    });
+    return { release: gate.open, arrived: arrived.promise };
+};
+
+/** A password change from a live session, started and not yet awaited. */
+const startChange = async () => {
+    const user = await createUser({ verifiedAt: new Date() });
+    const caller = await loginAs(user.email);
+    const change = api()
+        .post('/account/password')
+        .set('Authorization', caller.bearer)
+        .set('Cookie', caller.cookie)
+        .send({
+            currentPassword: PLAIN_PASSWORD,
+            password: REPLACEMENT_PASSWORD,
+            passwordConfirm: REPLACEMENT_PASSWORD
+        })
+        .then((response) => response);
+    return { user, change };
+};
+
+describe('the moment a password change cuts the old sessions off', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('refuses a login that checked the old password while the save was open, and minted after it', async () => {
+        const hold = holdSaveOpen();
+        const { user, change } = await startChange();
+        await hold.arrived;
+
+        // The login's proof is read inside the save; its mint waits until the change has landed.
+        const mintGate = deferred();
+        const checked = deferred();
+        const verify = accountService.login.bind(accountService);
+        jest.spyOn(accountService, 'login').mockImplementation((...args) =>
+            verify(...args).then((result) => {
+                checked.open();
+                return mintGate.promise.then(() => result);
+            })
+        );
+        const late = api()
+            .post('/account/login')
+            .send({ email: user.email, password: PLAIN_PASSWORD })
+            .then((response) => response);
+        await checked.promise;
+        hold.release();
+        const changed = await change;
+        mintGate.open();
+        const outcome = await late;
+
+        expect(changed.status).toBe(200);
+        // The mint guard throws on a stale proof (`StaleProofError`, a 500 today): no session either way.
+        expect(outcome.status).not.toBe(200);
+        // Only the caller's own re-minted session is left.
+        expect(await sessionRowsOf(user.id)).toHaveLength(1);
+    });
+
+    it('announces a cutoff after every moment inside the save, so a token made then is revoked', async () => {
+        const hold = holdSaveOpen();
+        const { change } = await startChange();
+        await hold.arrived;
+        const duringSave = new Date();
+        await nextSecond();
+        hold.release();
+        const changed = await change;
+        await settleOutboxNudges();
+        const announced = await outboxEventModel.find({ name: 'account.sessions_revoked' }).lean();
+        const [first] = announced;
+        const { endedAt } = first?.payload as { endedAt: string };
+
+        expect(changed.status).toBe(200);
+        expect(new Date(endedAt).getTime()).toBeGreaterThan(duringSave.getTime());
+    });
+});
+
 describe('"this wasn\'t me" ends the sessions before it touches the address', () => {
     it('refuses every old token even when the old address was taken meanwhile (409)', async () => {
         const user = await changedAccount();
@@ -269,7 +368,7 @@ describe('"this wasn\'t me" ends the sessions before it touches the address', ()
 
         const rows = await outboxEventModel.find({ name: 'account.sessions_revoked' }).lean();
         expect(rows.map((row) => row.payload)).toEqual([
-            { userId: user.id, reason: 'email-change-undo' }
+            { userId: user.id, reason: 'email-change-undo', endedAt: expect.any(String) }
         ]);
     });
 });

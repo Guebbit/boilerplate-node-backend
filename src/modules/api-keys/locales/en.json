@@ -39,11 +39,5 @@
             "body": "The API key {{key}} was revoked by {{revoker}}.",
             "advice": "If a program still uses it, create a new key, put it in that program and check it works."
         }
-    },
-    "validation": {
-        "attributes": {
-            "expiresAt": "Expiry date",
-            "permissions": "Permissions"
-        }
     }
 }

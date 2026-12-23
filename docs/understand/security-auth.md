@@ -100,7 +100,7 @@ The shared [security page](./security.md) describes the limiter every build has.
 A bad credential is recorded one of two ways, by whether somebody could have sent it by accident.
 
 - **An attack** — a forged signature, a malformed value, a revoked `sk_` key — is a stored audit row, a log line and a `security_events_total` count. A revoked key's row names the key (`actorCredentialId`, the public `sk_` + 8 characters), since its secret was right.
-- **Everything else** — an expired, revoked or idle session, an expired key, a key whose owner is banned (`suspended`), or no credential at all on a protected route — is a structured log line (`security.unauthorized`, with the reason, route, method and address, never the token) and, for a stale one, an `auth_stale_credentials_total` count. No row. The line of a banned owner's key says which key it was; it comes back when the ban is lifted, so it is not an attack.
+- **Everything else** — an expired, revoked or idle session, an expired key, a key whose owner is banned (`suspended`), a revoked or expired personal token (its owner revokes their own as routine, and anyone could fill the trail with one), or no credential at all on a protected route — is a structured log line (`security.unauthorized`, with the reason, route, method and address, never the token) and, for a stale one, an `auth_stale_credentials_total` count. No row. The line of a banned owner's key says which key it was, and a token's line says its public `pat_` + 8 characters; it comes back when the ban is lifted, so it is not an attack.
 
 So the operator's incident feed does not list 401s: a signed-in person's expired tab and an anonymous
 `GET` are routine, and a row each would be a write any caller chooses to make. Find them in the
@@ -147,19 +147,19 @@ and both removal routes — persists the spent attempt before answering, or the 
 becomes no ceiling at all.
 
 **One more, also keyed on a credential.** `apiKeyLimiter` bounds a request authenticated via
-[an api-key](security-m2m.md#machine-to-machine-credentials), keyed on the credential itself rather than the
+[an api-key or a personal token](security-m2m.md#machine-to-machine-credentials), each keyed on its own credential (a token has a bucket of its own) rather than the
 caller's address — a partner behind one NAT is one caller, and ten partners behind one CDN are ten,
 which an address-keyed budget can't tell apart. Run from inside `getAuth`'s credential branch
 rather than mounted on any one route, so every route reached through `getAuth` gets it for free; it
 layers on top of the address-keyed global brake. That brake runs first, before anyone is known,
-and refunds a request once its response finishes if a key resolved for it: partners sharing one
+and refunds a request once its response finishes if an API key resolved for it (a personal token gets no refund): partners sharing one
 exit address (a corporate NAT, an automation service) get 120 each, and a fake `Bearer sk_` header
 earns no refund, so anonymous and fake-key traffic stays at 100 per address. "Resolved" is the
 test, not the status code.
 
 **What a key over its limit costs.** Two reads per refused request (the key and its owner), because the limiter runs after the credential is resolved; at most one stamp of
 the key's `lastUsedAt` a minute; one stored audit row per
-key and window (`audited: first`), the first refusal; every other refusal is an audit log line and
+key or token and window (`audited: first`), the first refusal; every other refusal is an audit log line and
 a count in `rate_limit_refusals_total`. The credential budgets above store every refusal.
 
 ### Identity- and block-keyed budgets — signup, password reset, the contact form

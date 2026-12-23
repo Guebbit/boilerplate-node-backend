@@ -32,17 +32,21 @@ import {
 } from '../token-types';
 
 /**
- * The outbox row that tells subscribers (`api-keys`) an account's sessions were ended wholesale.
+ * The outbox row that tells subscribers (`api-keys`, `personal-tokens`) an account's sessions were
+ * ended wholesale.
  *
  * @param userId - the account
  * @param reason - why its sessions ended
+ * @param endedAt - the moment they ended, the same one the session epoch moved to: a subscriber
+ *   revokes only what was made before it, so a redelivery never reaches a credential made after
  */
 export const sessionsRevokedAnnouncement = (
     userId: string,
-    reason: SessionsRevokedReason
+    reason: SessionsRevokedReason,
+    endedAt: Date
 ): OutboxAnnouncement<typeof ACCOUNT_SESSIONS_REVOKED> => ({
     name: ACCOUNT_SESSIONS_REVOKED,
-    payload: { userId, reason },
+    payload: { userId, reason, endedAt: endedAt.toISOString() },
     aggregateId: userId
 });
 
@@ -73,10 +77,15 @@ const moveEpoch = (cause: RevocationCause, userId: string): Promise<void> => {
     if (!announces(cause)) return accountUserService.bumpSessionEpoch(userId);
 
     return announceInTransaction(
-        // Hands back the id: a `write` that resolves to nothing announces nothing.
-        (session) =>
-            accountUserService.bumpSessionEpoch(userId, undefined, session).then(() => userId),
-        (id) => sessionsRevokedAnnouncement(id, cause)
+        // One moment, taken inside the transaction and used twice: the new epoch and the announced
+        // `endedAt`. Hands back both: a `write` that resolves to nothing announces nothing.
+        (session) => {
+            const endedAt = new Date();
+            return accountUserService
+                .bumpSessionEpoch(userId, endedAt, session)
+                .then(() => ({ userId, endedAt }));
+        },
+        ({ userId: id, endedAt }) => sessionsRevokedAnnouncement(id, cause, endedAt)
     ).then(() => undefined);
 };
 

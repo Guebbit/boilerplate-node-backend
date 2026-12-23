@@ -44,7 +44,7 @@ with, and a hand-kept fix is the whole point.
 
 ## Tier words (D9)
 
-The boilerplate ships in three tiers: `empty`, `core` and `shop`. Core adds nine modules to empty and
+The boilerplate ships in three tiers: `empty`, `core` and `shop`. Core adds ten modules to empty and
 drops `admin-key`; the shop adds the shop modules.
 A file shared by the tiers reads the same on each, and neither lint nor `tsc` reads words. A comment
 in `src/kernel` that names `orders` is true on the shop tier and false on the other two. The rule is
@@ -56,7 +56,7 @@ hand, and a stale entry costs a missed hint, not a wrong finding:
 | Tier  | Modules                                                                                                                                                                                                                                                   |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | empty | `admin-key` (empty only), `notes`, `site`                                                                                                                                                                                                                 |
-| core  | `access`, `account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `users`, `webhooks`                                                                                                                                                 |
+| core  | `access`, `account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `personal-tokens`, `users`, `webhooks`                                                                                                                              |
 | shop  | `account-tasks`, `addresses`, `browser`, `cart`, `delivery`, `inventory`, `invoicing`, `notifications`, `orders`, `payments`, `products`, `returns`, `shop`, `shop-tasks`, `sitemap`, `stats`, `stock-alerts`, `tasks`, `tax-rules`, `wishlist`, `zammad` |
 
 "A module this tier lacks" is a name in that table that `ls src/modules` does not show.

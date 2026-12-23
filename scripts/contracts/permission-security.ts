@@ -9,6 +9,7 @@
  *     security:
  *         - bearerAuth: ['readAll:Payment']
  *         - apiKeyAuth: ['readAll:Payment']
+ *         - personalTokenAuth: ['readAll:Payment']
  *
  * The bundler reads those names and writes the codes into `x-error-codes`, so no fragment lists
  * them by hand:
@@ -36,7 +37,7 @@ import type { Operation, Step } from './openapi-document';
 import { operationsOf } from './openapi-document';
 
 /** The schemes whose scopes slot carries a permission name. */
-const PERMISSION_SCHEMES = ['bearerAuth', 'apiKeyAuth'] as const;
+const PERMISSION_SCHEMES = ['bearerAuth', 'apiKeyAuth', 'personalTokenAuth'] as const;
 
 /** The 403 an unenrolled staff member gets where their role would have held the rule. */
 const ENROLLMENT = 'SECOND_FACTOR_ENROLLMENT_REQUIRED';

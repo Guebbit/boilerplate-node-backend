@@ -52,7 +52,7 @@ export const DEFAULT_RATE_LIMIT_MAX = infrastructureRateLimitData.global.default
 export const DEFAULT_UPLOAD_RATE_LIMIT_MAX = infrastructureRateLimitData.uploads.defaultMax;
 
 /**
- * Requests allowed per window, per api-key CREDENTIAL.
+ * Requests allowed per window, per api-key or personal-token CREDENTIAL.
  *
  * Sized like a webhook's own budget: well above one legitimate integration's steady
  * state, well below the global brake, so it bounds a misbehaving or compromised credential
@@ -472,11 +472,13 @@ const GLOBAL_RATE_LIMIT_BUDGET: RateLimitBudget = {
     keyedBy: KEYED_BY_ADDRESS,
     /**
      * Refund, not skip: the key is only known after `getAuth`, which runs after this limiter, and a
-     * `Bearer sk_` header alone must not buy an exemption. "Successful" here means "a key
-     * resolved" — it says nothing about the status code.
+     * `Bearer sk_` header alone must not buy an exemption. "Successful" here means "an `sk_` key
+     * resolved" — it says nothing about the status code. A personal token is never refunded: it
+     * acts for its owner and shares the owner's address, so a refund per token would hand one
+     * address a fresh budget for every token it holds.
      */
     skipSuccessfulRequests: true,
-    requestWasSuccessful: (request) => request.credentialId !== undefined,
+    requestWasSuccessful: (request) => request.credentialKind === 'api_key',
     /**
      * `GET /livez` and `GET /readyz` are an orchestrator's own probes, on a fixed interval — see
      * `RateLimitBudget.skip`.
@@ -493,19 +495,20 @@ const GLOBAL_RATE_LIMIT_BUDGET: RateLimitBudget = {
  */
 export const rateLimiter: RequestHandler = buildRateLimiter(GLOBAL_RATE_LIMIT_BUDGET);
 
-/** This file's own budget: `apiKeyLimiter`, run from inside `getAuth`'s credential branch. */
+/** This file's own budget: `apiKeyLimiter`, run from inside `getAuth`'s credential branch, for a key and a token alike. */
 const API_KEY_RATE_LIMIT_BUDGET: RateLimitBudget = {
     ...infrastructureRateLimitData.apiKey,
-    keyedBy: 'the api-key credential',
+    keyedBy: 'the api-key or personal-token credential',
     /**
      * `request.credentialId` is always present when this runs — `getAuth` only calls it after a
-     * credential has resolved — so the `!` is safe, not a suppression.
+     * credential has resolved — so the `!` is safe, not a suppression. A token has its own bucket
+     * beside its owner's other tokens.
      */
     keyGenerator: (request) => request.credentialId!
 };
 
 /**
- * The budget for a request authenticated via an api-key. Run directly from `getAuth`'s credential
+ * The budget for a request authenticated via an api-key or a personal token. Run directly from `getAuth`'s credential
  * branch (`@kernel/middlewares/authorizations`) rather than mounted on any one route, so every
  * route reached through `getAuth` gets it for free. Layers on top of the global brake, never in
  * place of it — see {@link API_KEY_RATE_LIMIT_BUDGET}.
@@ -514,22 +517,24 @@ export const apiKeyLimiter: RequestHandler = buildRateLimiter(API_KEY_RATE_LIMIT
 
 /**
  * `keyedBy` label for a budget bucketed on whoever `getAuth` resolved: the api-key credential,
- * else the authenticated account, else the address block.
+ * else the authenticated account (a personal token spends its owner's), else the address block.
  */
 export const KEYED_BY_CREDENTIAL_OR_ACCOUNT =
-    'the api-key credential, else the authenticated account (falls back to address block when neither resolved)';
+    "the api-key credential, else the authenticated account (a personal token spends its owner's; falls back to address block when neither resolved)";
 
 /**
  * The key-or-account budget's `keyGenerator`. Every caller who reaches such a route has already
  * been resolved by the router-wide `getAuth`, so the budget counts the one who is acting: an
  * address key would reset per IP for a stolen session, and make staff behind one office NAT share
  * a single allowance. A key counts on its own bucket, not its owner's, so two keys of one owner
- * (and the owner's session) each keep a bucket.
+ * (and the owner's session) each keep a bucket. A personal token IS its owner, so it spends the
+ * owner's bucket, the one their session uses: tokens never multiply an upload or a note write.
  *
  * @param request - the request, after `getAuth`
  */
 const credentialOrAccountOf = (request: Request): string => {
-    if (request.credentialId) return `key:${request.credentialId}`;
+    if (request.credentialKind === 'api_key' && request.credentialId)
+        return `key:${request.credentialId}`;
     if (request.authContext) return `account:${request.authContext.id}`;
     return addressBlockOf(request);
 };

@@ -25,8 +25,11 @@ import { getSessionMode } from './config';
 import { jwtStrategy } from './jwt-strategy';
 import { cookieStrategy } from './cookie-strategy';
 
-/** The slice of a request a strategy reads: the session cookie, the headers and how it authenticated. */
-export type SessionRequest = Pick<Request, 'cookies' | 'headers' | 'sessionVia'>;
+/**
+ * The slice of a request a strategy reads: the session cookie, the headers, how it authenticated
+ * and which credential carried it.
+ */
+export type SessionRequest = Pick<Request, 'cookies' | 'headers' | 'sessionVia' | 'credentialKind'>;
 
 /**
  * How a login hands its credential back — `transport` in the login body.

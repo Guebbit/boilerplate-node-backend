@@ -101,6 +101,7 @@ export const fromBearerToken = (token: string): Promise<Resolution<ResolvedCrede
             ];
 
             const resolved: ResolvedCredential = {
+                kind: 'api_key',
                 caller: assembleCaller(String(apiKey._id), apiKey.tenant, 'tenant', permissions),
                 credentialId: displayIdOf(apiKey.publicPrefix)
             };

@@ -19,7 +19,7 @@ every upload. [Image processing](docs/understand/image-processing.md) has the wh
 ## This repository: core
 
 This is the `core` branch of `boilerplate-node-backend`, the core tier. It holds the base modules and no shop: `access`,
-`account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `site`, `users` and `webhooks`,
+`account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `personal-tokens`, `site`, `users` and `webhooks`,
 plus the `notes` module to copy. There are no products, cart, orders, payments or help desk, and nothing in
 the seed depends on them.
 

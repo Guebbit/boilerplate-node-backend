@@ -96,9 +96,13 @@ export const remintSession = (
 
 /**
  * The credential naming the caller's own session on this request — what `current` is matched
- * against and what a logout deletes. A caller authenticated some other way has none.
+ * against and what a logout deletes. A caller authenticated some other way has none: a key or a
+ * personal token sent beside a session cookie is not that session, so it never names it, in
+ * either session mode.
  *
  * @param request - the incoming request
  */
 export const sessionCredentialOf = (request: SessionRequest): string | undefined =>
-    activeStrategy().credentialOf(request);
+    request.credentialKind === 'api_key' || request.credentialKind === 'personal_token'
+        ? undefined
+        : activeStrategy().credentialOf(request);

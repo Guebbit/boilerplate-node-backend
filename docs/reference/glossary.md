@@ -76,7 +76,7 @@ idea has the rest.
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **API key**             | A machine-to-machine credential, `sk_...`, that authenticates a request the way a JWT does — minted, listed and revoked here, the only module that reads or writes the `apikeys` collection. |
 | **Mint**                | Issue a new key. Its permissions are always a SUBSET of the creator's own, checked once at creation; the key then holds them fixed and acts as itself — never a caller-chosen superset.      |
-| **Credential resolver** | The `kernel/authentication.ts` port this module fills, so an `sk_...` bearer resolves to a caller the same way a refresh session does.                                                       |
+| **Credential resolver** | The `kernel/authentication.ts` port this module fills for kind `api_key` (one resolver per kind), so an `sk_...` bearer resolves to a caller the same way a refresh session does.            |
 
 ## `audit-logs`
 
@@ -184,6 +184,13 @@ idea has the rest.
 | **Confirm**  | The provider’s yes. Moves the order to `paid`; nothing else in the app may set that status — the order lifecycle gives that edge to `system` alone, so an operator cannot write it by hand. |
 | **Refund**   | Money returned because an order was cancelled, or landed on one no longer payable. Answered to `order.canceled`, never requested directly (apart from an operator's own goodwill refund).   |
 | **Provider** | The outside system that actually moves money, reached only through `./providers`.                                                                                                           |
+
+## `personal-tokens`
+
+| Term               | What it means here                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Personal token** | A `pat_...` credential a person makes in their own account for their own script. It acts as that person, holding its rules intersected with what they hold at each call. |
+| **Owner cap**      | The one place (`callerInScope`) where a token's rules are cut down to its owner's current ones, so a demoted owner shrinks the token on the next call.                   |
 
 ## `products`
 

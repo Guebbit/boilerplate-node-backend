@@ -130,7 +130,7 @@ describe('the owner leaves', () => {
         await eventually(() => replaceMails().length > 0);
 
         expect(replaceMails().map((mail) => mail.to)).toEqual([managerMail]);
-        expect(await resolveCredential(secret)).toMatchObject({ miss: 'suspended' });
+        expect(await resolveCredential('api_key', secret)).toMatchObject({ miss: 'suspended' });
     });
 
     it.each([

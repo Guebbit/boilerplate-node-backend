@@ -38,6 +38,11 @@ import {
     apiKeyRevokedByManagerEmail,
     apiKeysRevokedEmail
 } from '@modules/api-keys/emails';
+import {
+    personalTokenCreatedEmail,
+    personalTokenRevokedByStaffEmail,
+    personalTokensRevokedEmail
+} from '@modules/personal-tokens/emails';
 
 /**
  * Every case in this file renders against the real collection, the same one `app.ts` builds at
@@ -114,6 +119,20 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
     'api-keys.revoked': apiKeysRevokedEmail(locale, 'logout-all', ['ci (sk_abcd1234)']),
     'api-keys.replace': apiKeyReplaceEmail(locale, 'owner-demoted', 'ci (sk_abcd1234)'),
     'api-keys.revoked-by-manager': apiKeyRevokedByManagerEmail(locale, 'ci (sk_abcd1234)', 'ada'),
+    'personal-tokens.created': personalTokenCreatedEmail(
+        locale,
+        'my script',
+        'pat_abcd1234',
+        'October 13, 2026'
+    ),
+    'personal-tokens.revoked': personalTokensRevokedEmail(locale, 'password-change', [
+        'my script (pat_abcd1234)'
+    ]),
+    'personal-tokens.revoked-by-staff': personalTokenRevokedByStaffEmail(
+        locale,
+        'my script (pat_abcd1234)',
+        'ada'
+    ),
     'account.export-failed': exportFailedEmail(locale, 'Ada'),
     'account.export-ready': exportReadyEmail(locale, 'Ada', 7)
 });

@@ -401,17 +401,18 @@ export const effectiveRouteTable = (router: Router): (RouteRow & { applies: stri
     walk(router).rows;
 
 /**
- * The two guards that answer "is this caller authenticated at all".
+ * The guards that answer "is this caller authenticated at all".
  *
- * A route mounts exactly ONE: `isAuth` where the subject is the caller's own session state, and
- * `isAuthOrCredential` where an `sk_...` api key may reach it too (rows the caller owns included). Which one a route takes is a
+ * A route mounts exactly ONE: `isAuth` where the subject is the caller's own session state,
+ * `isAuthOrOwnerToken` where a `pat_...` personal token may reach it too, and `isAuthOrCredential`
+ * where an `sk_...` api key may as well (rows the caller owns included). Which one a route takes is a
  * per-route decision (`kernel/middlewares/authorizations.ts` states the test); that one of them is
  * present, and sits before `requirePermission`, is what an authorization assertion is asking about.
  *
  * Shared rather than spelled per module so widening the set stays one edit — and so a module test
  * cannot accidentally assert the narrower question and pass while the route admits nobody.
  */
-const IDENTITY_GUARDS = new Set(['isAuth', 'isAuthOrCredential']);
+const IDENTITY_GUARDS = new Set(['isAuth', 'isAuthOrOwnerToken', 'isAuthOrCredential']);
 
 /**
  * Where the identity guard sits in a guard chain.

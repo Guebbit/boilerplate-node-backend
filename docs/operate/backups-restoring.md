@@ -137,6 +137,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     | Look for                                                                                                             | What staff do                                                                                    |
     | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
     | `admin.api_key.revoked`, `system.api_keys.revoked_on_compromise`, `system.api_keys.revoked_on_erasure`               | Revoke those API keys again (`DELETE /api-keys/{id}`): the restore made them valid               |
+    | `auth.personal_token.revoked`, `admin.personal_token.revoked`, `system.personal_tokens.revoked_on_compromise`        | Revoke those personal tokens again (`DELETE /personal-tokens/{id}`): the restore made them valid |
     | `admin.webhook_subscription.secret_removed`, `admin.webhook_subscription.secret_rotated`                             | Remove or rotate the signing secret again: a dropped secret came back                            |
     | `auth.password.changed`, `auth.password_reset.completed`, `auth.two_factor.*`, `auth.oauth.*`, `auth.email_change.*` | Tell those users (the audit rows name the account) to redo the change. Nothing is reset for them |
 

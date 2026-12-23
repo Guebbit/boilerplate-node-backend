@@ -25,6 +25,7 @@ import {
     getAuth,
     isAuth,
     isAuthOrCredential,
+    isAuthOrOwnerToken,
     requirePermission,
     requirePermissionViaCookie,
     requireSessionViaCookie,
@@ -40,9 +41,15 @@ import {
     staleCredentialsTotal
 } from '@infrastructure/observability/security-events';
 import { makeResponseStub } from '@tests/express';
-import { asCustomer, asAdmin } from '../../support/callers';
+import { asCustomer, asAdmin, asManager } from '../../support/callers';
 import { callerInScope } from '@kernel/permissions';
-import type { AuthContext, Caller } from '@types';
+import type { AuthContext, Caller, CredentialKind } from '@types';
+
+/**
+ * What the credential limiter saw of the request at the moment `getAuth` handed it over: the
+ * limiter keys on `credentialId`, so both fields must be set before the call.
+ */
+const mockLimiterSaw = jest.fn();
 
 /** Every audit line written WITHOUT a stored row — what a log-only refusal reaches. */
 const mockLoggedAuditLine = jest.fn();
@@ -78,6 +85,40 @@ jest.mock('@infrastructure/observability/audit', () => {
         ) => {
             if (!context) return;
             mockLoggedAuditLine(actual.buildAuditEvent(context, fields));
+        }
+    };
+});
+
+/**
+ * The limiter is another file's own subject (`rate-limit.test.ts`, the integration test of the
+ * owner-token budgets); here `getAuth` only has to hand the request on.
+ */
+jest.mock('@infrastructure/http/middlewares/rate-limit', () => ({
+    apiKeyLimiter: (request: Request, _response: Response, next: NextFunction) => {
+        mockLimiterSaw({
+            credentialId: request.credentialId,
+            credentialKind: request.credentialKind
+        });
+        next();
+    }
+}));
+
+/**
+ * This tier declares no platform rule and no rule with a `stepUp` tier, and two of the cases below
+ * need one. Two real rules are DECLARED differently at mount time only: `read:Translation` reads
+ * as a platform rule and `update:Translation` demands a critical step-up. Who holds either is
+ * still the real rules' answer.
+ */
+jest.mock('@kernel/permissions', () => {
+    const actual = jest.requireActual<typeof import('@kernel/permissions')>('@kernel/permissions');
+    return {
+        ...actual,
+        assertDeclared: (action: string, subject: string) => {
+            const declared = actual.assertDeclared(action, subject);
+            const id = actual.ruleId(action, subject);
+            if (id === 'read:Translation') return { ...declared, scope: 'platform' as const };
+            if (id === 'update:Translation') return { ...declared, stepUp: 'critical' as const };
+            return declared;
         }
     };
 });
@@ -144,11 +185,17 @@ registerAuthResolver({
     clearDeadCookie
 });
 
-/** Fakes `@modules/api-keys`' own resolver, for `getAuth`'s `sk_...` branch. */
+/** Fakes a credential module's resolver for `getAuth`'s `sk_...` branch. */
 const fromBearerToken = jest.fn<Promise<unknown>, [string]>();
 
-registerCredentialResolver({
+/** Fakes the personal-token resolver, for `getAuth`'s `pat_...` branch. */
+const fromPersonalToken = jest.fn<Promise<unknown>, [string]>();
+
+registerCredentialResolver('api_key', {
     fromBearerToken: (token) => fromBearerToken(token) as never
+});
+registerCredentialResolver('personal_token', {
+    fromBearerToken: (token) => fromPersonalToken(token) as never
 });
 
 /** Stands in for verifying an access token. */
@@ -164,7 +211,9 @@ const mockedResolveCredential = fromBearerToken;
 const mockedEmitAuditEvent = emitAuditEvent as jest.MockedFunction<typeof emitAuditEvent>;
 
 /** Request stub carrying an optional Authorization header and auth context. */
-const makeRequest = (options: { authorization?: string; authContext?: AuthContext } = {}) =>
+const makeRequest = (
+    options: { authorization?: string; authContext?: AuthContext; kind?: CredentialKind } = {}
+) =>
     asStub<Request>({
         header: jest.fn((name: string) =>
             name === 'Authorization' ? options.authorization : undefined
@@ -172,6 +221,8 @@ const makeRequest = (options: { authorization?: string; authContext?: AuthContex
         authContext: options.authContext,
         // `getAuth` says how the session was carried; here, only a bearer header ever does.
         sessionVia: options.authContext && options.authorization ? 'bearer' : undefined,
+        credentialKind:
+            options.kind ?? (options.authContext && options.authorization ? 'session' : undefined),
         /**
          * Both, because `getAuth` sets both: a stub carrying only the session would let a guard
          * pass a test while attributing every denial in the trail to nobody.
@@ -203,6 +254,7 @@ const makeCredentialRequest = () =>
         header: jest.fn(() => undefined),
         caller: asStub<Caller>({}),
         credentialId: 'cred-1',
+        credentialKind: 'api_key',
         baseUrl: '',
         path: '/protected',
         method: 'GET',
@@ -217,7 +269,10 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** A request whose session authenticated well outside any tier's window. */
 const staleRequest = () =>
-    makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 999 } });
+    makeRequest({
+        authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 999 },
+        kind: 'session'
+    });
 
 /** Response stub with a chainable status().json(), capturing the real envelope. */
 
@@ -1651,7 +1706,10 @@ describe('requireFreshAuth', () => {
         const response = makeStepUpResponseStub();
 
         requireFreshAuth('critical')(
-            makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() } }),
+            makeRequest({
+                authContext: { ...asCustomer('user-1'), authTime: nowSeconds() },
+                kind: 'session'
+            }),
             response,
             next
         );
@@ -1665,7 +1723,10 @@ describe('requireFreshAuth', () => {
         const response = makeStepUpResponseStub();
 
         requireFreshAuth('critical')(
-            makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 301 } }),
+            makeRequest({
+                authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 301 },
+                kind: 'session'
+            }),
             response,
             next
         );
@@ -1680,7 +1741,10 @@ describe('requireFreshAuth', () => {
         const response = makeStepUpResponseStub();
 
         requireFreshAuth('critical')(
-            makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 300 } }),
+            makeRequest({
+                authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 300 },
+                kind: 'session'
+            }),
             response,
             next
         );
@@ -1692,7 +1756,10 @@ describe('requireFreshAuth', () => {
         const response = makeStepUpResponseStub();
 
         requireFreshAuth('critical')(
-            makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 999 } }),
+            makeRequest({
+                authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 999 },
+                kind: 'session'
+            }),
             response,
             jest.fn()
         );
@@ -1713,7 +1780,10 @@ describe('requireFreshAuth', () => {
         const response = makeStepUpResponseStub();
 
         requireFreshAuth('critical')(
-            makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 999 } }),
+            makeRequest({
+                authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 999 },
+                kind: 'session'
+            }),
             response,
             jest.fn()
         );
@@ -1745,7 +1815,10 @@ describe('requireFreshAuth', () => {
      */
     it('audits the refusal with SECURITY_REAUTH_REQUIRED, same as the declared-stepUp path', () => {
         requireFreshAuth('critical')(
-            makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 999 } }),
+            makeRequest({
+                authContext: { ...asCustomer('user-1'), authTime: nowSeconds() - 999 },
+                kind: 'session'
+            }),
             makeStepUpResponseStub(),
             jest.fn()
         );
@@ -1761,7 +1834,10 @@ describe('requireFreshAuth', () => {
 
     it('does not audit a session that passes the freshness check', () => {
         requireFreshAuth('critical')(
-            makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() } }),
+            makeRequest({
+                authContext: { ...asCustomer('user-1'), authTime: nowSeconds() },
+                kind: 'session'
+            }),
             makeStepUpResponseStub(),
             jest.fn()
         );
@@ -1800,11 +1876,365 @@ describe('requireFreshAuthWhen', () => {
         const response = makeResponseStub();
 
         requireFreshAuthWhen(() => true, 'sensitive')(
-            makeRequest({ authContext: { ...asCustomer('user-1'), authTime: nowSeconds() } }),
+            makeRequest({
+                authContext: { ...asCustomer('user-1'), authTime: nowSeconds() },
+                kind: 'session'
+            }),
             response,
             next
         );
 
         expect(next).toHaveBeenCalledTimes(1);
+    });
+});
+
+/**
+ * What a personal token's resolver answers: a manager's context and the rules the token was made
+ * with. The public id is the one an audit line names.
+ */
+const resolvedToken = (rules: readonly string[], owner: AuthContext = asManager('owner-1')) => ({
+    ok: {
+        kind: 'personal_token' as const,
+        owner,
+        permissions: rules,
+        credentialId: 'pat_abcdefgh'
+    }
+});
+
+/**
+ * Runs `getAuth` on a `pat_` token that resolves to `rules` of `owner`, and returns the request it
+ * populated: the same request every guard below is then asked about.
+ */
+const tokenRequestOf = async (rules: readonly string[], owner?: AuthContext) => {
+    fromPersonalToken.mockResolvedValue(resolvedToken(rules, owner));
+    const request = makeRequest({ authorization: 'Bearer pat_abcdefgh_secret' });
+    await runUntilNext(getAuth, request, makeResponseStub());
+    return request;
+};
+
+/** Runs one identity guard and answers whether it let the request through. */
+const admitted = (
+    guard: (request: Request, response: Response, next: NextFunction) => void,
+    request: Request
+): boolean => {
+    const next = jest.fn();
+    const response = makeResponseStub();
+    guard(request, response, asStub<NextFunction>(next));
+    if (next.mock.calls.length === 0) expect(response.status).toHaveBeenCalledWith(401);
+    return next.mock.calls.length === 1;
+};
+
+describe('getAuth with a personal token', () => {
+    beforeEach(() => {
+        mockLimiterSaw.mockClear();
+        fromPersonalToken.mockReset();
+        fromBearerToken.mockReset();
+    });
+
+    it('acts as its owner: the owner is the caller, never a fresh login, rules carried', async () => {
+        const request = await tokenRequestOf(['read:Note']);
+
+        expect(fromPersonalToken).toHaveBeenCalledWith('pat_abcdefgh_secret');
+        expect(fromBearerToken).not.toHaveBeenCalled();
+        expect(request.caller?.id).toBe('owner-1');
+        expect(request.authContext).toMatchObject({
+            id: 'owner-1',
+            authTime: 0,
+            amr: [],
+            tokenRules: ['read:Note']
+        });
+        expect(request.credentialId).toBe('pat_abcdefgh');
+        expect(request.credentialKind).toBe('personal_token');
+        expect(request.sessionVia).toBeUndefined();
+        expect(mockLimiterSaw).toHaveBeenCalledTimes(1);
+        expect(mockLimiterSaw).toHaveBeenCalledWith({
+            credentialId: 'pat_abcdefgh',
+            credentialKind: 'personal_token'
+        });
+    });
+
+    it('is capped on the request itself: only the rules the token holds, of the ones its owner holds', async () => {
+        const request = await tokenRequestOf(['read:Note', 'readAll:Note']);
+
+        // A manager holds `read:Note` but not `readAll:Note`; the token holds both. Note rules only:
+        // a tier's guest rules (core's `read:Locale`) are held beside them.
+        expect(
+            [...(request.caller?.permissions ?? [])].filter((rule) => rule.endsWith(':Note'))
+        ).toEqual(['read:Note']);
+    });
+
+    it('sends an sk_ credential to the key resolver, and says api_key', async () => {
+        fromBearerToken.mockResolvedValue({
+            ok: {
+                kind: 'api_key',
+                caller: asStub<Caller>({ id: 'key-1' }),
+                credentialId: 'sk_abcdefgh'
+            }
+        });
+        const request = makeRequest({ authorization: 'Bearer sk_abcdefgh_secret' });
+
+        await runUntilNext(getAuth, request, makeResponseStub());
+
+        expect(fromPersonalToken).not.toHaveBeenCalled();
+        expect(request.credentialKind).toBe('api_key');
+        expect(request.authContext).toBeUndefined();
+        expect(mockLimiterSaw).toHaveBeenCalledTimes(1);
+        expect(mockLimiterSaw).toHaveBeenCalledWith({
+            credentialId: 'sk_abcdefgh',
+            credentialKind: 'api_key'
+        });
+    });
+
+    it('says session for a bearer session and for a cookie session', async () => {
+        fromAccessToken.mockResolvedValue({ ok: asCustomer('user-1') });
+        const bearer = makeRequest({ authorization: 'Bearer valid.token' });
+        await runUntilNext(getAuth, bearer, makeResponseStub());
+
+        cookieAuthenticates = true;
+        fromRefreshToken.mockResolvedValue({ ok: asCustomer('user-1') });
+        const cookie = asStub<Request>({
+            cookies: { '__Host-session': 'ses_the-cookie' },
+            header: jest.fn(),
+            get: jest.fn(),
+            path: '/orders',
+            method: 'GET',
+            headers: {}
+        });
+        await runUntilNext(getAuth, cookie, makeResponseStub());
+        cookieAuthenticates = false;
+
+        expect(bearer.credentialKind).toBe('session');
+        expect(cookie.credentialKind).toBe('session');
+    });
+
+    it.each(['revoked', 'expired', 'suspended'] as const)(
+        'counts and logs a %s token with its public id, without a stored row or the secret',
+        async (reason) => {
+            fromPersonalToken.mockResolvedValue({ miss: reason, credentialId: 'pat_abcdefgh' });
+            staleCredentialsTotal.reset();
+            securityEventsTotal.reset();
+            mockedEmitAuditEvent.mockClear();
+            mockLoggedAuditLine.mockClear();
+
+            const { response } = await runUntilRefused(
+                makeRequest({ authorization: 'Bearer pat_abcdefgh_secret' })
+            );
+
+            expect(response.status).toHaveBeenCalledWith(401);
+            expect(mockedEmitAuditEvent).not.toHaveBeenCalled();
+            expect(mockLoggedAuditLine).toHaveBeenCalledTimes(1);
+            expect(mockLoggedAuditLine).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    actorCredentialId: 'pat_abcdefgh',
+                    metadata: expect.objectContaining({ kind: 'personal_token', reason })
+                })
+            );
+            expect(JSON.stringify(mockLoggedAuditLine.mock.calls)).not.toContain('abcdefgh_secret');
+            const events = await securityEventsTotal.get();
+            const stale = await staleCredentialsTotal.get();
+            expect(events.values).toEqual([]);
+            expect(stale.values).toEqual([
+                expect.objectContaining({
+                    labels: { kind: 'personal_token', reason },
+                    value: 1
+                })
+            ]);
+        }
+    );
+
+    it('answers 401 with WWW-Authenticate for a token that does not resolve, never anonymous', async () => {
+        fromPersonalToken.mockResolvedValue({ miss: 'malformed' });
+
+        const { response, setHeader } = await runUntilRefused(
+            makeRequest({ authorization: 'Bearer pat_abcdefgh_secret' })
+        );
+
+        expect(response.status).toHaveBeenCalledWith(401);
+        expect(setHeader).toHaveBeenCalledWith('WWW-Authenticate', 'Bearer error="invalid_token"');
+    });
+});
+
+describe('the three identity guards, by credential kind', () => {
+    beforeEach(() => {
+        fromPersonalToken.mockReset();
+    });
+
+    it('isAuth admits a session only: the token answers 401 on the request that just passed the owner-token guard', async () => {
+        const token = await tokenRequestOf(['read:Note']);
+
+        expect(admitted(isAuthOrOwnerToken, token)).toBe(true);
+        expect(admitted(isAuth, token)).toBe(false);
+    });
+
+    it('isAuthOrOwnerToken admits a session and a token, and gives a key the 401 isAuth gives it', async () => {
+        const token = await tokenRequestOf(['read:Note']);
+        const session = makeRequest({
+            authorization: 'Bearer valid.token',
+            authContext: asCustomer('user-1')
+        });
+        const key = makeCredentialRequest();
+
+        expect(admitted(isAuthOrCredential, key)).toBe(true);
+        expect(admitted(isAuthOrOwnerToken, session)).toBe(true);
+        expect(admitted(isAuthOrOwnerToken, token)).toBe(true);
+        expect(admitted(isAuthOrOwnerToken, key)).toBe(false);
+        expect(admitted(isAuth, key)).toBe(false);
+    });
+
+    it('isAuthOrCredential admits all three kinds', async () => {
+        const token = await tokenRequestOf(['read:Note']);
+        const session = makeRequest({
+            authorization: 'Bearer valid.token',
+            authContext: asCustomer('user-1')
+        });
+
+        expect(admitted(isAuthOrCredential, session)).toBe(true);
+        expect(admitted(isAuthOrCredential, makeCredentialRequest())).toBe(true);
+        expect(admitted(isAuthOrCredential, token)).toBe(true);
+    });
+
+    it.each([
+        ['isAuth', isAuth],
+        ['isAuthOrOwnerToken', isAuthOrOwnerToken],
+        ['isAuthOrCredential', isAuthOrCredential]
+    ])(
+        '%s refuses a request with a caller and no kind, and admits it once getAuth says session',
+        (_name, guard) => {
+            // What the cookie guard of an SSE stream leaves: an `authContext`, a `caller`, no kind.
+            const request = makeRequest({ authContext: asCustomer('user-1') });
+
+            expect(admitted(guard, request)).toBe(false);
+
+            request.credentialKind = 'session';
+            expect(admitted(guard, request)).toBe(true);
+        }
+    );
+});
+
+describe('what a token and a request with no kind may not do', () => {
+    beforeEach(() => {
+        fromPersonalToken.mockReset();
+        mockedEmitAuditEvent.mockClear();
+    });
+
+    it('a platform rule answers 403 to a token whose owner holds that rule, after a tenant rule let the same token through', async () => {
+        const token = await tokenRequestOf(['read:Note', 'read:Translation'], asManager('owner-1'));
+        const tenantNext = jest.fn();
+        requirePermission('read', 'Note')(token, makeResponseStub(), tenantNext);
+        expect(tenantNext).toHaveBeenCalledTimes(1);
+
+        const response = makeResponseStub();
+        const next = jest.fn();
+        requirePermission('read', 'Translation')(token, response, next);
+
+        expect(next).not.toHaveBeenCalled();
+        expect(response.status).toHaveBeenCalledWith(403);
+        expect(mockedEmitAuditEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                metadata: expect.objectContaining({ reason: 'credential_wrong_scope' })
+            })
+        );
+    });
+
+    it('a platform rule is held through a session, so the kind is what refused the token', () => {
+        const next = jest.fn();
+
+        requirePermission('read', 'Translation')(
+            makeRequest({
+                authorization: 'Bearer valid.token',
+                authContext: asManager('owner-1')
+            }),
+            makeResponseStub(),
+            next
+        );
+
+        expect(next).toHaveBeenCalledTimes(1);
+    });
+
+    it('a platform rule refuses a request with a caller and no kind', () => {
+        const request = makeRequest({ authContext: asManager('owner-1') });
+        const response = makeResponseStub();
+        const next = jest.fn();
+
+        requirePermission('read', 'Translation')(request, response, next);
+
+        expect(next).not.toHaveBeenCalled();
+        expect(response.status).toHaveBeenCalledWith(403);
+
+        request.credentialKind = 'session';
+        const again = jest.fn();
+        requirePermission('read', 'Translation')(request, makeResponseStub(), again);
+        expect(again).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a rule with a stepUp tier, by credential kind', () => {
+    beforeEach(() => {
+        fromPersonalToken.mockReset();
+        mockedEmitAuditEvent.mockClear();
+    });
+
+    it('a fresh session passes it and a stale one is challenged with 401', () => {
+        const fresh = makeRequest({
+            authorization: 'Bearer valid.token',
+            authContext: { ...asManager('owner-1'), authTime: nowSeconds() }
+        });
+        const stale = makeRequest({
+            authorization: 'Bearer valid.token',
+            authContext: { ...asManager('owner-1'), authTime: nowSeconds() - 999 }
+        });
+        const next = jest.fn();
+        const response = makeResponseStub();
+
+        requirePermission('update', 'Translation')(fresh, makeResponseStub(), next);
+        requirePermission('update', 'Translation')(stale, response, jest.fn());
+
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(response.status).toHaveBeenCalledWith(401);
+    });
+
+    it('a token that holds the rule answers 403 credential_cannot_step_up, never a challenge', async () => {
+        const token = await tokenRequestOf(['read:Note', 'update:Translation']);
+        const open = jest.fn();
+        requirePermission('read', 'Note')(token, makeResponseStub(), open);
+        expect(open).toHaveBeenCalledTimes(1);
+
+        // The token does not name `update:Note`: that refusal is not the step-up one.
+        const notNamed = jest.fn();
+        requirePermission('update', 'Note')(token, makeResponseStub(), notNamed);
+        expect(notNamed).not.toHaveBeenCalled();
+
+        const response = makeResponseStub();
+        const next = jest.fn();
+        requirePermission('update', 'Translation')(token, response, next);
+
+        expect(next).not.toHaveBeenCalled();
+        expect(response.status).toHaveBeenCalledWith(403);
+        expect(response.setHeader).not.toHaveBeenCalledWith(
+            'WWW-Authenticate',
+            expect.stringContaining('insufficient_user_authentication')
+        );
+        expect(mockedEmitAuditEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                metadata: expect.objectContaining({ reason: 'credential_cannot_step_up' })
+            })
+        );
+    });
+
+    it('a request with a caller and no kind is refused 403, and passes once the kind says session', () => {
+        const request = makeRequest({
+            authContext: { ...asManager('owner-1'), authTime: nowSeconds() }
+        });
+        const response = makeResponseStub();
+        const next = jest.fn();
+
+        requirePermission('update', 'Translation')(request, response, next);
+        expect(next).not.toHaveBeenCalled();
+        expect(response.status).toHaveBeenCalledWith(403);
+
+        request.credentialKind = 'session';
+        const again = jest.fn();
+        requirePermission('update', 'Translation')(request, makeResponseStub(), again);
+        expect(again).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,0 +1,32 @@
+{
+    "personal-tokens": {
+        "permission-not-allowed": "One or more requested permissions cannot be given to a personal token, or are not yours to give.",
+        "expiry-past": "The end date must be in the future.",
+        "expiry-too-far": "A personal token may expire at most one year from now.",
+        "limit-reached": "You already hold the most personal tokens allowed. Revoke one first.",
+        "email-created": {
+            "subject": "A personal token was created on your account",
+            "meta-title": "Personal token created",
+            "greeting": "Hello!",
+            "body": "A personal token named \"{{name}}\" ({{credential}}) was created on your account. It stops working on {{expires}}.",
+            "advice": "If this was not you, revoke it from your personal tokens and change your password now."
+        },
+        "email-revoked": {
+            "subject": "Your personal tokens were revoked",
+            "meta-title": "Personal tokens revoked",
+            "greeting": "Hello!",
+            "body-password-change": "You changed your password, so the personal tokens you created were revoked:",
+            "body-password-reset": "Your password was reset, so the personal tokens you created were revoked:",
+            "body-logout-all": "You signed out of every device, so the personal tokens you created were revoked:",
+            "body-email-change-undo": "You reported an email change as not yours, so the personal tokens you created were revoked:",
+            "advice": "Create new tokens once you are sure the account is yours."
+        },
+        "email-revoked-by-staff": {
+            "subject": "A personal token was revoked",
+            "meta-title": "Personal token revoked",
+            "greeting": "Hello!",
+            "body": "Your personal token {{token}} was revoked by {{revoker}}.",
+            "advice": "If a script still uses it, create a new token and put it in that script."
+        }
+    }
+}

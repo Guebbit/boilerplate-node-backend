@@ -20,7 +20,7 @@ kept through a password change (a password change purges every other pending one
 this one). Only the newest request's link lives. While the change is pending the undo cancels it;
 once the new address was confirmed it restores `previousEmail`, a field written at the swap. Either
 way every session ends, first and as its own write (so a 409 on the restore still leaves the thief
-signed out), and `api-keys` revokes the keys the person minted: the owner is saying the change was
+signed out), and `api-keys` and `personal-tokens` revoke the keys and tokens the person made: the owner is saying the change was
 not theirs. The link is the credential, so the route is public like the confirm one. The spend of
 a confirm or undo link and the address write commit in one transaction
 ([Spending a link](./account-sessions.md#spending-a-link)): a 409 on the restore or the swap

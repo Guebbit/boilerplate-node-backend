@@ -40,7 +40,7 @@ export interface AuditLogSearchFilters {
     target?: string;
     /** The person whose data the row is about (`subjectId`): "who consulted this person's data". */
     subject?: string;
-    /** The API key behind the entry, by its public name (`sk_` + 8): what a key did, including what outlives it. */
+    /** The API key or personal token behind the entry, by its public name (`sk_` or `pat_` + 8): what a credential did, including what outlives it. */
     credential?: string;
     /** Keeps only the entries whose `metadata.<flag>` is `true`; absent keeps every entry. */
     flag?: string;

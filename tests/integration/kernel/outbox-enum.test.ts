@@ -32,7 +32,7 @@ describe('relayOutbox on a payload outside its enum', () => {
             });
             await outboxEventModel.create({
                 name: 'account.sessions_revoked',
-                payload: { userId: '1', reason: 'because' },
+                payload: { userId: '1', reason: 'because', endedAt: new Date().toISOString() },
                 aggregateId: 'agg-1',
                 nextAttemptAt: new Date(0)
             });

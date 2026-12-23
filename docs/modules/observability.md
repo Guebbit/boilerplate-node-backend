@@ -49,7 +49,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 | `read:ObservabilitySnapshot` | `ObservabilityDisplay` | —       | —            | —          | —         | —         | —        | —           | —       | ✅         | —          | Read health, metrics overview and the operational audit. |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
-Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in
+Credential: ✅ when an API key or a personal token can hold the rule, ✅ not `kind` when that kind cannot, — when none can (a tier without a credential module makes none). Generated from the rules and sets in
 `src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 
@@ -148,34 +148,34 @@ The contract is `ObservabilityFigure` in this module's `openapi.yaml`; the regis
 
 ## What `/observability/metrics` exposes
 
-| Metric                                                    | Why it is here                                                                                  |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `http_requests_total`                                     | request rate, split by method/route/status                                                      |
-| `http_request_duration_seconds`                           | latency histogram for p50/p95/p99                                                               |
-| `http_request_errors_total`                               | 4xx/5xx counts                                                                                  |
-| `http_requests_in_flight`                                 | concurrency at a glance                                                                         |
-| `dependency_up`                                           | each backing service serving (1) or not (0); unconfigured ones are not reported                 |
-| `cache_invalidation_failures_total`                       | writes whose stale cached response survived                                                     |
-| `cache_requests_total`                                    | `setCache` lookups by outcome — hit/miss/stale/refresh                                          |
-| `query_timeouts_total`                                    | database queries killed at the time limit (answered 503 `QUERY_TIMEOUT`)                        |
-| `rate_limit_store_fallback_total`                         | limiter operations served without the `limits` Redis                                            |
-| `rate_limit_refusals_total`                               | requests refused with 429, by budget                                                            |
-| `process_unhandled_rejections_total`                      | promise rejections nobody handled (the process keeps running)                                   |
-| `queue_jobs_dead_lettered_total`                          | jobs parked in a `<queue>.dead`, or as `dead` in the fallback queue, by queue name              |
-| `queue_held_jobs`, `queue_held_jobs_oldest_age_seconds`   | jobs held in the database while the broker was down, by channel: how many, and the oldest's age |
-| `webhook_delivery_attempts_total`                         | outbound webhook delivery attempts, by outcome                                                  |
-| `webhook_subscriptions_auto_disabled_total`               | subscriptions auto-disabled for sustained failure                                               |
-| `webhook_deliveries_overdue`                              | pending deliveries more than 10 min past due                                                    |
-| `security_events_total`                                   | forged or guessed credentials, by `security.*` action                                           |
-| `auth_stale_credentials_total`                            | expired, revoked, idle or suspended credentials presented, by kind and reason                   |
-| `auth_one_time_token_rejected_total`                      | refused reset/verify/email-change/restore links, by flow                                        |
-| `auth_refresh_token_reuse_detected_total`                 | refresh tokens replayed after rotation                                                          |
-| `audit_sink_failures_total`                               | audit entries that could not be persisted                                                       |
-| `account_export_failed_total`                             | data exports whose build failed                                                                 |
-| `outbox_events_published_total` (+ `_retried_`, `_dead_`) | [outbox](../understand/outbox.md) delivery outcomes                                             |
-| `db_client_operation_duration_seconds`                    | histogram of every database command, by collection, operation, outcome                          |
-| `auth_login_total`, `account_export_failed_total`, …      | business counters                                                                               |
-| `process_*` and `nodejs_*`                                | default `prom-client` runtime metrics                                                           |
+| Metric                                                    | Why it is here                                                                                                         |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `http_requests_total`                                     | request rate, split by method/route/status                                                                             |
+| `http_request_duration_seconds`                           | latency histogram for p50/p95/p99                                                                                      |
+| `http_request_errors_total`                               | 4xx/5xx counts                                                                                                         |
+| `http_requests_in_flight`                                 | concurrency at a glance                                                                                                |
+| `dependency_up`                                           | each backing service serving (1) or not (0); unconfigured ones are not reported                                        |
+| `cache_invalidation_failures_total`                       | writes whose stale cached response survived                                                                            |
+| `cache_requests_total`                                    | `setCache` lookups by outcome — hit/miss/stale/refresh                                                                 |
+| `query_timeouts_total`                                    | database queries killed at the time limit (answered 503 `QUERY_TIMEOUT`)                                               |
+| `rate_limit_store_fallback_total`                         | limiter operations served without the `limits` Redis                                                                   |
+| `rate_limit_refusals_total`                               | requests refused with 429, by budget                                                                                   |
+| `process_unhandled_rejections_total`                      | promise rejections nobody handled (the process keeps running)                                                          |
+| `queue_jobs_dead_lettered_total`                          | jobs parked in a `<queue>.dead`, or as `dead` in the fallback queue, by queue name                                     |
+| `queue_held_jobs`, `queue_held_jobs_oldest_age_seconds`   | jobs held in the database while the broker was down, by channel: how many, and the oldest's age                        |
+| `webhook_delivery_attempts_total`                         | outbound webhook delivery attempts, by outcome                                                                         |
+| `webhook_subscriptions_auto_disabled_total`               | subscriptions auto-disabled for sustained failure                                                                      |
+| `webhook_deliveries_overdue`                              | pending deliveries more than 10 min past due                                                                           |
+| `security_events_total`                                   | forged or guessed credentials, by `security.*` action                                                                  |
+| `auth_stale_credentials_total`                            | expired, revoked, idle or suspended credentials presented, by kind (`session`, `api_key`, `personal_token`) and reason |
+| `auth_one_time_token_rejected_total`                      | refused reset/verify/email-change/restore links, by flow                                                               |
+| `auth_refresh_token_reuse_detected_total`                 | refresh tokens replayed after rotation                                                                                 |
+| `audit_sink_failures_total`                               | audit entries that could not be persisted                                                                              |
+| `account_export_failed_total`                             | data exports whose build failed                                                                                        |
+| `outbox_events_published_total` (+ `_retried_`, `_dead_`) | [outbox](../understand/outbox.md) delivery outcomes                                                                    |
+| `db_client_operation_duration_seconds`                    | histogram of every database command, by collection, operation, outcome                                                 |
+| `auth_login_total`, `account_export_failed_total`, …      | business counters                                                                                                      |
+| `process_*` and `nodejs_*`                                | default `prom-client` runtime metrics                                                                                  |
 
 The `route` label is the template Express matched — `/notes/:id` — read on `finish`, or
 `unmatched` for a request that reached no handler. Never a requested path: prom-client evicts

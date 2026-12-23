@@ -137,6 +137,7 @@ The item reads, and what each is scoped by:
 | ---------------------------------------------------- | ------------------------------------------------------ |
 | `GET /webhooks/subscriptions/{id}`                   | the tenant's own subscriptions                         |
 | `GET /api-keys/{id}`                                 | this tenant's credentials, `read:ApiKey`               |
+| `GET /account/personal-tokens/{id}`                  | the caller's own tokens, `read:PersonalToken`          |
 | `GET /account/sessions/{sessionId}`                  | the caller's own live sessions                         |
 | `GET /locales/{locale}/apps/{app}/entries/{entryId}` | `update:Locale`, the editing screen's key              |
 | `GET /webhooks/deliveries/{id}`                      | this tenant's delivery log, `read:WebhookSubscription` |

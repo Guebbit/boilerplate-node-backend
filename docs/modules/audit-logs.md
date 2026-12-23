@@ -58,7 +58,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 | `read:AuditLog` | `AuditDisplay` | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | ✅         | Read the audit trail. There is no write key — nothing edits an audit row. |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
-Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in
+Credential: ✅ when an API key or a personal token can hold the rule, ✅ not `kind` when that kind cannot, — when none can (a tier without a credential module makes none). Generated from the rules and sets in
 `src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 
@@ -107,8 +107,8 @@ semantic-convention names (`actorUserId` becomes `user.id`) on the way out. See
 [Winston](../operate/winston.md#field-names-in-the-log-line).
 
 One row shape, `AuditEntryItem`, answers every read: `GET /audit`, `GET /observability/audit` and the
-account export. `actorCredentialId` names the API key when a credential did the action, or, on a refusal, the key
-that was presented (only when its secret was right: a revoked or suspended key, never a forged
+account export. `actorCredentialId` names the API key or personal token when a credential did the action, or, on a refusal, the credential
+that was presented (only when its secret was right: a revoked or suspended one, never a forged
 one); it is absent when a person did. `subjectId` names the person whose data the row is about, when that is not the
 actor: a staff read of someone's record sets it, and `GET /audit?subject=<id>` is the staff-side
 answer to "who looked at this person's data". `GET /audit?credential=sk_a1b2c3d4` is the answer to
@@ -266,13 +266,13 @@ empty enum). See [extending another module's contract](../build/contract-fragmen
 a row. `recordAuditLine` writes the **line only**. A refusal goes one way or the other by who can
 cause it and how often:
 
-| Refusal                                                                                    | Line | Row              | Counter                        |
-| ------------------------------------------------------------------------------------------ | ---- | ---------------- | ------------------------------ |
-| A forged or malformed token, a revoked `sk_` key (an attack)                               | yes  | yes              | `security_events_total`        |
-| A stale credential: expired, revoked or idle session, an expired key, a banned owner's key | yes  | no               | `auth_stale_credentials_total` |
-| A request with no credential on a protected route                                          | yes  | no               | —                              |
-| A permission refused, a step-up demanded (`security.forbidden`, …)                         | yes  | yes              | —                              |
-| A key over its own limit (`security.rate_limit_hit`, budget `api-key`)                     | yes  | first per window | `rate_limit_refusals_total`    |
+| Refusal                                                                                                                         | Line | Row              | Counter                        |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------- | ------------------------------ |
+| A forged or malformed token, a revoked `sk_` key (an attack)                                                                    | yes  | yes              | `security_events_total`        |
+| A stale credential: expired, revoked or idle session, an expired key, a banned owner's key, a revoked or expired personal token | yes  | no               | `auth_stale_credentials_total` |
+| A request with no credential on a protected route                                                                               | yes  | no               | —                              |
+| A permission refused, a step-up demanded (`security.forbidden`, …)                                                              | yes  | yes              | —                              |
+| A key over its own limit (`security.rate_limit_hit`, budget `api-key`)                                                          | yes  | first per window | `rate_limit_refusals_total`    |
 
 A key over its limit is refused on every request until its window ends, so only the first refusal
 per key and window is stored (`audited: first`); the rest are lines, and all of them are counted.

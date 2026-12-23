@@ -19,17 +19,20 @@ export const requestWith = ({
     cookie,
     authorization,
     via,
+    credentialKind,
     userAgent
 }: {
     cookie?: string;
     authorization?: string;
     via?: 'cookie' | 'bearer';
+    credentialKind?: SessionRequest['credentialKind'];
     userAgent?: string;
 } = {}) =>
     asStub<SessionRequest & Pick<Request, 'get'>>({
         cookies: cookie === undefined ? {} : { '__Host-session': cookie },
         headers: authorization === undefined ? {} : { authorization },
         sessionVia: via,
+        credentialKind,
         get: (name: string) => (name.toLowerCase() === 'user-agent' ? userAgent : undefined)
     });
 

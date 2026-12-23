@@ -11,7 +11,7 @@
  *
  * 1. A real credential, over the real Express chain, against real routes — allowed where its key
  *    matches, 403 where it does not, 401 on a route whose subject is the caller themselves.
- * 2. That no `routes.ts` mounts BOTH identity guards, so which routes admit a credential stays a
+ * 2. That no `routes.ts` mounts BOTH `isAuth` and `isAuthOrCredential`, so which routes admit a credential stays a
  *    property of the router file rather than of the line a route happens to sit on.
  *
  * The other half of the mount rule — that no controller behind `isAuthOrCredential` reads

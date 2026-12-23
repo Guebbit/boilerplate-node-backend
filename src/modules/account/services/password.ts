@@ -131,17 +131,23 @@ export const passwordWrite =
     ) =>
     (session: ClientSession): Promise<UserDocument> => {
         beforeSave?.(user);
+        // `endedAt` is taken once the save has resolved: its hash hook runs for as long as argon2
+        // takes, and a login that verified the OLD password inside that time must still fall before
+        // the cutoff. One moment, used twice: the new epoch and the announced value.
         const write = (own: ClientSession) =>
-            accountUserService
-                .setPassword(user, password, own)
-                .then((saved) =>
-                    accountUserService.bumpSessionEpoch(saved.id, undefined, own).then(() => saved)
-                );
-        return announces(cause)
-            ? announceWithin(session, write, (saved) =>
-                  sessionsRevokedAnnouncement(saved.id, cause)
-              )
-            : write(session);
+            accountUserService.setPassword(user, password, own).then((saved) => {
+                const endedAt = new Date();
+                return accountUserService
+                    .bumpSessionEpoch(saved.id, endedAt, own)
+                    .then(() => ({ saved, endedAt }));
+            });
+        return (
+            announces(cause)
+                ? announceWithin(session, write, ({ saved, endedAt }) =>
+                      sessionsRevokedAnnouncement(saved.id, cause, endedAt)
+                  )
+                : write(session)
+        ).then(({ saved }) => saved);
     };
 
 /**
