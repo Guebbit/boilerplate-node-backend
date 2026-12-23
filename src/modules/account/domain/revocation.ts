@@ -16,8 +16,9 @@ import type { SameMembers, SessionsRevokedReason as ContractedReason } from '@ty
  *                 `own` — `revokeFor` moves it, in its own transaction.
  * - `pending`:    also purge the one-time links and challenges issued under the old credential.
  * - `announce`:   tell `account.sessions_revoked` subscribers: `personal-tokens` revokes what the
- *                 person made before the moment it ended, for every cause; `api-keys` does the same
- *                 for every cause but `password-change`.
+ *                 person made before the moment it ended, or by a session that ended then, for every
+ *                 cause; `api-keys` revokes what was made before it, for every cause but
+ *                 `password-change`.
  * - `callerKeeps`: the acting caller is re-minted in the same response.
  * - `modes`:      the session modes it applies to; refresh-token reuse only exists in `jwt`.
  */

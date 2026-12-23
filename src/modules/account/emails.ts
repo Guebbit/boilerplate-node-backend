@@ -9,7 +9,7 @@
 
 import { supportEmail } from '@infrastructure/adapters/config';
 import type { EmailContent } from '@infrastructure/adapters/mailer';
-import { getDefaultLocale, translator } from '@infrastructure/i18n';
+import { getDefaultLocale, longUtcDateTime, translator } from '@infrastructure/i18n';
 import {
     accountExportLink,
     accountFrontendLink,
@@ -411,8 +411,8 @@ export const resetConfirmEmail = (
  * Password-change notice: sent out of band after a signed-in password change, the one change a
  * stolen session can make with the current password in hand. A reset keeps its own
  * {@link resetConfirmEmail}. Carries no link that acts and no timestamp: the advice points at the
- * sign-in page's own "Forgot password", which signs every device out and revokes API keys
- * (NIST SP 800-63B-4 §4.6, ASVS 5.0 6.3.7).
+ * sign-in page's own "Forgot password", which signs every device out and revokes API keys and
+ * personal tokens (NIST SP 800-63B-4 §4.6, ASVS 5.0 6.3.7).
  */
 export const passwordChangedEmail = (locale: string, name: string): EmailContent => {
     return accountMail({
@@ -426,27 +426,6 @@ export const passwordChangedEmail = (locale: string, name: string): EmailContent
         security: true
     });
 };
-
-/**
- * A moment as the reader prints it: date, time and UTC named. `purgeAt` is capped at 00:00 UTC of a
- * day but is usually another time: a day alone reads as later than the real end.
- * https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
- * @param locale - the recipient's language
- * @param date - the instant to print
- */
-const longUtcDateTime = (locale: string, date: Date): string =>
-    new Intl.DateTimeFormat(locale, {
-        // Field by field: `dateStyle` refuses a `timeZoneName`.
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        // 24-hour clock: midnight is "00:00", not the misread "12:00 AM".
-        hourCycle: 'h23',
-        timeZone: 'UTC',
-        timeZoneName: 'short'
-    }).format(date);
 
 /**
  * Account deletion scheduled: the account is locked, the date it is erased on, and the link that

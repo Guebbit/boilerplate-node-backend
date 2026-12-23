@@ -20,7 +20,7 @@ import { openOwnExport, readOwnExport } from '../services/export';
  * session: it carries dates and a state, no personal data.
  */
 export const getAccountExportStatus = (request: Request, response: Response) => {
-    /* Auth context is guaranteed by isAuth middleware */
+    /* Auth context is guaranteed by isAuthOrOwnerToken middleware */
     const { id: userId } = request.authContext!;
 
     return readOwnExport(userId)

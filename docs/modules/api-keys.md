@@ -171,6 +171,7 @@ a person with none live gets neither audit row nor mail), so a redelivery does n
   means for keys. An ordinary password change, where the owner typed the current password, leaves
   keys alone: it announces the same event with the reason `password-change`, which this module's subscriber ignores.
   The event carries `endedAt`; only keys made before it are revoked, so a redelivery never revokes the replacement made after the first one.
+  A key stores no login moment, so one created by a session that was admitted just before logout everywhere, a password reset or an undone email change, and stamped after `endedAt`, is not revoked by that event. A [personal token](./personal-tokens.md#limits) stores the creating session's `auth_time` and is.
 - **Losing a staff authenticator app leaves the keys alone.** The removal still announces
   `account.authenticator_removed`, but nothing on core listens: a key holds its fixed rules whether or
   not its creator keeps an app ([Staff need an authenticator app](./account-two-factor.md#staff-need-an-authenticator-app)).

@@ -7,7 +7,13 @@
  * the credential.
  */
 
-import { routeSignatures, routerMiddleware, guardsOn, chainOf } from '@tests/routes';
+import {
+    routeSignatures,
+    routerMiddleware,
+    guardsOn,
+    chainOf,
+    effectiveRouteTable
+} from '@tests/routes';
 
 jest.mock('@infrastructure/http/middlewares/cache', () =>
     jest.requireActual<typeof import('@tests/routes')>('@tests/routes').cacheMock()
@@ -57,11 +63,24 @@ const RATE_LIMITED = [
 /** The credential routes that run `isAuth` first, and so key their per-account budget on the signed-in account. */
 const SESSION_KEYED = new Set(['POST /password', 'POST /email-change', 'POST /reauth']);
 
-/** Routes that act on the caller's own account and therefore demand a live session. */
+/**
+ * The Account group: the ten routes (nine here, `GET /consultations` in `audit-logs`) a personal
+ * token may reach. Each admits a session or a token and asks `read:Account` or `write:Account`.
+ */
+const ACCOUNT_GROUP = [
+    ['GET /', 'read'],
+    ['PUT /', 'write'],
+    ['PATCH /', 'write'],
+    ['DELETE /email-change', 'write'],
+    ['POST /email-change/resend', 'write'],
+    ['GET /sessions', 'read'],
+    ['GET /sessions/:sessionId', 'read'],
+    ['POST /email-verification/resend', 'write'],
+    ['GET /export', 'read']
+] as const;
+
+/** Routes that act on the caller's own account, outside the Account group, and therefore demand a live session. */
 const AUTHENTICATED = [
-    'GET /',
-    'PUT /',
-    'PATCH /',
     'DELETE /',
     'POST /password',
     'POST /email-change',
@@ -69,13 +88,8 @@ const AUTHENTICATED = [
     'GET /reauth',
     'POST /reauth/methods/:method/send',
     'DELETE /sessions',
-    'GET /sessions',
-    'GET /sessions/:sessionId',
     'DELETE /sessions/:sessionId',
-    'POST /email-verification/resend',
-    'POST /email-change/resend',
     'POST /export',
-    'GET /export',
     'GET /export/file',
     'GET /2fa',
     'POST /2fa/disable',
@@ -176,13 +190,29 @@ describe('account routes — authorization', () => {
         }
     );
 
-    it('keys no route at all: what you may do to your own record follows from being signed in', () => {
+    it.each(ACCOUNT_GROUP)(
+        '%s admits a session or a personal token, and asks %s:Account',
+        (signature, action) => {
+            const row = effectiveRouteTable(router).find(
+                ({ method, path }) => `${method} ${path}` === signature
+            );
+
+            expect(guardsOn(router, signature)).toContain('isAuthOrOwnerToken');
+            expect(guardsOn(router, signature)).not.toContain('isAuth');
+            expect(row?.permissions).toEqual([{ action, subject: 'Account' }]);
+        }
+    );
+
+    it('keys no other route: what you may do to your own record follows from being signed in', () => {
         /**
          * An operational lever across every account, such as a reaper, is a nightly job
          * (`reap:inactive-accounts`), never a route here.
          */
-        const keyed = routeSignatures(router).filter((signature) =>
-            guardsOn(router, signature).includes('requirePermissionGuard')
+        const group = new Set<string>(ACCOUNT_GROUP.map(([signature]) => signature));
+        const keyed = routeSignatures(router).filter(
+            (signature) =>
+                !group.has(signature) &&
+                guardsOn(router, signature).includes('requirePermissionGuard')
         );
 
         expect(keyed).toEqual([]);

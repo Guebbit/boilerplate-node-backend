@@ -9,7 +9,7 @@ import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, loginBearer } from '@tests/http';
 import { createUser } from '@modules/users/tests/factories';
-import { credentialHolding } from '@tests/credentials';
+import { credentialHolding, personalTokenHolding } from '@tests/credentials';
 import { auditLogRepository } from '@modules/audit-logs/repository';
 
 setupTestDb();
@@ -237,6 +237,22 @@ describe('GET /audit', () => {
     });
 });
 
+/** One staff read of `subject`'s record, the row the person's own list is made of. */
+const seedConsultation = (subject: string) =>
+    auditLogRepository.create({
+        actorUserId: 'staff-1',
+        actorRole: 'admin',
+        actorScope: 'tenant',
+        actorRoleName: 'admin',
+        action: 'admin.user.viewed',
+        outcome: 'success',
+        targetType: 'user',
+        targetId: subject,
+        subjectId: subject,
+        timestamp: new Date(),
+        level: 'info'
+    });
+
 describe('GET /account/consultations', () => {
     it('answers the four keys of a consultation and nothing that names the staff member', async () => {
         const customer = await authenticateAs('user');
@@ -299,5 +315,36 @@ describe('GET /account/consultations', () => {
             .set('Authorization', `Bearer ${secret}`);
 
         expect(response.status).toBe(401);
+    });
+
+    it.each(['customer', 'admin'])(
+        'answers a %s’s personal token holding read:Account with its owner’s consultations only',
+        async (role) => {
+            const owner = await personalTokenHolding(['read:Account'], role);
+            const stranger = await authenticateAs('user');
+            await seedConsultation(owner.userId);
+            await seedConsultation(String(stranger.user._id));
+
+            const response = await api()
+                .get('/account/consultations')
+                .set('Authorization', `Bearer ${owner.secret}`);
+
+            expect(response.status).toBe(200);
+            expect(response.body.items.map((row: { targetId: string }) => row.targetId)).toEqual([
+                owner.userId
+            ]);
+        }
+    );
+
+    it('403s a personal token that holds another rule, after that rule worked', async () => {
+        const token = await personalTokenHolding(['read:Note'], 'editor');
+        const passing = await api().get('/notes/').set('Authorization', `Bearer ${token.secret}`);
+        expect(passing.status).toBe(200);
+
+        const response = await api()
+            .get('/account/consultations')
+            .set('Authorization', `Bearer ${token.secret}`);
+
+        expect(response.status).toBe(403);
     });
 });

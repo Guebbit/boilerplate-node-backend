@@ -29,6 +29,8 @@ export {
 
 export { bootI18n } from './boot';
 
+export { longUtcDateTime } from './long-utc-date-time';
+
 export {
     baseLanguage,
     canonicalLocale,

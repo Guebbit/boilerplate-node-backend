@@ -53,7 +53,8 @@ export const personalTokenFor = (
             permissions,
             expiresAt: new Date(Date.now() + expiresInDays * DAY_MS).toISOString()
         },
-        context
+        context,
+        Math.floor(Date.now() / 1000)
     ).then((result) => {
         if (!result.success || !result.data) throw new Error('create failed in test setup');
         const { id, publicPrefix, secret } = result.data;

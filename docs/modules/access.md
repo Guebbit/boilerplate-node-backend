@@ -150,7 +150,7 @@ account has no authenticator app armed, so an account that holds `admin` and no 
 that can enrol. See
 [Staff need an authenticator app](../modules/account-two-factor.md#staff-need-an-authenticator-app).
 
-A route that asks only for a signed-in session needs no rule: it serves every signed-in account alike, staff included, so a staff member reads and writes their own data exactly like anyone else. A module grants an audience a set when every account of that audience should hold it, and asks for a rule only where an unproven address must be told apart from a refusal.
+A route that asks only for a signed-in session needs no rule: it serves every signed-in account alike, staff included, so a staff member reads and writes their own data exactly like anyone else. A module grants an audience a set when every account of that audience should hold it, and asks for a rule only where an unproven address must be told apart from a refusal, or where a personal token must be narrowed to part of what its owner does (`read:Account`, `write:Account`).
 
 ## The first administrator {#the-first-administrator}
 

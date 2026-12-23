@@ -1,0 +1,31 @@
+rules:
+    # -- account ---------------------------------------------------------------------------------
+    # The caller's own account, and only it: `userId: $caller.id` rides into every query, so a
+    # token holding either rule reaches its owner's rows and no one else's. A personal token may
+    # hold them; a shop key may not, since a key is a machine and not the person.
+    - action: read
+      subject: Account
+      module: account
+      scope: tenant
+      credential:
+          notFor: [api_key]
+      description: Read one's own profile, sessions, export status and the list of who opened one's data.
+      conditions:
+          userId: $caller.id
+    - action: write
+      subject: Account
+      module: account
+      scope: tenant
+      credential:
+          notFor: [api_key]
+      description: Change one's own profile, cancel or resend an email change, resend the verification mail.
+      conditions:
+          userId: $caller.id
+
+sets:
+    - name: AccountOwn
+      module: account
+      description: Read and change one's own account.
+      rules:
+          - read:Account
+          - write:Account

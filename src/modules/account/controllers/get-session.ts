@@ -17,7 +17,7 @@ import { catchAs } from '@infrastructure/http/controller';
  * malformed one all answer the same 404.
  */
 export const getSession = (request: Request<{ sessionId: string }>, response: Response) => {
-    /* Auth context is guaranteed by isAuth middleware */
+    /* Auth context is guaranteed by isAuthOrOwnerToken middleware */
     const { id } = request.authContext!;
     const sessionId = requireId(request, response, {
         notFound: 'account.sessions.not-found',

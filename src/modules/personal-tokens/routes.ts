@@ -5,7 +5,7 @@
  * `isAuthOrOwnerToken`, and none of the rules but `create` can be held by a token anyway.
  *
  * - `accountRouter`, at `/account`: the caller's own list, read, create and revoke. Beside
- *   `account`'s own router, as `audit-logs` and `addresses` are.
+ *   `account`'s own router, as `audit-logs`' is.
  * - `staffRouter`, at `/personal-tokens`: every person's list and a revoke of any.
  *
  * @see docs/modules/personal-tokens.md#routes

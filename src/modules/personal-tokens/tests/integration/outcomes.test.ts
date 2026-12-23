@@ -82,11 +82,15 @@ const contextFor = (
 /** A week out, as `create` accepts it. */
 const IN_A_WEEK = () => new Date(Date.now() + 7 * DAY_MS).toISOString();
 
+/** The `auth_time` of a session proved just now, epoch seconds. */
+const NOW_SECONDS = () => Math.floor(Date.now() / 1000);
+
 /** Make a token as `context`, or fail loudly. */
 const makeToken = async (context: TenantCallerContext, name = 'script') => {
     const made = await create(
         { name, permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-        context
+        context,
+        NOW_SECONDS()
     );
     if (!made.data) throw new Error('setup failed: create was refused');
     return made.data;
@@ -137,13 +141,15 @@ describe('making a token', () => {
             publicPrefix: `old${String(index).padStart(5, '0')}`,
             hash: 'hash',
             permissions: ['read:Locale'],
+            sessionAuthTime: NOW_SECONDS(),
             expiresAt: new Date(Date.now() - DAY_MS)
         }));
         await Promise.all(expired.map((row) => personalTokenRepository.create(row)));
 
         const afterExpired = await create(
             { name: 'fresh', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-            contextFor(owner.id)
+            contextFor(owner.id),
+            NOW_SECONDS()
         );
         expect(afterExpired.success).toBe(true);
 
@@ -158,12 +164,85 @@ describe('making a token', () => {
         );
         const atTheCap = await create(
             { name: 'one too many', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
-            contextFor(owner.id)
+            contextFor(owner.id),
+            NOW_SECONDS()
         );
 
         expect(atTheCap).toMatchObject({ success: false, status: 409 });
     });
 });
+
+describe('a password change that lands while the token is being made', () => {
+    it('leaves no token, no creation mail and no audit row', async () => {
+        const owner = await createRealUser('racer');
+        const realCreate = personalTokenRepository.create;
+        // The epoch moves after `getAuth` let the request in and before the row is written.
+        jest.spyOn(personalTokenRepository, 'create').mockImplementationOnce((...args) =>
+            userRepository.bumpSessionEpoch(owner.id, new Date()).then(() => realCreate(...args))
+        );
+
+        const answer = await create(
+            { name: 'raced', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
+            contextFor(owner.id),
+            NOW_SECONDS() - 5
+        );
+
+        expect(answer).toMatchObject({ success: false, status: 401 });
+        expect(await personalTokenRepository.countLiveByOwner(owner.id)).toBe(0);
+        expect(auditedAs(personalTokensAuditActions.AUTH_PERSONAL_TOKEN_CREATED)).toEqual([]);
+        // The creation mail is detached: give it the time it would need before saying none left.
+        await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+        });
+        expect(mockOutbox).toEqual([]);
+    });
+
+    it('still makes the token when the epoch moved before the session was proved', async () => {
+        const owner = await createRealUser('later');
+        await userRepository.bumpSessionEpoch(owner.id, new Date(Date.now() - 60_000));
+
+        const answer = await create(
+            { name: 'after', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
+            contextFor(owner.id),
+            NOW_SECONDS()
+        );
+
+        expect(answer).toMatchObject({ success: true, status: 201 });
+    });
+});
+
+describe.each(['password-change', 'logout-all'] as const)(
+    'the wholesale revoke after a %s whose moment was stamped before the token was made',
+    (reason) => {
+        it('takes a token an ended session made, and spares one a new login made, on a redelivery too', async () => {
+            const owner = await createRealUser(`late-${reason}`);
+            // The change stamps its moment, and only later commits it: a token made in between.
+            const endedAt = new Date();
+            const olderSession = NOW_SECONDS() - 5;
+            const old = await create(
+                { name: 'old session', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
+                contextFor(owner.id),
+                olderSession
+            );
+            const fresh = await create(
+                { name: 'new login', permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
+                contextFor(owner.id),
+                NOW_SECONDS() + 1
+            );
+            if (!old.data || !fresh.data) throw new Error('setup failed: create was refused');
+
+            await revokeAllMadeBy(owner.id, reason, endedAt);
+            await revokeAllMadeBy(owner.id, reason, endedAt);
+
+            const oldRow = await personalTokenRepository.findAnyByPrefix(old.data.publicPrefix);
+            const freshRow = await personalTokenRepository.findAnyByPrefix(fresh.data.publicPrefix);
+            // The row was stamped at or after the moment, so only the stored login can take it.
+            expect(oldRow?.createdAt.getTime()).toBeGreaterThanOrEqual(endedAt.getTime());
+            expect(oldRow?.revokedAt).toBeInstanceOf(Date);
+            expect(freshRow?.revokedAt).toBeUndefined();
+        });
+    }
+);
 
 describe('revoking', () => {
     it('audits an own revoke under the owner, once, and a repeat adds nothing', async () => {

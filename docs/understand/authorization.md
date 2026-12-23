@@ -72,19 +72,19 @@ freshly proved session is demanded, and whether an API key or a personal token c
 The roles after the evaluator has had them, the `customer` audience folded into every
 signed-in row. This is what a route guard and a listing actually answer.
 
-| Role         | locales     | core | users   | access | audit-logs | webhooks | api-keys | personal-tokens     | observability | notes                         |
-| ------------ | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------------- | ------------- | ----------------------------- |
-| `guest`      | r           | —    | —       | —      | —          | —        | —        | —                   | —             | —                             |
-| `unverified` | r           | —    | —       | —      | —          | —        | —        | rCd                 | —             | —                             |
-| `customer`   | r           | —    | —       | —      | —          | —        | —        | rCd                 | —             | —                             |
-| `manager`    | RREADALLCUD | RU   | —       | —      | —          | RCUD     | —        | rCd                 | —             | rCud                          |
-| `support`    | r           | —    | RU      | —      | —          | —        | —        | rCd                 | —             | rCud                          |
-| `editor`     | RREADALLCUD | RU   | —       | —      | —          | —        | —        | rCd                 | —             | rCud                          |
-| `moderator`  | r           | —    | RCUBAND | —      | —          | —        | —        | rCd                 | —             | RCudREADALL                   |
-| `admin`      | RREADALLCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | RCDREADALLDELETEALL | —             | RCUDREADALLUPDATEALLDELETEALL |
-| `operator`   | —           | —    | —       | —      | —          | —        | —        | —                   | R             | —                             |
+| Role         | locales     | core | users   | account | access | audit-logs | webhooks | api-keys | personal-tokens     | observability | notes                         |
+| ------------ | ----------- | ---- | ------- | ------- | ------ | ---------- | -------- | -------- | ------------------- | ------------- | ----------------------------- |
+| `guest`      | r           | —    | —       | —       | —      | —          | —        | —        | —                   | —             | —                             |
+| `unverified` | r           | —    | —       | rwrite  | —      | —          | —        | —        | rCd                 | —             | —                             |
+| `customer`   | r           | —    | —       | rwrite  | —      | —          | —        | —        | rCd                 | —             | —                             |
+| `manager`    | RREADALLCUD | RU   | —       | rwrite  | —      | —          | RCUD     | —        | rCd                 | —             | rCud                          |
+| `support`    | r           | —    | RU      | rwrite  | —      | —          | —        | —        | rCd                 | —             | rCud                          |
+| `editor`     | RREADALLCUD | RU   | —       | rwrite  | —      | —          | —        | —        | rCd                 | —             | rCud                          |
+| `moderator`  | r           | —    | RCUBAND | rwrite  | —      | —          | —        | —        | rCd                 | —             | RCudREADALL                   |
+| `admin`      | RREADALLCUD | RU   | RCUBAND | rwrite  | ASSIGN | R          | RCUD     | RCD      | RCDREADALLDELETEALL | —             | RCUDREADALLUPDATEALLDELETEALL |
+| `operator`   | —           | —    | —       | —       | —      | —          | —        | —        | —                   | R             | —                             |
 
-UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `readAll` `ban` `assign` `deleteAll` `updateAll` written out in full · — nothing
+UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `write` `readAll` `ban` `assign` `deleteAll` `updateAll` written out in full · — nothing
 
 Read down a column to see who touches one part of the app; read across a row to see one
 person’s whole job. `operator` is the only row outside the tenant entirely: it runs the

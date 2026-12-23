@@ -176,7 +176,7 @@ every "I may be compromised" event also moves `tokensValidAfter` on the user, an
 pending links are purged, whether it announces `account.sessions_revoked`, whether the caller is
 re-minted, and which session modes it applies to. `revokeFor(cause, userId)` in
 `services/revocation.ts` acts on a row; the reasons an event can carry (`SessionsRevokedReason`),
-and so the cases `api-keys` and `personal-tokens` mail about, are derived from the rows that announce. The event carries `endedAt`, the moment the epoch moved to; a subscriber revokes only what was made before it. Adding a cause
+and so the cases `api-keys` and `personal-tokens` mail about, are derived from the rows that announce. The event carries `endedAt`, the moment the epoch moved to; a subscriber revokes what was made before it (`personal-tokens` also what a session that ended then made), so a redelivery never reaches a credential a new login made after. Adding a cause
 means adding a row, and the compiler asks for its test trigger.
 
 `deletion-scheduled` is the row for `DELETE /account` ([scheduled deletion](./account.md#scheduled-deletion)):

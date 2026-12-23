@@ -19,7 +19,7 @@ import {
 import { recordAudit } from '@infrastructure/observability/audit';
 import { logger } from '@infrastructure/adapters/logger';
 import { enqueueEmail } from '@infrastructure/adapters/mailer';
-import { getDefaultLocale } from '@infrastructure/i18n';
+import { getDefaultLocale, longUtcDateTime } from '@infrastructure/i18n';
 import { userService } from '@modules/users';
 import type { TenantCallerContext } from '@types';
 import { readAll, MAX_CONFIGURED_PAGE_SIZE } from '@infrastructure/persistence/search';
@@ -58,24 +58,7 @@ const notifyMinted = (minterId: string, apiKey: ApiKeyDocument): void => {
         .then((minter) => {
             if (!minter) return;
             const locale = minter.locale ?? getDefaultLocale();
-            /**
-             * Intl: a long date and time in the reader's language, UTC named: a key ends at a minute,
-             * so a day alone reads as later than the real end. `h23`: midnight is 00:00.
-             * https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
-             * Naming the zone: a core module knows no shop zone, and a date
-             * with no zone reads as the server's. Naming UTC is what makes the moment unambiguous.
-             */
-            const expires = new Intl.DateTimeFormat(locale, {
-                // Field by field: `dateStyle` refuses a `timeZoneName`.
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                hourCycle: 'h23',
-                timeZone: 'UTC',
-                timeZoneName: 'short'
-            }).format(apiKey.expiresAt);
+            const expires = longUtcDateTime(locale, apiKey.expiresAt);
             const mail = apiKeyMintedEmail(
                 locale,
                 apiKey.name,

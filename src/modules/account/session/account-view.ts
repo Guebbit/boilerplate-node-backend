@@ -104,10 +104,12 @@ const secondsUntil = (until: number, now: number): number =>
  *
  * @param context - the resolved signed-in caller
  * @returns the timeout and its remaining seconds are absent for a caller no idle timeout applies
- *   to; the lifetime remainder is absent for a customer or with the cap off
+ *   to (a personal token has no session, so only `lastActiveAt` is answered); the lifetime
+ *   remainder is absent for a customer or with the cap off
  */
 export const activityOf = (context: AuthContext): SessionActivity => {
     const now = Date.now();
+    if (context.tokenRules) return { lastActiveAt: new Date(now).toISOString() };
     const limitMilliseconds = idleLimitMilliseconds(context.roles);
     const lastActive = context.sessionClock?.lastActiveAt.getTime() ?? now;
     const capEndsAt = staffCapEndsAt(

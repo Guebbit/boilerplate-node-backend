@@ -21,12 +21,13 @@ import {
 import { recordAudit } from '@infrastructure/observability/audit';
 import { logger } from '@infrastructure/adapters/logger';
 import { enqueueEmail } from '@infrastructure/adapters/mailer';
-import { getDefaultLocale } from '@infrastructure/i18n';
+import { getDefaultLocale, longUtcDateTime } from '@infrastructure/i18n';
 import { readAll, MAX_CONFIGURED_PAGE_SIZE } from '@infrastructure/persistence/search';
 import { latestExpiry } from '@infrastructure/security/opaque-credential';
 import { permitsOnRows, mayHoldOnCredential } from '@kernel/ability';
 import { systemCallerContext } from '@kernel/permissions';
 import { userService, isAuthenticatable } from '@modules/users';
+import { sessionIsCurrent, endedSessionsInclude } from '@modules/account/friends/personal-tokens';
 import { ERROR_CODES } from '@api/error-codes';
 import type {
     CreatePersonalTokenRequest,
@@ -190,12 +191,22 @@ export const getOwn = (
  * a token can hold, checked once, here. The token then holds those rules, capped at what its owner
  * holds at each call.
  *
+ * Ending every session also ends the tokens they made (a plain logout does not): the row stores
+ * the creating session's `auth_time`, and the wholesale revoke takes every token whose session the
+ * change ended, however late the row was stamped (a login in the change's own second counts as a
+ * new one, whole seconds). The session is also read once more after the insert: when the epoch has
+ * already moved the row is deleted unanswered and the secret never leaves, which also catches a row
+ * inserted after the revoke ran.
+ *
+ * @param authTime - the creating session's `auth_time`, epoch seconds
  * @returns a 422 on `expiresAt` that is not in the future or is more than a year ahead, a 422
- *   naming the refused rules, and a 409 `PERSONAL_TOKEN_LIMIT_REACHED` past 50 live tokens
+ *   naming the refused rules, a 409 `PERSONAL_TOKEN_LIMIT_REACHED` past 50 live tokens, and a 401
+ *   when the session ended meanwhile
  */
 export const create = (
     body: CreatePersonalTokenRequest,
-    context: TenantCallerContext
+    context: TenantCallerContext,
+    authTime: number
 ): Promise<ResponseSuccess<PersonalTokenCreated> | ResponseReject> => {
     const now = new Date();
     const expiresAt = new Date(body.expiresAt);
@@ -245,19 +256,29 @@ export const create = (
                 publicPrefix,
                 hash,
                 permissions: body.permissions,
+                sessionAuthTime: authTime,
                 expiresAt
             })
-            .then((token) => {
-                notifyCreated(userId, token);
-                recordAudit(context, {
-                    action: personalTokensAuditActions.AUTH_PERSONAL_TOKEN_CREATED,
-                    outcome: 'success',
-                    targetType: 'personal_token',
-                    targetId: String(token._id),
-                    metadata: { permissions: body.permissions }
-                });
-                return generateSuccess({ ...presentPersonalToken(token), secret: plaintext }, 201);
-            });
+            .then((token) =>
+                sessionIsCurrent(userId, authTime).then((current) => {
+                    if (!current)
+                        return personalTokenRepository
+                            .deleteOne(token)
+                            .then(() => generateReject(401));
+                    notifyCreated(userId, token);
+                    recordAudit(context, {
+                        action: personalTokensAuditActions.AUTH_PERSONAL_TOKEN_CREATED,
+                        outcome: 'success',
+                        targetType: 'personal_token',
+                        targetId: String(token._id),
+                        metadata: { permissions: body.permissions }
+                    });
+                    return generateSuccess(
+                        { ...presentPersonalToken(token), secret: plaintext },
+                        201
+                    );
+                })
+            );
     });
 };
 
@@ -273,19 +294,7 @@ const notifyCreated = (userId: string, token: PersonalTokenDocument): void => {
                 locale,
                 token.name,
                 displayIdOf(token.publicPrefix),
-                // Intl: a long date and time in the reader's language, UTC named: a token ends at a
-                // minute, so a day alone reads as later than the real end. `h23`: midnight is 00:00.
-                // https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
-                new Intl.DateTimeFormat(locale, {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hourCycle: 'h23',
-                    timeZone: 'UTC',
-                    timeZoneName: 'short'
-                }).format(token.expiresAt)
+                longUtcDateTime(locale, token.expiresAt)
             ),
         'Could not mail the owner of a new personal token.'
     );
@@ -384,8 +393,9 @@ export const revokeAny = (
  * A token outlives every session. Audited as the system's act, then the owner is mailed the list.
  * A person with nothing live gets neither.
  *
- * Only tokens made before `endedAt`: the relay may deliver twice, and a token made after the
- * change must survive the second delivery.
+ * Only tokens made before `endedAt`, or by a session that `endedAt` ended: the relay may deliver
+ * twice, and a token made after the change by a new login must survive the second delivery, while
+ * one made after it by an old session (stamped after `endedAt`, the commit still to come) must not.
  *
  * @param userId - the owner
  * @param reason - which `account` event asked for this
@@ -397,7 +407,10 @@ export const revokeAllMadeBy = (
     endedAt: Date
 ): Promise<void> =>
     personalTokenRepository.findLiveByOwner(userId).then((found) => {
-        const live = found.filter((token) => token.createdAt < endedAt);
+        const live = found.filter(
+            (token) =>
+                token.createdAt < endedAt || endedSessionsInclude(token.sessionAuthTime, endedAt)
+        );
         if (live.length === 0) return undefined;
 
         return personalTokenRepository

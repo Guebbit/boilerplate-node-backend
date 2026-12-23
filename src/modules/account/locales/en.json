@@ -103,7 +103,7 @@
                 "meta-title": "Password changed",
                 "greeting": "Hello, {{name}}!",
                 "body": "Your password was changed.",
-                "advice": "If this was not you, reset your password now with \"Forgot password\" on the sign-in page. A reset signs every device out and revokes your API keys."
+                "advice": "If this was not you, reset your password now with \"Forgot password\" on the sign-in page. A reset signs every device out and revokes your API keys and personal tokens."
             },
             "deletion-scheduled": {
                 "subject": "Your account is scheduled for deletion",

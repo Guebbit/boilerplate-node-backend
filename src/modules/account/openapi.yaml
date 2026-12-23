@@ -55,7 +55,8 @@ paths:
                 moves on every read (`lastActiveAt`).
             operationId: getAccount
             security:
-                - bearerAuth: []
+                - bearerAuth: ['read:Account']
+                - personalTokenAuth: ['read:Account']
             responses:
                 '200':
                     description: Current user info, with the caller's abilities and idle clock
@@ -64,13 +65,15 @@ paths:
                             schema:
                                 $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/AccountView'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
         put:
             tags: [Account]
             summary: Replace own profile
             description: Replaces every writable field of the authenticated user's own profile — username, locale (RFC 9110 §9.3.4, an omitted optional field is cleared). The image is outside the representation — set by an upload, cleared by an explicit `imageUrl` null, kept when a PUT never mentions it. `analyticsConsent` is required — it has no cleared state, so a PUT always states it and consent is never reset or withdrawn by a forgotten field. Role, account state, email and password are out of scope — the first two belong to the admin `/users` endpoints, the email to `POST /account/email-change`, the password to `POST /account/password`. An `email` in the body is refused with 422 like any unknown field.
             operationId: replaceAccount
             security:
-                - bearerAuth: []
+                - bearerAuth: ['write:Account']
+                - personalTokenAuth: ['write:Account']
             requestBody:
                 required: true
                 content:
@@ -88,6 +91,7 @@ paths:
                             schema:
                                 $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Account'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
                 '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
                 # `uploadLimiter` sits in front of this route — see routes.ts.
                 '429': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/TooManyRequests' }
@@ -97,7 +101,8 @@ paths:
             description: Merges the given fields into the authenticated user's own profile — username, locale, image (RFC 7396, an omitted field is left unchanged, `null` clears an optional one). Role, account state, email and password are out of scope — the first two belong to the admin `/users` endpoints, the email to `POST /account/email-change`, the password to `POST /account/password`. An `email` in the body is refused with 422 like any unknown field.
             operationId: updateAccount
             security:
-                - bearerAuth: []
+                - bearerAuth: ['write:Account']
+                - personalTokenAuth: ['write:Account']
             requestBody:
                 required: true
                 content:
@@ -118,6 +123,7 @@ paths:
                             schema:
                                 $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Account'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
                 '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
                 # `uploadLimiter` sits in front of this route — see routes.ts.
                 '429': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/TooManyRequests' }
@@ -188,10 +194,12 @@ paths:
             description: Discards a pending `pendingEmail` change started by `POST /account/email-change`, without proving it. A no-op when nothing is pending — a client does not need to check `GET /account` first.
             operationId: cancelPendingEmailChange
             security:
-                - bearerAuth: []
+                - bearerAuth: ['write:Account']
+                - personalTokenAuth: ['write:Account']
             responses:
                 '204': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NoContent' }
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
 
     /account/email-change/resend:
         post:
@@ -203,7 +211,8 @@ paths:
                 '409': [EMAIL_ALREADY_VERIFIED]
                 '429': [EMAIL_VERIFY_RESEND_TOO_SOON]
             security:
-                - bearerAuth: []
+                - bearerAuth: ['write:Account']
+                - personalTokenAuth: ['write:Account']
             responses:
                 '200':
                     description: The confirmation link is on its way to the pending address, or nothing was pending (then `resendAfter` is 0)
@@ -212,6 +221,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/EmailVerificationRequested'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
                 # `credentialLimiters` sits in front of this route, and the service refuses a send
                 # inside the previous one's cooldown — see routes.ts.
                 '429': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/TooManyRequests' }
@@ -575,7 +585,8 @@ paths:
                 Unpaged: only live sign-ins are listed, and each ends when it expires.
             operationId: listSessions
             security:
-                - bearerAuth: []
+                - bearerAuth: ['read:Account']
+                - personalTokenAuth: ['read:Account']
             responses:
                 '200':
                     description: Active sessions
@@ -584,6 +595,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SessionsResponse'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
         delete:
             tags: [Auth]
             summary: Logout from all devices
@@ -634,7 +646,8 @@ paths:
                 against the credential this request carries.
             operationId: getSession
             security:
-                - bearerAuth: []
+                - bearerAuth: ['read:Account']
+                - personalTokenAuth: ['read:Account']
             parameters:
                 - name: sessionId
                   in: path
@@ -650,6 +663,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Session'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
                 '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
         delete:
             tags: [Account]
@@ -689,7 +703,8 @@ paths:
                 '409': [EMAIL_ALREADY_VERIFIED]
                 '429': [EMAIL_VERIFY_RESEND_TOO_SOON]
             security:
-                - bearerAuth: []
+                - bearerAuth: ['write:Account']
+                - personalTokenAuth: ['write:Account']
             responses:
                 '200':
                     description: A verification email is on its way
@@ -698,6 +713,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/EmailVerificationRequested'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
                 # The account is already verified — there is nothing to send.
                 '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
                 '429': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/TooManyRequests' }
@@ -1311,7 +1327,8 @@ paths:
                 The file itself is at `GET /account/export/file`.
             operationId: getAccountExport
             security:
-                - bearerAuth: []
+                - bearerAuth: ['read:Account']
+                - personalTokenAuth: ['read:Account']
             responses:
                 '200':
                     description: The caller's export, and where it stands
@@ -1320,6 +1337,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/AccountExport'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
                 '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
 
     /account/export/file:

@@ -82,6 +82,9 @@ Then, by hand. In these commands `id` is the `const id = ObjectId("<the account 
 - **API keys:** `createdByUserId` is the id as a **string**, not an ObjectId:
   `db.apikeys.find({ createdByUserId: "<the account id>" })`. One the person does not recognise gets
   `revokedAt: new Date()`.
+- **Personal tokens:** `userId` is the id as a **string** too:
+  `db.personaltokens.find({ userId: "<the account id>" })`. One the person does not recognise gets
+  `revokedAt: new Date()`, the same as a key.
 
 ## The light branch
 

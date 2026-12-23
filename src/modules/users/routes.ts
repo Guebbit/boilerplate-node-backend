@@ -66,8 +66,8 @@ export const router = Router();
  * and updates, and a router-wide gate on one key made the other unreachable no matter what the
  * role file granted. Each mount below states the one key its own action needs.
  *
- * `isAuthOrCredential`, not `isAuth`: an `sk_...` api key may reach this module. Every route
- * here is a `User` rule over the tenant's directory — a partner integration syncing
+ * `isAuthOrCredential`, not `isAuth`: an `sk_...` api key or a `pat_...` personal token may reach
+ * this module. Every route here is a `User` rule over the tenant's directory — a partner integration syncing
  * accounts is the documented use case. No controller reads `authContext`.
  */
 router.use(getAuth, isAuthOrCredential);

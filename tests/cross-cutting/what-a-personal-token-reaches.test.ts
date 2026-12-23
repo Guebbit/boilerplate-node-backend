@@ -11,8 +11,8 @@
  *   step-up rule (erase a user, assign or revoke a role) and a platform rule. A route in neither
  *   list is a failure that asks for a decision.
  *
- * The Account group opens to a token with the next step, which moves its routes from the closed
- * list to the reached lists.
+ * The Account group (`read:Account`, `write:Account`) is in every owner's reached list: the ten
+ * routes of the person's own account, which every audience holds.
  *
  * @see docs/understand/security-m2m.md#a-personal-token-is-you
  */
@@ -105,41 +105,46 @@ const USERS_NO_STEP_UP = [
     'POST /users/:id/deactivate'
 ];
 
-/** What each kind of owner's token reaches, written out per owner and never read back from a run. */
-const REACHED: Record<string, readonly string[]> = {
-    // `read:Locale` is the one rule a stranger holds and no route asks for.
-    unverified: [],
-    customer: [],
-    // A staff role counts only with an authenticator app armed: this manager has none, so holds nothing but the guest rule.
-    'manager without an app': [],
-    manager: [...NOTES, ...LOCALES, ...WEBHOOKS],
-    support: [...NOTES, ...USERS_READ_UPDATE],
-    editor: [...NOTES, ...LOCALES],
-    moderator: [...NOTES, ...USERS_NO_STEP_UP],
-    admin: [...NOTES, ...LOCALES, ...WEBHOOKS, ...USERS_NO_STEP_UP, 'GET /audit/']
-};
-
-/** Routes a session reaches and a token never does: account security, keys, tokens, and the person's own consultations. */
-const CLOSED_SESSION_ONLY = [
+/** The routes `read:Account` and `write:Account` open: the owner's own profile, sessions, export status, email doors and consultations. */
+const ACCOUNT_GROUP = [
     'GET /account/',
     'PUT /account/',
     'PATCH /account/',
-    'POST /account/email-change',
     'DELETE /account/email-change',
     'POST /account/email-change/resend',
+    'GET /account/sessions',
+    'GET /account/sessions/:sessionId',
+    'POST /account/email-verification/resend',
+    'GET /account/export',
+    'GET /account/consultations'
+];
+
+/** What each kind of owner's token reaches, written out per owner and never read back from a run. */
+const REACHED: Record<string, readonly string[]> = {
+    // `read:Locale` is the one rule a stranger holds and no route asks for.
+    unverified: [...ACCOUNT_GROUP],
+    customer: [...ACCOUNT_GROUP],
+    // A staff role counts only with an authenticator app armed: this manager has none, so holds the customer's rules and nothing more.
+    'manager without an app': [...ACCOUNT_GROUP],
+    manager: [...ACCOUNT_GROUP, ...NOTES, ...LOCALES, ...WEBHOOKS],
+    support: [...ACCOUNT_GROUP, ...NOTES, ...USERS_READ_UPDATE],
+    editor: [...ACCOUNT_GROUP, ...NOTES, ...LOCALES],
+    moderator: [...ACCOUNT_GROUP, ...NOTES, ...USERS_NO_STEP_UP],
+    admin: [...ACCOUNT_GROUP, ...NOTES, ...LOCALES, ...WEBHOOKS, ...USERS_NO_STEP_UP, 'GET /audit/']
+};
+
+/** Routes a session reaches and a token never does: account security, keys and tokens. */
+const CLOSED_SESSION_ONLY = [
+    'POST /account/email-change',
     'DELETE /account/',
     'POST /account/password',
     'GET /account/reauth',
     'POST /account/reauth',
     'POST /account/reauth/methods/:method/send',
     'DELETE /account/sessions',
-    'GET /account/sessions',
     'POST /account/sessions/current/touch',
-    'GET /account/sessions/:sessionId',
     'DELETE /account/sessions/:sessionId',
-    'POST /account/email-verification/resend',
     'POST /account/export',
-    'GET /account/export',
     'GET /account/export/file',
     'GET /account/2fa',
     'POST /account/2fa/disable',
@@ -151,7 +156,6 @@ const CLOSED_SESSION_ONLY = [
     'GET /account/oauth/links',
     'POST /account/oauth/links/:provider',
     'DELETE /account/oauth/links/:provider',
-    'GET /account/consultations',
     'GET /api-keys/',
     'GET /api-keys/:id',
     'POST /api-keys/',

@@ -4,8 +4,8 @@
  * existing account gets a staff role or loses one.
  *
  * Why its own router: `isAuth`, not `isAuthOrCredential`. `assign:Role` is `credential: false`
- * (an API key never manages staff), and the router in `./routes` lets a key in. Mounted after it,
- * so a key's request reaches here and `isAuth` answers it 401.
+ * (neither an API key nor a personal token manages staff), and the router in `./routes` lets both
+ * in. Mounted after it, so such a request reaches here and `isAuth` answers it 401.
  *
  * @see docs/modules/users.md#the-role-door
  */

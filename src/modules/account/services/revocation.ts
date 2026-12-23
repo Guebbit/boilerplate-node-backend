@@ -38,7 +38,8 @@ import {
  * @param userId - the account
  * @param reason - why its sessions ended
  * @param endedAt - the moment they ended, the same one the session epoch moved to: a subscriber
- *   revokes only what was made before it, so a redelivery never reaches a credential made after
+ *   revokes what was made before it (`personal-tokens` also what a session that ended then made),
+ *   so a redelivery never reaches a credential a new login made after
  */
 export const sessionsRevokedAnnouncement = (
     userId: string,

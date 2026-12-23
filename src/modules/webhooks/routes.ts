@@ -29,7 +29,8 @@ import { listWebhookEvents } from './controllers/get-events';
 export const router = Router();
 
 /**
- * `isAuthOrCredential`, not `isAuth`: an `sk_...` api key may reach this module.
+ * `isAuthOrCredential`, not `isAuth`: an `sk_...` api key or a `pat_...` personal token may reach
+ * this module.
  * Subscription management for machine consumers. Serving the machines is what this
  * module exists to do.
  */

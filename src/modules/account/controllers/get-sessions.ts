@@ -15,7 +15,7 @@ import { catchAs } from '@infrastructure/http/controller';
  * keeping credentials off the wire, belong to `../services/sessions.ts`.
  */
 export const getSessions = (request: Request, response: Response) => {
-    /* Auth context is guaranteed by isAuth middleware */
+    /* Auth context is guaranteed by isAuthOrOwnerToken middleware */
     const { id } = request.authContext!;
 
     return accountService

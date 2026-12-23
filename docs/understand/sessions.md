@@ -191,7 +191,7 @@ timeout already signs out anyone away for half an hour.
 
 Both modes share the **session epoch**: logging out everywhere, a password reset and an undone email
 change move one timestamp on the account, and every session whose proof is older than it is refused.
-An API key (`sk_…`) is untouched by either mode.
+An API key (`sk_…`) is untouched by either mode. A personal token (`pat_…`) is not a session either: neither mode touches it, but logging out everywhere, a password change or reset, and an undone email change revoke every live token of the account, through the `account.sessions_revoked` event.
 
 ## What it costs a deployment
 

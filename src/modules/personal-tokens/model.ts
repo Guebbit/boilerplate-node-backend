@@ -19,6 +19,8 @@ export interface PersonalTokenDocument extends Document {
     publicPrefix: string;
     hash: string;
     permissions: string[];
+    /** The creating session's `auth_time`, epoch seconds: which login made this token. Never on the wire. */
+    sessionAuthTime: number;
     lastUsedAt?: Date;
     expiresAt: Date;
     revokedAt?: Date;
@@ -67,6 +69,12 @@ export const personalTokenSchema = new Schema<PersonalTokenDocument, PersonalTok
                 message: 'A token must hold at least one permission.'
             }
         },
+        // What lets the wholesale revoke take a token made by a session the change ended, however
+        // late the row was stamped: see `revokeAllMadeBy`.
+        sessionAuthTime: {
+            type: Number,
+            required: true
+        },
         lastUsedAt: {
             type: Date
         },
@@ -86,11 +94,11 @@ export const personalTokenSchema = new Schema<PersonalTokenDocument, PersonalTok
 personalTokenSchema.index({ tenant: 1, createdAt: -1 });
 
 /**
- * Wire shape: `_id` → `id`, drops `tenant`, `hash` (never leaves this module) and `userId` (the
- * list asks for the owner's name separately, and an own list needs no owner at all).
+ * Wire shape: `_id` → `id`, drops `tenant`, `hash` and `sessionAuthTime` (neither leaves this module)
+ * and `userId` (the list asks for the owner's name separately, and an own list needs no owner at all).
  */
 export const applyPersonalTokenTransform = applySerialization(personalTokenSchema, {
-    omit: ['tenant', 'hash', 'userId']
+    omit: ['tenant', 'hash', 'userId', 'sessionAuthTime']
 });
 
 /** Token model entrypoint. Collection name `personaltokens`. */

@@ -16,7 +16,7 @@ import { callerContextOf } from '@infrastructure/http/request';
  * second caller can't bypass it; see `services/verification.ts`.
  */
 export const postVerifyRequest = (request: Request, response: Response) => {
-    /* Auth context is guaranteed by isAuth middleware */
+    /* Auth context is guaranteed by isAuthOrOwnerToken middleware */
     const { id } = request.authContext!;
 
     return accountService

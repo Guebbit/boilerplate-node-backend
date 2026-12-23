@@ -29,7 +29,7 @@ purpose any more, and keep the login. That step is on by default.
 
 **Activity** is the latest signed-in session use (a login, a refresh, any request not marked
 passive in `cookie` mode; `jwt` mode stamps it at login and refresh only). An API key's use is not
-activity: a key acts as itself and is the key's own concern, so an account driven only through the keys it
+activity: a key acts as itself and is the key's own concern, and a personal token's use is not activity either: it never stamps its owner, so an account driven only through the keys it
 created is warned, minimised or deleted on the normal schedule. The key keeps working, and the key managers
 are mailed to replace it when its creator is removed or erased.
 
@@ -78,6 +78,7 @@ derived, so changing the knob never moves a date already promised (the AIP-164 `
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | sessions, refresh           | dead at once (the session epoch moves in the same save)                                                                    |
 | API keys                    | keep working; a ban during the wait suspends them, and the purge revokes them; otherwise the owner is cleared at the purge |
+| personal tokens             | refused while locked; a restore brings them back; deleted at the purge                                                     |
 | optional mails              | none (the note notice)                                                                                                     |
 | password reset              | still works; it does not restore by itself                                                                                 |
 | signup with the same email  | refused until the purge                                                                                                    |

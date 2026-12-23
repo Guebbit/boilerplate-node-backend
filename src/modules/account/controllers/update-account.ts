@@ -35,7 +35,7 @@ export const { replace: replaceAccount, update: updateAccount } = createUpdateCo
     input: { booleans: ['analyticsConsent'] },
     // A client cannot send the current avatar back, so a PUT that omits it keeps it.
     keptWhenOmitted: ['imageUrl'],
-    // Guaranteed present: every mount of these handlers runs after `isAuth`.
+    // Guaranteed present: every mount of these handlers runs after `isAuthOrOwnerToken`.
     idFrom: (request) => request.authContext!.id,
     update: (id, changes, request) =>
         writeWithUploadedImage(request, changes.imageUrl, (image) =>

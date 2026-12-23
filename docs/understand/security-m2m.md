@@ -76,8 +76,8 @@ route mounts exactly one:
 
 | Guard                | Admits                         | For                                                                                                                                                                                                                                           |
 | -------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isAuth`             | a human session only           | routes whose subject is the CALLER'S OWN SESSION — cart, wishlist, addresses, `account/*`, and `orders`' customer routes, which narrow their reads through `callerScope(authContext)`                                                         |
-| `isAuthOrOwnerToken` | a session OR a `pat_...` token | routes about the person themselves that a script of theirs may read or write; an `sk_` key gets 401 here, since a key is not the person and the controllers read `authContext`                                                                |
+| `isAuth`             | a human session only           | routes whose subject is the CALLER'S OWN SESSION — cart, wishlist, `account/*` outside the Account group, and `orders`' customer routes, which narrow their reads through `callerScope(authContext)`                                          |
+| `isAuthOrOwnerToken` | a session OR a `pat_...` token | routes about the person themselves that a script of theirs may read or write (the Account group's ten); an `sk_` key gets 401 here, since a key is not the person and the controllers read `authContext`                                      |
 | `isAuthOrCredential` | a session, a key OR a token    | routes whose subject is DATA, not a session — the tenant's (`users`, `audit-logs`, `webhooks`, the write halves of `locales`) or rows the caller owns (`notes`: a key's `caller.id` is its own id, so `$caller.id` narrows to the key's rows) |
 
 This is a split rather than one widened guard because a key resolves to `request.caller`
@@ -143,13 +143,19 @@ proof of concept, built to be lifted out).
 - **It is never a fresh login.** Its context has `authTime: 0` and no `amr`. It cannot hold a rule with a
   `stepUp` tier, and `isAuth` refuses it: account security, keys, tokens and money stay session-only (a token that
   arrives beside a session cookie is still refused, and never demoted to the session behind it).
+- **The Account group is the one door into the account.** `read:Account` and `write:Account` (each `userId: $caller.id`, never
+  held by a key) open ten routes: the owner's profile (`GET`, `PUT`, `PATCH /account`), their sessions list and one session,
+  the export status, both email doors (cancel and resend), the verification resend, and `GET /account/consultations`. Each
+  reads the id off the token's context, so an administrator's token still sees only its own rows. A token sees no `current`
+  session, and its `abilities` are its own rules and `activity` carries no idle clock. Login, logout, password, second factor, OAuth links,
+  the export request and file, deletion and every key and token route stay on `isAuth`.
 - **Its activity is its own.** A use stamps the token's `lastUsedAt`, never the owner's activity, and a revoked or
   expired token is a counter and a log line naming its public id, not a stored audit row.
 - **Its limits.** Its own request bucket (`NODE_API_KEY_RATE_LIMIT_MAX`), never refunded by the address budget,
   and it spends its owner's upload and note budgets wherever a module limits per caller. From many addresses,
   N tokens still give N buckets, as N keys do; at most 50 live tokens per person bound that.
 - **It ends with the sessions.** A password change or reset, logout everywhere or an undone email change revokes
-  every token made before the moment the sessions ended, and mails the owner the list.
+  every token made before the moment the sessions ended or by a session that ended then, and mails the owner the list.
 
 ## Read next
 

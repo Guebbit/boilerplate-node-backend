@@ -108,6 +108,49 @@ cases:
     # `update` and `delete`, which stay apart from it and from each other.
     # =============================================================================================
 
+    - name: a caller holding only write:Account reads their own account
+      # `write` answers `read`, each with its own condition: the own-rows condition rides on both.
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [write:Account] }
+      action: read
+      subject: Account
+      resource: { tenantId: tenant_1, userId: usr_1 }
+      expect: allow
+
+    - name: a caller holding only write:Account changes their own account
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [write:Account] }
+      action: write
+      subject: Account
+      resource: { tenantId: tenant_1, userId: usr_1 }
+      expect: allow
+
+    - name: a caller holding only write:Account does not read another person's account
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [write:Account] }
+      action: read
+      subject: Account
+      resource: { tenantId: tenant_1, userId: usr_2 }
+      expect: deny
+
+    - name: a caller holding only write:Account does not change another person's account
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [write:Account] }
+      action: write
+      subject: Account
+      resource: { tenantId: tenant_1, userId: usr_2 }
+      expect: deny
+
+    - name: write:Account does not stand in for update:Account
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [write:Account] }
+      action: update
+      subject: Account
+      resource: { tenantId: tenant_1, userId: usr_1 }
+      expect: deny
+
+    - name: write:Account does not stand in for delete:Account
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [write:Account] }
+      action: delete
+      subject: Account
+      resource: { tenantId: tenant_1, userId: usr_1 }
+      expect: deny
+
     - name: the support desk may update an account
       caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:User, update:User] }
       action: update

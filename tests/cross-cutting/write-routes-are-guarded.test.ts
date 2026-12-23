@@ -6,7 +6,7 @@
  *           tags, upload fields are per-module). But "every write demands a key" is app-wide, and
  *           stating it once per module enforces it nowhere: a module with no `routes.test.ts` would
  *           be guarded by nothing. Stated once for every routed module, a new module inherits it.
- * Exceptions: MOST writes are somebody's own resource (a profile, a session), not a staff
+ * Exceptions: MOST writes are somebody's own resource (a session, a password), not a staff
  *           action, so the list is not the short allowlist of a fully keyed API. It holds every
  *           write that deliberately needs no key, plus the few that need no session at all. Each
  *           entry is a decision made when the route was written; this is the one place they are
@@ -52,19 +52,9 @@ interface WriteException {
 
 /** Write routes exempt from the app-wide default, keyed `${module} ${METHOD} ${path}`. */
 const WRITE_EXCEPTIONS: Record<string, WriteException> = {
-    'account PUT /': { requiresAuth: true, reason: "editing the caller's own profile" },
-    'account PATCH /': { requiresAuth: true, reason: "editing the caller's own profile" },
     'account POST /email-change': {
         requiresAuth: true,
         reason: "asking to change the caller's own sign-in address, behind a fresh session"
-    },
-    'account DELETE /email-change': {
-        requiresAuth: true,
-        reason: "cancelling a pending change to the caller's own profile"
-    },
-    'account POST /email-change/resend': {
-        requiresAuth: true,
-        reason: "re-sending the link for a pending change to the caller's own profile"
     },
     'account DELETE /': {
         requiresAuth: true,
@@ -173,10 +163,6 @@ const WRITE_EXCEPTIONS: Record<string, WriteException> = {
     'account DELETE /oauth/links/:provider': {
         requiresAuth: true,
         reason: "disconnecting one of the caller's own sign-in providers"
-    },
-    'account POST /email-verification/resend': {
-        requiresAuth: true,
-        reason: "re-sending the caller's own verification email"
     },
     'account POST /email-verification/confirm': {
         requiresAuth: false,

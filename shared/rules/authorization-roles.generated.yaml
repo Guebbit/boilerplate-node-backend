@@ -192,6 +192,7 @@ audience:
         description: >-
             What `customer` is minus what a proven address adds.
         sets:
+            - AccountOwn
             - LocaleStorefront
             - PersonalTokenOwn
 
@@ -202,5 +203,6 @@ audience:
             Every signed-in account whose address is proven, staff included. What is listed is what
             everyone may read.
         sets:
+            - AccountOwn
             - LocaleStorefront
             - PersonalTokenOwn

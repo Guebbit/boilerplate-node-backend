@@ -155,6 +155,25 @@ describe('mint — the subset boundary', () => {
         expect(result.status).toBe(422);
     });
 
+    it.each(['read:Account', 'write:Account'])(
+        'refuses %s, even when the caller holds it: a key is a machine, not the person',
+        async (rule) => {
+            const user = await createRealUser('mint-account');
+            // Held, so the refusal is the mark's and not the subset boundary's.
+            const context = contextFor(String(user._id), [rule, 'create:ApiKey']);
+
+            const result = await mint(
+                { name: 'wants the account', permissions: [rule], expiresAt: IN_A_WEEK },
+                context
+            );
+
+            expect(result.success).toBe(false);
+            if (result.success) throw new Error('unreachable — asserted above');
+            expect(result.status).toBe(422);
+            expect(JSON.stringify(result.errors)).toContain(rule);
+        }
+    );
+
     it('mints when every requested key is held, and returns the plaintext once', async () => {
         const user = await createRealUser('mint-ok');
         const context = contextFor(String(user._id), ['read:WebhookSubscription', 'create:ApiKey']);

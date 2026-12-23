@@ -2,7 +2,9 @@
  * @module
  * Express router for the account module: auth (login, signup, refresh, logout), password reset,
  * email verification, and sessions. Another module may mount under the same `/account` prefix from
- * its own routes (`audit-logs` does). Destructive and session-eviction routes
+ * its own routes (`audit-logs` does). A personal token holding `read:Account` or `write:Account`
+ * reaches the own-profile, own-sessions-list, export-status and email-door routes; every other
+ * route here is a session's alone. Destructive and session-eviction routes
  * (`DELETE /`, `DELETE /sessions`, `DELETE /sessions/:sessionId`) and an email change on `PUT /`
  * additionally require a fresh session (`requireFreshAuth`/`requireFreshAuthWhen`).
  * Mount point: `./module.ts`.
@@ -30,8 +32,10 @@ import { idempotencyKey } from '@infrastructure/http/middlewares/idempotency';
 import {
     getAuth,
     isAuth,
+    isAuthOrOwnerToken,
     requireFreshAuth,
-    requireFreshAuthWhen
+    requireFreshAuthWhen,
+    requirePermission
 } from '@kernel/middlewares/authorizations';
 import { upload } from '@infrastructure/http/middlewares/upload';
 import { getAccount } from './controllers/get-account';
@@ -111,18 +115,33 @@ router.use(getAuth);
  */
 router.use(noStore);
 
-// GET /account — current user profile (requires auth)
-router.get('/', isAuth, getAccount);
+// GET /account — current user profile (a session or a personal token holding `read:Account`)
+router.get('/', isAuthOrOwnerToken, requirePermission('read', 'Account'), getAccount);
 
 /**
- * PUT /account (replace) and PATCH /account (merge) — own profile, requires auth. The upload
- * mirrors signup's. No fresh-auth gate: the fields here (username, locale, image, consent) are not
- * a sign-in or recovery channel. The email is, and has its own door below.
+ * PUT /account (replace) and PATCH /account (merge) — own profile, a session or a personal token
+ * holding `write:Account`. The upload mirrors signup's, and runs AFTER the permission, so a token
+ * that may not write stores no file. No fresh-auth gate: the fields here (username, locale, image,
+ * consent) are not a sign-in or recovery channel. The email is, and has its own door below.
  */
-router.put('/', uploadLimiter, isAuth, upload.image(), replaceAccount);
+router.put(
+    '/',
+    uploadLimiter,
+    isAuthOrOwnerToken,
+    requirePermission('write', 'Account'),
+    upload.image(),
+    replaceAccount
+);
 
-// PATCH /account — merge the fields sent; same upload as the PUT above.
-router.patch('/', uploadLimiter, isAuth, upload.image(), updateAccount);
+// PATCH /account — merge the fields sent; same guards and upload as the PUT above.
+router.patch(
+    '/',
+    uploadLimiter,
+    isAuthOrOwnerToken,
+    requirePermission('write', 'Account'),
+    upload.image(),
+    updateAccount
+);
 
 /**
  * POST /account/email-change — start an email change (requires auth). The address is a sign-in and
@@ -140,18 +159,28 @@ router.post(
 );
 
 /**
- * DELETE /account/email-change — cancel a pending email change (requires auth). No fresh-auth
+ * DELETE /account/email-change — cancel a pending email change (`write:Account`). No fresh-auth
  * gate: it only discards a change, the same trust level as reading the profile that shows it.
  */
-router.delete('/email-change', isAuth, cancelPendingEmail);
+router.delete(
+    '/email-change',
+    isAuthOrOwnerToken,
+    requirePermission('write', 'Account'),
+    cancelPendingEmail
+);
 
 /**
- * POST /account/email-change/resend — mail the pending address a fresh link (requires auth). No
+ * POST /account/email-change/resend — mail the pending address a fresh link (`write:Account`). No
  * fresh-auth gate: the address was already asked for under one, and nothing about the account
  * changes. Bounded by the service's cooldown and the mailbox budget, not the credential budgets:
  * it takes no secret.
  */
-router.post('/email-change/resend', isAuth, postPendingEmailResend);
+router.post(
+    '/email-change/resend',
+    isAuthOrOwnerToken,
+    requirePermission('write', 'Account'),
+    postPendingEmailResend
+);
 
 /**
  * DELETE /account — lock the account and schedule its erasure (requires auth). Critical:
@@ -270,14 +299,19 @@ router.post('/logout', requireAllowedOrigin, postLogout);
  */
 router.delete('/sessions', isAuth, requireFreshAuth('sensitive'), postLogoutEverywhere);
 
-// GET /account/sessions — list live refresh tokens as sessions (requires auth)
-router.get('/sessions', isAuth, getSessions);
+// GET /account/sessions — list live refresh tokens as sessions (`read:Account`)
+router.get('/sessions', isAuthOrOwnerToken, requirePermission('read', 'Account'), getSessions);
 
 // POST /account/sessions/current/touch — counts the session as active and answers its idle clock.
 router.post('/sessions/current/touch', isAuth, postSessionTouch);
 
-// GET /account/sessions/:sessionId — one of the caller's own live sessions (requires auth)
-router.get('/sessions/:sessionId', isAuth, getSession);
+// GET /account/sessions/:sessionId — one of the caller's own live sessions (`read:Account`)
+router.get(
+    '/sessions/:sessionId',
+    isAuthOrOwnerToken,
+    requirePermission('read', 'Account'),
+    getSession
+);
 
 /**
  * DELETE /account/sessions/:sessionId — revoke one session (requires auth). Sensitive, same
@@ -286,10 +320,15 @@ router.get('/sessions/:sessionId', isAuth, getSession);
 router.delete('/sessions/:sessionId', isAuth, requireFreshAuth('sensitive'), deleteSession);
 
 /**
- * POST /account/email-verification/resend — re-send the verification email (requires auth). Bounded
+ * POST /account/email-verification/resend — re-send the verification email (`write:Account`). Bounded
  * by the service's cooldown and the mailbox budget, not the credential budgets: it takes no secret.
  */
-router.post('/email-verification/resend', isAuth, postVerifyRequest);
+router.post(
+    '/email-verification/resend',
+    isAuthOrOwnerToken,
+    requirePermission('write', 'Account'),
+    postVerifyRequest
+);
 
 // POST /account/email-verification/confirm — spend the emailed token; public, the token is the credential
 router.post('/email-verification/confirm', credentialLimiters, postVerifyConfirm);
@@ -314,10 +353,15 @@ router.post('/email-change/undo', credentialLimiters, postEmailChangeUndo);
 router.post('/export', isAuth, requireFreshAuth('sensitive'), postAccountExport);
 
 /**
- * GET /account/export — where the caller's export stands. `isAuth` only: dates and a state, no
+ * GET /account/export — where the caller's export stands (`read:Account`): dates and a state, no
  * personal data, so the profile card can read it without a step-up prompt.
  */
-router.get('/export', isAuth, getAccountExportStatus);
+router.get(
+    '/export',
+    isAuthOrOwnerToken,
+    requirePermission('read', 'Account'),
+    getAccountExportStatus
+);
 
 /**
  * GET /account/export/file — download the caller's finished export (one per account, so no id).

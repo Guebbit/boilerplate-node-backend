@@ -1,7 +1,7 @@
 /**
  * @module
  * Controller for `GET /account/consultations`: the caller's own "who opened my data" list. Reads
- * the caller's id from the session and takes none from the request, so nobody's list but the
+ * the caller's id from the auth context (session or personal token) and takes none from the request, so nobody's list but the
  * caller's can be asked for.
  *
  * @see docs/modules/audit-logs.md#the-person-can-see-who-looked
@@ -20,7 +20,7 @@ export const getAccountConsultations = createListController({
         page: pageSchema,
         pageSize: pageSizeSchema
     }).partial(),
-    // `isAuth` ran before this: the auth context is there.
+    // `isAuthOrOwnerToken` ran before this: the auth context is there.
     runList: (parsed, request) =>
         auditLogService.listConsultationsOf(request.authContext!.id, parsed)
 });

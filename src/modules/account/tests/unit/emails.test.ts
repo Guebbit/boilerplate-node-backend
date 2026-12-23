@@ -468,6 +468,15 @@ describe('account emails — the password-change notice', () => {
     it('carries no link that acts', () => {
         expect(passwordChangedEmail('en', NAME).data).not.toHaveProperty('linkUrl');
     });
+
+    it('says a reset revokes API keys and personal tokens, in en and it', () => {
+        expect(passwordChangedEmail('en', NAME).data.advice).toContain(
+            'revokes your API keys and personal tokens.'
+        );
+        expect(passwordChangedEmail('it', NAME).data.advice).toContain(
+            'revoca le tue chiavi API e i tuoi token personali.'
+        );
+    });
 });
 
 describe('account emails — the reset confirmation advice', () => {

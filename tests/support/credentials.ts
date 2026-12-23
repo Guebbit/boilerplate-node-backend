@@ -13,6 +13,7 @@ import { createUser } from '@modules/users/tests/factories';
 import { mint } from '@modules/api-keys/services/api-keys';
 import { apiKeyRepository } from '@modules/api-keys/repository';
 import { parseApiKeyToken } from '@modules/api-keys/credentials';
+import { personalTokenFor } from '@modules/personal-tokens/tests/factories';
 import { armAuthenticator } from './authenticator';
 import { DAY_MS } from '@domain-primitives/time';
 
@@ -51,6 +52,33 @@ export const credentialHolding = async (permissions: string[]): Promise<string> 
     if (!result.success || !result.data) throw new Error('mint failed in test setup');
 
     return result.data.secret;
+};
+
+/**
+ * A real `pat_...` token holding exactly `permissions`, made through the real `create` for a new
+ * account of `role`, which acts as that account.
+ *
+ * @param permissions - the rules the token holds, e.g. `['read:Account']`
+ * @param role - the owner's role; a staff role gets an authenticator app, so its rules count
+ * @returns the owner and the plaintext secret, for an `Authorization: Bearer` header
+ */
+export const personalTokenHolding = async (
+    permissions: string[],
+    role = 'customer'
+): Promise<{ userId: string; secret: string }> => {
+    // Its own address: a test that also signs in as the default `user` must not collide with it.
+    const user = await createUser(
+        {
+            verifiedAt: new Date(),
+            email: `token-owner-${role}@example.com`,
+            username: `token-owner-${role}`
+        },
+        role
+    );
+    if (role !== 'customer') await armAuthenticator(user.id);
+    const made = await personalTokenFor(user.id, permissions);
+
+    return { userId: user.id, secret: made.secret };
 };
 
 /**
