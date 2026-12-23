@@ -789,7 +789,7 @@ services:
         # The same image as `database` (compose.yaml), and as `restore-drill-db`: spelled out in each place
         # because Dependabot cannot update an image behind a YAML anchor. They cannot move to the base file,
         # where development would start them.
-        image: docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
+        image: docker.io/library/mongo:9.0.9@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
         restart: 'no'
         profiles: [bundled]
         <<: *data-hardening
@@ -1003,7 +1003,7 @@ services:
     restore-drill-db:
         logging: *logging
         networks: [default]
-        image: docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
+        image: docker.io/library/mongo:9.0.9@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
         profiles: [restore-drill]
         <<: *data-hardening
         command: ['mongod', '--bind_ip_all', '--noauth']
