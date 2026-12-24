@@ -200,6 +200,13 @@ flowchart LR
 | Never into `process.env` | That would hand the value to every child process again                               |
 | An unreadable file stops | The error names the variable and path, never a value                                 |
 
+**Why files are enough, with no vault.** ASVS 13.3.1 asks for a secrets manager such as a key vault;
+mounted files are a deviation from it. The stack is one host, each file is mounted only into the
+services that need it, and nothing ties it to a hosting provider. Not every secret is a file on the
+bundled stack. Garage reads its key secret only from the environment, so `MEDIA_SECRET_KEY` sits in
+the client `.env`, which compose passes to Garage and also loads as the app's `env_file`. An admin
+key, where the tier has one, sits in that `.env` too: the compose file mounts no file for it.
+
 **Connection URLs carry no password.** The URL stays in plain config; each password is its own
 variable, and the loader merges it into the URL, replacing any it carried:
 

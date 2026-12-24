@@ -23,6 +23,28 @@ guarded route answers 401 (public routes stay public).
 The key is a secret of at least 32 bytes (`openssl rand -hex 32`); boot refuses a shorter one. It is
 compared in constant time. There is no cookie, no refresh, no sign-out and no lockout.
 
+## Why a server-side key, used by hand, is acceptable here
+
+- **What it is for:** a person's own calls, by hand with `curl` or their own script. No shipped
+  script uses an operator's production key: the dependency drill makes its own
+  (`docker/dependency-drill.sh`), and the demo profile sets its own (`scenarios/run-server.ts`). The
+  key screen ships only in dev and e2e builds, so in production the key is never in a browser.
+- **ASVS 13.2.1 deviation:** one unchanging, shared, privileged key, accepted on a tier with no
+  accounts.
+- **The secret:** at least 32 bytes (`openssl rand -hex 32`), bearer only, compared in constant time.
+- **No expiry, server-side sign-out or listing:** rotating the key ends every use at once. The
+  dev/e2e key screen signs out by forgetting the key in its tab (`Logout`).
+- **No concurrency limit:** one key is one identity.
+- **Step-up:** a recency step-up passes, because each request re-proves the secret (`authTime` is
+  now). A step-up that asks for a method, such as a one-time code, refuses the key (`amr: ['pwd']`).
+- **ASVS 6.3.3, no second factor:** a deployed website never takes the key in a browser. The points
+  above and below are the mitigating controls.
+- **ASVS 6.3.2, no default credential:** the key has no default, and boot refuses the
+  `change-me-dev-admin-key` placeholder.
+- **Brute force:** bounded by the key's size and the global brake (`rateLimiter`, mounted in
+  `src/app/security.ts`). A wrong key answers 401 and locks nothing, so there is no lockout to abuse.
+- **Accounts:** core replaces the key with accounts.
+
 ## One sign-in module only
 
 The kernel keeps one sign-in. A second, different one refuses to start with
@@ -54,8 +76,10 @@ This module sends none.
 
 ## The frontend half
 
-The frontend module of the same name shows one field, keeps the key in `sessionStorage` for the tab
-and sends it as the bearer. It checks a typed key with `GET /admin-key` before keeping it.
+The frontend module of the same name shows one field in dev and e2e builds only, keeps the key in
+`sessionStorage` for the tab and sends it as the bearer. It checks a typed key with `GET /admin-key`
+before keeping it. A production frontend build has no key screen: there the key is used by hand, with
+`curl` or a script of your own.
 
 ## Read next
 
