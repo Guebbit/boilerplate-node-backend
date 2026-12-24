@@ -1,30 +1,31 @@
 ---
 source: docker/observability/prometheus.infra-rules.yaml
 source_sha256: b1f4da2a5a80c38e3c2523872f455fc59f9bade958c976a594399b42d67ccffc
-context_sha256: d019d7c2f28d9954439be9c9002b86f67a9ff753df578c11e7956f76ff4f426e
-generated_at: 2026-12-19T04:20:49.557871+00:00
+context_sha256: 4b5b467e64eaa8497c253c331cc50cba3bdf5a550db8264593ef31accefad631
+generated_at: 2026-12-24T23:15:08.874646+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/observability/prometheus.infra-rules.yaml
 
 ## Purpose
-Prometheus alerting rules about the alerting pipeline itself and the host it runs on. They use only the metrics of Prometheus, Alertmanager and node_exporter, never the app's metrics. They therefore load on every tier, with or without the app rules. Both compose files mount the file. Alert routing is documented in `docs/operate/prometheus.md#alert-routing`.
+Prometheus alerting rules about the alerting pipeline itself and the host it runs on. They use only Prometheus, Alertmanager and node_exporter metrics, never the app's, so they load on every tier whether or not the app rules are loaded. Both compose files mount the file. Alert routing is documented in `docs/operate/prometheus.md#alert-routing`.
 
 ## Key elements
 **Group `alerting.rules`**
-- `Watchdog`: `vector(1)`, so it always fires, with severity `none`. Alertmanager pushes it to `ALERT_HEARTBEAT_URL` every minute. The external heartbeat service raises the alarm when the pings stop. This is how a dead host, Prometheus, Alertmanager or network gets noticed.
-- `AlertmanagerNotificationsFailing`: fires, with severity `warning`, when `increase(alertmanager_notifications_failed_total[15m]) > 0`, summed by `integration`. It has `for: 0m`. The Watchdog cannot catch this case because its path uses a different receiver.
-- `PrometheusRuleEvaluationFailures`: fires, with severity `warning`, when `increase(prometheus_rule_evaluation_failures_total[15m]) > 0`, summed by `rule_group`. It has `for: 0m`. It catches runtime evaluation errors that the static `promtool check rules` in CI cannot see.
+- `Watchdog`: `expr: vector(1)`, severity `none`. It always fires on purpose. Alertmanager pushes it to `ALERT_HEARTBEAT_URL` every minute. The external heartbeat service raises the alarm when the pings stop. This is the only way to detect a dead host, Prometheus, Alertmanager or network.
+- `AlertmanagerNotificationsFailing`: fires when `increase(alertmanager_notifications_failed_total[15m]) > 0`, summed by `integration`. Severity `warning`, `for: 0m`.
+- `PrometheusRuleEvaluationFailures`: fires when `increase(prometheus_rule_evaluation_failures_total[15m]) > 0`, summed by `rule_group`. Severity `warning`, `for: 0m`. It catches runtime rule failures that the static `promtool check rules` in CI cannot see.
 
 **Group `host.rules`**
-- `DiskAlmostFull`: severity `warning`, `for: 30m`. One expression covers two conditions: under 10% available space, or `predict_linear` over the last 6h projecting the space to run out within 24h. It excludes the `tmpfs`, `ramfs`, `squashfs` and `overlay` filesystem types.
+- `DiskAlmostFull`: a single rule with two conditions joined by `or`. Either free space is under 10 %, or `predict_linear` over the last 6h projects available bytes below 0 within 24h. It excludes `tmpfs`, `ramfs`, `squashfs` and `overlay` filesystems. Severity `warning`, `for: 30m`.
 
 ## Relationships
-- `prometheus.infra-rules.test.yaml` is the companion unit-test file for these rules.
-- `prometheus.production.config.yaml` is the Prometheus config that loads this rules file. The file's header says both compose files mount it.
+- `prometheus.config.yaml` and `prometheus.production.config.yaml` are the Prometheus configs that load rule files. This file is mounted by both compose files, so it is loaded regardless of tier.
+- `prometheus.infra-rules.test.yaml` is the companion rule test file for these alerts.
 
 ## Notes
-- `Watchdog` is meant to fire all the time. Don't treat it as noise or silence it.
-- `AlertmanagerNotificationsFailing` is routed to the other channel (a failing email goes to the webhook, a failing webhook goes to email), so it is never sent to the broken receiver. The routing itself is defined outside this file.
-- `DiskAlmostFull` uses `or` between its two conditions on purpose, so a single alert covers both and they never double-alarm. The `for: 30m` lets compactions or backups that borrow space pass without alerting.
+- `Watchdog` is meant to fire permanently. Do not treat it as noise or silence it.
+- `AlertmanagerNotificationsFailing` is routed to the other channel (per the header comment, via `alertmanager.config.template.yaml`). A failing email goes to the webhook, and a failing webhook goes to email, so the alert never goes to the broken receiver.
+- `Watchdog` cannot detect a failed send, because its path uses a different receiver. That gap is why `AlertmanagerNotificationsFailing` exists.
+- `DiskAlmostFull` combines the percentage and trend checks in one rule so the two never double-alarm. `for: 30m` rides out transient space use such as compaction or backups.

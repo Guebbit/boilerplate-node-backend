@@ -1,20 +1,26 @@
 ---
 source: src/infrastructure/adapters/antibot-verdict.ts
-generated_at: 2026-12-19T04:38:02.472460+00:00
+generated_at: 2026-12-24T23:29:51.399346+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/antibot-verdict.ts
 
 ## Purpose
-Defines the single verdict type that every anti-automation "rung" returns: either the caller may proceed or is refused. It is shared so that rung 2 (`checkEmailPolicy`) and rung 3 (`HumanChallengeProvider.verify`) use one vocabulary for the same yes/no question instead of drifting apart.
+Defines the single verdict type that every anti-automation "rung" returns: either the caller may proceed or the request is refused. It is shared so that rung 2 (`checkEmailPolicy`) and rung 3 (`HumanChallengeProvider.verify`) use one vocabulary for the same yes/no question instead of drifting into two.
 
 ## Key elements
 - `RungVerdict` — type alias, `'ok' | 'refused'`. `'ok'` lets the caller proceed. `'refused'` refuses the caller.
 
+The file contains only this type. It has no runtime code.
+
 ## Relationships
-The file's own content imports nothing and declares no dependencies. Its graph neighbors are `src/infrastructure/adapters/antibot.ts`, `src/infrastructure/adapters/antibot-providers/altcha.ts`, `src/infrastructure/adapters/antibot-providers/turnstile.ts` and `src/infrastructure/adapters/antibot-providers/index.ts`. The module doc says the type is meant for rung 2 (`checkEmailPolicy`) and rung 3 (`HumanChallengeProvider.verify`). The file doesn't show which neighbor implements which, so I can't say more about those links.
+The file's module doc names two consumers:
+- `checkEmailPolicy` (rung 2) returns this verdict.
+- `HumanChallengeProvider.verify` (rung 3) returns this verdict.
+
+The graph neighbors are `src/infrastructure/adapters/antibot.ts`, `src/infrastructure/adapters/antibot-providers/index.ts`, `src/infrastructure/adapters/antibot-providers/altcha.ts` and `src/infrastructure/adapters/antibot-providers/turnstile.ts`. They are the likely places where those rungs and providers are defined or implemented. This file itself imports nothing, so the dependency runs from them to it.
 
 ## Notes
-- It is a type-only module with no runtime code.
-- The verdict has only two values and carries no reason, score or metadata.
+- The type is deliberately minimal, with two string literals and no payload such as a reason or score. Any extra detail has to travel outside this type.
+- New rungs should reuse `RungVerdict` rather than introduce their own yes/no values.

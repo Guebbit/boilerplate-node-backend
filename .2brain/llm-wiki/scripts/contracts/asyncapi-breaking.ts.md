@@ -1,30 +1,28 @@
 ---
 source: scripts/contracts/asyncapi-breaking.ts
-source_sha256: ea41d5d3e05063ad9212840dbd8ed73684b4b46f0fb43321bfcce5ad8aee3e95
+source_sha256: 72012533a7bee77c3e87ce9582d60c69e423fd83b1b2fb93fd5232a6ff5a878c
 context_sha256: 1c021c2bad8c9d02d6e88e950d46d7ba6b8b009829a370cc01da018938278f52
-generated_at: 2026-12-19T04:26:31.939662+00:00
+generated_at: 2026-12-24T23:19:44.356140+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/asyncapi-breaking.ts
 
 ## Purpose
-Holds the classification half of the AsyncAPI breaking-change gate. It compares two dereferenced AsyncAPI documents with `@asyncapi/diff` and returns the changes a subscriber would feel. It is separate from `check-asyncapi-breaking.ts` so tests can import it without running the CLI's top-level git and process-exit flow.
+Holds the classification half of the AsyncAPI breaking-change check. It compares two dereferenced AsyncAPI documents with `@asyncapi/diff` and returns the changes a subscriber would feel. It is separate from `check-asyncapi-breaking.ts` so tests can import it without triggering the CLI's top-level git and process-exit flow.
 
 ## Key elements
-- `breakingChanges(before, after, acknowledged = ACKNOWLEDGED_BREAKS)` is the only function. It takes two dereferenced AsyncAPI documents (the JSON output of a parsed document) and runs `diff(...).breaking()` with the local overrides. If the result isn't an array, it treats it as no breaks. It then drops any item whose `path` exactly matches an acknowledged break. It returns `DiffOutputItem[]`, which is empty when nothing breaks.
-- `AcknowledgedBreak` is an exported interface with two fields. `path` is the JSON pointer the diff reports, and `reason` is a one-line explanation of who is affected and what they do.
-- `ACKNOWLEDGED_BREAKS` is a private list of breaks the maintainers decided on. It currently holds the US-spelling renames:
-  - `/operations/webhookOrderCancelled`
-  - `/channels/order.cancelled`
-- `OVERRIDES` is a private `OverrideObject` that marks `add`, `remove` and `edit` on `/info/version` as non-breaking. Without it, every version bump would fail its own gate.
+- `breakingChanges(before, after, acknowledged = ACKNOWLEDGED_BREAKS)`: runs `diff(before, after, { override: OVERRIDES }).breaking()`. It then removes any item whose `path` exactly matches an acknowledged entry. It returns `DiffOutputItem[]`, which is empty when nothing breaks.
+- `AcknowledgedBreak` (exported interface): `{ path, reason }`. `path` is the JSON pointer the diff reports, for example `/channels/order.shipped`. `reason` is a one-line statement of what replaced the removed or changed item.
+- `ACKNOWLEDGED_BREAKS` (private): the maintainers' list of breaks that were decided on deliberately. It is currently an empty array.
+- `OVERRIDES` (private): overrides to the diff library's standard. It makes add, remove and edit of `/info/version` all `non-breaking`, so a version bump doesn't fail its own gate.
 
 ## Relationships
-- `check-asyncapi-breaking.ts` is the CLI that this file was split out of. It does the git and process-exit work and relies on `breakingChanges` for the classification.
-- `tests/unit/scripts/contracts/asyncapi-breaking.test.ts` imports this file directly. The `acknowledged` parameter lets a test supply its own list instead of the maintainers' one.
+- `check-asyncapi-breaking.ts` is the CLI that uses this module for classification. This file avoids git and process-exit side effects so that script can own them.
+- `tests/unit/scripts/contracts/asyncapi-breaking.test.ts` imports `breakingChanges` directly. The `acknowledged` parameter exists so a test can pass its own list instead of the maintainers'.
 
 ## Notes
-- The diff option is `override` (singular). The upstream README says `overrides`, but the code reads `override`.
-- An acknowledgement silences only the exact pointer. It is not a prefix match.
-- Per the file's comment, entries should be deleted once the change has reached `origin/main`, because the gate compares against that branch anyway.
-- `.breaking()` is typed as a union of output formats. The code relies on the default JSON output being an array and falls back to an empty list otherwise.
+- The diff library's option is `override` (singular). Its README says `overrides`, but the code reads `override`.
+- `.breaking()` is typed as a union of output formats. The code treats the result as an array only if `Array.isArray` is true, and otherwise returns an empty list.
+- An acknowledgement silences only the exact pointer. Prefix and parent paths are not matched.
+- Remove an acknowledgement once the change reaches `origin/main`, because the gate compares against that branch anyway.

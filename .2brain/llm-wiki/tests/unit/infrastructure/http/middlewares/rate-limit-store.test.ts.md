@@ -1,41 +1,47 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/rate-limit-store.test.ts
-source_sha256: 810518fa754e5c0d7824cb791ea34f530aafb59ac25e9a89305a35ab267854c3
+source_sha256: c861d2f6ea92629eaf20449a7885fcff6d6e0c9b3e4543948db610790f5b6026
 context_sha256: 82eb48ccae886d1f4cd7bf2d24ec564ca25da429c04120c59010caf4d3a7728e
-generated_at: 2026-12-14T09:06:35.927127+00:00
+generated_at: 2026-12-24T04:36:02.817212+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/rate-limit-store.test.ts
 
 ## Purpose
-Unit tests guarding the rate limiter's Redis-backed store. They catch a regression where concurrent commands issued before the Redis handshake finished each called `connect()`. That raised `Socket already opened` and destroyed the client the first command was still using. The result was a limiter that silently passed requests through. The file runs in the normal `npm test` gate, with no containers, real Redis or multiple processes. The heavier `tests/replicas/shared-state.test.ts` covers the same property end to end.
+Unit-level regression guard for the rate limiter's Redis connection. It checks that one connection gets exactly one `connect()` even when several commands are issued before the handshake finishes. The original bug was that concurrent `connect()` calls made node-redis reject the second one and destroy the client the first was still using. That left the limiter silently passing requests through. The file runs in the normal `npm test` gate with no containers, real Redis or multiple processes. `tests/replicas/shared-state.test.ts` proves the full multi-process property, but it only runs in `complete:manual` and CI.
 
 ## Key elements
-- `connectCalls`: module-level counter of `connect()` invocations across the run.
-- `fakeClient()`: Redis client double. `isReady` stays false until a 10 ms handshake resolves, and a second `connect()` during or after the handshake throws `Socket already opened`. `sendCommand` answers `SCRIPT` with a fake sha and anything else with `[1, 60_000]`, which is the shape `rate-limit-redis` expects. It also provides `on`, `destroy` and `close` mocks.
-- `seam`: a `globalThis` property (`rateLimitFakeClient`) through which the hoisted `jest.mock('redis')` factory reaches the current fake client.
-- Describe block "the rate limiter's Redis connection":
-  - Two un-awaited `increment` calls produce exactly one `connect()`.
-  - Both calls resolve and `destroy` is never called on the client.
+- `connectCalls`: module-level counter of `connect()` calls across all fake client instances.
+- `fakeClient()`: a Redis client double.
+  - `isReady` stays false until a 10 ms handshake resolves.
+  - A second `connect()` while one is in flight or after ready throws `Socket already opened`.
+  - `sendCommand` returns a fake sha for `SCRIPT` commands and `[1, 60_000]` otherwise, the shapes `rate-limit-redis` requires.
+  - `on`, `destroy` and `close` are `jest.fn` stubs, and `destroy` resets the ready state.
+- `seam`: a `globalThis` property (`rateLimitFakeClient`) that the hoisted `jest.mock('redis')` factory uses to return the current fake client from `createClient`.
+- Suite `the rate limiter's Redis connection`:
+  - Two un-awaited `increment` calls trigger exactly one `connect()`.
+  - Both calls resolve and `destroy` is never called.
   - With `NODE_RATE_LIMIT_REDIS_URL` unset, the store counts in memory and `connect()` is never called.
 - `asAccount(id)`: middleware that sets `request.authContext` to a stub `AuthContext` with only `id`.
-- Describe block "two account budgets keyed on the same account…":
-  - Builds two rate limiters from `notesRateLimitData.noteCreate` with `ACCOUNT_KEYING`. The second uses the namespace `note-create-second`.
-  - The Redis URL points to an unreachable port (`127.0.0.1:1`), so counters fall back to memory.
-  - Mounts both limiters on one Express route, listening on port 0, and calls it with `fetch`.
-  - Expects status 200 and no `ERR_ERL_DOUBLE_COUNT` among the errors captured from a spied `logger.error`.
+- Suite `two account budgets keyed on the same account…`:
+  - It builds two limiters from `notesRateLimitData.noteCreate` using `ACCOUNT_KEYING`, the second with namespace `note-create-second`.
+  - It points them at an unreachable Redis (`redis://127.0.0.1:1`).
+  - It sends one POST through both on a real Express listener (port 0) using `fetch`.
+  - It asserts a 200 response and that no logged error has code `ERR_ERL_DOUBLE_COUNT`.
 
 ## Relationships
-- `src/infrastructure/http/middlewares/rate-limit-store.ts`: the unit under test, via `rateLimitStore('unit')` with `init` and `increment`. The second block exercises its `prefix` through `rate-limit`.
-- `src/infrastructure/adapters/limits-redis.ts`: `stopLimitsRedis()` runs in `afterEach` to reset the shared connection. Its Redis client comes from the mocked `redis` module.
-- `src/types/auth-context.ts` / `src/types/index.ts`: supply the `AuthContext` type (imported from `@types`) used by `asAccount`.
+- `src/infrastructure/http/middlewares/rate-limit-store.ts`: exports `rateLimitStore(name)`, the store under test. The tests call its `init` and `increment`.
+- `src/infrastructure/adapters/limits-redis.ts`: `stopLimitsRedis()` runs in `afterEach` to tear down the shared connection between tests.
 - `tests/support/environment.ts`: `setEnvironment` sets or unsets `NODE_RATE_LIMIT_REDIS_URL`.
-- `tests/support/stub.ts`: `asStub` builds partial stubs for the store options and the auth context.
-- `tests/support/rate-limit-harness.ts`: `withReloadedRateLimits` re-imports the rate-limit and logger modules with a given environment, so the limiters are built against the unreachable Redis.
+- `tests/support/stub.ts`: `asStub` casts partial objects, used for the store's `init` options and for `AuthContext`.
+- `tests/support/rate-limit-harness.ts`: `withReloadedRateLimits` reloads the rate-limit module with the given environment so the limiters are built against the Redis config.
+- `src/types/auth-context.ts` and `src/types/index.ts`: the `AuthContext` type is imported from `@types`.
+- The second suite also imports the logger adapter, the `rate-limit` middleware (`buildRateLimiter`, `ACCOUNT_KEYING`) and `notesRateLimitData`. Of these, only the `rate-limit` middleware is a store-adjacent source file.
 
 ## Notes
-- The `redis` mock factory can't close over module variables because `jest.mock` is hoisted, which is why the `globalThis` seam exists.
-- The in-memory test keeps the connection test honest: it shows the single-connect assertion can't pass just because Redis was never reached.
-- The double-count test uses a real listener and `fetch` rather than supertest, since a unit test may not boot the app.
-- The double-count test would fail if the store's `prefix` were dropped, because `express-rate-limit` could then no longer tell the two stores apart.
+- `jest.mock` is hoisted, so the factory can't close over module variables. That is why the fake client goes through `globalThis`.
+- The first suite mocks the `redis` package. The second suite does not. It relies on an unreachable port, so counters fall back to memory while the store wrappers are the same ones a working Redis would run behind.
+- The second suite fails if the store's `prefix` is dropped. Without a prefix, `express-rate-limit` can't tell the stores apart and reports `ERR_ERL_DOUBLE_COUNT`.
+- It uses `fetch` against a real listener instead of supertest because a unit test must not boot the app.
+- The in-memory test exists so the single-connect assertion can't pass merely by never reaching Redis.

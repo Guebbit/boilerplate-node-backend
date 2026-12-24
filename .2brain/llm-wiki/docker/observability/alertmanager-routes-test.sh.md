@@ -1,51 +1,40 @@
 ---
 source: docker/observability/alertmanager-routes-test.sh
-generated_at: 2026-12-19T04:20:14.253843+00:00
+generated_at: 2026-12-24T23:13:50.809726+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/observability/alertmanager-routes-test.sh
 
 ## Purpose
+A POSIX shell test script that checks the Alertmanager config rendering and alert routing. For many combinations of environment "knobs", it renders the config template, validates the result with `amtool check-config`, and asserts which receiver each alert lands on with `amtool config routes test`. It also starts a real `alertmanager` daemon to check the inhibit rules, because `amtool` has no static test for those. It runs inside the Alertmanager image, which carries `amtool` and busybox:
 
-A POSIX shell test script that verifies the Alertmanager alert routing and inhibit rules. It renders the config template for many combinations of environment "knobs" (email, webhook, heartbeat, ntfy, Telegram, Pushover, and `*_FILE` secret variants). It validates each result with `amtool check-config` and asserts which receiver each alert lands on with `amtool config routes test`. It also starts a real `alertmanager` daemon to check what the inhibit rules hold back. It is meant to run inside the `prom/alertmanager` image, which has `amtool` and busybox. The header comment gives the `docker run` command.
+```
+docker run --rm --entrypoint sh -v "$PWD/docker/observability:/obs:ro" \
+  prom/alertmanager:v0.35.0 /obs/alertmanager-routes-test.sh
+```
 
 ## Key elements
-
-- `render` runs the renderer script with a clean environment (`env -i`) containing only the `NAME=value` arguments. It writes the rendered config and a secrets directory, both under a temporary work directory. It then runs `amtool check-config` on the output.
-- `expect <receiver> <label=value>...` runs `amtool config routes test --verify.receivers` and exits 1 with a `FAIL:` message if the alert doesn't route to that receiver.
-- `has` and `lacks` do a fixed-string `grep` on the rendered config and fail if the text is missing (`has`) or present (`lacks`).
-- Scenario blocks, each introduced by an `echo` line:
-  - **Receiver routing across knob combinations:**
-    - all knobs set
-    - email only
-    - webhook only
-    - every knob empty
+- `render NAME=value...` runs the render script with a clean environment (`env -i`) and only the given variables. It reads the config template and writes the rendered config plus secret files into a temporary work directory. It then runs `amtool check-config` on the output.
+- `expect <receiver> label=value...` asserts that an alert with those labels routes to the given receiver. It uses `amtool config routes test --verify.receivers`, and on failure it prints `FAIL: ...` and exits 1.
+- `has` / `lacks <text>` assert that the rendered config does or doesn't contain a fixed string (`grep -qF`).
+- Scenario blocks, each announced with `echo`:
+  - **Receiver routing across knob combinations:** all knobs set, email only, webhook only, and every knob empty. The receivers involved are `heartbeat`, `webhook`, `email`, `critical` and `null`. Alerts used include `Watchdog`, `AlertmanagerNotificationsFailing`, `ApiDown`, `HighErrorRate` and `BackendErrorLogs`.
   - **Push channels:**
-    - ntfy only. The URL gets `?template=alertmanager&priority=urgent`, `send_resolved` is false, and no other channel configs appear.
-    - ntfy URL that already has a query (joined with `&`), plus a bearer token
-    - Telegram only, and the requirement for both token and chat ID
-    - Pushover only. Priority is 2 while firing and 0 on resolution, with `retry: 5m` and `expire: 1h`. It also needs both the user key and the token.
-    - every channel on, with one critical receiver holding them all and warnings staying on email. `webhook_configs:` must appear exactly twice, once in `critical` and once in `webhook`.
-  - **Secrets from files:**
-    - ntfy and Telegram secrets read from `*_FILE` variables. The values must not appear in the config, and the secret file mode must be `600`.
-    - SMTP password read from a file
-    - webhook URL and heartbeat token read from files
-    - an empty webhook file leaves the webhook route off
-    - an empty password file counts as unset, so SMTP auth stays off
-    - a missing named secret file makes the render fail, and the error names the file. The plain variable does not stand in for it.
-    - only one trailing newline is stripped from a secret file
-  - **Value escaping:** values containing `/`, `&` and `'` survive the render.
-- Inhibit-rules section: renders an email-only config, then starts `alertmanager` in the background on `127.0.0.1:19093` with a `trap` to clean up. The visible part of the file ends partway through this block.
+    - ntfy: the URL gets `?template=alertmanager&priority=urgent`, or `&...` if it already has a query. A token adds a bearer credentials file. `send_resolved: false` is set.
+    - Telegram: needs both the bot token and the chat ID.
+    - Pushover: needs both the user key and the token, uses priority 2 while firing and 0 on resolution, with `retry: 5m` and `expire: 1h`.
+    - All channels on at once.
+  - **`*_FILE` secret variants:** ntfy URL, Telegram token, SMTP password, webhook URL and heartbeat token can come from files. Secrets must not appear in the config, and the Telegram token file must have mode 600. An empty file counts as unset. A missing named file fails the render and the error names the file. Only one trailing newline is stripped.
+  - **Special characters:** values containing `/`, `&` and `'` survive the render.
+  - **Inhibit rules:** renders an email-only config, then starts `alertmanager` in the background on `127.0.0.1:19093`. The shown part of the script sets a `trap` to clean up the daemon.
 
 ## Relationships
-
-- No graph neighbors are listed.
-- It depends on two sibling files in the same directory: `alertmanager-render.sh` (the renderer it calls) and `alertmanager.config.template.yaml` (the template it renders). Neither is a listed graph neighbor.
+- Invokes a render script and a config template that sit in the same directory as this file. Neither is a listed graph neighbor.
+- Depends on `amtool` and `alertmanager` from the `prom/alertmanager` image.
+- No other files are linked in the dependency graph.
 
 ## Notes
-
-- It uses `set -eu` and a `mktemp -d` work directory. The test's secret-file inputs go in an `in` subdirectory of it.
-- Receiver names used in assertions are `heartbeat`, `webhook`, `email`, `critical` and `null`. `null` means the alert is dropped, because no channel is configured for it.
-- Some checks look inside the rendered YAML (for example `url_file`, `bot_token_file` and `credentials_file` paths under the work directory's `secrets` folder), so they depend on the template's exact output format.
-- `amtool` has no static test for inhibit rules, which is why the script runs the real daemon.
+- `set -eu` is on, and the work directory is a `mktemp -d` directory that holds the rendered config, the secrets, the input files and the daemon log and data.
+- A comment notes that the webhook and ntfy items must sit under a single `webhook_configs` key in the `critical` receiver. A duplicate key would be refused by the daemon. The test counts two `webhook_configs:` occurrences, one in `critical` and one in `webhook`.
+- Warning-severity alerts go only to email when email is configured. With only push channels set, they route to `null`.

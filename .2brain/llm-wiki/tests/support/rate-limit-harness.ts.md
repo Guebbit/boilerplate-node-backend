@@ -1,29 +1,33 @@
 ---
 source: tests/support/rate-limit-harness.ts
 source_sha256: a300dedab8941b32901e094a8635a78e180111bc256db9d9e170b0845f2f7ff3
-context_sha256: 34457f5ebd5941aa948b2a5fdc8f904fdeeb42872ca21287cafb7785be1a5bee
-generated_at: 2026-12-14T08:49:45.930868+00:00
+context_sha256: e3ee96833f581937d702316be49b9ee7669b7fe4852bac75c2d3c2b260f6a602
+generated_at: 2026-12-24T04:33:37.600135+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/rate-limit-harness.ts
 
 ## Purpose
-Test helpers for driving a rate limiter in isolation over real HTTP. A limiter's behaviour comes from `express-rate-limit`'s own middleware, so neither the stub in `tests/support/express.ts` (no real middleware runs) nor the fully mounted app in `tests/support/http.ts` (routing, auth and serialization are irrelevant to the property under test) fits. This file supplies a minimal Express app and a module-reloading helper instead.
+Test helpers for driving a rate limiter in isolation over real HTTP. A stubbed Express app (`tests/support/express.ts`) runs no real middleware, and the fully mounted app (`tests/support/http.ts`) brings routing, auth and serialization that are irrelevant to a limiter. This file provides a minimal app and a way to rebuild limiters with a small budget.
 
 ## Key elements
-- `withReloadedRateLimits(modulePath, overrides, pick)`: re-imports a rate-limit module with the given environment variables set, then returns whatever `pick` extracts from the fresh module instance. It runs inside `withEnvironmentOverrides` and `jest.isolateModulesAsync`.
-- `appAnswering(status, trustProxyHop, ...limiters)`: builds an Express app with JSON body parsing and `cookieParser()`. It exposes `POST /route`, which runs the given limiter chain and then replies with `status` and `{}`. If `trustProxyHop` is true it sets `trust proxy` to `1`, so `X-Forwarded-For` becomes `request.ip`.
-- `statusOf(pending)`: awaits a supertest request and returns only its HTTP status.
+- `withReloadedRateLimits(modulePath, overrides, pick)`: sets the environment variables in `overrides` and imports the rate-limit module again from an empty module registry. It then returns whatever `pick` extracts from the fresh module. This is needed because `express-rate-limit` reads its options once, at construction.
+  - It uses `jest.isolateModulesAsync` instead of `jest.resetModules()`, so the file's own registry is restored afterwards.
+  - It uses `withEnvironmentOverrides`, so the environment is restored whether the import succeeds or throws.
+- `appAnswering(status, trustProxyHop, ...limiters)`: builds an Express app with JSON body parsing and `cookieParser()`. It mounts `POST /route` behind the given limiter handlers, and the route always replies with `status` and a `{}` JSON body. If `trustProxyHop` is true it sets `trust proxy` to 1, so `X-Forwarded-For` becomes `request.ip`.
+- `statusOf(pending)`: awaits a supertest request and returns only its status code.
 
 ## Relationships
-- `tests/support/environment.ts`: supplies `withEnvironmentOverrides`, which `withReloadedRateLimits` uses to set the variables for the import and restore them afterwards.
-- `tests/unit/infrastructure/http/middlewares/rate-limit-store.test.ts` and `tests/integration/refusal-request-id.test.ts`: listed as graph neighbours. The file itself shows no direct imports from them, but they are the kind of suites these helpers are written for.
+- `tests/support/environment.ts`: supplies `withEnvironmentOverrides`, which `withReloadedRateLimits` wraps around the reload.
+- The following suites are listed as graph neighbors of this file. Their contents aren't visible here, so this page can't say which helpers each one uses:
+  - `src/modules/notes/tests/integration/rate-limit-429.test.ts`
+  - `tests/integration/kernel/owner-token-rate-limit.test.ts`
+  - `tests/integration/refusal-request-id.test.ts`
+  - `tests/unit/infrastructure/http/middlewares/rate-limit-store.test.ts`
 
 ## Notes
-- `express-rate-limit` reads its options once, at construction. A limiter's budget is therefore fixed when its module is first imported. Per the file's comments, `tests/support/setup-environment.ts` has already raised every budget by then, so a case needing a small budget must re-import the module from an empty registry.
-- `jest.isolateModulesAsync` is used instead of `jest.resetModules()`. A reset would swap the registry under the test file and make mongoose run as two copies, which fails later cases with "Cannot validate subdocument that does not have a parent".
-- `withEnvironmentOverrides` restores the environment whether the import resolves or throws. A variable left changed would fail a later case in the file rather than the one that changed it.
-- `cookieParser()` is mounted so that key generators reading a cookie work as they do in the real app.
-- `trustProxyHop` mirrors `NODE_TRUST_PROXY_HOPS` and is only needed for the address-block dimension. See `docs/understand/security-decisions.md#trust-proxy-and-the-two-ways-to-get-it-wrong`.
-- `statusOf` exists to avoid accessing the status directly on the awaited request.
+- By the time a test file runs, `tests/support/setup-environment.ts` has already raised every limiter budget. A case that wants a small budget has to reload the module through `withReloadedRateLimits`.
+- Using `jest.resetModules()` instead could load mongoose twice and fail a later case with "Cannot validate subdocument that does not have a parent".
+- Only the address-block dimension needs `trustProxyHop`. It mirrors `NODE_TRUST_PROXY_HOPS` in the real app (see `docs/understand/security-decisions.md`).
+- `cookieParser()` is mounted so key generators that read a cookie work as they do in the real app.

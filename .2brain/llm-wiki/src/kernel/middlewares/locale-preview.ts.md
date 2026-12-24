@@ -1,30 +1,32 @@
 ---
 source: src/kernel/middlewares/locale-preview.ts
-source_sha256: 63bbecc6b3d129c3ea47f0a2af46a0ffda93dfebf832498df8b6650661814ec5
+source_sha256: 0475f14ef329abc1455cdfca90fdbb6e9ef626acfab5f1cf4d43c9e1428ec84e
 context_sha256: f5f795b49f65f3bdce8c8a7646af1547f84c17d38c3d7986c94d736f95bef204
-generated_at: 2026-12-19T04:40:23.032266+00:00
+generated_at: 2026-12-24T23:32:59.716120+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/middlewares/locale-preview.ts
 
 ## Purpose
-Express middleware that lets staff preview a draft (switched-off) language's translated text. If the caller's first `Accept-Language` choice is a draft language and the caller may read drafts, the request is re-bound to that language and the response is marked uncacheable. Everyone else keeps the live locale already chosen by `locale.ts`, and is never given an error.
+Express middleware that lets staff preview a draft (switched-off) language's translated text. If the caller's first `Accept-Language` choice is a draft language and they may read drafts, the request is re-bound to that language. Everyone else keeps the live locale already chosen by `locale.ts`, with no error.
 
 ## Key elements
-- `previewDraftLanguage(request, response, next)`: the only export.
-  - Takes the first entry of `request.acceptsLanguages()`. Express returns these best-first, so a draft at a lower `q` behind a live language does not trigger a preview.
-  - Calls `next()` unchanged if the first language isn't a draft (`draftLocaleFor`), already equals `request.locale`, or the caller fails `canPreviewDraftLanguages(request.caller)`.
-  - Otherwise it builds a context with `createPreviewContext(draft)` and sets `request.locale` and `request.t` from it. It sets the `Content-Language` header to the draft and calls `markDraftPreview(response)`. Then it calls `next` inside `runWithLocaleContext(context, next)`.
+- `previewDraftLanguage(request, response, next)`: the only export. It does the following:
+  - It takes the first entry of `request.acceptsLanguages()`, which Express lists best first. A draft behind a live language at a lower `q` is therefore not treated as a request for the draft.
+  - It resolves that entry with `draftLocaleFor`.
+  - It calls `next()` unchanged if there is no draft, if `request.locale` already equals it, or if `canPreviewDraftLanguages(request.caller)` is false.
+  - Otherwise it builds a context with `createPreviewContext(draft)`. It sets `request.locale` and `request.t` from that context, sets the `Content-Language` header to the draft, and calls `markDraftPreview(response)`.
+  - It then continues the chain inside `runWithLocaleContext(context, next)`.
 
 ## Relationships
-- `src/infrastructure/i18n/index.ts`: supplies `draftLocaleFor`, `createPreviewContext` and `runWithLocaleContext`.
-- `src/infrastructure/i18n/context.ts` and `served.ts`: sit in the same i18n area. The file doesn't import them directly, so their exact roles are not visible here.
-- `src/kernel/translation.ts`: provides `canPreviewDraftLanguages`, the `display:Locale` check made through the translation port.
-- `src/infrastructure/http/middlewares/cache.ts`: provides `markDraftPreview`, which makes the response `private, no-store`. `setCache` builds its key from the request's locale, so this middleware must run before it.
-- `src/modules/notes/routes.ts`: related through the graph. The header says the middleware is mounted per router, so this is probably one such mount point.
+- `src/kernel/translation.ts`: provides `canPreviewDraftLanguages`, the permission check. Per the header comment, it asks the translation port whether the caller has `readAll:Locale`.
+- `src/infrastructure/i18n/index.ts`: provides `draftLocaleFor`, `createPreviewContext` and `runWithLocaleContext`. The context module and `served.ts` are neighbors in the same i18n area, but this file does not import them directly.
+- `src/infrastructure/http/middlewares/cache.ts`: provides `markDraftPreview`, which makes the response `private, no-store`.
+- `src/modules/notes/routes.ts`: a router that mounts this middleware. The ordering rule below applies to it.
 - `tests/unit/kernel/locale-preview.test.ts`: unit tests for this middleware.
 
 ## Notes
-- Mount order matters. It must come after `getAuth`, which sets `request.caller`, and before `setCache`.
-- Reads under the preview resolve the draft language's text over the normal live chain, field by field.
+- Mount order matters. It must come after `getAuth`, because it reads `request.caller`, and before `setCache`, because the cache key is built from `request.locale`.
+- Reads in a preview resolve the draft language's text over the normal live chain, field by field.
+- Non-staff callers asking for a draft language are never rejected. They silently get the live locale.

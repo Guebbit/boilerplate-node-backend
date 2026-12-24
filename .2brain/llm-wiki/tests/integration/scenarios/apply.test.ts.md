@@ -1,39 +1,37 @@
 ---
 source: tests/integration/scenarios/apply.test.ts
-source_sha256: acd4c2d8434185fdb4c696e6c3f760590cda57429b83422c579e579f8b4f02bd
+source_sha256: 34c972a87db7e2e7b4b4b1563e244191b55f4752e52debee8712be98630ecc42
 context_sha256: 2614db1a01ee67701cda9e871ddd3bb5f7680bc0bcf289d3be9bfcaee2d84c48
-generated_at: 2026-12-14T08:41:30.894041+00:00
+generated_at: 2026-12-24T23:37:35.361155+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/scenarios/apply.test.ts
 
 ## Purpose
-Integration tests for the `scenarios/apply.ts` CLI (the entry point behind `npm run scenario:apply`). It covers the script's own gates: refusal outside development/test, skipping non-empty databases, recovery from an interrupted seed, `--reset`, and `--describe-to`. Each case runs the script as a real child process against a fresh database on the shared test Mongo server.
+Integration tests for the gates and options of `scenarios/apply.ts`. The tests cover the refusal outside development/test, the skip when the database already holds data, `--reset`, the seed-marker states, and `--describe-to`. Each case runs the script as a real child process (the same entry point as `npm run scenario:apply`) against its own fresh database on the shared test Mongo server.
 
 ## Key elements
-- `TSX_BIN`: path to the `tsx` binary under the repo's `node_modules`, used to run `scenarios/apply.ts`.
-- `APPLY_TIMEOUT_MS` (30s): per-case timeout. Multi-seed cases use multiples of it.
-- `SEEDED_NOTE_COUNT` (4): the number of notes the `furnished` scenario seeds. Tests assert on this count.
-- `runApply(args, dbUri, nodeEnv = 'test', extraEnv = {})`: spawns the script with `execFile` (async). It sets `NODE_ENV`, `NODE_DB_URI` and any extra env. It resolves `{ status, stdout, stderr }` on `close` and ignores the exec callback's error, because a non-zero exit is an expected outcome.
-- `ApplyResult`: the shape `runApply` resolves to. `status` is `null` if the process was killed by a signal.
-- `freshDbUri()`: takes `NODE_TEST_MONGO_URI` and sets a unique `apply-<uuid8>` database name through `URL.pathname`.
-- Test cases in `describe('scenarios/apply.ts')`:
-  - Refuses `NODE_ENV` of `production`, `staging` or empty. It exits 1 with "not development or test" and creates no collections.
-  - Seeds an empty database, then `--reset` ("Database emptied") reseeds to the same note count rather than doubling it.
-  - Skips a database holding a stray `notes` document ("already holds data"), exits 0, and leaves the document untouched.
-  - Writes a `done` state to the `seed_marker` collection after a seed. A later run still skips ("already holds data") even after all other collections are emptied.
-  - Seeds a database that holds only a cron `leases` row.
-  - Treats a `running` marker as a seed that died: it rebuilds from scratch, removes the stray row, logs "died before it finished", and ends with `done`.
-  - `--describe-to=<path>` creates missing parent directories and writes JSON containing `scenario`, `accounts` and `adminKey`. The key comes from `NODE_ADMIN_KEY`.
+- `TSX_BIN`: path to the `tsx` binary under the repo's installed dependencies, used to run `scenarios/apply.ts`.
+- `APPLY_TIMEOUT_MS` (30s): per-case timeout. Multi-run cases use a multiple of it.
+- `SEEDED_NOTE_COUNT` (4): the number of notes the `furnished` scenario seeds. Tests assert this count.
+- `runApply(args, dbUri, nodeEnv = 'test', extraEnv = {})`: spawns the script with `execFile`, with `cwd` set to the repo root and `NODE_ENV`/`NODE_DB_URI` overridden. It resolves to an `ApplyResult` (`status`, `stdout`, `stderr`). It ignores the `execFile` callback error and reads the status from the `close` event, so non-zero exits are assertable.
+- `freshDbUri()`: builds a unique `apply-<uuid8>` database URI from `NODE_TEST_MONGO_URI` by setting `URL.pathname`.
+- Test cases:
+  - **Production/empty `NODE_ENV`:** exit 1 with "not development or test", and no collections are created.
+  - **Seed and `--reset`:** seeds an empty database, then `--reset` prints "Database emptied" and reseeds to the same note count rather than doubling it.
+  - **Stray document:** a database with one stray `notes` document is skipped. The script exits 0, logs "already holds data", and leaves the document untouched.
+  - **`done` marker:** a `seed_marker` with state `done` is left after a seed. It still causes a skip after all other collections are emptied.
+  - **`leases` only:** a database holding only cron `leases` rows is still seeded.
+  - **`running` marker:** a `running` marker causes a rebuild from scratch. The output contains "died before it finished", the stray row is removed, and the marker returns to `done`.
+  - **`--describe-to`:** writes JSON into a not-yet-existing directory. It contains `scenario: 'furnished'`, `accounts: {}` and the `adminKey` passed via `NODE_ADMIN_KEY`.
 
 ## Relationships
-- `tests/support/paths.ts`: supplies `REPO_ROOT`, used as the child's `cwd` and to locate the `tsx` binary.
-- `tests/support/database.ts`: supplies `JEST_DRIVER_OPTIONS`, passed to the test's own database connections, which inspect and seed the per-test database.
-- Uses the shared Mongo server from `NODE_TEST_MONGO_URI`. No extra server is started.
+- `@tests/paths` (`tests/support/paths.ts`): provides `REPO_ROOT`, used for the `tsx` binary path and the child's `cwd`.
+- `@tests/database` (`tests/support/database.ts`): provides `JEST_DRIVER_OPTIONS`, passed to the connections that inspect or prepare each test database.
 
 ## Notes
-- The child must be spawned asynchronously. `spawnSync` blocks jest's event loop, which drains the shared `mongod`'s stdout. A seed's index builds can fill that pipe, so `mongod` stalls and the child hangs.
-- The script is run as a real process rather than imported because importing it seeds on import against whatever `process.argv` and `process.env` are set, and a shared jest worker can't control those per case.
-- `freshDbUri` uses `URL` on purpose. The shared server is a replica set, and its URI has a `?replicaSet=` query string, so appending a db name as text would end up in the query value instead of naming a database.
-- The seed-marker document uses `_id: 'seed'`, with `state` set to `running` or `done`.
+- The script must be spawned asynchronously. `spawnSync` blocks jest's event loop, so jest stops draining the shared `mongod` stdout. `mongod` then stalls, and the child hangs.
+- The script is not imported because it seeds on import against whatever `process.argv` and `process.env` are at that moment. A real process lets each case control them.
+- `freshDbUri` must use `URL`, not string concatenation. The shared server is a replica set, so its URI has a `?replicaSet=` query string, and appending a database name to the end would fold it into that query value.
+- The seed marker is a document with `_id: 'seed'` in the `seed_marker` collection, cast `as never` in the tests.

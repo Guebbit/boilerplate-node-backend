@@ -1,19 +1,19 @@
 ---
 source: scripts/db/sync-indexes.ts
 source_sha256: 5693eefbf44505b733549ecb3ab425d742a73b85ef56ba4bfb198218773953ba
-context_sha256: 3b981801bb939e19070240b21c843e87cabac185c3333dcf1cfa59d8d6d0e210
-generated_at: 2026-11-22T02:01:24.074797+00:00
+context_sha256: 3ce5f02c26e000e935072f4c2c1d51a19ccccea772dcf6cd2c2dedf34bc1b66b
+generated_at: 2026-12-24T23:21:04.431683+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/db/sync-indexes.ts
 
 ## Purpose
-CLI script behind `npm run db:sync`. It reconciles the database's indexes with those declared on each module's `model.ts`. It is idempotent, so it can run on every boot or deploy. By default it only adds indexes and never drops them unexpectedly, so an older release run after a rollback cannot delete a newer release's indexes.
+CLI script behind `npm run db:sync` that makes the database's indexes match the schemas declared on each module's `model.ts`. It replaces the schema half of a migration tool. It is idempotent, so it can run on every boot and deploy. By default it only adds indexes and never drops undeclared ones, so a rolled-back older release can't delete a newer release's indexes.
 
 ## Key elements
 - `checkOnly` — set by the `--check` flag. Prints the plan, changes nothing, and sets exit code 1 if applying would change something.
-- `prune` — set by the `--prune` flag. Also drops every undeclared index. A deploy never passes it.
+- `prune` — set by the `--prune` flag. Also drops every undeclared index. This is meant for dev, and a deploy never passes it.
 - `describe(diff)` — formats one collection's `IndexDiff` as one line per index:
   - `+ create`
   - `~ replace`
@@ -21,26 +21,26 @@ CLI script behind `npm run db:sync`. It reconciles the database's indexes with t
   - `- drop undeclared`
   - `= undeclared, kept`
 - `report(plan, heading)` — logs the formatted plan, or "nothing to do" when the plan is empty.
-- `sync()` — the job body:
-  1. Disables Mongoose `autoIndex`.
-  2. Connects via `startJob()`.
-  3. In check mode, calls `planIndexSync` and reports the result. It sets `process.exitCode = 1` if any diff `hasChanges`.
-  4. Otherwise it calls `applyIndexSync` and reports the result.
-- The last line runs `runScript(undefined, sync, () => connection.close())`.
+- `sync()` — the main routine:
+  - Sets `mongoose.set('autoIndex', false)`.
+  - Calls `startJob()`.
+  - With `--check`, calls `planIndexSync({ prune })` and sets `process.exitCode = 1` if any diff `hasChanges`.
+  - Otherwise calls `applyIndexSync({ prune })` and reports the result.
+- The final `void runScript(undefined, sync, () => connection.close())` call runs `sync` and closes the connection afterwards.
 
 ## Relationships
-- `./index-sync` supplies `planIndexSync`, `applyIndexSync`, `hasChanges` and the `IndexDiff` type. This file does the CLI handling and reporting, and `index-sync` does the planning and applying.
-- `../cli` supplies `hasFlag`, used to read `--check` and `--prune`.
-- `../run-script` supplies `runScript`, which wraps the job. It owns failure handling and the exit code, and the cleanup callback closes the DB connection.
-- `@infrastructure/runtime/database` supplies `startJob` (connect) and `connection` (closed on cleanup).
-- `@infrastructure/runtime/mongoose-boot` is imported for its side effects and must load before any model, because Mongoose defaults are read when a schema is built.
-- `@infrastructure/config/dotenv` is imported for its side effects to load environment variables.
-- `@infrastructure/adapters/logger` supplies `logger`, used for all output.
+- `./index-sync` supplies the logic: `planIndexSync`, `applyIndexSync`, `hasChanges` and the `IndexDiff` type. This file handles flags, output and lifecycle.
+- `../cli` supplies `hasFlag` for parsing `--check` and `--prune`.
+- `../run-script` supplies `runScript`, which wraps execution, owns the failure-path exit code, and runs the cleanup callback.
+- `@infrastructure/runtime/database` supplies `startJob` (connects) and `connection` (closed on cleanup).
+- `@infrastructure/runtime/mongoose-boot` is imported first, before any model loads, because Mongoose defaults are read at schema build.
+- `@infrastructure/config/dotenv` loads the environment.
+- `@infrastructure/adapters/logger` is used for all output.
+- `k8s/base/setup.yaml` is a graph neighbor and is not referenced in this file. The header describes the script as running on every boot and deploy.
 
 ## Notes
-- `autoIndex` is turned off deliberately. Otherwise `--check` would write indexes to the database it was only meant to inspect, and the apply path would race the reconciliation.
-- Indexes whose options changed (replaced) and names a model listed as retired are dropped even without `--prune`. Other undeclared indexes are only reported as kept.
-- Undeclared indexes that would be kept are not counted as a change for the `--check` exit code.
-- `--check` sets `process.exitCode` directly instead of throwing, because a plan is an informative outcome and not a failure. That avoids printing a stack trace.
-- Passing `undefined` as the first `runScript` argument means this is a deploy-time setup script and not a `docker/crontab` job. It takes no part in job-health or metric tracking.
-- To run it against a containerised database from the host, use `npm run host -- db:sync`.
+- `autoIndex` is disabled on purpose. Otherwise Mongoose would build indexes on connect. That would make `--check` write to the database, and on the apply path it would race the reconciliation.
+- Two kinds of index are dropped without `--prune`: an index whose options changed (replaced) and a name a model listed as retired.
+- `--check` sets `process.exitCode` directly instead of throwing. A plan is not a failure, and throwing would print a stack trace.
+- `runScript` is passed `undefined` for its first argument. This is a deploy-time setup script, not a `docker/crontab` job, so it takes no part in job-health or metric tracking.
+- `npm run host -- db:sync` runs it from the host against a containerised database.

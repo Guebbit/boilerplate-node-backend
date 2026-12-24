@@ -1,27 +1,28 @@
 ---
 source: k8s/overlays/kind/kind-cluster.yaml
 source_sha256: 159ebf85168207db0f8bb0029d43f2cbff8172dc4cdc24a284bf118ed2b70722
-context_sha256: eb3011b930c8d8c559fa74ba49f1e341b4ed1082d63f302debe4f19fdac7f8a1
-generated_at: 2026-12-14T07:00:13.830720+00:00
+context_sha256: 2477d7a139aa3910b9090ee1362f92f856bf5d837fbae22f4d1fc176c4fd005d
+generated_at: 2026-12-24T23:18:22.126069+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/overlays/kind/kind-cluster.yaml
 
 ## Purpose
-Kind cluster configuration for the one-node local cluster, read by `kind create cluster --config`. It is not a Kustomize resource, even though it sits in the overlay directory. Its header says the cluster is created by `k8s/rig.sh`, which swaps the host port when `K8S_RIG_PORT` is set.
+Configuration for the one-node local kind cluster that `k8s/rig.sh` creates. It is read by `kind create cluster --config`. It is not a Kustomize resource, despite living under `overlays/`.
 
 ## Key elements
-- **`name: boilerplate-rig`**: the cluster name.
-- **Single `control-plane` node**: the only node in the cluster.
-- **`image: kindest/node:v1.35.8@sha256:…`**: the node image, pinned by tag and digest. Kind's default image changes with each kind release, and kubectl tolerates only one minor version of skew.
-- **`extraPortMappings`**: maps container port `30080` (Envoy's NodePort) to host port `3072`. It binds to `127.0.0.1` only, over TCP.
+- `kind: Cluster` / `apiVersion: kind.x-k8s.io/v1alpha4`: kind's cluster config schema.
+- `name: boilerplate-rig`: the cluster name.
+- `nodes`: a single `control-plane` node.
+- `image`: `kindest/node:v1.35.8`, pinned by sha256 digest. kind's default node image changes with each kind release, and kubectl tolerates only one minor version of skew.
+- `extraPortMappings`: maps container port `30080` to host port `3072`. It is bound to `127.0.0.1` only, over TCP.
 
 ## Relationships
-- **`envoyproxy.yaml`**: the `30080` container port is Envoy's NodePort, defined there. This mapping exposes Envoy on the host's loopback.
-- **`kustomization.yaml`**: no direct interaction is visible. The file's header says it is not a Kustomize resource, so it is consumed by `kind` and not through the kustomization.
+- `k8s/overlays/kind/envoyproxy.yaml`: the `30080` container port is Envoy's NodePort, defined there. This mapping makes Envoy reachable from the host's loopback.
+- `k8s/base/kustomization.yaml`: no direct interaction is visible in this file. The kind overlay is used alongside the base manifests, but this file is consumed by kind, not Kustomize.
 
 ## Notes
-- The default host port is `3072`. Setting `K8S_RIG_PORT` makes `rig.sh` replace it.
-- Changing the NodePort in `envoyproxy.yaml` means updating `containerPort` here too.
-- Upgrading Kubernetes means updating both the tag and the digest of the node image. The kind release notes list the images.
+- `rig.sh` replaces the host port (`3072`) when `K8S_RIG_PORT` is set.
+- If the Envoy NodePort changes, `containerPort` here must change with it.
+- To upgrade Kubernetes, update the image tag and digest together. The kind release notes list the images.

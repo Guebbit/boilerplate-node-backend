@@ -1,64 +1,45 @@
 ---
 source: package.json
-generated_at: 2026-12-19T04:24:07.366568+00:00
+source_sha256: dfbfe41d974d63a5053e43d867325de2aaec71af93010b6dbc269273a8dd6519
+context_sha256: bc05edd75ecee8588d1165f158f2c54da37658fab7fa62b643f3829d7fea91cb
+generated_at: 2026-12-24T04:14:21.563140+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # package.json
 
 ## Purpose
-npm manifest for `boilerplate-node-api-mongodb-mongoose` (v3.0.0, AGPL-3.0-or-later). It declares the entry point (`src/main.ts`), the full set of npm scripts used to develop, test, lint, generate contracts, operate, and document the project, and the runtime and dev dependencies. TypeScript is run directly through `tsx`, with no build step visible in the scripts.
+npm manifest for `boilerplate-node-api-mongodb-mongoose` (v3.0.0, AGPL-3.0-or-later). It declares the entry point (`src/main.ts`), the dependency set, and a large catalog of npm scripts that serve as the project's command interface for running the API and workers, testing, linting, contract generation, database tasks, container tooling, and quality gates.
 
 ## Key elements
-- **Entry and run scripts**
-  - `main` is `src/main.ts`.
-  - `dev`, `dev:docker` (nodemon with legacy watch), `start` (`node --import tsx`) and `debug` (`--inspect-brk`) run the API.
-  - `dev:worker`, `dev:worker:heavy` and `dev:worker:docker` run `src/worker.ts`. The heavy variant sets `NODE_WORKER_ROLE=heavy` and `NODE_WORKER_PORT=3011`.
-  - `host` is a wrapper that blanks `NODE_DB_URI` and `NODE_REDIS_URL` and points Mongo and Redis at 127.0.0.1 before running another npm script.
-- **E2E and demo**
-  - `e2e:serve`, `e2e:live`, `e2e:worker` and `e2e:worker:heavy` set `NODE_E2E_RUN=1`.
-  - `demo` runs `scenarios/run-server.ts`.
-- **Static quality**
-  - `ts-check`, `lint` (eslint with `--max-warnings 0`), `prettier:check` and `prettier:fix`.
-  - OpenAPI linting uses spectral (`lint:openapi`, `lint:openapi:modules`).
-  - AsyncAPI linting has `lint:asyncapi`, `lint:asyncapi:names` and `lint:asyncapi:modules`.
-- **Consistency gates**
-  - `check:contracts`, `check:pairing`, `check:docs-links`, `check:architecture` (dependency-cruiser with three configs), `check:workflows`, `check:expiry` and `check:unpushed`.
-  - `verify:consistency` chains all of them.
-- **Code generation**
-  - `regenerate` and `check:generated`.
-  - `gen:api` runs orval, then generates error-codes, request-content-types, upload-types, redirect-query and the permission vocabulary into `api.generated/`.
-  - `gen:asyncapi` generates AsyncAPI types into a `.generated.ts` file under `src/types/`.
-  - `contracts:bundle` builds the contract bundles.
-- **Testing**
-  - `test` runs unit, cross-cutting, integration, contract and fuzz suites via `scripts/testing/run-suite.ts`.
-  - Mutation testing: `mutation`, `mutation:full`, `mutation:check` and `mutation:pull`.
-  - Separate jest configs back `test:replicas`, `test:broker` and `test:storage`. `test:prism` is a Prism smoke test.
-  - `bench` runs k6 in a container.
-- **Audits:** `audit:shallow`, `audit:unused` (knip), `audit:duplicates` (jscpd), `audit:check-clean`, `audit:tier-parity` and `audit:test-candidates`.
-- **Data and ops**
-  - DB: `db:sync`, `db:sync-media`, `db:bootstrap`, `deploy:setup`, `scenario:apply` and `scenario:apply:reset`.
-  - Tools: `job`, `tool`, `setup` and `scaffold:module`.
-  - Containers: `compose*` scripts use `${CONTAINER_ENGINE:-podman}`.
-  - Drills and rigs: `backup:drill`, `dependency:drill`, `deploy:drill` and `k8s:rig`.
-  - VitePress docs: `docs:dev`, `docs:build` and `docs:preview`.
-- **Aggregate gates**
-  - `complete:static`, `complete:static:gates`, `complete`, `complete:fix`, `complete:manual`, `complete:light:fix` and `complete:light:gates`.
-- **Lifecycle hooks:** `postinstall` runs `scripts/regenerate-artifacts.ts --install`. `prepare` runs `husky`.
-- **Dependencies** (the visible part)
-  - Data and auth: AWS S3 client, CASL (`@casl/ability`, `@casl/mongoose`), `amqplib` and `altcha-lib`.
-  - HTTP: `cookie-parser` and `cors`.
-  - OpenTelemetry: API, core, resources, `sdk-node`, `sdk-trace`, semantic-conventions, the OTLP HTTP trace exporter and instrumentations for express, http, mongoose and redis.
-- **devDependencies:** TypeScript `~6.0.0`, ESLint 10 with plugins, Jest 30 with SWC and ts-jest, Stryker, AsyncAPI and OpenAPI tooling, orval, Prism, Redocly, dependency-cruiser, knip, jscpd, husky, commitlint, lint-staged, `mongodb-memory-server`, supertest, fast-check and VitePress.
+- **Entry point**: `main` is `src/main.ts`. `start` runs it with `node --import tsx`. A separate worker entry, `src/worker.ts`, has its own scripts, including a `heavy` role configured via `NODE_WORKER_ROLE` and `NODE_WORKER_PORT=3011`.
+- **Run and dev scripts**: `dev` (tsx watch), `dev:docker` (nodemon with legacy watch), `dev:worker*`, `debug` (`--inspect-brk`), and `demo` (`scenarios/run-server.ts`). `host` is a wrapper that overrides the Mongo and Redis env vars to point at `127.0.0.1` before running another script.
+- **E2E**: `e2e:serve`, `e2e:live`, `e2e:worker` and `e2e:worker:heavy` set `NODE_E2E_RUN=1`.
+- **Static checks**: `ts-check`, `lint` (max-warnings 0), `lint:fix`, `prettier:*`, `lint:openapi*` (Spectral), and `lint:asyncapi*`.
+- **Contracts and generation**:
+  - `contracts:bundle`, `regenerate` and `check:contracts`.
+  - `gen:api` runs orval and then several `scripts/contracts/generate-*` scripts, ending with `gen:permission-vocabulary`.
+  - `gen:asyncapi` generates AsyncAPI types via `scripts/contracts/generate-asyncapi-types.ts`.
+- **Consistency checks**: `check:pairing`, `check:docs-links`, `check:architecture` (dependency-cruiser with three configs), `check:workflows`, `check:expiry`, `check:unpushed`, and `check:generated`. `verify:consistency` chains most of these.
+- **Testing**: `test` chains `test:unit`, `test:cross-cutting`, `test:integration`, `test:contract` and `test:fuzz`, all via `scripts/testing/run-suite.ts`. Other scripts are `test:staged`, `test:prism`, `test:replicas`, `test:broker`, `test:storage` (separate Jest configs), `mutation*` (Stryker), `bench` (k6 in a container) and the `audit:*` scripts (knip, jscpd, and others).
+- **Database and ops**: `db:sync`, `db:sync-media`, `db:bootstrap`, `deploy:setup`, `scenario:apply[:reset]`, `job`, `tool` and `setup`.
+- **Containers and docs**: `compose*` (podman by default, or `CONTAINER_ENGINE`), `backup:drill`, `dependency:drill`, `deploy:drill`, `k8s:rig`, and `docs:dev|build|preview` (VitePress).
+- **Aggregate gates**: `complete`, `complete:static`, `complete:fix`, `complete:manual` and `complete:light:*`.
+- **Lifecycle hooks**: `postinstall` runs `scripts/regenerate-artifacts.ts --install`, and `prepare` runs `husky`.
+- **Dependencies**: runtime packages visible include the AWS S3 client, CASL (`@casl/ability`, `@casl/mongoose`), the OpenTelemetry API, SDK, exporter and instrumentations (express, http, mongoose, redis), `altcha-lib`, `amqplib`, `cookie-parser`, `cors` and `disposable-email-domains-js`. Dev dependencies cover TypeScript ~6.0, ESLint 10, Jest 30, Stryker, Spectral, Prism, orval, AsyncAPI tooling, dependency-cruiser, knip, jscpd, VitePress, husky, commitlint and lint-staged.
 
 ## Relationships
-- The OpenTelemetry dependencies correspond to `src/infrastructure/runtime/otel-sdk.ts` and its test `tests/unit/infrastructure/runtime/otel-sdk.test.ts`, and to `src/app/telemetry.ts`.
-- The runtime and HTTP dependencies (`cookie-parser`, `cors`, and the Express types in `devDependencies`) support the app layer: `src/app.ts` and the modules under `src/app/` (`routes.ts`, `security.ts`, `error-handling.ts`, `request-context.ts`, `static-assets.ts`). `src/infrastructure/runtime/server-lifecycle.ts` is the runtime counterpart.
-- `src/infrastructure/adapters/image.ts` and the `scenarios/support/demo.ts` helper are in the same dependency graph. The `demo` and `e2e:live` scripts target the `scenarios/` directory.
+- The OpenTelemetry dependencies back `src/infrastructure/runtime/otel-sdk.ts` (tested in `tests/unit/infrastructure/runtime/otel-sdk.test.ts`) and `src/app/telemetry.ts`.
+- The `cors` and `cookie-parser` packages (with their `@types`) are consistent with the Express app setup in `src/app.ts` and `src/app/security.ts`.
+- `src/app.ts` and the `src/app/*` modules (routes, error handling, request context, static assets) make up the application layer that the entry point (`main`) loads.
+- `src/infrastructure/runtime/server-lifecycle.ts` sits in the same runtime layer that the start and dev scripts launch.
+- `scenarios/support/demo.ts` belongs to the `scenarios/` tree used by the `demo`, `e2e:live`, `scenario:apply` and related scripts.
+- `src/infrastructure/adapters/image.ts` is an adapter file, and the manifest's S3 client and media sync script (`db:sync-media`) are in the same storage and media area.
 
 ## Notes
-- `postinstall` regenerates artifacts, so `npm install` has side effects beyond installing packages.
-- `gen:api` starts with `rm -rf ./api.generated`, so the directory is rebuilt from scratch each time.
-- `bench`, `compose` and the drills default to Podman. Set `CONTAINER_ENGINE` to override.
-- `check:architecture` runs dependency-cruiser three times, each with a different config for `src`/`tests`, `src/modules` and the contracts bootstrap script.
-- `host` is a prefix runner, for example `npm run host dev`. It rewrites DB and Redis connection env vars for running outside containers.
+- Scripts rely on `tsx` rather than a compile step. `start` also runs TypeScript directly via `--import tsx`.
+- `postinstall` regenerates artifacts on every install, so a fresh `npm install` triggers `scripts/regenerate-artifacts.ts`.
+- `compose`, `backup`-style and `bench` scripts default to Podman, and `CONTAINER_ENGINE` overrides it.
+- `host` is meant to be used as `npm run host <script>`. It blanks `NODE_DB_URI` and `NODE_REDIS_URL` and sets the Mongo and Redis hosts to `127.0.0.1`.
+- `check:architecture` enforces layering with dependency-cruiser. It uses separate configs for `src/modules` and for the contract bundling script.
+- `@stoplight/spectral-rulesets` is pinned to an exact version (`1.22.7`), while most other dependencies use caret ranges.

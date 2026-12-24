@@ -1,39 +1,42 @@
 ---
 source: src/infrastructure/i18n/catalog.ts
-generated_at: 2026-12-19T04:39:13.079124+00:00
+generated_at: 2026-12-24T23:30:25.482864+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/i18n/catalog.ts
 
 ## Purpose
-Defines where translations come from: finding dictionary files, merging them per locale, and producing the `resources` that `i18next.init()` receives at boot. It reads files only. The database overlay in `./overrides` layers on top of this output, and the dependency never runs the other way. A project that moves its dictionaries edits only this file.
+Defines where translations come from: locating dictionary files, merging the shared dictionary with per-module contributions, and producing the `resources` that `i18next.init()` receives at boot. It covers files only. The database overlay in `./overrides` layers on top of this output, in one direction. A project that changes where dictionaries live edits only this file.
 
 ## Key elements
-- `getDefaultLocale()` / `getFallbackLocale()` return `NODE_DEFAULT_LOCALE` and `NODE_FALLBACK_LOCALE` from `localeConfig()`. They read lazily, so a test can set the values after import.
-- `localeCandidatesFor(locale)` returns the chain a resolver query walks, most specific first: canonical tag, base language, then the fallback locale. The result is deduplicated and has empty tags removed.
-- `listSupportedLocales()` returns `NODE_SUPPORTED_LOCALES` when it is set. Otherwise it returns the sorted tags of the JSON files in the shared locales directory. The result is memoised.
+- `getDefaultLocale()` / `getFallbackLocale()` read `NODE_DEFAULT_LOCALE` / `NODE_FALLBACK_LOCALE` from `localeConfig()` lazily, so tests can set them after import.
+- `localeCandidatesFor(locale)` returns the deduplicated chain `[canonical tag, base language, fallback locale]`, most specific first, with empty tags removed. It is pure locale-chain logic with no state.
+- `listSupportedLocales()` returns `NODE_SUPPORTED_LOCALES` if set. Otherwise it returns the sorted canonical tags of the files in the shared `shared/locales` directory. The result is memoised.
 - `resetSupportedLocales()` clears the supported-locales cache and the dictionary cache. It is meant for tests.
-- `registerLocaleDirectories(directories)` replaces the set of module directories that contribute dictionaries on top of the shared one, and clears the dictionary cache.
-- `readLocaleDictionary(tag)` returns one language's merged dictionary. It loads the shared file, then deep-merges each registered directory's file in registration order. The merged tree is cached per canonical locale, and every caller gets a `structuredClone`. It is also exported for `GET /locales/:locale`.
-- `loadLocaleResources()` returns every supported locale as `{ [locale]: { translation: dictionary } }`, in i18next's `Resource` shape.
-- Private helpers:
-  - `dictionaryFilesIn` and `dictionaryPathIn` find dictionary files by canonical tag.
-  - `readDictionaryFile` reads and parses one file.
-  - `deepMerge` merges dictionaries recursively.
-  - `LOCALES_DIRECTORY` is the shared directory.
+- `registerLocaleDirectories(directories)` replaces the set of module directories that contribute dictionaries and clears the dictionary cache. It must run before `i18next.init()`.
+- `readLocaleDictionary(tag)` returns one language's merged dictionary: the shared file first, then each registered module directory deep-merged on top. It caches the merged tree and returns a `structuredClone` per caller. `GET /locales/:locale` uses it.
+- `loadLocaleResources()` maps every supported locale to `{ translation: readLocaleDictionary(locale) }`, which is the shape i18next's `resources` option expects.
+- Internal helpers:
+  - `dictionaryFilesIn` maps canonical tag to file stem for a directory.
+  - `dictionaryPathIn` resolves one language's file path.
+  - `readDictionaryFile` parses one file.
+  - `deepMerge` merges plain objects recursively. Any other value, including arrays, is replaced by the source.
+  - `LOCALES_DIRECTORY` is the shared locales directory, resolved from `__dirname` rather than `process.cwd()`.
 
 ## Relationships
-- `src/infrastructure/i18n/config.ts` supplies `localeConfig()` with the default, fallback and supported-locales settings.
-- `src/infrastructure/i18n/locale-tag.ts` supplies `canonicalLocale` and `baseLanguage` for tag normalisation.
-- `src/infrastructure/object-guards.ts` supplies `isPlainObject`, which `deepMerge` uses.
-- `src/infrastructure/i18n/boot.ts` (`bootI18n`) is documented here as the caller of `registerLocaleDirectories` with the enabled modules' `locales` paths. It must do so before i18next is initialised, which reads `loadLocaleResources()`.
-- `src/infrastructure/i18n/overrides.ts` layers database overrides over this file's output. The comments say it mutates the clones returned by `readLocaleDictionary`.
-- `src/kernel/translation.ts` holds the translation port. `localeCandidatesFor` stays here because it is stateless locale-chain logic with no port or registration.
+- Reads its settings (`NODE_DEFAULT_LOCALE`, `NODE_FALLBACK_LOCALE`, `NODE_SUPPORTED_LOCALES`) through `localeConfig()` in `./config`.
+- Uses `canonicalLocale` and `baseLanguage` from `./locale-tag` to normalise tags.
+- Uses `isPlainObject` from `@infrastructure/object-guards` in `deepMerge`.
+- `./boot` (`bootI18n`) calls `registerLocaleDirectories` with the enabled modules' `locales` paths. The output of `loadLocaleResources` is what gets passed to i18next at init.
+- The overrides layer in `./overrides` mutates the copy that `readLocaleDictionary` returns.
+- The module comment points to `docs/understand/i18n.md#two-tiers-and-they-never-merge` for the design rationale.
+- `src/kernel/translation.ts` holds the translation port. `localeCandidatesFor` stays here because it has no state and no module to answer it.
 
 ## Notes
-- File names are matched by canonical tag, so a file named in lowercase such as `pt-br.json` is read as `pt-BR`. Two files that canonicalise to the same tag throw an error at lookup, so boot fails.
-- `LOCALES_DIRECTORY` is resolved from `__dirname` (`../../../shared/locales`), not `process.cwd()`. It is therefore the same under the entry point, Jest or migrations.
-- Module dictionaries can technically shadow shared keys, and registration order decides collisions. The comments say nothing should collide and that `tests/cross-cutting/locale-namespaces.test.ts` fails if something does.
-- The supported-locales list is cached because i18next reads it once at boot. A locale added afterwards is not resolvable until i18next is initialised again.
-- `readLocaleDictionary` reads the shared file with a plain `readFileSync`. A locale with no shared file therefore throws, while a missing module file is skipped.
+- Module directories are passed in at boot because `infrastructure` sits below the modules and cannot import them.
+- A module can technically shadow a shared key, since registration order decides collisions. The file says nothing is meant to collide, and `tests/cross-cutting/locale-namespaces.test.ts` fails if one does.
+- File names are matched by canonical tag, so a mis-cased file name such as `pt-br.json` is read as `pt-BR`. Two files that canonicalise to the same tag make `dictionaryFilesIn` throw, which refuses boot.
+- The supported-locales list is cached because i18next reads it once at init. A locale added after boot is not resolvable until `init()` runs again.
+- `readLocaleDictionary` throws if the shared dictionary file is missing, since it reads a fallback path directly. Module contributions are optional.
+- Files are never re-read in a running process. The dictionary cache is only cleared by `registerLocaleDirectories` or `resetSupportedLocales`.

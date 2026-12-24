@@ -1,37 +1,42 @@
 ---
 source: tests/unit/infrastructure/persistence/sort.test.ts
-source_sha256: 0ea1f045997d5f218d4077ae03a1daaf86a083920df4f23ba99c776fb5dd5010
+source_sha256: a09daa2a6bc26aeeaa7dc0bca0b1144284a0203d101cb61a4c4a1fe1f10da7d2
 context_sha256: 231bde0e0bc6c95446a96d8361b693e27ab15e66f39c0dffeff0a19f8aa3e1da
-generated_at: 2026-12-14T09:12:51.104972+00:00
+generated_at: 2026-12-24T23:42:43.824823+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/persistence/sort.test.ts
 
 ## Purpose
-Unit tests for the repository half of the `sort` grammar in `@infrastructure/persistence/search`. They check that `resolveSort` turns a contract-validated token array into a Mongo sort through a per-collection whitelist, and that the related helpers (`withTiebreaker`, `sortOf`, `sortCollation`) behave as specified. The transport half (CSV splitting) is `parseFormCsvList`, tested in `request.test.ts`. The file header references `docs/reference/sorting.md#the-rule`.
+Unit tests for the repository half of the `sort` grammar. They cover how `resolveSort` turns a contract-validated token array into a Mongo sort through a per-collection whitelist. They also cover the tiebreaker and collation helpers. Splitting a CSV query string into tokens is the transport's job (`parseFormCsvList`, tested in `request.test.ts`) and is not tested here. The header points to `docs/reference/sorting.md#the-rule`.
 
 ## Key elements
 - **`sortable` fixture**: whitelist mapping wire fields to columns (`price`→`price`, `title`→`titleColumn`, `createdAt`→`createdAt`).
-- **`withTiebreaker` tests**: a sort that isn't total gets `_id: -1` appended; a sort that already names `_id` is returned unchanged, direction included.
+- **`withTiebreaker` tests**:
+  - A sort that is not total gets `_id: -1` appended last.
+  - A sort that already names `_id` is returned unchanged, direction included.
 - **`resolveSort` tests**:
-  - Non-string entries are ignored rather than throwing.
   - Tokens are ascending by default and descending with a `-` prefix.
+  - Wire fields are mapped to columns.
   - Caller order is preserved.
-  - `_id: -1` is always appended so paging stays stable.
   - The first mention of a field wins.
-  - Fields outside the whitelist are dropped.
-  - Prototype names (`constructor`, `__proto__`, `toString`) don't resolve.
-  - A bare string such as `'-price,title'` yields `undefined`.
-  - `undefined` is returned when nothing survives (undefined input, no valid tokens, or no whitelist), so the caller can fall back to its default.
-- **`sortOf` tests**: reads the `sort` key off a filter bag through the whitelist, and returns `undefined` when there is none.
-- **`schema` fixture**: a real Mongoose `Schema` with free-text `name`, enum `kind`, date `at`, number `amount`, plus the implicit `_id`.
-- **`sortCollation` tests**: returns `SORT_COLLATION` when any sorted path is free text, including when an enum path comes first. Returns `undefined` for enum-only, date, number, `_id`-only, unknown paths, or no sort.
+  - Non-whitelisted fields are dropped.
+  - Non-string entries are ignored.
+  - Prototype-style tokens (`constructor`, `__proto__`, `-toString`) don't resolve.
+  - A bare string such as `'-price,title'` is treated as no sort.
+  - It returns `undefined` when nothing survives, when the input is `undefined`, or when no whitelist is given. The caller then falls back to its default.
+  - Results always end in `_id: -1`.
+- **`sortOf` tests**: reads the `sort` key from a filter bag through the whitelist. It returns `undefined` if the key is absent.
+- **`schema` fixture**: a real Mongoose `Schema` with `name` (free text), `kind` (enum text), `at` (Date) and `amount` (Number), plus the implicit `_id`.
+- **`sortCollation` tests**:
+  - Returns `SORT_COLLATION` when any sorted path is free text. Every sorted path is checked, so an enum followed by text still answers.
+  - Returns `undefined` for enum-only, date, number, `_id`-only, unknown paths, or no sort.
 
 ## Relationships
-Tests the exports `resolveSort`, `sortCollation`, `SORT_COLLATION`, `sortOf` and `withTiebreaker` from `src/infrastructure/persistence/search.ts`, imported via the `@infrastructure` alias. It uses `Schema` from `mongoose` for the `sortCollation` cases.
+Imports `resolveSort`, `sortCollation`, `SORT_COLLATION`, `sortOf` and `withTiebreaker` from `@infrastructure/persistence/search` (`src/infrastructure/persistence/search.ts`), the only module under test. The `sortCollation` tests use a real Mongoose `Schema`, and one test passes a stub `{ path: () => undefined }` instead.
 
 ## Notes
-- The repository deliberately does not split CSV strings; that is the transport layer's job.
-- The `sortCollation` "no sort" case passes a stub `{ path: () => undefined }` instead of a real schema, so `sortCollation` only needs a `path` lookup.
-- Prototype-pollution-style tokens are tested explicitly, so whitelist lookup must not fall through to inherited properties.
+- `resolveSort` is deliberately lenient: it ignores bad input and returns `undefined` instead of throwing.
+- The prototype-token test guards against resolving whitelist keys through `Object.prototype`.
+- `withTiebreaker` is asserted with `Object.entries`, and one `resolveSort` test asserts with `Object.keys`, because key order is significant.

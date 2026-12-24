@@ -1,29 +1,31 @@
 ---
 source: tests/unit/scripts/mutation/check-baseline.test.ts
-generated_at: 2026-12-19T04:49:03.879026+00:00
+generated_at: 2026-12-24T23:43:59.316114+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/check-baseline.test.ts
 
 ## Purpose
-Tests the `new-file` output line of the `check-baseline` script. A plain check must not claim it recorded a file missing from the baseline, while `--update` must claim it and actually record it. The test runs the real CLI in a scratch directory, so the repo is never modified.
+Tests the `new file` message printed by the `check-baseline` script (`scripts/mutation/check-baseline.ts`). A plain check must not claim it recorded a file that is missing from the baseline, and it must not write that file to the baseline. Only `--update` may claim the recording and actually write it. The tests run the real CLI as a subprocess in a temporary directory, so the repo is never modified.
 
 ## Key elements
-- `root`: repo root, resolved four levels up from `__dirname`. It locates the script under test and the repo's own `tsx` binary.
-- `scratch` and `afterEach`: track every temp directory and delete them after each case.
+- `root`: the repo root, resolved four levels up from `__dirname`. The script under test and the repo's installed `tsx` executable are found from here.
+- `scratch` / `afterEach`: track every temp directory created and delete them after each test.
 - `runCheck(...flags)`: the test helper. It does the following:
-  - Creates a temp dir under the OS tmpdir, prefixed `mutation-check-`.
-  - Writes a mutation report into the temp dir. The report contains two `Killed` files, `src/old.ts` and `src/fresh.ts`.
-  - Writes a baseline file into the temp dir that records only `src/old.ts` at `100`.
-  - Spawns `tsx` on the `check-baseline` script with the temp dir as `cwd`, passing the flags.
-  - Returns the combined stdout and stderr as `output`, plus the baseline file contents re-read after the run as `baseline`.
-- Test "does not claim a recording on a plain check, and writes nothing": with no flags, the output must not contain `new file recorded`, and the baseline must not contain `src/fresh.ts`.
-- Test "claims the recording under --update, and the file is in the baseline": with `--update`, the output must contain `new file recorded: src/fresh.ts`, and the baseline must contain `src/fresh.ts`.
+  - Creates a temp directory under `os.tmpdir()`.
+  - Writes a mutation report at `tmp/reports/mutation/mutation.json` inside that directory. The report has two entries, `src/old.ts` and `src/fresh.ts`, each with one `Killed` mutant.
+  - Writes a baseline file, `mutation-baseline.json`, in that directory. It records only `src/old.ts` at 100.
+  - Runs `tsx` on the check-baseline script with the given flags and that directory as `cwd`.
+  - Returns `{ output, baseline }`: stdout and stderr combined, plus the baseline file contents after the run.
+- Test `does not claim a recording on a plain check, and writes nothing`: runs with no flags. It expects the output not to contain `new file recorded` and the baseline not to contain `src/fresh.ts`.
+- Test `claims the recording under --update, and the file is in the baseline`: runs with `--update`. It expects the output to contain `new file recorded: src/fresh.ts` and the baseline to contain `src/fresh.ts`.
 
 ## Relationships
-No graph neighbors are listed. The test exercises the `check-baseline` script as a subprocess rather than importing it. It depends on the script reading its report and baseline files relative to the working directory.
+No graph neighbors. The test does not import the script. It spawns it as a subprocess, together with the repo's `tsx`.
 
 ## Notes
-- The tests rely on global `describe`, `it`, `expect` and `afterEach`, which are not imported.
-- Failures of the spawned process are not checked directly. The tests assert only on the combined output and the baseline file contents.
+- The script reads and writes paths relative to the working directory. That is why each test needs its own `cwd`.
+- The report and baseline paths and the file names (`src/old.ts`, `src/fresh.ts`) exist only inside the scratch directories created by the test.
+- The tests assert on the output text and baseline contents. They do not check the exit code.
+- The tests need `tsx` to be installed in the repo's dependencies. They use the Jest/Vitest-style globals `describe`, `it`, `expect` and `afterEach` without importing them.

@@ -1,41 +1,43 @@
 ---
 source: k8s/base/worker.yaml
 source_sha256: 40d9f66e24dfba9128b28249e46067cb5088121243ac2dc7fb82c8bc6279143b
-context_sha256: 89e0af1f67ac0f04294f4edb9b355192192945066889de53d720394444f55e0f
-generated_at: 2026-12-19T04:22:42.400307+00:00
+context_sha256: f106f39d06539331245fa25f75553e1899beb5e536b170018282c9736c4c3c50
+generated_at: 2026-12-24T23:17:33.370257+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/base/worker.yaml
 
 ## Purpose
-Kustomize base Deployment for `worker`, the queue consumers. `app` publishes a job (an email, an image digest, a webhook delivery) and this pod takes it. It runs the same image as `app` (`boilerplate-app`) with a different entry point, `src/worker.ts`. It mirrors Compose's `worker` service.
+Kustomize base `Deployment` for the queue consumers. `app` publishes jobs (emails, image digests, webhook deliveries) and `worker` takes them. It uses the same image (`boilerplate-app`) as `app` but a different entry point, `src/worker.ts`. It mirrors Compose's `worker` service.
 
 ## Key elements
-- **Deployment `worker`**: 1 replica. Labeled `app.kubernetes.io/name: worker` and `boilerplate/stage: app`. Scale it with `kubectl scale deployment worker --replicas=N`. Extra copies consume the same queues with no coordination.
-- **Rolling update**: `maxSurge: 1`, `maxUnavailable: 0`, so the queue is never left unattended while a new copy boots.
+- **Deployment `worker`**: 1 replica, `RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`. Scale it with `kubectl scale deployment worker --replicas=N`. Extra copies take jobs from the same queues with no coordination.
 - **Container args**: `node --import tsx src/worker.ts`. It sets `args`, not `command`, so the image's ENTRYPOINT (dumb-init, PID 1) stays and SIGTERM still reaches Node.
-- **Config**: `envFrom` pulls in the ConfigMaps `app-env` and `edge-env`. It also sets `NODE_SERVICE_NAME=api-worker`.
-- **Resources**: requests are 50m CPU and 640Mi memory. The memory limit is 1Gi. There is deliberately no CPU limit, because a throttled event loop looks like a hang. The heap cap comes from `NODE_OPTIONS` in `app.env`.
-- **Probes**: port `http` (3010, `NODE_WORKER_PORT`) serves `GET /livez`. The `startupProbe` checks every 5s and allows 36 failures. The `livenessProbe` checks every 30s and allows 3 failures. Liveness means "the process answers" and never checks a dependency.
-- **Hardening**: the pod runs as non-root with UID/GID/fsGroup 1000 and a `RuntimeDefault` seccomp profile. It does not mount the service account token. The container has a read-only root filesystem, no privilege escalation, and all capabilities dropped.
+- **Config**:
+  - `envFrom` the `app-env` and `edge-env` ConfigMaps.
+  - `NODE_SERVICE_NAME=api-worker`.
+- **Resources**: requests are 50m CPU and 640Mi memory. The memory limit is 1Gi. There is no CPU limit on purpose, because a throttled event loop looks like a hang. The heap cap comes from `NODE_OPTIONS` in app.env.
+- **Probes**: `startupProbe` (5 s period, 36 failures allowed) and `livenessProbe` (30 s period) both call `GET /livez` on the named port `http` (3010, `NODE_WORKER_PORT`). Liveness covers only whether the process answers, never a dependency. There is no readiness probe.
+- **Security**:
+  - Runs as non-root, UID/GID 1000, with the `RuntimeDefault` seccomp profile.
+  - Read-only root filesystem, no privilege escalation, all capabilities dropped.
+  - `automountServiceAccountToken: false`.
 - **Volumes**:
-  - `tmp`: an emptyDir capped at 64Mi, mounted at `/tmp`.
-  - `secrets`: Secret `app-secrets`, mounted read-only at `/run/secrets` with mode 0444.
-  - `data`: PVC `data`, mounted twice via subPaths: `storage` at `/app/tmp/storage` and `quarantine` at `/app/tmp/quarantine`. These are the same claim and paths as `app`.
+  - `tmp`: an `emptyDir` capped at 64Mi.
+  - `secrets`: Secret `app-secrets`, mounted read-only at `/run/secrets`, mode 0444.
+  - `data`: PVC `data`, mounted at `/app/tmp/storage` (subPath `storage`) and `/app/tmp/quarantine` (subPath `quarantine`). These are the same claim and paths as `app`.
 
 ## Relationships
-- **`app.yaml`**: same image and module graph, so the memory footprint (~560 MB steady) is taken from it. It shares the `data` PVC, the `app-env` and `edge-env` ConfigMaps, and the `app-secrets` Secret. `app` publishes the jobs this worker consumes.
-- **`kustomization.yaml`**: presumably lists this file as a base resource. The file content doesn't show this.
-- **`networkpolicy.yaml`** and **`worker-heavy.yaml`**: this file doesn't reference either one.
+- `src/worker.ts` is the container entry point.
+- `src/infrastructure/runtime/server-lifecycle.ts` implements the shutdown sequence that `terminationGracePeriodSeconds` is sized for.
+- `k8s/base/kustomization.yaml` is the base file that pulls this manifest into the build. `k8s/overlays/kind/kustomization.yaml` builds on that base.
+- `k8s/base/worker-heavy.yaml` is a sibling worker manifest. Nothing in this file refers to it directly.
+- The `app-env`, `edge-env`, `app-secrets` and `data` resources are defined elsewhere. The `data` claim is shared with `app`.
 
 ## Notes
-- **No broker means no work.** If `NODE_RABBITMQ_URL` is unset (the default in `app.env`), the app runs its jobs in-process. This pod still boots, consumes nothing, and stays healthy. A cluster with a broker must set `NODE_RABBITMQ_URL` and its password file in `app.env`.
-- **Shutdown timing.** On SIGTERM the sequence is:
-  1. Consumers cancel at once.
-  2. A lame-duck delay runs (`NODE_SHUTDOWN_DELAY_MS`, 5 s).
-  3. Running jobs get about 3 s (20 % of `NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS`) to finish and ack. A job still running then is redelivered.
-  4. The process exits 0.
-
-  `terminationGracePeriodSeconds: 30` must stay above the delay plus that budget. Otherwise the kubelet SIGKILLs a job that was about to ack, and an email is sent twice on every deploy. The logic is in `src/infrastructure/runtime/server-lifecycle.ts`.
-- Jobs killed during a stop are redelivered, not lost.
+- **Broker requirement**: the worker only has work when `NODE_RABBITMQ_URL` is set, along with its password file, in app.env. Without it the app runs jobs in-process, and this pod boots, consumes nothing and stays healthy.
+- **Shutdown budget**: SIGTERM cancels consumers at once. A 5 s lame-duck delay (`NODE_SHUTDOWN_DELAY_MS`) follows. Running jobs then get about 3 s (20 % of `NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS`) to finish and ack, and any job still running is redelivered.
+- **Grace period**: `terminationGracePeriodSeconds: 30` must stay above the delay plus the budget. Otherwise the kubelet SIGKILLs jobs that were about to ack, and emails get sent twice on every deploy.
+- **Redelivery**: a job a stopping copy was running is redelivered, not lost. `maxUnavailable: 0` keeps the queue attended during rollouts.
+- **Health checks**: see `docs/operate/health-checks.md`.

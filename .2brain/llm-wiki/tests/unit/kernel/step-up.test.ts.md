@@ -1,37 +1,38 @@
 ---
 source: tests/unit/kernel/step-up.test.ts
-source_sha256: b77fee0e59a86d6beb2166c366177940d6825818ab1bbff179d68e74c52428a7
+source_sha256: 9082124ca6ec3ec7121b1b895602f0fa362a831e4a8a03e179e0fad84486f88f
 context_sha256: b202410d0cdebb2e59210173d3d5c497b9fb32745960cbacb551f602c037b504
-generated_at: 2026-12-14T09:17:06.970712+00:00
+generated_at: 2026-12-24T23:43:14.714021+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/step-up.test.ts
 
 ## Purpose
-Unit tests for step-up authentication on the "empty tier". No rule in `shared/authorization-keys.generated.yaml` declares `stepUp` here, so `requirePermission` never challenges, and `requireFreshAuth` refuses callers that cannot step up. Cases that need a rule demanding step-up (a stale session being challenged, the challenge being audited) are deferred until a fork declares one.
+Unit tests for step-up (fresh re-authentication) behavior on the "empty tier", where no rule in `shared/authorization-keys.generated.yaml` declares `stepUp`. They check that `requirePermission` never challenges in that tier and that `requireFreshAuth` and `requireFreshAuthWhen` refuse credentials that cannot step up. Cases that need a rule demanding step-up (a stale session being challenged, the challenge being audited) are deferred to the first fork that declares one.
 
 ## Key elements
-- `emitAuditEvent` / `logAuditLine`: `jest.fn()` spies. The first stands in for the stored-row audit emitter, the second for the log-only emitter, which writes a line with no stored row.
-- `jest.mock('@infrastructure/observability/audit', ...)`: keeps the real module but overrides `emitAuditEvent`. It also reroutes `recordAudit` to `emitAuditEvent(buildAuditEvent(...))` and `recordAuditLine` to `logAuditLine(buildAuditEvent(...))`. Both return early when there is no context.
-- `makeRequest(context)`: builds a stubbed `Request` with `authContext`, a tenant-scoped `caller`, path `/notes/n1`, method `DELETE`, and empty headers.
-- `makeResponse`: an alias of `makeResponseStub`.
-- `auditedReason()`: returns `metadata.reason` from the first `emitAuditEvent` call, or `undefined`.
-- Test cases:
-  - A key that does not demand step-up: `requirePermission('update', 'Note')` calls `next` once for a session with `authTime: 0`.
-  - `requireFreshAuth('critical')` with no session on the request:
-    - An API-key caller (`credentialId: 'key-1'`) gets 403 with `FORBIDDEN`. The audit reason is `credential_cannot_step_up`, and `next` is not called.
-    - A request with no caller gets 401. No audit row is emitted, one log-only line is written, and `next` is not called.
+- **`jest.mock('@infrastructure/observability/audit')`**: keeps the real module but replaces `emitAuditEvent`, `recordAudit` and `recordAuditLine`.
+  - `recordAudit` and `recordAuditLine` are rebuilt on `actual.buildAuditEvent` and routed to the `emitAuditEvent` and `logAuditLine` spies. The real ones close over the module's own `emitAuditEvent`, so overriding only that export would not catch them.
+- **`emitAuditEvent` / `logAuditLine`**: `jest.fn()` spies. The first stands for audit rows, the second for log-only lines with no stored row.
+- **`makeRequest(context)`**: builds a stub `Request` with `authContext`, a tenant-scope `caller`, path `/notes/n1` and method `DELETE`.
+- **`makeResponse`**: alias of `makeResponseStub`.
+- **`makeTokenRequest()`**: builds a personal-token request. It has `credentialKind: 'personal_token'`, `authTime: 0`, empty `amr` and `tokenRules: ['update:Note']`.
+- **`auditedReason()`**: returns `metadata.reason` from the first `emitAuditEvent` call, or `undefined`.
+- **Test groups:**
+  - A key without step-up lets an ancient session (`authTime: 0`) through.
+  - `requireFreshAuth` with no session: an API key gets 403 `FORBIDDEN` and an audit with reason `credential_cannot_step_up`. A request with no caller gets 401, with no audit row and one `logAuditLine` call.
+  - A personal token passes `requirePermission` for a rule without step-up. It gets 403 with no `WWW-Authenticate` header from `requireFreshAuth`. `requireFreshAuthWhen` passes it when the predicate is false and gives 403 when the predicate is true. It is still 403 when its context looks freshly logged in.
+  - A caller with no `credentialKind` gets 403 from `requireFreshAuth`. The same request passes once `credentialKind` is `'session'`.
 
 ## Relationships
-- `src/kernel/middlewares/authorizations.ts`: provides `requirePermission` and `requireFreshAuth`, the code under test.
-- `src/kernel/permissions.ts`: `callerInScope(context, 'tenant')` builds the `caller` on the request stubs.
-- `src/types/auth-context.ts` / `src/types/index.ts`: supply the `AuthContext` type, imported from `@types`.
-- `tests/support/callers.ts`: `asAdmin('u1')` provides an admin auth context.
-- `tests/support/express.ts`: `makeResponseStub` provides the response stub.
-- `tests/support/stub.ts`: `asStub` casts partial objects to `Request` and `NextFunction`.
+- Exercises `requirePermission`, `requireFreshAuth` and `requireFreshAuthWhen` from `src/kernel/middlewares/authorizations.ts`.
+- Uses `callerInScope` from `src/kernel/permissions.ts` to build the stub callers.
+- Uses the `AuthContext` type from `src/types` (`auth-context.ts`).
+- Uses `asAdmin` from `tests/support/callers.ts`, `makeResponseStub` from `tests/support/express.ts` and `asStub` from `tests/support/stub.ts`.
 
 ## Notes
-- The audit mock reroutes `recordAudit` and `recordAuditLine` because they close over their own module's real emitters, so overriding only `emitAuditEvent` would not capture the step-up path's calls.
-- The `beforeEach` clears only `emitAuditEvent`. `logAuditLine` is never cleared, so its call count accumulates across tests unless Jest config resets mocks.
-- The file declares `// requires-module: notes`.
+- The file carries a `// requires-module: notes` header.
+- Only `emitAuditEvent` is cleared in `beforeEach`. `logAuditLine` is never cleared, so its call count carries across tests.
+- The "no caller" test asserts `logAuditLine` was called once. That count is only reliable if no earlier test calls `recordAuditLine`.
+- Some imports use aliases (`@tests/express`, `@tests/stub`, `@kernel/...`) and `asAdmin` uses a relative path.

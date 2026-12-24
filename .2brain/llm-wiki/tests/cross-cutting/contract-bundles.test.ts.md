@@ -1,41 +1,39 @@
 ---
 source: tests/cross-cutting/contract-bundles.test.ts
-source_sha256: cc47f895fa031db0bfe3fc90ff44319d91d165743cd6c6b3ae875c0323f34661
+source_sha256: 2bb3642d8949294f3251db89ccd0e14057596758e88c0d9f2d31e206d766bdf8
 context_sha256: 18bdeea008f965958338d7ce2f44edee8da37a903a0c98d49073408a95c779fb
-generated_at: 2026-12-19T04:42:02.416365+00:00
+generated_at: 2026-12-24T23:36:05.510577+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/contract-bundles.test.ts
 
 ## Purpose
-A Jest suite that checks the repo's contract bundles (OpenAPI, AsyncAPI, API client collections) are structurally sound and consistent with the modules and shared-file lists that feed them. The header splits bundles into two kinds. COMPILED bundles are built from authored fragments, are `.gitignore`d, and are rebuilt by `postinstall`. Whether they match a fresh build is left to `npm run check:contracts`, so this file doesn't repeat that. GENERATED bundles (the Bruno client collection) are produced whole from `openapi.yaml` and the demo dataset. For those, the tests exercise the generator itself.
+A Jest suite that checks the repo's contract bundles (OpenAPI, AsyncAPI and the API client collections) are structurally sound and consistent with the modules that feed them. The header splits bundles into two kinds. **Compiled** bundles are built from authored fragments and `.gitignore`d. They are rebuilt by `postinstall`, and "does the file equal a fresh build" is left to `npm run check:contracts`. **Generated** bundles (the client collections, Bruno only today) are built whole from `openapi.yaml` and the demo dataset, so the tests target the generator.
 
 ## Key elements
-- `counted(groups)`: sums the requests in a collection's folders, whether the tool nests them under `items` or `children`.
-- `bundleByName(name)`: looks a bundle up in `CONTRACT_BUNDLES` and throws if it is missing.
-- `Operation` (interface): the part of a path-item member the tests read, namely `requestBody` and `responses[*].content`.
+- `counted(groups)`: counts the requests in a collection's folders, whether the tool nests them under `items` or `children`.
+- `bundleByName(name)`: looks up a bundle in `CONTRACT_BUNDLES` and throws if none matches.
+- `Operation` interface: the slice of an OpenAPI path-item member the tests read (`requestBody`, `responses[*].content`).
 - `asyncDocument(name)`: parses the committed AsyncAPI bundle into a typed shape (servers, channels, operations, components).
-- `describe('every contract bundle')`: every non-generated bundle's output path, relative to `REPO_ROOT`, is in the `SHARED_FILES` backend list exactly when `bundle.shared !== false`.
-- `describe('MODULE_SECTIONS')`: the set must equal the `enabledModules` names that have `src/modules/<name>/openapi.yaml` on disk.
+- `describe('every contract bundle')`: for every non-generated bundle, the output file's presence in the cross-repo guard (`SHARED_FILES` backend paths) must equal `bundle.shared !== false`. The exemptions are derived from bundle metadata rather than a hardcoded name list.
+- `describe('MODULE_SECTIONS')`: the set must equal the enabled modules that have `src/modules/<name>/openapi.yaml` on disk.
 - `describe('the OpenAPI bundle')`:
-  - Each module document has `openapi` and `paths` (which may be empty). It must have schemas unless every operation is bodiless.
-  - Every path in the committed bundle belongs to exactly one module or to the root. The root paths must be exactly `/`, `/.well-known/security.txt`, `/config`, `/livez` and `/readyz`.
-- `describe.each([['asyncapi']])`: for the full AsyncAPI bundle only, each channel must declare at least one message, and each message must exist in `components.messages`. Each operation must resolve to an existing channel and to one of that channel's own messages. The visible portion of the file ends partway through this check.
+  - Each module document is standalone: it has `openapi` and `paths`, and non-empty `components.schemas` whenever an operation has a body or the module has no operations.
+  - Every documented path in the committed bundle belongs to exactly one module or to the root. The root paths must be exactly `/`, `/.well-known/security.txt`, `/config`, `/livez` and `/readyz`.
+- `describe.each([['asyncapi']])`: only the full AsyncAPI bundle is checked. Every channel must declare at least one message, and each message must exist in `components.messages`. Each operation must resolve to an existing channel. The visible part of the file ends mid-check, while verifying that an operation's messages belong to its channel.
 
 ## Relationships
-- `scripts/contracts/bundle-registry.ts`: supplies `CONTRACT_BUNDLES`, `isGenerated`, `readCommittedBundle`, `assembleBundle` and the `ContractBundle` type. `bundle-kinds.ts` is a neighbor of this file, but the visible portion doesn't show it being used.
-- `scripts/contracts/openapi-bundle.ts`: supplies `MODULE_SECTIONS` and `moduleSpec(section)`, which gives the path to a module's OpenAPI document.
-- `scripts/contracts/client-collections-bundle.ts`: `allProbes` is imported, but the visible portion doesn't show where it is used.
-- `scripts/pairing/spec-identity.ts`: `SHARED_FILES` is the list of backend files compared with the frontend copy. It is the "guarded" set.
-- `src/modules.ts`: `enabledModules` is the independent check on `MODULE_SECTIONS`.
-- `scripts/modules-on-disk.ts`: supplies `REPO_ROOT`.
+- `scripts/contracts/bundle-registry.ts`: supplies `CONTRACT_BUNDLES`, `isGenerated`, `readCommittedBundle`, `assembleBundle` and the `ContractBundle` type.
+- `scripts/contracts/openapi-bundle.ts`: supplies `MODULE_SECTIONS` and `moduleSpec(section)`, which gives the path of each module's OpenAPI document.
+- `scripts/contracts/client-collections-bundle.ts`: supplies `allProbes`, used for the client-collection generator checks.
+- `scripts/pairing/spec-identity.ts`: supplies `SHARED_FILES`, the list of files guarded against the frontend copy.
+- `src/modules.ts`: supplies `enabledModules`, the independent source for the `MODULE_SECTIONS` check.
+- `scripts/modules-on-disk.ts`: supplies `REPO_ROOT`, used to resolve file paths.
+- `scripts/contracts/bundle-kinds.ts`: a graph neighbor, but nothing in the visible content references it.
 
 ## Notes
-- The shared-file test reads the `generated` and `shared` flags from the registry instead of keeping a hardcoded name list. A hardcoded list would go stale silently when a bundle is added.
-- Two kinds of bundle are exempt from the cross-repo guard:
-  - Client collections are exempt because their fragments derive from the guarded `openapi.yaml`.
-  - The full AsyncAPI bundle is exempt because the frontend holds a separate public AsyncAPI bundle instead. The full one must be absent from `SHARED_FILES`, since listing it would force the queue channels onto the frontend.
-- The test deliberately does not import `enabledModules` through `openapi-bundle.ts`. Doing so would load module code that imports the generated `@api/` client, which the bundler itself produces and which must exist before codegen.
-- Compiled bundles carry no comments because they are parsed. The header says this is a placement convention and is not tested.
-- The AsyncAPI describe runs only the full `asyncapi` bundle. The file's comment says the public bundle has no SSE channel and so has no channels to check.
+- `openapi-bundle.ts` derives `MODULE_SECTIONS` from disk itself. This test is the independent second computation against `enabledModules`. The bundler can't check against `enabledModules` directly, because importing module code would pull in the generated `@api/` client that the bundler itself produces.
+- The AsyncAPI bundle that the frontend receives is a separate, public variant. The full bundle is deliberately absent from the shared-file guard, since a guard entry would force the frontend to carry the queue channels.
+- The AsyncAPI check covers only the full bundle, because the public bundle has no SSE channel to check in this tier.
+- Compiled bundles carry no comments, since they are parsed. That is a placement convention and is not asserted.

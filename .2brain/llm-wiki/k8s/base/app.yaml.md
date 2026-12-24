@@ -1,50 +1,51 @@
 ---
 source: k8s/base/app.yaml
 source_sha256: 7232634c54c5d09f1e3e5bae9b095b64d46ae7e230076c0df8766f20a593d78c
-context_sha256: 247ccbf0becac0b338ac7b78adcfd2e73a4b2fb07a308758f4a6d64eec0e2113
-generated_at: 2026-12-19T04:21:52.211637+00:00
+context_sha256: bf8e37f40bdc8effb7a171652e235023edb784a0d66fa74fc6fdfbb49513b1f0
+generated_at: 2026-12-24T23:15:51.969770+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/base/app.yaml
 
 ## Purpose
-Defines the HTTP API workload for the Kubernetes base layer. It holds three resources: the `app` Deployment (3 replicas), a ClusterIP Service in front of it, and the `data` PersistentVolumeClaim. The inline comments tie each setting to its compose-file counterpart, to `docker/Dockerfile`, or to the app's shutdown and health behavior.
+Base Kubernetes manifest for the HTTP API (`app`). It defines a three-replica Deployment, a ClusterIP Service in front of it, and a PersistentVolumeClaim for stored files and quarantine. The settings are written to match what the compose setup does (hardening, volumes, shutdown behaviour).
 
 ## Key elements
 - **Deployment `app`**
-  - Runs image `boilerplate-app`, with labels `app.kubernetes.io/name: app` and `boilerplate/stage: app`.
-  - Rolling update with `maxSurge: 1` and `maxUnavailable: 0`, so all three copies keep serving until a replacement is Ready.
-  - `automountServiceAccountToken: false`. The app never talks to Kubernetes, and this frees `/var/run/secrets`.
-  - `terminationGracePeriodSeconds: 30`. This must stay above the 5 s lame-duck delay plus the up-to-15 s drain, or the kubelet SIGKILLs a pod that is still draining.
-  - Pod runs as non-root uid/gid 1000 (the image's `node` user) with `fsGroup: 1000` and the `RuntimeDefault` seccomp profile.
-  - Container hardening: read-only root filesystem, no privilege escalation, all capabilities dropped.
-  - Env comes from the ConfigMaps `app-env` and `edge-env` via `envFrom`. It exposes the named port `http` (3000).
-  - Resources: requests of 100m CPU and 640Mi memory, and a 1Gi memory limit. There is no CPU limit, because throttling looks like a hang.
+  - 3 replicas.
+  - Rolling update with `maxSurge: 1` and `maxUnavailable: 0`, so no copy is removed before its replacement is Ready.
+  - `automountServiceAccountToken: false`, because the app never talks to Kubernetes (CIS 5.1.6).
+  - `terminationGracePeriodSeconds: 30`. This must exceed the 5 s lame-duck delay (`NODE_SHUTDOWN_DELAY_MS`) plus the 15 s drain (`NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS`).
+  - Pod security context: non-root, uid/gid/fsGroup 1000 (the Dockerfile's `node` user), seccomp `RuntimeDefault`.
+- **Container `app`**
+  - Image `boilerplate-app`, port `http` (3000).
+  - Env comes from the ConfigMaps `app-env` and `edge-env`.
+  - Container security context: read-only root filesystem, no privilege escalation, all capabilities dropped.
+  - Resources: requests of 100m CPU and 640Mi memory, and a 1Gi memory limit. There is no CPU limit.
 - **Probes**
-  - `startupProbe` on `/livez`: 5 s period, 36 failures allowed, a 3-minute boot budget.
-  - `livenessProbe` on `/livez`: checks only that the process answers, never a dependency.
-  - `readinessProbe` on `/readyz`: 2 s period, fails on the first miss, so a draining pod leaves the endpoints quickly.
+  - Startup: `/livez`, every 5 s, 36 failures allowed (3 min boot budget).
+  - Liveness: `/livez`, every 10 s, 3 failures. It checks only that the process answers, never a dependency.
+  - Readiness: `/readyz`, every 2 s, fails on the first miss.
 - **Volumes**
   - `tmp`: emptyDir, 64Mi, mounted at `/tmp`.
-  - `secrets`: Secret `app-secrets` (mode 0444), mounted read-only at `/run/secrets`.
-  - `data`: the PVC, mounted twice with subPaths, at `/app/tmp/storage` (`storage`) and `/app/tmp/quarantine` (`quarantine`).
-- **Service `app`**: ClusterIP on port 3000, targeting the `http` port. Only Ready pods are behind it.
+  - `secrets`: Secret `app-secrets`, mode 0444, mounted read-only at `/run/secrets`.
+  - `data`: the PVC `data`, mounted twice via `subPath` at `/app/tmp/storage` and `/app/tmp/quarantine`.
+- **Service `app`**: ClusterIP, port 3000 to the named port `http`. Only Ready pods receive traffic.
 - **PVC `data`**: ReadWriteOnce, 1Gi.
 
 ## Relationships
-- `k8s/base/kustomization.yaml` is the base's aggregation point and is expected to include this file. The `boilerplate-app` image name is a placeholder that kustomize can retarget, but that is not visible in this file.
-- The `app-env` and `edge-env` ConfigMaps and the `app-secrets` Secret are referenced here but not defined here.
-- `k8s/base/namespace.yaml` provides the namespace these resources live in.
-- `k8s/base/networkpolicy.yaml` and `k8s/components/gateway/networkpolicy.yaml` govern traffic to and from pods carrying the `app` and `boilerplate/stage: app` labels.
-- `k8s/components/gateway/httproute.yaml` routes external traffic to the `app` Service on port 3000.
-- `k8s/base/worker.yaml`, `k8s/base/cron.yaml` and `k8s/base/media.yaml` are sibling workloads. The `boilerplate/stage` label separates the app stage from the others. The comments say the images live in the `media` bucket, not on the `data` volume.
-- `k8s/.kube-linter.yaml` holds the lint rules this manifest is checked against. The hardening settings here (non-root, read-only root, dropped capabilities, no token mount) appear aimed at those checks.
+- `src/infrastructure/runtime/server-lifecycle.ts` implements the SIGTERM sequence (lame-duck delay, then drain, then exit 0) that the grace period is sized for. `/readyz` returns 503 once draining starts, so the pod leaves the endpoints within the lame-duck delay.
+- `docs/operate/health-checks.md` explains why liveness never depends on external services.
+- `k8s/base/media.yaml` provides the `media` bucket that holds images, which is why the PVC carries only stored files and quarantine.
+- `k8s/base/kustomization.yaml` includes this file in the base. `k8s/base/namespace.yaml` provides the namespace, and `k8s/base/cron.yaml` sits alongside it in the base.
+- `k8s/components/gateway/httproute.yaml` and `networkpolicy.yaml` are the gateway component's route and network policy. They are listed as related, and the Service `app` on port 3000 is the likely target. The file itself does not show this.
+- `k8s/.kube-linter.yaml` is the lint config for the manifests. `docs/understand/defences/infrastructure.md` documents the hardening.
 
 ## Notes
-- `data` is ReadWriteOnce, which only works because all pods share one node on the single-node rig. A multi-node cluster needs a ReadWriteMany class for the stored files and the quarantine.
-- The container uses `args`, never `command`. Setting `command` would replace the image ENTRYPOINT (dumb-init as PID 1), and SIGTERM would stop reaching Node.
-- The memory sizing was measured on the kind rig. 512Mi is OOMKilled at boot, and 768Mi would leave under 100 MB above the peak. The heap is capped at 640 MB through `NODE_OPTIONS`, so Node collects before the kernel kills the pod.
+- The PVC is ReadWriteOnce, so it only works with all pods on one node (true on the one-node kind rig). A multi-node cluster needs a ReadWriteMany class.
+- Memory sizing was measured on the kind rig. 512Mi is OOMKilled at boot, and 768Mi would leave under 100 MB above the peak. The Node heap is capped at 640 via `NODE_OPTIONS` in `app.env`.
+- The manifest uses `args`, not `command`, so the image's `dumb-init` ENTRYPOINT stays PID 1 and SIGTERM reaches Node.
 - An emptyDir cannot be `noexec`, unlike compose's tmpfs. Nothing runs files from `/tmp`.
-- No `/dev/shm` mount is provided. It is only needed for Chromium (the `browser` module's PDFs). If that is present, mount a `medium: Memory` emptyDir there.
-- Shutdown timing comes from `src/infrastructure/runtime/server-lifecycle.ts` and `src/kernel/config.ts`. The `/livez` and `/readyz` handlers live in `src/app.ts` and `system-routes.ts`.
+- There is no `/dev/shm` mount. It would matter only for Chromium (the `browser` module's PDFs). If that is added, mount a memory-backed emptyDir at `/dev/shm`.
+- The `secrets` volume is mounted at `/run/secrets` because `/var/run/secrets` would collide with the service-account token path. That path is free because the token is not mounted.

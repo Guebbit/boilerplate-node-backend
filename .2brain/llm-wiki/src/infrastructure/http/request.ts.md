@@ -1,51 +1,56 @@
 ---
 source: src/infrastructure/http/request.ts
-source_sha256: 99b45d1b337bd610bf200331f01726189ea197bebc2b25bc753145e2a60e35bb
+source_sha256: 3d51fdac95140cf418744058e89bca8085c6ee450150d27c02736e1822d6976d
 context_sha256: 33fde4a01ad9182a65b4a0d0058107ae984ac805f158adb5068380f251ae9443
-generated_at: 2026-12-14T07:53:56.447763+00:00
+generated_at: 2026-12-24T04:22:51.821745+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/request.ts
 
 ## Purpose
-Multi-source input binding for Express routes. A value can arrive as a route param, a query string, or a JSON/multipart body field, and one controller often serves an operation plus its aliases (e.g. `GET /notes?text=x` and `POST /notes/search {text}`). This module owns the binding rules behind one entry point, `readInput`, so controllers don't re-assemble them.
+Multi-source input binding for Express routes. A value can arrive as a route param, a query string or a JSON/multipart body field, and one controller can serve an operation and its aliases (`GET /notes?text=x` and `POST /notes/search {text}`). This file owns the binding and decoding rules behind one entry point, `readInput`, so controllers don't re-assemble them.
 
 ## Key elements
-- **`readInput(request, declaration)`**: the main entry point. Reads a route's input according to a `RequestInputDeclaration` and returns `Record<string, unknown>` plus declared ids typed as `string`. It decodes a transport; it does not validate.
-  - Precedence goes by presence: the highest source carrying a key wins, whatever its value.
-  - Declared `ids` are the one `||` chain, so an empty value falls through to the next source.
+- **`readInput(request, declaration)`**: the main entry point. It returns a `Record<string, unknown>` plus typed declared ids (`Partial<Record<TId, string>>`). Its rules:
+  - Precedence goes by key presence over the surface's sources, highest first. The highest source carrying a key wins, whatever its value. Declared `ids` are the exception: they use an `||` chain, so an empty value falls through.
   - Explicit `undefined` keys are dropped.
-  - Absent stays absent (no defaulting to `false` or `[]`), so partial updates can't wipe unsent fields.
-  - Only string transports (params, query, multipart body) are decoded. A JSON body keeps its own types, and decoding happens per source.
-- **`RequestInputDeclaration<TId>`**: per-route declaration with `surface`, plus optional `ids`, `booleans`, `anyTrue`, `numbers`, `stringArrays`, `csvLists` and `jsonFields`. These keys add no sources; they only say how specific fields are resolved or decoded.
-  - `anyTrue` fields are ORed across sources instead of ranked, and are also decoded as booleans. This exists for `hardDelete`.
-- **`RequestSurface`**: closed union `'search' | 'list' | 'write' | 'create' | 'delete' | 'path'`.
+  - Absent stays absent. There is no defaulting to `false` or `[]`, so a partial update can't wipe unsent fields.
+  - Only string transports (params, query, multipart body) are decoded. A JSON body keeps its own types.
+  - Decoding is applied per source, before merging.
+  - It decodes a transport but does not validate. Unrecognised values reach the downstream schema intact.
+- **`RequestInputDeclaration<TId>`**: what a route declares.
+  - `surface` is required.
+  - `ids` lists real identifiers.
+  - `booleans`, `numbers`, `stringArrays`, `csvLists` and `jsonFields` list fields to decode.
+  - `anyTrue` lists fields OR'd across sources instead of ranked. `hardDelete` is the motivating case.
+- **`RequestSurface`**: a closed set of `'search' | 'list' | 'write' | 'create' | 'delete' | 'path'`.
 - **`RequestInputSource`**: `'params' | 'body' | 'query'`.
-- **`SURFACE_SOURCES`** (private): sources per surface, highest precedence first:
+- **`SURFACE_SOURCES`** (internal): maps each surface to its sources, highest precedence first.
   - `search`: body, query
   - `list`: query
   - `write`: params, body
   - `create`: body
   - `delete`: params, query
   - `path`: params
-- **`bodyRecordOf(request)`**: returns `request.body` as a plain object, or `{}` for `undefined`, arrays, scalars or `null`. It accepts `Pick<Request, 'body'>`.
-- **`parseFormBoolean`** (exported): decodes string booleans via `parseBooleanWord`. Unrecognised values are returned untouched.
-- **`parseFormCsvList`** (exported): splits comma-separated or repeated values into trimmed tokens. A blank value returns `undefined`, and a non-string value is returned untouched.
-- **`parseFormNumber`** and **`parseFormJson`** (private): decode finite numbers (an empty string is left alone) and JSON strings. Invalid input is returned untouched.
+- **`bodyRecordOf(request)`**: returns `request.body` as a plain object, or `{}` if it is undefined, an array or a scalar. It takes `Pick<Request, 'body'>` so `uploads.ts` can call it.
+- **`parseFormBoolean`** (exported): decodes boolean words from strings and leaves unrecognised values untouched. It exists because `!!'false'` is `true`.
+- **`parseFormCsvList`** (exported): splits comma-separated values, including repeated keys, into trimmed tokens. A blank value becomes `undefined`. Non-string input is returned untouched.
+- **`parseFormNumber`** and **`parseFormJson`** (internal): the number and JSON decoders. Blank strings and non-finite numbers are left as-is. Invalid JSON is left as-is.
 
 ## Relationships
-- Imports `parseBooleanWord` from `src/infrastructure/config/fields.ts` for boolean decoding.
-- Imports `isPlainObject` and `stripUndefined` from `src/infrastructure/object-guards.ts`.
-- Uses `coerceStringArray` and `getJson` from `@guebbit/js-toolkit`, and the `Request` type from Express.
-- `schemas.ts` reuses the exported `parseFormBoolean` for its multipart boolean schemas.
-- `uploads.ts` uses `bodyRecordOf`, which is why that function takes only `Pick<Request, 'body'>`.
-- The surface controllers (`create-delete-controller.ts`, `create-list-controller.ts`, `create-search-controller.ts`, `create-update-controller.ts`) are the natural consumers of `readInput`, matching the `delete`, `list`, `search` and `write` surfaces. The visible code doesn't show their call sites.
+- **`src/infrastructure/config/fields.ts`**: supplies `parseBooleanWord`, which `parseFormBoolean` uses.
+- **`src/infrastructure/object-guards.ts`**: supplies `isPlainObject` (used by `bodyRecordOf`) and `stripUndefined`.
+- **`@guebbit/js-toolkit`**: supplies `coerceStringArray` and `getJson`.
+- **`src/infrastructure/http/schemas.ts`**: imports `parseFormBoolean` for its multipart boolean schemas.
+- **`src/infrastructure/http/uploads.ts`**: calls `bodyRecordOf` with only the request body.
+- **Controller factories** in `src/infrastructure/surfaces/` (`create-delete-controller`, `create-list-controller`, `create-search-controller`, `create-update-controller`): the consumers that read their input through this layer. The `delete` surface and `hardDelete` / `anyTrue` match the delete controller's use case.
+- I can't confirm the remaining neighbors (`src/infrastructure/http/ids.ts`, the `cache`, `origin` and `rate-limit` middlewares in `src/infrastructure/http/middlewares/`, `src/infrastructure/observability/metrics-http.ts`, `src/kernel/middlewares/authorizations.ts`, `src/kernel/staff-read.ts`) from the visible portion of the file.
 
 ## Notes
-- Decoders deliberately return unrecognised input untouched, so the downstream schema validator reports the error.
-- `?hardDelete=false` must not be read as `true`, which is why `!!value` is not used for booleans.
-- `?sort=` (blank) means "not sent", not an empty list.
-- A JSON body's arrays are taken as sent. CSV splitting applies only to string transports.
-- A GET's body is never parsed, so `search`'s body source only applies to POST.
-- Precedence rules are documented in `docs/understand/request-input.md`.
+- Adding a new surface combination is a deliberate change to the closed `RequestSurface` set, not an ad hoc choice per controller.
+- The decode helpers return unrecognised input untouched on purpose, so the validator downstream reports the error. The helpers never throw and never invent a value.
+- A blank number string is left alone because `Number('')` is `0`. A blank CSV is treated as "not sent".
+- `parseFormJson` checks `parsed === undefined` instead of using `??`, so valid JSON that decodes to `null`, `0` or `''` is kept.
+- `anyTrue` fields are decoded as booleans automatically, so they don't also need to be listed in `booleans`.
+- Further detail is in `docs/understand/request-input.md`.

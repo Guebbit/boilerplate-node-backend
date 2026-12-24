@@ -1,23 +1,24 @@
 ---
 source: src/modules/site/frontend-links.yaml
 source_sha256: f25d7eae0cdc8dfc2051064f0d73661d9272944f07868ee09bb9648bc5cca2a0
-context_sha256: 41c70801c7dba335ee7d310d270b05087b8a5dbc6e74b42e5928961067e8e853
-generated_at: 2026-12-14T08:19:49.727992+00:00
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:35:12.309719+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/site/frontend-links.yaml
 
 ## Purpose
-Declares the frontend links and static pages owned by the `site` module. It exposes the site's privacy notice as a named link so other modules (notably `users`, whose mails link to it) can reference it, and lists the static pages the site serves.
+A small YAML config for the `site` module's frontend. It declares named links to site pages and lists the static pages the module serves. A comment in the file says the privacy notice is `site`'s page and that `users`' mails link to it.
 
 ## Key elements
-- `links.privacy: privacy`: named link for the privacy notice, which is the `site` module's page. A comment in the file says `users`' mails link to it.
-- `staticPages`: list of static page identifiers: `privacy` and `legal`.
+- `links` is a map of link names to page identifiers.
+  - `privacy: privacy` maps the `privacy` link name to the `privacy` page.
+- `staticPages` is a list of static page identifiers: `privacy` and `legal`.
 
 ## Relationships
-- `shared/rules/frontend-links.generated.yaml` is a neighbor in the dependency graph. Judging by its name, it is a generated, shared aggregate of frontend link declarations, and this file is a likely input to it. The file content doesn't show how the two are connected.
+The graph shows no dependencies. The only cross-module relationship comes from the file's comment: the `users` module's mails link to the privacy page, which `site` owns. The file doesn't show how that link is resolved or consumed.
 
 ## Notes
-- `privacy` appears both as a link and as a static page, while `legal` is a static page with no link entry.
-- If `shared/rules/frontend-links.generated.yaml` is indeed built from this file, edit this file and not the generated one.
+- `legal` is listed in `staticPages` but has no entry in `links`. Only `privacy` is exposed as a named link.
+- The file doesn't show how these values are loaded or used.

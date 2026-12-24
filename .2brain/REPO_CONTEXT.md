@@ -12,68 +12,69 @@ _Canonical 2brain context source for AI editors._
 
 ## Where to look
 
-- **First contact with an unfamiliar codebase** → `.2brain/llm-wiki/OVERVIEW.md` for orientation, then `.2brain/modules/target-repo_INDEX.md` for the module map.
+- **First contact with an unfamiliar codebase** → `.2brain/llm-wiki/OVERVIEW.md` for orientation, then `.2brain/modules/boilerplate-node-backend_INDEX.md` for the module map.
 - **Editing or reading a source file** → read `.2brain/llm-wiki/<path>.md` first (page path = source path + `.md`). It carries the file's purpose, key elements, graph neighbours, and gotchas not in the source.
+- A wiki page that `2brain check <repo-path>` lists as stale, or that `2brain query` marks `stale`, was written from an older version of its file: prefer the source for that file and say so.
 - **"How is this structured?" / "where does X live?"** → `.2brain/arch/overview.md`, then the component page it points to.
 - **"How do I run / build / test / deploy this?"** → `.2brain/EXECUTION.md`.
 - **"How does X reach Y?" / "what depends on X?"** → `2brain structure <repo-path> path <fileA> <fileB>` or `show <file>` (JSON, from the dependency graph).
 - **Anything else, or you don't know which file** → `2brain query <repo-path> "question"`.
 
-Artifacts describe commit `411d7d2f05bb1e4d78404ea10b0859c026d063e6`. Before relying on a wiki page, check its source: `git diff --quiet 411d7d2f05bb1e4d78404ea10b0859c026d063e6 -- <file>` (and `git status` for uncommitted edits). Changed → prefer the source for that file and say so. Unchanged → trust the page.
-
 ## Most-used code
 Change these with care — widely depended on:
-- `asStub()` (171 edges)
-- `scripts` (95 edges)
+- `asStub()` (180 edges)
+- `scripts` (94 edges)
 - `Logger` (82 edges)
 - `setEnvironment()` (80 edges)
 - `rejectResponse()` (63 edges)
 - `t` (63 edges)
-- `file()` (59 edges)
-- `setupTestDb()` (55 edges)
+- `file()` (57 edges)
+- `setupTestDb()` (54 edges)
 - `REPO_ROOT` (47 edges)
 - `modulesWith()` (37 edges)
 
 ## Cross-cutting flows
-- Alerting heartbeat chain (Prometheus, Alertmanager, Gatus)
-- Scheduled workflows that report red streaks through notify-failure
-- Three-file compose stack (base, dev override, production)
-- Alerting pipeline self-monitoring rules
-- Backup, restore and off-site backup documentation set
-- First deploy guide pages
-- Observability signals: traces, logs, metrics and alerts
-- Backup toolchain: restic client, rclone server and mirror, backups page
-- Contract bundle and regenerate flow
-- Reference folder map pages
-- Analytics consent and emission flow
-- Authorization model docs and concepts
-- Module-declares, collector-gathers mechanisms
-- Domain layer documentation cluster
-- Modules hub and its split detail pages
-- Transactional outbox write, nudge and relay flow
-- RabbitMQ job dispatch, fallback and worker flow
-- Redis cache key, serve, refresh and invalidate lifecycle
-- Write Methods documentation family
-- Defences pages indexed by the A to Z attack table
-- Tactical DDD patterns adopted selectively
-- App-code workloads sharing the app image, env ConfigMaps, secrets and data claim
-- Public traffic path: Gateway, HTTPRoute, allow-gateway policy and app/media Services
-- Local kind rig: GatewayClass, EnvoyProxy and gateway component
-- Favicon and app icon set of the teal 'g' logo
-- Local kind rig: cluster config, Envoy proxy, GatewayClass and overlay kustomization
-- Audit skills governed by the shared RULES.md
-- Audit skills governed by RULES.md
-- Cross-backend shared conformance cases
-- Authorization keys bundle assembled from root and fragments
-- Root + module fragments merged into generated shared rules
-- Notes module contract and rules bundle
-- Spectral house lint rules for OpenAPI contracts
+- Scheduled workflows reporting red runs through notify-failure
+- Compose base plus dev and production overlays
+- Logs to Loki rules to Alertmanager routing and Gatus heartbeat
+- Backup toolchain (restic, rclone, mongo tools, Garage mirror)
+- Deployment target options
+- Request-bounding controls against denial of service
+- Four-tier downward-only dependency hierarchy
+- Public traffic path: Gateway, HTTPRoute, allow-gateway policies, media and app Services
+- Local kind rig: cluster, Envoy proxy, GatewayClass, overlay
+- Spectral contract lint rulesets
+- Log redaction inputs: redaction list, cookie secrets and semantic names
+- Modules shipped in the empty tier
+- Scheduled workflows that report failure through the notify-failure action
+- Append-only backup server and restore drill flow
+- Backup, restore drill and restoring flow
+- First-deploy guide split across pages
+- Logs and traces correlation stack
+- Error response pipeline to problem+json
+- Analytics emit, consent and provider flow
+- Regenerate-driven generated artifacts
+- Module declaration and extension docs
+- Layering and DDD structure docs
+- Authorization model docs
+- Redis cache key, scope and bypass decision
+- Durable async delivery: outbox, queue and held jobs
+- Request id and error handling flow
+- Silo, Bridge and Pooled tenancy models
+- Write Methods documentation set
+- Optimistic locking via ETag, If-Match and editRevision
+- App-code workloads sharing one image and env (app, worker, worker-heavy, cron, setup)
+- SSRF guard flow: resolve once, validate IP, pin, https only
+- Audit skills bound by shared RULES.md
+- Authorization bundle generated from root plus module fragments
+- Shared authorization artefacts both backends read
+- Credential shapes and cookies hidden from logs and traces
 
 ## Index Metadata
 - Provider: `claude-code`
 - Model: `claude-sonnet-5-5`
-- Index revision: `f112d3de0f79fe5b13c22acb8a4cb4c68fd016af73047e723cb9b4e8d6e3a216`
-- Indexed chunks: `9336`
+- Index revision: `36bc89ed39f43921a06d0a19900e29476e1179baa835e550f362cd1ca678eb85`
+- Indexed chunks: `9453`
 - Memory entries: `0`
 
 ## Query

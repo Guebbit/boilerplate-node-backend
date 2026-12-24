@@ -1,31 +1,30 @@
 ---
 source: scripts/mutation/mutate-scope.ts
-generated_at: 2026-12-19T04:31:47.819534+00:00
+generated_at: 2026-12-24T23:22:40.717460+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/mutate-scope.ts
 
 ## Purpose
-Computes the Stryker mutation-testing scope by reading the `mutate` globs from `stryker.json` at call time, instead of keeping a hand-maintained module list. The scope can't drift from `stryker.json`, which is how several modules once went unmeasured. It also supplies the per-file line counts used to size shards.
+Defines the Stryker mutation-testing scope by reading the `mutate` globs from `stryker.json` at call time, instead of keeping a hand-maintained module list. A hand-copied list drifts when modules are added, which is how several modules once went unmeasured. The file also supplies the per-file line counts used to size shards, and a pure helper for intersecting a diff with the scope.
 
 ## Key elements
-- `isMutable(file, patterns?)`: returns true if a repo-root-relative POSIX path matches at least one include glob and no `!`-prefixed exclude glob. `patterns` defaults to `stryker.json`'s `mutate`, and tests can pass their own. Matching uses `minimatch`.
-- `mutableFiles()`: walks `src/` recursively for `.ts` files, converts them to repo-relative POSIX paths, and keeps those that pass `isMutable`.
-- `lineCount(file)`: counts non-blank lines in a file. It is an approximation of Stryker's notion of mutable lines, used for shard sizing.
-- `scopeWithLines()`: maps `mutableFiles()` to `{ file, lines }` entries, the shape `packIntoShards` expects.
-- `changedMutable(changed, mutable)`: a pure set intersection of a diff's changed files with the mutable list. It does no git or filesystem work.
-- `mutatePatterns` (private): reads and parses `stryker.json` on every call. There is no caching.
+- `isMutable(file, patterns?)` – Returns true if a repo-root-relative, POSIX-separated path matches at least one include pattern and no `!`-prefixed exclude pattern, using `minimatch`. `patterns` defaults to `stryker.json`'s `mutate`, and tests can pass their own.
+- `mutableFiles()` – Walks `src/` for `.ts` files, converts them to repo-relative POSIX paths, and keeps those that pass `isMutable`.
+- `lineCount(file)` – Counts the non-blank lines in a file. It approximates Stryker's notion of mutable lines and is used for shard sizing.
+- `scopeWithLines()` – Returns `{ file, lines }[]` for every mutable file. This is the input format `packIntoShards` expects.
+- `changedMutable(changed, mutable)` – A pure set intersection of the changed files and the mutable files. It does no git or filesystem access.
+- `mutatePatterns` (internal) – Reads and parses `stryker.json` on every call, with no caching.
 
 ## Relationships
-- Imports `REPO_ROOT` from `scripts/modules-on-disk.ts` to locate `stryker.json` and `src/`.
-- `scripts/mutation/run-diff.ts` uses `isMutable` and `changedMutable` to narrow a changed-files diff to the files Stryker would touch. The doc comments say `run-diff`'s entrypoint is a thin wrapper around `changedMutable`.
-- `scripts/mutation/run-shards.ts` and `scripts/mutation/ci/cli.ts` are listed as graph neighbors. The shard-sizing helpers (`scopeWithLines`, `lineCount`) are written for `packIntoShards`.
-- `tests/unit/scripts/mutation/mutate-scope.test.ts` tests this module. The `patterns` parameter on `isMutable` exists so tests can supply their own.
-- `tests/unit/scripts/mutation/ci/waves.test.ts` is a graph neighbor.
+- Imports `REPO_ROOT` from `scripts/modules-on-disk.ts` to resolve `stryker.json` and `src/`.
+- `scripts/mutation/run-diff.ts` uses it to restrict a changed-files diff to what Stryker would mutate. `changedMutable` is designed so that entrypoint stays a thin wrapper.
+- `scripts/mutation/run-shards.ts` and `scripts/mutation/ci/cli.ts` are neighbors in the dependency graph. The source suggests the scope and line counts feed shard packing, but their exact calls are not visible here.
+- `tests/unit/scripts/mutation/mutate-scope.test.ts` covers this module. `tests/unit/scripts/mutation/ci/waves.test.ts` is a related neighbor.
 
 ## Notes
-- `changedMutable` deliberately intersects with the walked file list (`mutableFiles()`) instead of re-applying the globs to the diff. This keeps a single glob evaluation, and a file the branch later deleted drops out without an existence check.
-- Only `src/` is walked, and only `.ts` files are considered. Everything else must come from `stryker.json` patterns plus this walk.
-- Stryker matches with its own pinned `minimatch` (10.x). The file asserts both versions agree on `stryker.json`'s patterns.
-- Paths passed to `isMutable` must be repo-root-relative with POSIX separators.
+- `changedMutable` intersects with `mutableFiles()` rather than re-applying the globs to the diff. This avoids a second glob evaluation that could drift from the first. A file the branch deleted drops out automatically because it is no longer in the tree.
+- `minimatch` is used here, while Stryker uses its own pinned copy (10.x). The file's comments say the two match `stryker.json`'s patterns the same way.
+- Only `.ts` files under `src/` are walked, so patterns that match files elsewhere are never considered by `mutableFiles()`.
+- `stryker.json` is re-read on each call, which is acceptable because this is a short-lived CLI. `mutableFiles()` reads it once and passes the patterns to each `isMutable` call.

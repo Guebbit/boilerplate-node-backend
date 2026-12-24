@@ -1,37 +1,39 @@
 ---
 source: scripts/docs/module-descriptor.ts
-generated_at: 2026-12-19T04:30:28.510036+00:00
+generated_at: 2026-12-24T23:21:31.468237+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/docs/module-descriptor.ts
 
 ## Purpose
-Provides one typed reader and validator for a module's descriptor file (named `module.yaml` in the code). It's shared by the docs generator that colours the module graph and the cross-cutting test that checks every descriptor. This avoids a second hand-rolled parse that would drift when one side adds a field.
+Provides one typed reader for a module's `module.yaml`. The docs generator that colours the module graph and the cross-cutting descriptor test both use it. This keeps them from drifting apart through separate hand-rolled parses of the same file.
 
 ## Key elements
-- `TIERS` / `Tier`: the allowed tiers, `'empty' | 'core' | 'shop'`. A module declares its tier in `tags` as `tier:<tier>`.
-- `tierOfTags(tags)`: returns the tier named by the `tier:` tags. It returns `undefined` if there is no tier tag, more than one, or an unknown value.
-- `moduleDescriptorSchema`: a strict zod schema with these fields:
+- `TIERS` / `Tier`: the allowed tiers, `empty`, `core` and `shop`. They are written in `tags` as `tier:<tier>`.
+- `tierOfTags(tags)`: returns the tier named by the `tier:` tags. It returns `undefined` if there are none, more than one, or an unknown tier.
+- `moduleDescriptorSchema`: a strict zod schema (extra keys are rejected) with these fields:
   - `summary`: a string.
   - `subdomain`: one of `core`, `supporting` or `generic`.
   - `dependsOn`: an array of strings.
-  - `tags`: an array of strings, refined so it must carry exactly one valid tier tag.
+  - `tags`: an array of strings that must carry exactly one valid tier tag. This is enforced with a `refine`.
   - `rateLimits`: optional, validated by `rateLimitsBlockSchema`.
   - `jobs`: optional, validated by `jobsBlockSchema`.
 - `ModuleDescriptor`: the type inferred from the schema.
-- `tierOf(descriptor)`: returns the module's `Tier`. It throws if the tags name no single tier, which the schema should already have rejected.
-- `readModuleDescriptor(path)`: reads a descriptor YAML file and parses it with the schema. It throws on mismatch.
-- `readAllModuleDescriptors(modulesRoot)`: returns a `Record<folderName, ModuleDescriptor>` for every folder under `modulesRoot` that has a descriptor file, in alphabetical order.
+- `tierOf(descriptor)`: returns the module's `Tier`. It throws if the tags name no single tier, which the schema normally rules out earlier.
+- `readModuleDescriptor(path)`: reads a YAML file, parses it and validates it against the schema. It throws on mismatch.
+- `readAllModuleDescriptors(modulesRoot)`: returns a `Record` keyed by folder name. It has one entry for each folder that contains a `module.yaml`, in alphabetical order. Discovery goes through `modulesWith`.
 
 ## Relationships
-- Imports `modulesWith` from `scripts/modules-on-disk.ts` to find which module folders contain a descriptor file.
-- Imports `jobsBlockSchema` from `src/infrastructure/config/shared-rules/jobs.ts` and `rateLimitsBlockSchema` from `src/infrastructure/config/shared-rules/rate-limits.ts`. These supply the shapes of the optional `jobs` and `rateLimits` blocks.
-- Consumed by the docs tooling (`generate-module-graph.ts`, `module-catalog.ts`) and by `tests/cross-cutting/module-descriptors.test.ts`, as the module header describes. It is exercised directly by `tests/unit/scripts/docs/module-descriptor.test.ts`.
-- Other neighbors in the graph (`scripts/contracts/root-assembly.ts`, `scripts/scaffold/options.ts`, `scenarios/rate-limits.ts`, `tests/support/mailer-templates.ts`, and the scaffold and new-module tests) are related through the dependency graph. The file itself shows no direct interaction with them.
+- `scripts/modules-on-disk.ts` supplies `modulesWith`, which finds the module folders that have a `module.yaml`.
+- `src/infrastructure/config/shared-rules/rate-limits.ts` supplies `rateLimitsBlockSchema`.
+- `src/infrastructure/config/shared-rules/jobs.ts` supplies `jobsBlockSchema`.
+- `scripts/docs/generate-module-graph.ts` is the docs generator that the file's header comment names as a consumer.
+- `tests/cross-cutting/module-descriptors.test.ts` is the cross-cutting test that the header comment names as a consumer.
+- The other neighbors are not imported here. They sit in the same descriptor/docs graph: `scripts/docs/module-catalog.ts`, `scripts/contracts/root-assembly.ts`, `scripts/scaffold/options.ts`, `scenarios/rate-limits.ts`, `tests/support/mailer-templates.ts`, and the unit tests `tests/unit/scripts/docs/module-descriptor.test.ts`, `tests/unit/scripts/modules/new-module-needs-nothing.test.ts` and `tests/unit/scripts/scaffold/plan.test.ts`.
 
 ## Notes
-- The schema is `.strict()`, so an unknown key in a descriptor is an error.
-- The tier tag is fail-closed. The file's comments say `.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule uses it to enforce the core/shop boundary. All other tags are free-form and informational.
-- Per the comments, `npm run regenerate` turns `rateLimits` and `jobs` into `<module>/rate-limits.generated.ts` and `<module>/jobs.generated.ts`.
-- `readAllModuleDescriptors` takes the modules root as a parameter, so tests can point it at a scratch copy instead of the real `src/modules`.
+- The `core-cannot-reach-shop` rule in `.dependency-cruiser.cjs` reads the tier tag and enforces the core/shop boundary. It fails closed when the tier is missing.
+- Tags other than the tier tag are free-form and informational. Nothing reads them.
+- Per the schema's comments, `npm run regenerate` writes `<module>/rate-limits.generated.ts` and `<module>/jobs.generated.ts` from the `rateLimits` and `jobs` blocks.
+- The `refine` message uses zod's deprecated `message` option, with an eslint-disable comment explaining why.

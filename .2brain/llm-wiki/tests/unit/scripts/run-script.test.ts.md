@@ -1,40 +1,48 @@
 ---
 source: tests/unit/scripts/run-script.test.ts
-source_sha256: da9bec2995ba42b0e80d6eba44a87c97c2982c1de61c91fce9bcb6d64c1927d0
-context_sha256: f8f0d8e718b9401aff43bd79d92568da0a1d9c3c345a07da10b191488e55d431
-generated_at: 2026-12-14T09:31:20.827209+00:00
+generated_at: 2026-12-24T23:44:30.202533+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/run-script.test.ts
 
 ## Purpose
-Unit tests for `runScript` (`scripts/run-script.ts`), the entry-point wrapper for scripts such as `scenario:apply` and crontab jobs. It pins four behaviours a bare promise chain lacks: a non-zero exit code on failure, cleanup on the failure path (without it, open Mongo/Redis sockets make the process hang), a logged reason, and a recorded job outcome visible to health/metrics.
+Unit tests for `runScript` from `scripts/run-script.ts`, the entry-point wrapper for scripts (e.g. `scenario:apply`, `reap:orders`). The tests pin down four behaviours a bare promise chain lacks: a non-zero exit code on failure, cleanup on the failure path (without it, open Mongo/Redis sockets make the process hang), a logged reason, and a recorded job outcome for the health endpoint and `job_last_success_timestamp_seconds`.
 
 ## Key elements
-- **Module mocks** (inline `jest.fn()`s because `jest.mock` is hoisted): `logger` (info/warn/error/debug), `recordJobOutcome` (resolves undefined), `assertProcessConfig`, `loadDevelopmentDoubles`.
-- **`refuse()`**: makes `assertProcessConfig` throw a "Refusing to boot: invalid values — NODE_PORT…" error, simulating a typo'd env var.
-- **`ORIGINAL_EXIT_CODE`**: saved `process.exitCode`, restored in `afterEach`. `beforeEach` resets `loadDevelopmentDoubles` to resolve.
-- **`runScript on an invalid environment`**: the body never runs, the error is logged, the exit code is 1, cleanup still runs, no job outcome is recorded, and a failing cleanup does not reject.
-- **`runScript and the development doubles`**: call order is doubles → config gate → main. If the doubles fail to load, the run is refused: error logged, exit code 1, `assertProcessConfig` and `main` not called, cleanup still runs, no outcome recorded.
-- **`runScript`** (core behaviour):
-  - Order is main, then cleanup, and the exit code is left alone on success.
-  - A throwing body sets exit code 1 and logs the error; cleanup still runs.
-  - It never rejects.
-  - A failing cleanup after a successful run only logs a warning and leaves the exit code unchanged.
-  - If both the body and cleanup fail, the exit code stays 1: the body's failure goes to `error` and cleanup's to `warn`.
-  - A non-Error throw is logged as its string value with `stack: undefined`.
-- **`job-health recording`**: with a name, records `{ failed: false }` on success or `{ failed: true, error }` on failure. With no name (a one-off script), nothing is recorded.
-- **Invalid env with failing cleanup**: the cleanup failure is logged as a warning rather than swallowed.
+- **Module mocks**: `logger`, `recordJobOutcome`, `assertProcessConfig` and `loadDevelopmentDoubles` are replaced with inline `jest.fn()`s. The comment in the file says inline is needed because `jest.mock` is hoisted above the imports.
+- **`refuse()` helper**: makes `assertProcessConfig` throw a "Refusing to boot: invalid values — NODE_PORT…" error.
+- **Setup/teardown**: `beforeEach` resets `loadDevelopmentDoubles` to resolve. `afterEach` restores `process.exitCode` and clears the `recordJobOutcome` and `assertProcessConfig` mocks.
+- **`runScript` signature as used**: `runScript(jobName | undefined, main, cleanup)`.
+- **Test groups**:
+  - *Invalid environment*:
+    - The body never runs, the error is logged, and the exit code is 1.
+    - Cleanup still runs.
+    - No job outcome is recorded.
+    - A failing cleanup does not reject, and its failure is logged as a warning.
+  - *Development doubles*:
+    - Call order is doubles, then the config gate, then `main`.
+    - If the doubles fail to load, the config gate and `main` are skipped. The error is logged, the exit code is 1, cleanup still runs, and no outcome is recorded.
+  - *General behaviour*:
+    - Order is `main`, then cleanup, and the exit code is untouched on success.
+    - A throwing body sets exit code 1 and logs `error`.
+    - Cleanup runs even when the body throws.
+    - A cleanup failure on a successful run is only a warning and does not change the exit code.
+    - When both fail, the exit code stays 1, the body's failure is logged as an error and cleanup's as a warning.
+    - Non-Error throws are reported as strings with `stack: undefined`.
+  - *Job-health recording*:
+    - Success records `{ failed: false }`.
+    - A throw records `{ failed: true, error }`.
+    - No name means nothing is recorded.
 
 ## Relationships
-- Tests `runScript(name | undefined, main, cleanup)` from `scripts/run-script.ts`.
-- Mocks `assertProcessConfig` from `src/app/config.ts`, replacing the real gate that loads every module. Only what `runScript` does with its verdict is tested here.
-- Mocks `loadDevelopmentDoubles` from `src/app/development-doubles.ts`. Here only the timing of the call (before the config gate) and the effect of its failure are checked, not what the loader does.
-- Mocks `src/infrastructure/adapters/logger.ts` to assert on `error` and `warn` payloads (`{ error, stack }`).
-- Mocks `recordJobOutcome` from `src/infrastructure/persistence/lease.ts` to assert health recording.
+- `scripts/run-script.ts`: the unit under test.
+- `src/app/config.ts`: `assertProcessConfig` is mocked. The file's comments say the real gate's behaviour is covered by other tests (`tests/unit/app/config.test.ts` and `tests/unit/kernel/`), not here.
+- `src/app/development-doubles.ts`: `loadDevelopmentDoubles` is mocked. Only when it runs is tested here. The file's comments say what the loader does is covered by a separate test.
+- `src/infrastructure/adapters/logger.ts`: mocked. Tests assert `error` and `warn` calls with `{ error, stack? }` payloads.
+- `src/infrastructure/persistence/lease.ts`: `recordJobOutcome` is mocked. Tests assert the job name and outcome payload.
 
 ## Notes
-- `process.exitCode` is real global state, so each test relies on the `afterEach` restore. Success cases assert against `ORIGINAL_EXIT_CODE`, not `0`.
-- `mockError` and `mockWarn` are never cleared in `afterEach`. Only `mockRecordJobOutcome` is cleared and `mockAssertProcessConfig` reset, so the last test calls `mockWarn.mockClear()` explicitly. Any jest config such as `clearMocks` is not visible here.
-- An unnamed run (`undefined`) is treated as a one-off script, not a crontab job, so no outcome is recorded.
+- `process.exitCode` is saved at module load and restored after each case, so assertions compare against `ORIGINAL_EXIT_CODE` rather than `undefined`.
+- Mock call history for `logger.error` and `logger.warn` is not cleared in `afterEach`. Only the last test calls `mockWarn.mockClear()`.
+- The non-Error rejection case uses an ESLint disable comment because the non-Error value is the case under test.

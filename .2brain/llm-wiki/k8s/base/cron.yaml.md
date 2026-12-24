@@ -1,37 +1,40 @@
 ---
 source: k8s/base/cron.yaml
-generated_at: 2026-12-19T04:22:20.555692+00:00
+source_sha256: d82b7a9a2903b5ac26b34ae648a14c2c5bf494ec4c54308d8c006143c9f32ff3
+context_sha256: 033a28a77ee8facdc0ab6098a69c5692593b7c594376e32788563e59e201e0af
+generated_at: 2026-12-24T23:16:00.843048+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/base/cron.yaml
 
 ## Purpose
-Defines the single-replica `cron` Deployment. It runs supercronic, which schedules the module-declared jobs against the same app image (`boilerplate-app`) as the main app. It is one Deployment, not a CronJob per schedule. That way every job shares one environment, set of volumes and health check, which mirrors compose's `cron` service.
+Defines the `cron` Deployment: a single supercronic scheduler that runs the module-declared jobs against the app image. It is one container, not a Kubernetes CronJob per schedule, so every job shares the same environment, volumes and health check as compose's `cron` service.
 
 ## Key elements
 - **Deployment `cron`**: `replicas: 1` with `strategy: Recreate`. Two schedulers would run every job twice, and a rolling update would briefly run the old and new scheduler side by side.
-- **Container command**: `args` keeps dumb-init as PID 1 (the image's ENTRYPOINT). The command runs `node --import tsx scripts/ops/check-config.ts`, then `exec supercronic -passthrough-logs -prometheus-listen-address 127.0.0.1:9746 /app/crontab`.
-  - `check-config` runs first because supercronic stays alive even when every job would refuse a bad environment. Its health check alone would call that pod healthy.
+- **Container `cron`** (image `boilerplate-app`):
+  - It uses `args`, not `command`, so dumb-init (the image's ENTRYPOINT) stays PID 1.
+  - It runs `node --import tsx scripts/ops/check-config.ts && exec supercronic -passthrough-logs -prometheus-listen-address 127.0.0.1:9746 /app/crontab`.
+  - `check-config` runs first because supercronic stays alive even when every job would refuse a bad environment, so its health check alone would report that pod as healthy.
   - `exec` lets supercronic receive the stop signal.
-  - The command matches `compose.production.yaml`'s `cron` service.
-- **Config**: `envFrom` loads the ConfigMaps `app-env` and `edge-env`. `NODE_SERVICE_NAME` is set to `api-cron`.
-- **Resources**: requests are 50m CPU and 640Mi memory. The memory limit is 4Gi, with no CPU limit. The limit covers the scheduler plus every job running at once, because each job is its own `node` process of about 560 MB. 1Gi was OOMKilled.
-- **Security**: the pod runs as non-root with uid/gid/fsGroup 1000, the `RuntimeDefault` seccomp profile, and no service account token. The container has a read-only root filesystem, no privilege escalation and all capabilities dropped.
-- **Liveness probe**: an `exec` probe that runs `node -e fetch(...)` against `http://127.0.0.1:9746/health`. It uses `exec` rather than `httpGet` because the kubelet cannot reach a loopback-only listener, and the image has no curl. Settings are a 30s initial delay, a 30s period, a 5s timeout and 3 failures.
-- **Volumes**:
+- **Environment**: `envFrom` the `app-env` and `edge-env` ConfigMaps. `NODE_SERVICE_NAME=api-cron`.
+- **Resources**: requests are 50m CPU and 640Mi memory. The limit is 4Gi memory, with no CPU limit.
+- **Liveness probe**: an `exec` probe that runs `node -e fetch(...)` against `http://127.0.0.1:9746/health`. It starts after 30s, runs every 30s, has a 5s timeout, and fails after 3 failures.
+- **Security**: the pod runs as non-root UID/GID 1000 with `fsGroup` 1000 and the `RuntimeDefault` seccomp profile. It does not mount a service account token. The container has a read-only root filesystem, no privilege escalation, and all capabilities dropped.
+- **Volumes and mounts**:
   - `tmp`: an `emptyDir` limited to 64Mi, mounted at `/tmp`.
-  - `secrets`: the Secret `app-secrets`, mounted read-only at `/run/secrets` with mode 0444.
-  - `data`: the PVC `data`, mounted twice via subPaths, as `storage` at `/app/tmp/storage` and `quarantine` at `/app/tmp/quarantine`.
-  - `crontab`: the ConfigMap `crontab`, mounted read-only at `/app/crontab` via `subPath: crontab`.
+  - `secrets`: Secret `app-secrets` (mode 0444), mounted read-only at `/run/secrets`.
+  - `data`: PVC `data`, mounted twice via `subPath`, at `/app/tmp/storage` (`storage`) and `/app/tmp/quarantine` (`quarantine`).
+  - `crontab`: ConfigMap `crontab`, mounted read-only as the single file `/app/crontab`.
 
 ## Relationships
-- **`kustomization.yaml`** lists this manifest as a resource. The `app-env`, `edge-env`, `crontab` and `app-secrets` objects and the `data` PVC referenced here must be provided there or by sibling manifests. The `boilerplate-app` image name is a placeholder that kustomize can override.
-- **`app.yaml`** is the sibling app Deployment. It shares the image, the `app-env` and `edge-env` ConfigMaps, `app-secrets`, and the `data` PVC. Cron mounts the same files the app writes, so the jobs can sweep them. Both use the `boilerplate/stage: app` label.
-- **`networkpolicy.yaml`** governs this pod's traffic. The pod carries the labels `app.kubernetes.io/name: cron` and `boilerplate/stage: app`, which policies can select on.
+- **`app.yaml`**: the cron pod uses the same `app-env` ConfigMap, `app-secrets` Secret and `data` PVC, and the same `boilerplate-app` image. The comments say the jobs sweep the files the app writes (`reap:quarantine`, the exports), so cron needs the shared `data` claim. Without it the jobs walk an empty path and report nothing.
+- **`media.yaml`**: the images live in the `media` bucket, which the `reap:orphaned-images` job reaches over S3 rather than through a mounted volume.
+- **`kustomization.yaml`**: this is where the Deployment is registered in the base. The `crontab` and `app-env`/`edge-env` ConfigMaps it references are not defined in this file. The `crontab` ConfigMap is generated from `k8s/base/crontab`.
 
 ## Notes
-- The crontab is generated from the job declarations. `npm run regenerate` writes `k8s/base/crontab`, which becomes the `crontab` ConfigMap. Edit the job declarations rather than the crontab.
-- The jobs depend on the shared `data` volume. Without the claim, `reap:quarantine` and the exports walk an empty path and report nothing. `reap:orphaned-images` reaches the images over S3, in the `media` bucket.
-- Never raise `replicas` above 1, and don't switch the strategy to `RollingUpdate`.
-- Because `readOnlyRootFilesystem` is set, the only writable paths are the `/tmp` emptyDir and the two `data` subPath mounts.
+- `k8s/base/crontab` is generated from the job declarations. Run `npm run regenerate` to update it rather than editing it by hand.
+- The memory limit is large on purpose. supercronic starts each job as its own `node` process (about 560 MB each), and several jobs fire together at the minute and five-minute marks. A 1Gi limit was OOMKilled on the rig within minutes.
+- The probe is an `exec` probe because supercronic listens only on loopback (127.0.0.1), which the kubelet's HTTP probe cannot reach. The image has no curl, so the probe uses `node -e fetch`.
+- The `args` line is meant to match the `cron` service in `compose.production.yaml`.

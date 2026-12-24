@@ -1,44 +1,37 @@
 ---
 source: shared/scenarios/personas.generated.yaml
 source_sha256: 2064a3259a9f438dcfa5482e6b3ae36a033fe78bd847b35a84faa7464b71af24
-context_sha256: 1594f0ec26796d781491cb4be3e52828a91e519901799e91e4b2548b4c2b3bee
-generated_at: 2026-12-14T07:34:41.508370+00:00
+context_sha256: d02df711f5460b398885d7272ba1e16895c58a02d9b3d3c61b3fd0b26b86c7c5
+generated_at: 2026-12-24T23:29:01.855241+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/scenarios/personas.generated.yaml
 
 ## Purpose
-Generated list of demo login accounts: who they are, which roles they hold, and what state they start in. It is built by `npm run regenerate` from `shared/scenarios/personas.root.yaml` plus each module's persona file, and must not be edited by hand. Passwords are public on purpose, since they only reach demo data and generated API client collections, never a deployed database.
+Generated catalogue of demo login accounts: who each persona is, which roles it holds, and what state it starts in. It is built by `npm run regenerate` from `shared/scenarios/personas.root.yaml` plus a per-module persona file, so it must not be edited by hand. Passwords are public on purpose, because they only reach demo data and generated API client collections, never a deployed database.
 
 ## Key elements
-- `staffTotpSecret`: a single Base32 (160-bit) secret shared by every account with an authenticator armed.
-- `accounts`: a map keyed by persona name. Each entry has `email`, `username`, `defaultPassword`, `memberships`, and `state`.
-  - `admin` (root@root.it): tenant `admin` plus platform `operator`, authenticator armed.
-  - `user` (customer@example.com): no memberships and opted in to analytics. The cart analytics journey logs in as this account.
-  - `editor`, `moderator`, `manager`, `support`: each has one tenant membership of the same name and an authenticator.
+- `staffTotpSecret`: a single Base32 (160-bit) secret shared by every authenticator-armed account.
+- `accounts`: map keyed by persona name. Each entry has `email`, `username`, `defaultPassword`, `memberships` and `state`.
+  - `admin` (root@root.it): tenant `admin` plus platform `operator`, with an authenticator.
+  - `user` (customer@example.com): no memberships, `analyticsConsent: true`. The cart analytics journey logs in as this account.
+  - `editor`, `moderator`, `manager`, `support`: one tenant-scoped role each, with an authenticator.
   - `operator`: platform `operator` only, with no tenant membership, so it holds none of a tenant's keys.
   - `unverified`: `verified: false`.
-  - `twoFactor`: email 2FA armed.
-  - `pendingEmail`: has `pendingEmail: pending-new-address@example.com`.
-  - `banned`: `active: false`, so every login is refused.
-  - `secondUser`: a plain verified customer.
-- `memberships`: a list of `{ scope: tenant|platform, role }` entries. The scopes used here are `tenant` and `platform`.
-- `state` flags:
-  - `verified`: proved the address, so there is no verify-your-email nag.
-  - `active`: `false` means an admin switched the account off.
   - `twoFactor`: email 2FA armed, with five known single-use backup codes.
-  - `authenticator`: an authenticator app armed with `staffTotpSecret`.
-  - `pendingEmail`: an address it asked to move to and has not confirmed, or null.
-  - `analyticsConsent`: opted in to analytics.
+  - `pendingEmail`: has an unconfirmed move to `pending-new-address@example.com`.
+  - `banned`: `active: false`, so every login is refused.
+  - `secondUser`: a plain second customer.
+- `memberships`: a list of `{ scope: tenant|platform, role }` entries. An empty list means a customer.
+- `state` flags: `verified`, `active`, `twoFactor`, `authenticator`, `pendingEmail` and `analyticsConsent`. The header comment defines each one.
 
 ## Relationships
-- `shared/scenarios/personas.root.yaml`: the root source this file is merged from, together with module-level persona files.
-- `shared/rules/authorization-roles.generated.yaml`: every membership role (`admin`, `operator`, `editor`, `moderator`, `manager`, `support`) must name a role defined there. The `customer` role is not granted. It is computed from `verified`.
-- Per the file's header comments, scenario code in `scenarios/` supplies ids, images, address books and filler customers. The paired frontend's browser suite reads logins from `GET /__test/scenario` rather than keeping its own copy.
+- `shared/rules/authorization-roles.generated.yaml`: every membership `role` (`admin`, `operator`, `editor`, `moderator`, `manager`, `support`) must name a role defined there. A customer holds no role, because that status is computed from `verified` and never granted.
 
 ## Notes
-- Edit `personas.root.yaml` or a module's persona file, then run `npm run regenerate`. Direct edits will be overwritten.
+- Per the header, the paired frontend's browser suite reads logins from the scenario description (`GET /__test/scenario`) and keeps no copy.
+- Ids, images, address books and filler customers are not here. They stay in `scenarios/` code.
 - `NODE_SEED_<NAME>_PASSWORD` overrides an account's password.
-- A staff role grants nothing without an armed authenticator, which is why every staff persona has `authenticator: true`.
-- `twoFactor` and `authenticator` are separate mechanisms: email 2FA with backup codes versus an authenticator app using `staffTotpSecret`.
+- A staff role grants nothing without an armed authenticator (`staffTotpSecret`).
+- The `state` blocks are written as flow-style maps. Keep the generated formatting and change the source files instead.

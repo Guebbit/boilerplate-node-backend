@@ -1,41 +1,31 @@
 ---
 source: shared/rules/rate-limits.yaml
-generated_at: 2026-12-19T04:37:25.313542+00:00
+source_sha256: a887e2854a54e1567b00125786a599d36efc1d8d622676f350bac7602a9972e9
+context_sha256: 2a88736e3f167c159c4f844ecb84b950245555befd2e88bf24e18c9e7663c3bc
+generated_at: 2026-12-24T23:28:49.499487+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/rate-limits.yaml
 
 ## Purpose
-Declares the kernel's rate-limit budgets as data: the browsing ("global") brake, the api-key brake and the image-upload brake. It isn't read at boot. `npm run regenerate` generates a TypeScript rate-limits file from it, written to the `src/infrastructure/http/middlewares/` directory. Key generators, success counting and skip logic stay in code (`rate-limit.ts`).
+Declares the kernel's rate-limit budgets as data: the browsing ("global") brake, the api-key brake and the image-upload brake. It is a source file for code generation, not a runtime config. Modules can declare their own budgets in their `module.yaml` under `rateLimits:`, using the same fields.
 
 ## Key elements
-Entries sit under `rateLimits:`, keyed by the camelCase form of their `namespace`. Each entry has these fields:
-- `name`: human-readable label.
-- `namespace`: the namespace string, kebab-case (`api-key`).
-- `environmentVariable`: env var that overrides the max.
-- `defaultMax`: the default request budget.
-- `windowMs`: milliseconds, or `shared` to use `NODE_RATE_LIMIT_WINDOW_MS`.
-- `bounds`: prose describing what the limit covers.
-- `audited`: `true` (every refusal is stored), `false`, or `first` (only the first refusal per key per window is stored, the rest are log lines).
+Each entry under `rateLimits:` is keyed by its `namespace` in camelCase. Fields: `name`, `namespace`, `environmentVariable`, `defaultMax`, `windowMs`, `bounds` (prose description of what the budget covers) and `audited`.
 
-Entries:
+- **`global`** (namespace `global`): browsing brake, env `NODE_RATE_LIMIT_MAX`, default 100. It covers every request. A request carrying a valid api-key is refunded when it ends and counts against that key instead. A fake key gets no refund, and a personal token never does. `audited: false`.
+- **`apiKey`** (namespace `api-key`): requests authenticated by an api-key or personal token. It is keyed on the credential, not the address, so each token has its own bucket. Env `NODE_API_KEY_RATE_LIMIT_MAX`, default 120. `audited: first`.
+- **`uploads`** (namespace `uploads`): routes that accept an image upload. It exists because image processing (the `worker.image.digest` pipeline) is CPU-bound. Env `NODE_UPLOAD_RATE_LIMIT_MAX`, default 20. `audited: true`.
 
-| Key | Env var | Default max | Window | Audited |
-|---|---|---|---|---|
-| `global` | `NODE_RATE_LIMIT_MAX` | 100 | shared | `false` |
-| `apiKey` | `NODE_API_KEY_RATE_LIMIT_MAX` | 120 | shared | `first` |
-| `uploads` | `NODE_UPLOAD_RATE_LIMIT_MAX` | 20 | shared | `true` |
-
-- `global` covers every request. A request carrying a valid api-key is refunded once it ends and counts against that key instead. A fake key earns no refund.
-- `apiKey` is keyed on the credential, not the address. A partner behind one NAT is one caller, and ten partners behind one CDN are ten.
-- `uploads` covers routes that accept an image upload. The `worker.image.digest` image processing is CPU-bound, so this brake is separate from the global one.
+Field semantics:
+- `windowMs` is in milliseconds, or `shared` to use `NODE_RATE_LIMIT_WINDOW_MS`. All three entries use `shared`.
+- `audited` is `true` (every refusal is stored), `false`, or `first` (the first refusal per key per window is stored and the rest are log lines).
 
 ## Relationships
-- `src/modules/notes/module.ts`: the file header says a module's own budgets are declared under `rateLimits:` in its `module.yaml`, using the same fields as this file. Nothing else in this file shows a direct interaction with the notes module.
-- `shared/rules/defaults.yaml`: it sits alongside this file in `shared/rules/`. Nothing in this file shows a direct interaction with it.
+- `shared/contracts/openapi.root.yaml` is the only listed graph neighbor. Nothing in this file's content references it directly, so no interaction is visible here.
 
 ## Notes
-- Editing this file has no effect until `npm run regenerate` rewrites the generated TypeScript file. Don't edit that output by hand.
-- Every entry uses `windowMs: shared`, so one env var, `NODE_RATE_LIMIT_WINDOW_MS`, sets the window for all three.
-- `audited: first` on `apiKey` is deliberate. A key over its limit is refused until the window ends, so one stored row per key and window is enough. Storing every refusal would mean a write per request.
+- Not read at boot. Editing the YAML has no effect until you run `npm run regenerate`, which generates the code that enforces these budgets. The key generators, success criteria and skip logic stay in code rather than in this file.
+- The `apiKey` entry stores only the first refusal per window because an over-limit key refuses every request until the window ends. Storing each refusal would add a write per request.
+- The `global` budget is address-keyed, while `apiKey` is credential-keyed. This keeps partners behind a shared NAT or CDN from spending each other's allowance.

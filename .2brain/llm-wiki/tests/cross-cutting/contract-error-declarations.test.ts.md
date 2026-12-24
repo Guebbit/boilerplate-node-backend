@@ -1,39 +1,40 @@
 ---
 source: tests/cross-cutting/contract-error-declarations.test.ts
-source_sha256: 02b95d3bab849cdb2baf36db47a9af9e07135ae4a112e63bb2a067ff4bf24185
+source_sha256: 63656e8842cc1033da2a6748f8a6eac542c6b0c4ea031ebf5d1945499f4a4e7f
 context_sha256: eb3b5260d6230b6415df75a60540faeff0f49c879842aa4b7999793573eccf03
-generated_at: 2026-12-14T08:28:01.892425+00:00
+generated_at: 2026-12-24T04:31:34.403220+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/contract-error-declarations.test.ts
 
 ## Purpose
-A cross-cutting Jest test that checks the API contract (the per-module `openapi.yaml` fragments) declares every error status the id rule and the guards can answer. The contract is shared with a paired frontend and a PHP twin, so an undeclared status is a response their generated types lack. It reads the fragments rather than the generated bundle, so a failure points at a line someone actually edits.
+A Jest sweep that checks the OpenAPI contract declares every error status and code the API can actually answer. It reads the per-module contract fragments (`openapi.yaml` under each module), not the generated bundle, so a failure points at a file someone edits. The contract is shared with the paired frontend and a PHP twin, so an undeclared status leaves their generated types without a response the API can send.
 
 ## Key elements
-- `operations()` / `takingAnId()` — parse each module's `openapi.yaml` under `MODULES_ROOT` into `{module, route, method, codes}`, then keep operations whose path matches `TAKES_AN_ID` (`/\{[^}]*[Ii]d\}/`, matched on the parameter name).
-- `describe('declared error responses')` — a canary test that the sweep isn't running over an empty list, plus a check that every operation with an id in its path declares `404`. A malformed id answers the same 404 as an unknown one (`requireId`).
-- `sendsEnrollment(action, subject)` — works out whether the guard would answer `SECOND_FACTOR_ENROLLMENT_REQUIRED`. It builds stub `AuthContext`s for each preset role, with and without `verified`, and compares `holds` for an unenrolled versus an enrolled caller. It uses the kernel helpers so `IMPLIED_BY` is honoured as in the guard.
-- `obligationsOf(route)` — returns the `{status, code}` pairs a mounted route's guards require its operation to list:
-  - `REAUTH_REQUIRED` (401) from `requireFreshAuth` guards or a rule with `stepUp`;
-  - the rule's `deniedCode` (403);
-  - the enrollment code (403).
-- `specKey(route)` — turns a mounted Express path such as `GET /products/:id` into the spec form `GET /products/{id}`.
-- `describe('declared error codes')` — the checks on `x-error-codes`, via `errorCodeIndex()`:
-  - every non-`scope: app` catalogue code is listed on at least one operation;
-  - every guard-made code is listed on every operation whose route mounts the guard, and any route matching no operation fails;
-  - the permission names in each operation's `bearerAuth` / `apiKeyAuth` security scopes match what its route guards ask. The visible content ends partway through this last test.
-- `IDEMPOTENCY_CODES`, `SIGN_IN_GUARD_CODES` — catalogue codes exempted from the orphan check. The idempotency codes are exempt only when no operation takes an `Idempotency-Key` header. The sign-in guard codes are always exempt, because the root catalogue keeps them in deployments with no sign-in module.
+- `operations()` / `takingAnId()`: parse every module's `openapi.yaml` into `{module, route, method, codes}` and keep those whose path matches `TAKES_AN_ID` (`{...Id}` parameters).
+- `declared error responses` suite:
+  - A canary test fails if no operations are found, so a renamed fragment can't make the sweep pass vacuously.
+  - A test requires `404` on every operation with an id in its path, because a malformed id answers the same 404 as an unknown one (`requireId`).
+- `sendsEnrollment(action, subject)`: decides whether a guard would send `SECOND_FACTOR_ENROLLMENT_REQUIRED`. It builds stub `AuthContext`s for each `PRESET_ROLES` role, verified or not. The code is owed when the role is withheld (`staffRoleWithheld`), would hold the rule once enrolled, and does not hold it as it stands.
+- `obligationsOf(route)`: returns the `{status, code}` pairs a mounted route's guards require. It covers `REAUTH_REQUIRED` from a `requireFreshAuth` guard or a `stepUp` rule, the rule's `deniedCode` as 403, and the enrolment code.
+- `specKey(route)`: converts a mounted `:param` path to the spec's `{param}` form.
+- `declared error codes` suite:
+  - Every catalogue code that is not app-scoped appears on at least one operation. Exceptions are `SIGN_IN_GUARD_CODES` and `IDEMPOTENCY_CODES`. The idempotency codes are only required if some operation takes an `Idempotency-Key` header.
+  - Every guard-made code is listed on every route that mounts the guard. A route with no matching operation fails as `unmatched`, so the sweep can't shrink silently.
+  - Permission names in an operation's security scopes (`bearerAuth`, `apiKeyAuth`, `personalTokenAuth`) match what its route guards ask. The prompt cuts off partway through this test.
+- A `jest.mock` of `@kernel/middlewares/authorizations` uses `authGuardsMock()` from `@tests/routes`.
 
 ## Relationships
-- `tests/support/paths.ts` (`MODULES_ROOT`), `tests/support/spec-walk.ts` (`errorCodeIndex`, `listOperations`, `readSpec`), `tests/support/contract-routes.ts` (`everyMountedRoute`, `MountedRoute`) and `tests/support/stub.ts` (`asStub`) are the test support layer.
-- `src/kernel/permissions.ts` (`PRESET_ROLES`, `callerForSubject`, `findRule`, `ruleId`, `staffRoleWithheld`) and `src/kernel/ability.ts` (`holds`) supply the rules, so the test derives obligations from the real permission rules rather than a second list.
-- `src/types/auth-context.ts` / `src/types/index.ts` supply `AuthContext` for the stub callers.
+- `tests/support/paths.ts` provides `MODULES_ROOT`, used to find the fragments.
+- `tests/support/contract-routes.ts` provides `everyMountedRoute()` and `MountedRoute`, which carry each route's method, path, guards and permission asks.
+- `tests/support/spec-walk.ts` provides `errorCodeIndex`, `listOperations` and `readSpec`.
+- `src/kernel/permissions.ts` provides `PRESET_ROLES`, `callerForSubject`, `findRule`, `ruleId` and `staffRoleWithheld`. `src/kernel/ability.ts` provides `holds`. Together they derive the obligations from the kernel's own rules, not a second list.
+- `tests/support/stub.ts` provides `asStub`, and `src/types/auth-context.ts` (via `@types`) provides `AuthContext`, for the stub contexts.
+- The header notes that another test-support check fails any HTTP test whose response carries a code its operation doesn't list. That is the runtime counterpart to this static sweep.
+- The header notes that the 422 for body and query ids is covered in a separate integration test, which this file leaves out.
 
 ## Notes
-- `GET /account`, `GET /observability/events` and `GET /observability/metrics` are deliberately not asserted. Whether each is an omission or an intended shape is for those endpoints to decide, in a file shared by three repos.
-- The failing-on-unmatched-routes behaviour exists so the sweep can't shrink silently.
-- The check on guard-made codes uses `specKey`, so it relies on mounted path parameters being `:name` style.
-- The file mocks the authorizations middleware with `authGuardsMock()` so mounted routes expose their permission asks.
-- The header comment mentions a response-contract test helper that fails any HTTP test whose answer carries a code its operation doesn't list, and a separate test covering the 422 on body and query ids; neither is part of this file.
+- `GET /account`, `GET /observability/events` and `GET /observability/metrics` are deliberately not asserted for the id-404 rule. Whether each is an omission or intentional is left to those endpoints, since the contract file is shared across three repos.
+- The sign-in guard codes are exempt from the orphan check because the root contract's catalogue keeps them even in a deployment with no sign-in module. The same applies to the idempotency codes when no operation takes the header.
+- The `never` casts in `obligationsOf` and `sendsEnrollment` work around the guard's own typing of `requirePermission` asks.

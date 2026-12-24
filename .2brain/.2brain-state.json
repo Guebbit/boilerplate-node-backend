@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-15T16:41:59.098546+00:00",
-  "head": "411d7d2f05bb1e4d78404ea10b0859c026d063e6",
+  "generated_at": "2026-12-24T23:49:49.050396+00:00",
+  "head": "b5252e70a198bf996ef1334ce9f8dde63f21ec05",
   "threshold": 5,
   "layers": {
     "execution": {
@@ -15,18 +15,18 @@
     },
     "index": {
       "artifact": ".2brain/repo-index.json",
-      "revision": "d21fa590261b1fd5bfc391d3467b810dd42f899674422f6ffe2b145b34a6a6c9",
-      "chunk_count": 17440,
-      "artifact_count": 2641,
-      "artifact_digest": "407e50d62addadb1f6c128657145a78e4f8d3c35ce828db9cf96297773a635cf"
+      "revision": "36bc89ed39f43921a06d0a19900e29476e1179baa835e550f362cd1ca678eb85",
+      "chunk_count": 9453,
+      "artifact_count": 1231,
+      "artifact_digest": "2892e9c43dfa210d3eae3686c597ff798ffefb7d2a817e3769904aa927f3e45c"
     },
     "context": {
       "artifact": ".2brain/REPO_CONTEXT.md",
       "injected": [],
-      "ai_target": "claude",
-      "provider": "ollama",
-      "model": "qwen3.8:27b",
-      "mode": "arch"
+      "ai_target": "neutral",
+      "provider": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "mode": "wiki"
     },
     "arch": {
       "file_count": 2566,

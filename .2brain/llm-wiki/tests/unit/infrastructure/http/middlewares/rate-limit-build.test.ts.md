@@ -1,38 +1,41 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/rate-limit-build.test.ts
-source_sha256: c84f0b63b055189a161176d843616289bbbfc38b0ddeddc641049433987da5df
+source_sha256: 49d7ec5ea104dfed9cb5209a215fcfebc0e72d0948b8791915081f79de8d0377
 context_sha256: 005933a58d4266c329592c1445fb9e635edf081fc81bdadc003933328bf5d9e8
-generated_at: 2026-12-14T09:06:03.803327+00:00
+generated_at: 2026-12-24T23:42:00.159756+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/rate-limit-build.test.ts
 
 ## Purpose
-Unit tests for `buildRateLimiter` and `chargeBudget`, which turn a declared `RateLimitBudget` into a working Express limiter. The tests run the built middleware with hand-made request and response stubs against the in-process store (the suite blanks the `limits` Redis URL). The refusal's body and audit behavior are covered separately in `rate-limit.test.ts`.
+Unit tests for `buildRateLimiter` and `chargeBudget`, which turn a declared `RateLimitBudget` into a working Express rate-limit middleware. The tests drive the built middleware with hand-made `Request`/`Response` stubs and the in-process store (the suite blanks the `limits` Redis URL). The refusal's body and audit behavior are covered separately in `rate-limit.test.ts`.
 
 ## Key elements
-- `budgetOf(limit, overrides)`: builds a `RateLimitBudget` with a unique namespace and environment variable per call, and sets that variable to `limit` through `setEnvironment`. Defaults are a 60 s window, `keyedBy: 'address'`, `audited: false`. This keeps cases from sharing counters.
-- `hit(limiter, extra, statusCode)`: sends one request through a limiter and returns an `Outcome` (`passed`, `status`, `headers`, `request`, `response`). The response stub records headers, captures `on`/`once` listeners and detects refusal through `status()`. For a passed request it fires the `finish` listeners, then waits a `setImmediate` tick.
-- `passes(...)`: shorthand that returns only `hit(...).passed`.
-- `waitOf(budget, key)` and `fits(budget, key)`: helpers over `chargeBudget` that return `retryAfterSeconds` and `allowed`.
-- `afterEach` calls `resetEnvironment()`.
-- Test groups, all under `buildRateLimiter`:
-  - **the limit**: the limiter allows `limit` requests, then answers 429. It sends draft-11 `RateLimit` and `RateLimit-Policy` headers and no `X-RateLimit-*` headers. Headers never expose a partition key or the caller's address. Stacked budgets accumulate in the policy header, and a skipped request adds no headers. A refusal lists its own budget once and sets `Retry-After` to at least 1.
-  - **the window**: a numeric `windowMs` is used as given, and `'shared'` takes `rateLimitConfig().NODE_RATE_LIMIT_WINDOW_MS`.
-  - **skipSuccessfulRequests**: successes are refunded when it is on, failures (a 401) stay spent, and the default spends the budget on success.
-  - **optional hooks**: `keyGenerator`, the default address bucketing, `requestWasSuccessful`, `requestPropertyName` (read back with `rateLimitInfoOf`) and `skip`.
-  - **escalation**: uses fake timers (`setImmediate` and `nextTick` left real) to check that the lockout window doubles for a key that hits the cap again. The visible content ends partway through this group.
+- **`budgetOf(limit, overrides)`**: Builds a `RateLimitBudget` with a unique namespace, name and environment variable per call (via a module-level `sequence` counter). It sets the env var through `setEnvironment`, so no test shares another's counter or limit. Defaults: `windowMs: 60_000`, `keyedBy: 'address'`, `audited: false`.
+- **`hit(limiter, extra, statusCode)`**: Sends one request through a limiter and returns an `Outcome` (`passed`, `status`, `headers`, `request`, `response`).
+  - The response stub records headers and implements `setHeader`, `append`, `getHeader` and `removeHeader`.
+  - It captures `on`/`once` listeners, and `finish` listeners are fired after a passed request so skip-successful accounting settles.
+  - Calling `status()` marks the request as refused.
+- **`passes`, `waitOf`, `fits`**: Small helpers that return only whether a request passed, a charge's `retryAfterSeconds`, or a charge's `allowed`. The last two call `chargeBudget`.
+- **`afterEach`**: Calls `resetEnvironment()`.
+- **Test groups**:
+  - *The limit*: the 429 after `limit` hits. Draft-11 `RateLimit` and `RateLimit-Policy` headers, with no `X-RateLimit-*`. No caller identity in headers. Stacked budgets are comma-joined. Skipped requests add no headers. A refusal lists its budget once and sends `Retry-After` of at least 1.
+  - *The window*: a numeric `windowMs` is used as given. `'shared'` takes `NODE_RATE_LIMIT_WINDOW_MS` from `rateLimitConfig()`.
+  - *skipSuccessfulRequests*: successes are refunded and failures (status 401) stay spent.
+  - *Optional hooks*: `keyGenerator`, default address bucketing, `requestWasSuccessful`, `requestPropertyName` (read back with `rateLimitInfoOf`), and `skip`.
+  - *Escalation*: with fake timers, the lockout doubles for a key that hits the cap again.
+  - *`chargeBudget`*: this group begins at the end of the visible content, so its cases aren't covered here.
 
 ## Relationships
-- `src/infrastructure/http/middlewares/rate-limit.ts`: the module under test, supplying `buildRateLimiter`, `chargeBudget` and `rateLimitInfoOf`.
-- `src/infrastructure/http/config.ts`: `rateLimitConfig()` supplies the shared window value that the `'shared'` window test compares against.
-- `src/types/rate-limit-budget.ts` / `src/types/index.ts`: the `RateLimitBudget` type is imported from `@types`.
-- `tests/support/stub.ts`: `asStub` casts the partial request and response doubles to `Request` and `Response`.
-- `tests/support/environment.ts`: `setEnvironment` and `resetEnvironment` set and clear the per-budget limit variables.
-- `src/infrastructure/adapters/logger.ts`: imported as `logger`. Its use is not visible in the portion shown.
+- **`src/infrastructure/http/middlewares/rate-limit.ts`**: The module under test. It supplies `buildRateLimiter`, `chargeBudget` and `rateLimitInfoOf`.
+- **`src/infrastructure/http/config.ts`**: `rateLimitConfig().NODE_RATE_LIMIT_WINDOW_MS` provides the expected value for the `'shared'` window test.
+- **`src/types/rate-limit-budget.ts`** (imported via `@types`, which resolves to `src/types/index.ts`): Supplies the `RateLimitBudget` type that `budgetOf` produces.
+- **`tests/support/stub.ts`**: `asStub` casts the partial request and response objects.
+- **`tests/support/environment.ts`**: `setEnvironment` and `resetEnvironment` set and clear the per-budget limit variables.
+- **`src/infrastructure/adapters/logger.ts`**: Imported (`logger`) but not used in the visible portion.
 
 ## Notes
-- The response stub's `append` joins repeated header values with `", "`, mimicking Express, which is what the stacked-budget test relies on.
-- The stacked-budget test pushes the same request and response through a second limiter, as `app.use` chaining would.
-- Each budget gets its own namespace and environment variable, so test order doesn't matter.
+- The response stub's `status` is wrapped inside `hit` so that calling it resolves the promise as "refused". A refusal that never called `status()` would leave `hit` waiting.
+- The escalation test fakes timers but leaves `setImmediate` and `nextTick` real, and restores real timers in a `finally`.
+- Each budget gets its own env var and namespace, so cases can run in any order without sharing counters.

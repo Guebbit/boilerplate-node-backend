@@ -1,29 +1,31 @@
 ---
 source: shared/contracts/spectral.asyncapi.modules.yaml
-generated_at: 2026-12-19T04:36:14.860305+00:00
+generated_at: 2026-12-24T23:26:03.164689+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/contracts/spectral.asyncapi.modules.yaml
 
 ## Purpose
-Spectral ruleset behind `npm run lint:asyncapi:modules`. It lints each async-contract section (`src/modules/<name>/asyncapi.yaml` and `shared/contracts/asyncapi.workers.yaml`) on its own. Each section is a complete AsyncAPI document but not a complete API, so the rules that ask for service-wide facts are turned off. It is the async twin of `spectral.modules.yaml`.
+
+A Spectral ruleset (run via `npm run lint:asyncapi:modules`) for linting a single section of the AsyncAPI contract on its own. Sections such as `src/modules/<name>/asyncapi.yaml` and `shared/contracts/asyncapi.workers.yaml` are complete AsyncAPI documents but not complete APIs. Service-wide facts (tag list, id, `info` prose) are declared once in `asyncapi.root.yaml`. This ruleset turns off only the rules that would make a section restate those facts. It is the async counterpart of `spectral.modules.yaml`.
 
 ## Key elements
-- `extends: [[spectral:asyncapi, recommended]]` uses Spectral's built-in AsyncAPI ruleset, not the `@asyncapi/parser` ruleset.
-- `asyncapi-3-tags: off` because the tag list is declared once in the root.
-- `asyncapi-info-contact: off` and `asyncapi-info-license: off` because a section's `info` block only makes the file valid. The real contact and licence belong to the deployment.
-- Override for the webhooks module's section (`src/modules/webhooks/asyncapi.yaml`, written `../../src/modules/webhooks/asyncapi.yaml` in the glob): `asyncapi-unused-components-schema: off`. The section declares `WebhookHeaders`, but the events that use it live in the owning modules' `asyncapi.webhooks.yaml` fragments, which the bundler merges in.
-- Override for `asyncapi.domain-events.yaml`: `asyncapi-servers: off`. Domain events bind to no server, because they go through the outbox or are emitted in-process.
+
+- `extends: [[spectral:asyncapi, recommended]]`: uses Spectral's built-in AsyncAPI ruleset. The file says this is chosen over the `@asyncapi/parser` ruleset so that root-level `id` and `defaultContentType` problems are not raised as per-section errors that can't be waived.
+- `asyncapi-3-tags: off`: the tag list is service-wide and lives in the root.
+- `asyncapi-info-contact: off` and `asyncapi-info-license: off`: a section's `info` exists only to make it a valid document, and contact and licence belong to the deployment.
+- Override for the webhooks module's `asyncapi.yaml` section (path given in the file as `'../../src/modules/webhooks/asyncapi.yaml'`): `asyncapi-unused-components-schema: off`. The section declares the shared `WebhookHeaders`, but the events that use them are merged in from the owning modules' `asyncapi.webhooks.yaml` fragments by the bundler.
+- Override for `asyncapi.domain-events.yaml`: `asyncapi-servers: off`. Domain events bind to no server on purpose, because they go through the outbox or are emitted in-process rather than sent on a broker.
 
 ## Relationships
-- `asyncapi.root.yaml` declares the service-wide facts (tags, id, `info` prose) that this ruleset stops sections from restating.
-- `asyncapi.workers.yaml` is linted standalone under this ruleset. It declares its own server, `rabbitmqLocal`, beside the queues.
-- `asyncapi.domain-events.yaml` gets the `asyncapi-servers: off` override.
-- `spectral.asyncapi.names.yaml` is a neighbor in the graph. The file doesn't reference it, so no interaction is visible here.
+
+- `asyncapi.root.yaml`: owns the service-wide facts (tags, id, `info` prose) whose rules are disabled here.
+- `asyncapi.workers.yaml`: a section linted with this ruleset. It declares its own server, `rabbitmqLocal`, beside the queues.
+- `asyncapi.domain-events.yaml`: linted here, with a file-specific override that disables `asyncapi-servers`.
 
 ## Notes
-- Server rules (`asyncapi-servers`, `asyncapi-channel-servers`) are deliberately left ON. Each section declares the servers its channels bind to, for example `sseLocal` in the observability module. This also lets the public bundle drop the broker by dropping the section.
-- `id` and `defaultContentType` are not configured here. `spectral:asyncapi` has no rule for either. `npm run lint:asyncapi` checks them with `@asyncapi/parser`'s ruleset against the full and public bundles, where they are real defects.
-- The webhooks section's unused-schema check happens on the merged bundle, not on the section alone.
-- The `files` globs in `overrides` are relative to the ruleset file's location.
+
+- Server rules (`asyncapi-servers`, `asyncapi-channel-servers`) are deliberately left ON. Each section declares the servers its channels bind to, for example `sseLocal` in the observability module. This is what lets the public bundle drop the broker by dropping the section.
+- `id` and `defaultContentType` are not named here because `spectral:asyncapi` has no rule for them. Warnings about them come from `@asyncapi/parser`'s ruleset, which `npm run lint:asyncapi` runs against the assembled bundles (the full bundle and the public bundle).
+- The webhooks override path is relative to this file. The merged webhooks section is linted whole as part of the full bundle.

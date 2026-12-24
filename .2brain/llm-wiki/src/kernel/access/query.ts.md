@@ -1,35 +1,34 @@
 ---
 source: src/kernel/access/query.ts
 source_sha256: 71a21d455c2538826fb9a64db369d258a94139f2e636160301dd6646859e8d19
-context_sha256: 48cc6c58fe24e4223bdf635e8f20c07f70734fd50464da7afa6025ed2acf352f
-generated_at: 2026-12-14T08:07:17.024229+00:00
+context_sha256: 96618aeafb1150c2aa8b5fe207d396c37cd701b998cb13a6627346b09d7fde8d
+generated_at: 2026-12-24T04:24:42.635833+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/access/query.ts
 
 ## Purpose
-Turns a caller's CASL rules into the MongoDB filter that answers them, so the access restriction is part of the read itself. It uses `@casl/mongoose` to compile the same rules the route guard reads, so modules don't hand-write filter fragments that can silently drift from the rules. It fails closed: a caller with no matching rule gets CASL's `EMPTY_RESULT_QUERY`, which matches nothing, and never a missing filter. It is the kernel's one store-specific (Mongo) file besides `src/kernel/outbox.ts`.
+Compiles a caller's CASL rules into the MongoDB filter that restricts a read, using `@casl/mongoose`. The same rules that drive the route guard produce the query filter, so modules don't hand-write their own restriction fragments. Failure is closed: no matching rule yields CASL's `EMPTY_RESULT_QUERY`, a filter that matches nothing, never a missing filter.
 
 ## Key elements
-- `accessibleFilter(context, subject, action = 'read')`: takes an `AuthContext` (or `undefined` for anonymous) and returns the filter for that subject and action. It resolves the caller with `callerForSubject`, then delegates to `accessibleFilterFor`. The result is meant to be spread into a query, e.g. `{ ...accessibleFilter(ctx, 'Note'), status: 'published' }`. An unrestricted caller gets `{}`, never `undefined`.
-- `accessibleFilterFor(caller, subject, action = 'read')`: the same, for an already-resolved `Caller` (`request.caller`). It serves routes reachable by both a session and an API key. It builds the ability with `buildAbility(caller ?? anonymousCaller())`, compiles with `accessibleBy(...).ofType(subject)`, then runs `toStorage` and `collapse`.
-- `hasAnonymousReadScope(scopeOf, who)`: returns true when `JSON.stringify(scopeOf(who))` equals `JSON.stringify(scopeOf(undefined))`, meaning `who` reads exactly what an anonymous caller reads. It compares filters, not rows. It is built for the HTTP cache middleware's `scopeKey`, so callers who read the same rows as a guest can share the guest's cached response.
-- `UNSTORED_FIELDS` (internal): a set containing `tenantId`. Those fields are dropped from compiled queries because this deployment's collections don't store them.
-- `toStorage` (internal): recursively rewrites the compiled condition, including `$or`/`$and` branches. It strips unstored fields and applies per-field value coercion.
-- `coerce` / `ownerObjectId` (internal): converts the string `userId` into an `ObjectId`. A non-ObjectId string maps to `NO_OWNER` (all zeros), which matches no row.
-- `collapse` (internal): simplifies an `$or`. If any branch is `{}`, the whole filter becomes `{}`. A single-branch `$or` is unwrapped.
+- `accessibleFilter(context, subject, action = 'read')` is the session-facing entry point. It resolves the `AuthContext` to a `Caller` with `callerForSubject` and delegates to `accessibleFilterFor`. It returns a fragment to spread into a query (`{ ...accessibleFilter(ctx, 'Note'), status: 'published' }`). An unrestricted caller gets `{}`, not `undefined`.
+- `accessibleFilterFor(caller, subject, action = 'read')` is the entry point for routes that both sessions and API keys reach (`request.caller`). It builds the ability with `buildAbility(caller ?? anonymousCaller())` and compiles it with `accessibleBy(...).ofType(subject)`. It then runs `toStorage` and `collapse` on the result.
+- `hasAnonymousReadScope(scopeOf, who)` returns true when `JSON.stringify` of the compiled scope for `who` equals that for anonymous. It compares filters, not rows. It exists for an HTTP cache middleware's `scopeKey`, so a caller who reads the same rows as a guest can share the guest's cached response.
+- `UNSTORED_FIELDS` is a set containing only `tenantId`. Those fields are stripped from compiled conditions because this deployment's collections have no such column.
+- `coerce` and `ownerObjectId` turn a string `userId` into an `ObjectId`. A non-ObjectId id (such as the system actor's `system`) maps to the all-zero `NO_OWNER` id, which matches nothing.
+- `toStorage` recursively rewrites a compiled condition. It recurses into arrays and `$`-prefixed keys such as `$or` and `$and`, drops unstored fields, and applies `coerce`.
+- `collapse` simplifies a top-level `$or`. If any branch is `{}`, the whole filter becomes `{}`. If there is a single branch, it returns that branch.
 
 ## Relationships
-- `@kernel/ability` supplies `buildAbility`, which produces the ability whose rules are compiled.
-- `@kernel/permissions` supplies `anonymousCaller`, `callerForSubject`, and the `PermissionAction` and `PermissionSubject` types.
-- `@types` (`src/types/auth-context.ts`, `src/types/index.ts`) supplies the `AuthContext` and `Caller` types.
-- `@infrastructure/persistence/create-repository` supplies `isObjectIdString`, used to decide whether a caller id can be cast to an `ObjectId`.
-- The notes services (`cover.ts`, `crud.ts`, `transition.ts`) are neighbors in the dependency graph and are consumers of these filters.
-- Tests: `tests/unit/kernel/access-query-core.test.ts` covers this module. `tests/unit/infrastructure/http/validation-messages.test.ts` is also a graph neighbor.
+- Imports `isObjectIdString` from `src/infrastructure/persistence/create-repository.ts` to decide whether an owner id can be cast.
+- Imports `buildAbility` from `src/kernel/ability.ts`. From `src/kernel/permissions.ts` it imports `anonymousCaller`, `callerForSubject`, `PermissionAction` and `PermissionSubject`.
+- Imports the `AuthContext` and `Caller` types from `src/types` (see `src/types/auth-context.ts` and `src/types/index.ts`).
+- The notes services (`cover.ts`, `crud.ts`, `transition.ts`) are its graph neighbors, which points to them as consumers of the filters. The file's own docs mention `Note` as an example subject.
+- Tests: `tests/unit/kernel/access-query-core.test.ts` and `tests/unit/kernel/owner-token-cap.test.ts` exercise it. `tests/unit/infrastructure/http/validation-messages.test.ts` is also linked in the graph.
 
 ## Notes
-- Failing closed is deliberate. A non-ObjectId owner id (such as the system actor's literal `system`) matches nothing. It never throws a cast error and never widens the filter.
-- Dropping `tenantId` is what lets a single-site deployment run the tenant-aware model. Emptying `UNSTORED_FIELDS` would **not** make a deployment pooled. Most collections have no organisation column, most modules never compile a scoped filter, and the webhooks fan-out matches every enabled subscription unconditionally. It would scope only some reads.
-- `collapse` is about correctness first and readability second. `{ $or: [{}, { active: true }] }` and `{}` return the same rows, but only the second is readable in a slow-query log.
-- `hasAnonymousReadScope` takes the module's own `callerScope`-shaped function, so no subject name is hardcoded here.
+- Dropping `tenantId` keeps a one-site deployment working under the tenant-aware model. Emptying `UNSTORED_FIELDS` would not make a deployment multi-tenant. Most collections have no organisation column, most modules never compile a scoped filter, and the webhooks fan-out matches every enabled subscription.
+- A string `userId` left uncoerced would match nothing and hide everything. The coercion to `ObjectId` is deliberate.
+- `collapse` is about correctness first and readability second, since `{ $or: [{}, {...}] }` and `{}` return the same rows.
+- Along with `src/kernel/outbox.ts`, this is one of the kernel's only Mongo-specific files.

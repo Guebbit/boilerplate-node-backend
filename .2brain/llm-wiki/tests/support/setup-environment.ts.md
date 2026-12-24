@@ -1,40 +1,42 @@
 ---
 source: tests/support/setup-environment.ts
-source_sha256: 314f07c0edb669e00cb5680e9c95a245d12894bafbd9ba4274d76cd762c7fea4
+source_sha256: 22b29b37ceea08f5c28bd859636d9d4be09d4c149866ed4bdcd4d5282617015b
 context_sha256: da653c52a14f4bda877793230a4a9bcc2bbfcc7eb410d4b1108dd7a750642176
-generated_at: 2026-12-14T08:51:04.867292+00:00
+generated_at: 2026-12-24T04:34:13.161708+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/setup-environment.ts
 
 ## Purpose
-Sets the worker's default environment variables for the test suite. It is registered as jest's `setupFiles` and imported first by `setup.ts`. It exists as a separate file because the config store reads `process.env` once, at the first read. Imports in `setup.ts` (i18n, validation messages) may read config as they load, so these writes must be evaluated before them.
+Jest `setupFiles` entry that sets the test worker's default environment variables. `setup.ts` imports it first. The config store reads `process.env` once, at its first read. The imports in `setup.ts` (i18n, validation messages) may read config as they load. These writes therefore have to come before any of them, or the config snapshot would never see them.
 
 ## Key elements
-The file has no exports. It only assigns `process.env` values at module load.
+This file has no exports. It only assigns `process.env` values. Unless noted, each uses `??=`, so a real environment variable wins.
 
-- **Rate-limit budgets** (raised, not disabled, so a runaway loop still terminates):
-  - `NODE_RATE_LIMIT_MAX` = `'100000'`, which is 100x the live default. It is sized by the fuzz suite, which fires `TEST_FUZZ_RUNS` requests per operation for admin, customer and anonymous callers from one address.
-  - `NODE_UPLOAD_RATE_LIMIT_MAX` = `'1000'`. The upload limiter spends budget on successful uploads.
-  - `NODE_NOTE_RATE_LIMIT_MAX` = `'1000'`. This limiter is keyed per account.
-  - `NODE_API_KEY_RATE_LIMIT_MAX` = `'1000'`. This limiter is keyed per credential.
-  - `NODE_RATE_LIMIT_WINDOW_MS` = `'600000'`, a tenfold longer shared window so it doesn't roll over mid-run.
-- **Required config:**
-  - `NODE_SUPPORT_EMAIL` = `support@example.com`. Mail config refuses to load without it.
-  - `NODE_SMTP_HOST` = `smtp.test.invalid`. It marks the environment mail-capable, and nothing is delivered.
-  - `NODE_PSEUDONYM_KEY` and `NODE_PII_ENCRYPTION_KEY` are test keys. There is no built-in pseudonym key, so keyed digests throw without one.
-- **Timeouts:** `NODE_MONGO_MAX_TIME_MS` = `'60000'`. This keeps the query time limit wired in but too high for a busy host to trip.
-- **Mail transport:** `NODE_MAIL_TRANSPORT = 'log'` is assigned unconditionally, so no suite can reach a real mail server.
-- **Warnings:** `SUPPRESS_JEST_WARNINGS` = `'true'` silences Mongoose's notice about jest mock timers.
+- **Rate-limit budgets**
+  - `NODE_RATE_LIMIT_MAX`: `'100000'`, which is 100x the live default. It is raised rather than disabled, so a runaway loop still ends. The fuzz suite sets the floor.
+  - `NODE_UPLOAD_RATE_LIMIT_MAX`: `'1000'`.
+  - `NODE_NOTE_RATE_LIMIT_MAX`: `'1000'`.
+  - `NODE_API_KEY_RATE_LIMIT_MAX`: `'1000'`.
+  - `NODE_RATE_LIMIT_WINDOW_MS`: `'600000'`, which is ten minutes. A real one-minute window could roll over mid-run.
+- **Mail**
+  - `NODE_SUPPORT_EMAIL`: `support@example.com`. Mail config refuses to load without it.
+  - `NODE_MAIL_TRANSPORT`: `'log'`. This is a plain assignment, not `??=`, so the shell and `.env` cannot override it and no suite reaches a real mail server.
+  - `NODE_SMTP_HOST`: `smtp.test.invalid`. It marks the environment as mail-capable, and nothing is delivered.
+- **Persistence**
+  - `NODE_MONGO_MAX_TIME_MS`: `'60000'`. The query time limit stays wired in but is too high for a busy machine to trip.
+- **Secrets**
+  - `NODE_PSEUDONYM_KEY`: a test key. There is no built-in key, and every keyed digest throws without one.
+  - `NODE_PII_ENCRYPTION_KEY`: a test key for the PII encryption ring.
+- **Mongoose**
+  - `SUPPRESS_JEST_WARNINGS`: `'true'`. It silences Mongoose's notice about jest mock timers.
 
 ## Relationships
-- `tests/support/setup.ts` imports this file first. Import order guarantees these writes happen before i18n or validation-message modules can trigger a config read.
+- `tests/support/setup.ts` imports this file first. Import order guarantees the defaults are in place before i18n or validation-message modules can read config.
 
 ## Notes
-- Every line uses `??=`, so a real environment variable wins. The exception is `NODE_MAIL_TRANSPORT`, which is a plain assignment.
-- Only budgets are raised here. Business rules (caps, per-line ceilings) are never loosened, because the scenario suites seed the demo shop in this environment and a loosened rule would let through seeds that production refuses. A case that needs a looser rule should use `withEnvironmentOverrides`.
-- The `100000` rate limit is a literal rather than an import from the rate-limit module. Importing would evaluate `buildRateLimiter()` before the variable was set.
-- A 429 in a contract or fuzz assertion is a status no endpoint declares, so it points here rather than at a real defect. If a new module tips the limit, raise it again.
-- A suite that needs a different mail transport (`smtp` with a mocked nodemailer, or `outbox`) names it through `setEnvironment`.
-- A test that needs a different Mongo query time limit sets its own.
+- Only budgets are raised here. Business rules (a cap, a per-line ceiling) are never raised. Scenario suites build the demo shop in this environment, so a raised rule would pass a seed that production refuses. A case that needs a looser rule sets it itself with `withEnvironmentOverrides`.
+- The rate-limit values are literals, not imported from the rate-limit middleware. Importing it would build the limiter before the variable is set.
+- A suite that wants a different mail transport names it through `setEnvironment`.
+- A 429 in a test is a status no endpoint declares, so it shows up as a failed contract assertion. It points at these limits, not at the code under test. If a new module trips it, raise the limit again.
