@@ -1259,8 +1259,13 @@ jobs:
         # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
         # (alert, never gate: this repo publishes on every push to `main` and has no release to hold back).
         # docs/operate/deployment-hardening.md#supply-chain-provenance-sbom-and-signing
+        # `!cancelled()`: without a status function GitHub adds `success()`, which looks at every job up
+        # the `needs` chain, so a job skipped on a push (the pull-request checks) would skip this one too.
+        # The `needs.ci.result == 'success'` term below is what holds the publish back.
+        # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds
         if: >-
-            github.event_name == 'push'
+            !cancelled()
+            && github.event_name == 'push'
             && github.ref == 'refs/heads/main'
             && vars.PUBLISH_IMAGE == 'true'
             && vars.IMAGE_REGISTRY != ''
