@@ -33,7 +33,7 @@ import { SUITES } from '../../../../scripts/testing/suites';
 import { setProcessEnvironment } from '@tests/environment';
 import { expectWarning } from '@tests/expect-warning';
 
-/** How many files the integration layer holds today — the layer that forced sharding to exist. */
+/** An example size for the arithmetic below, not the integration layer's file count. */
 const INTEGRATION_FILES = 75;
 
 describe('positiveInteger', () => {

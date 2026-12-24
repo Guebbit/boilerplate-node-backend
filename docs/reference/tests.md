@@ -221,7 +221,7 @@ is not obvious from the path; `ls tests/unit/<path>` is the complete list.
 | Folder                          | What lives here                                                                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tests/unit/infrastructure/`    | One subfolder per `src/infrastructure/` folder: adapters, config, http (and middlewares), i18n, observability, persistence, runtime, security, surfaces         |
-| `tests/unit/kernel/`            | The registry, permissions and ability, access queries, authentication and bearer seams, events, the outbox, step-up, the config gate                            |
+| `tests/unit/kernel/`            | The registry, permissions and ability, access queries, authentication and bearer seams, events, step-up, the config gate                                        |
 | `tests/unit/app/`               | `src/app/`: config, error handling, the entry point, process error handlers, security.txt, server timeouts, telemetry, trust proxy                              |
 | `tests/unit/domain-primitives/` | Money, time, postal address, lifecycle                                                                                                                          |
 | `tests/unit/scenarios/`         | `scenarios/`: the development doubles, the mail transports, the ephemeral Mongo                                                                                 |
@@ -232,12 +232,12 @@ is not obvious from the path; `ls tests/unit/<path>` is the complete list.
 
 Boots the application against an in-memory MongoDB and drives it as a client would. Run serially.
 
-| Folder                           | What lives here                                                                                                                      | Read next                                               |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, raw body, security middleware, job drain and store, orphaned images | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                         | [Outbox](../understand/outbox.md)                       |
-| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                    | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
-| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                        | [Data](./data.md)                                       |
+| Folder                           | What lives here                                                                                                                                                                                                 | Read next                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, raw body, bad bodies, malformed ids, wrong methods, conditional writes, idempotency, security middleware, job drain and store, orphaned images | [Integration testing](../build/integration-testing.md)  |
+| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                                                                                                    | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                                                               | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
+| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                                                                   | [Data](./data.md)                                       |
 
 ## `tests/replicas/` — more than one copy
 
@@ -255,12 +255,9 @@ happen in a single process.
 RabbitMQ does with the arguments the unit suite only asserts we pass. `worker-shutdown.test.ts`
 spawns two real `src/worker.ts` processes and sends one SIGTERM mid-job.
 
-| Folder                           | What lives here                                                                                                                                                         | Read next                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, malformed ids, wrong methods, conditional writes, idempotency, outbox, security middleware | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                                                            | [Outbox](../understand/outbox.md)                       |
-| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                       | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
-| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                           | [Data](./data.md)                                       |
+| Folder          | What lives here                                                                                              | Read next                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `tests/broker/` | The queue adapter and the live entry's broker gate against a real RabbitMQ; a worker's graceful stop mid-job | [RabbitMQ](../understand/rabbitmq.md) · [Broker testing](../build/broker-testing.md) |
 
 ## `tests/storage/` — a real S3 server
 
@@ -268,12 +265,9 @@ The S3 image store runs the same spec as the filesystem one, against a throwaway
 through the container engine (`CONTAINER_ENGINE`, default podman; it refuses to skip without one).
 Not in `npm test`: `npm run test:storage`, in `complete:manual` and the `storage` CI job.
 
-| Folder                           | What lives here                                                                                                                                                         | Read next                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, malformed ids, wrong methods, conditional writes, idempotency, outbox, security middleware | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                                                            | [Outbox](../understand/outbox.md)                       |
-| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                       | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
-| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                           | [Data](./data.md)                                       |
+| Folder           | What lives here                                                      | Read next                                                           |
+| ---------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `tests/storage/` | One `ImageStore` spec over both stores, plus what only S3 can answer | [Image processing](../understand/image-processing.md#configuration) |
 
 ## `tests/contract/` and `tests/fuzz/`
 
@@ -286,15 +280,10 @@ Not in `npm test`: `npm run test:storage`, in `complete:manual` and the `storage
 
 No assertions live here. These are what the suites are built from.
 
-| Folder                          | What lives here                                                                                                                                                 |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/unit/infrastructure/`    | One subfolder per `src/infrastructure/` folder: adapters, config, http (and middlewares), i18n, observability, persistence, runtime, security, surfaces         |
-| `tests/unit/kernel/`            | The registry, permissions and ability, access queries, authentication and bearer seams, events, the outbox, step-up, the config gate                            |
-| `tests/unit/app/`               | `src/app/`: config, error handling, the entry point, process error handlers, security.txt, server timeouts, telemetry, trust proxy                              |
-| `tests/unit/domain-primitives/` | Money, time, postal address, lifecycle                                                                                                                          |
-| `tests/unit/scenarios/`         | `scenarios/`: the development doubles, the mail transports, the ephemeral Mongo                                                                                 |
-| `tests/unit/scripts/<folder>/`  | One subfolder per `scripts/` folder: contracts, docs, eslint (the lint rules), hooks, mutation, pairing, scaffold, security, setup, testing, audit, db, modules |
-| `tests/unit/support/`           | The harness's own helpers: the file sandbox, expect-warning, the response-contract and spec-walk checks                                                         |
+| Folder                    | What lives here                                                                                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/support/`          | Jest's bootstrap (global setup/teardown, per-worker setup, the environment and its resets), the in-memory Mongo, the HTTP harness (`tests/support/api.ts` the bare app, `http.ts` its sign-in helpers), the file sandbox, fail-on-warning, and the helpers every suite imports |
+| `tests/support/fixtures/` | A mail template (registered by `tests/support/fixture-mail.ts`), and a localhost TLS certificate and key that no test on this tier reads                                                                                                                                       |
 
 `ls tests/support` is the list: each file's own `@module` header says what it is.
 
@@ -378,9 +367,6 @@ scripts: JavaScript for the k6 Go runtime, not this project's TypeScript. Jest's
 `*.test.ts` and never sees them, and `eslint.config.ts` ignores the directory outright, because
 they import from `k6/http` — a specifier that resolves only inside k6.
 
-| Folder                           | What lives here                                                                                                                                                         | Read next                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, malformed ids, wrong methods, conditional writes, idempotency, outbox, security middleware | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                                                            | [Outbox](../understand/outbox.md)                       |
-| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                       | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
-| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                           | [Data](./data.md)                                       |
+| Folder        | What lives here                                                                                    | Read next                                |
+| ------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `tests/load/` | k6 scripts: one URL at constant load, and the anonymous read path (`npm run bench` runs the first) | [Load testing](../build/load-testing.md) |

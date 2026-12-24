@@ -23,7 +23,7 @@ export type Suite =
           readonly patterns: readonly string[];
           /** One file at a time inside a shard: these suites share one in-memory mongod. */
           readonly serialized: true;
-          /** Measured RSS one file leaves behind in the in-band process, MB. */
+          /** RSS budgeted for what one file leaves behind in the in-band process, MB. */
           readonly fileRetentionMb: number;
       }
     | {
