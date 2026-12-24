@@ -29,9 +29,9 @@ first before the second.
 ## Why shards and not a bigger heap
 
 Jest gives every test file a fresh module registry, but the **process** keeps what that registry
-allocated — measured at roughly 70 MB per file. Over the integration layer's hundreds of test files that is
-
-> 10 GB of retention in one process, and the run dies long before the last file.
+allocated: measured at roughly 70 MB per integration file, and 120 MB assumed per contract file
+(`fileRetentionMb` in `scripts/testing/suites.ts`). Over the integration layer's hundreds of test files that is
+over 10 GB of retention in one process, and the run dies long before the last file.
 
 `--max-old-space-size` moves the ceiling; it does not stop the climb. A process that **exits**
 every N files does, and `--shard` is jest's own way to say which N.
@@ -70,14 +70,17 @@ printed; an override that fits is honoured.
 **Sharding only starts where the machine runs out.** The per-shard size is the budget, capped by a
 guard rail (`MAX_SHARD_PEAK_MB`, 8 GB) that exists only to stop a momentarily-idle machine sizing
 one enormous shard it cannot sustain an hour later. The rail sits high on purpose: 8 GB is ~101
-files per shard, so a machine with real headroom runs the integration layer in a handful of shards, and a
-layer with fewer files than that (cross-cutting, unit) in one, where `--shard` is never passed.
+integration files or ~59 contract files per shard, so a machine with real headroom runs those layers
+in a handful of shards. A layer with no more files than one shard takes runs in one, where `--shard`
+is never passed, and so do the parallel layers (cross-cutting, unit).
 
-| Machine                                     | files/shard | integration shards                  | sharding cost    |
-| ------------------------------------------- | ----------- | ----------------------------------- | ---------------- |
-| roomy box, 8 GB or more spare               | ~101        | the layer's files ÷ 101, rounded up | few extra boots  |
-| a 6.6 GB-free box, unpinned                 | ~50         | the layer's files ÷ 50, rounded up  | more extra boots |
-| the same box, `JEST_PROCESS_BUDGET_MB=2600` | ~21         | the layer's files ÷ 21, rounded up  | many extra boots |
+| Machine                                     | integration files/shard | contract files/shard | sharding cost    |
+| ------------------------------------------- | ----------------------- | -------------------- | ---------------- |
+| roomy box, 8 GB or more spare               | ~101                    | ~59                  | few extra boots  |
+| a 6.6 GB-free box, unpinned                 | ~50                     | ~30                  | more extra boots |
+| the same box, `JEST_PROCESS_BUDGET_MB=2600` | ~21                     | ~12                  | many extra boots |
+
+A layer runs in as many shards as its file count divided by that figure, rounded up.
 
 A constrained machine does not rely on the rail — it sets `JEST_PROCESS_BUDGET_MB` below it. 2600 is
 the figure measured green here: 19 files in one in-band shard peaked at 2407 MB RSS and passed,

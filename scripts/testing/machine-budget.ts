@@ -91,14 +91,13 @@ const OS_RESERVE_MB = 2048;
 export const PROCESS_BASELINE_MB = 1100;
 
 /**
- * What each executed test FILE leaves behind in a jest process that does not recycle.
+ * What each executed integration test FILE leaves behind in a jest process that does not recycle.
+ * Other layers state their own figure in `suites.ts`: contract files keep more.
  *
  * Measured 2026-09-15: `--shard=1/4 --runInBand` over the integration layer ran 19 files and peaked
  * at 2407 MB RSS, so the 19 files added ~1.3 GB above {@link PROCESS_BASELINE_MB}. Jest gives every
  * file a fresh module registry but the process keeps what that registry allocated, which is why a
  * whole layer in one process reaches Node's heap ceiling and dies.
- *
- * This is the constant that makes sharding necessary rather than decorative.
  */
 export const PER_FILE_RETENTION_MB = 70;
 
@@ -130,9 +129,8 @@ export const MIN_PROCESS_BUDGET_MB = PROCESS_BASELINE_MB + PER_FILE_RETENTION_MB
  * hand back exactly the unbounded run that does not finish — so something has to cap it.
  *
  * It is set high enough that a machine with real headroom runs a layer in ONE shard and pays no
- * sharding overhead at all: at 8 GB a shard may hold ~101 files, more than any layer here has, so
- * `--shard` is not passed and the run is what it always was. Sharding only begins where the
- * machine cannot hold the layer, which is the only place it earns its wall-clock cost.
+ * sharding overhead for a layer it can hold: at 8 GB a shard takes about 101 integration files or
+ * 59 contract files, and `--shard` is passed only for a layer with more.
  *
  * A memory-constrained machine does NOT rely on this ceiling — it sets `JEST_PROCESS_BUDGET_MB`
  * below it explicitly. Measured figures are on the page below.
@@ -155,10 +153,11 @@ export const shardTargetMb = (budgetMb: number): number =>
  * shard.
  *
  * @param targetMb the per-shard target from {@link shardTargetMb}
+ * @param retentionMb what one of the layer's files leaves behind, MB
  * @returns a file count of at least one
  */
-export const filesPerShard = (targetMb: number): number =>
-    Math.max(1, Math.floor((targetMb - PROCESS_BASELINE_MB) / PER_FILE_RETENTION_MB));
+export const filesPerShard = (targetMb: number, retentionMb: number): number =>
+    Math.max(1, Math.floor((targetMb - PROCESS_BASELINE_MB) / retentionMb));
 
 /**
  * How many sequential jest processes a layer needs.

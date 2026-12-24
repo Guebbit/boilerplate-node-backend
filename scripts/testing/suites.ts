@@ -9,6 +9,8 @@
  * @see docs/build/weak-machines.md#start-here-—-the-two-mechanisms
  */
 
+import { PER_FILE_RETENTION_MB } from './machine-budget';
+
 /**
  * One test layer: the jest path patterns it matches, and whether its files may run side by side.
  *
@@ -21,6 +23,8 @@ export type Suite =
           readonly patterns: readonly string[];
           /** One file at a time inside a shard: these suites share one in-memory mongod. */
           readonly serialized: true;
+          /** Measured RSS one file leaves behind in the in-band process, MB. */
+          readonly fileRetentionMb: number;
       }
     | {
           readonly patterns: readonly string[];
@@ -52,15 +56,19 @@ export const SUITES: Record<string, Suite> = {
     },
     integration: {
         patterns: ['tests/integration', 'src/modules/.*/tests/integration'],
-        serialized: true
+        serialized: true,
+        fileRetentionMb: PER_FILE_RETENTION_MB
     },
     contract: {
         patterns: ['tests/contract', 'src/modules/.*/tests/contract'],
-        serialized: true
+        serialized: true,
+        // 86 MB measured on core; a 68-file fork reported about 115 at its crash. Rounded up.
+        fileRetentionMb: 120
     },
     fuzz: {
         patterns: ['tests/fuzz', 'src/modules/.*/tests/fuzz'],
-        serialized: true
+        serialized: true,
+        fileRetentionMb: PER_FILE_RETENTION_MB
     }
 };
 

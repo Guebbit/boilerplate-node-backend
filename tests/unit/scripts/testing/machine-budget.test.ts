@@ -29,6 +29,7 @@ import {
     workerCount,
     workerFootprintMb
 } from '../../../../scripts/testing/machine-budget';
+import { SUITES } from '../../../../scripts/testing/suites';
 import { setProcessEnvironment } from '@tests/environment';
 import { expectWarning } from '@tests/expect-warning';
 
@@ -116,12 +117,22 @@ describe('filesPerShard', () => {
     it('spends only what is left after the runner and its mongod', () => {
         const target = PROCESS_BASELINE_MB + PER_FILE_RETENTION_MB * 10;
 
-        expect(filesPerShard(target)).toBe(10);
+        expect(filesPerShard(target, PER_FILE_RETENTION_MB)).toBe(10);
     });
 
     it('never returns zero, however small the target', () => {
-        expect(filesPerShard(0)).toBe(1);
-        expect(filesPerShard(PROCESS_BASELINE_MB)).toBe(1);
+        expect(filesPerShard(0, PER_FILE_RETENTION_MB)).toBe(1);
+        expect(filesPerShard(PROCESS_BASELINE_MB, PER_FILE_RETENTION_MB)).toBe(1);
+    });
+
+    it('shards contract files that the integration figure would cram into one process', () => {
+        // 68 contract files is what ran out of heap in one 8000 MB shard sized at the integration figure.
+        const { contract, integration } = SUITES;
+        if (!contract.serialized || !integration.serialized) throw new Error('both run in band');
+        const target = shardTargetMb(MAX_SHARD_PEAK_MB);
+
+        expect(shardCount(68, filesPerShard(target, contract.fileRetentionMb))).toBeGreaterThan(1);
+        expect(shardCount(68, filesPerShard(target, integration.fileRetentionMb))).toBe(1);
     });
 });
 
@@ -268,7 +279,10 @@ describe('the two machines this all exists for', () => {
          * A roomy machine must run the integration layer in ONE shard: a flat per-shard ceiling
          * would force sharding's wall-clock cost onto a machine that has no need of it.
          */
-        const perShard = filesPerShard(shardTargetMb(processBudgetMb(30_000)));
+        const perShard = filesPerShard(
+            shardTargetMb(processBudgetMb(30_000)),
+            PER_FILE_RETENTION_MB
+        );
 
         expect(perShard).toBeGreaterThan(INTEGRATION_FILES);
         expect(shardCount(INTEGRATION_FILES, perShard)).toBe(1);
@@ -279,7 +293,7 @@ describe('the two machines this all exists for', () => {
          * 2600 MB is the figure measured green here: 19 files peaked at 2407 MB RSS and passed,
          * where all 75 in one process reached Node's heap ceiling and died.
          */
-        const perShard = filesPerShard(shardTargetMb(processBudgetMb(2600)));
+        const perShard = filesPerShard(shardTargetMb(processBudgetMb(2600)), PER_FILE_RETENTION_MB);
 
         expect(perShard).toBeLessThan(INTEGRATION_FILES);
         expect(shardCount(INTEGRATION_FILES, perShard)).toBeGreaterThan(1);

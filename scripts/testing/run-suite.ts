@@ -6,9 +6,10 @@
  * layer holds at once on a machine without much.
  *
  * Shards:       jest gives every file a fresh module registry but the PROCESS keeps what it
- *               allocated (~70 MB per file, measured), so a large layer dies on Node's heap
- *               ceiling. `--max-old-space-size` only moves the ceiling; a process that exits every
- *               N files stops the climb, and `--shard` is jest's way to say which N.
+ *               allocated (about 70 MB per integration file, 120 assumed for contract), so a large
+ *               layer dies on Node's heap ceiling. `--max-old-space-size` only moves the ceiling;
+ *               a process that exits every N files stops the climb, and `--shard` is jest's way to
+ *               say which N.
  * In band:      layers marked `serialized` below, and any layer narrowed to one worker
  *               (`JEST_WORKERS=1`), run `--runInBand` inside each shard; only those are sharded.
  *               `--workerIdleMemoryLimit` under a worker's baseline restarts it every file, which
@@ -30,6 +31,7 @@ import {
     filesPerShard,
     heapCapMb,
     parseShardSelector,
+    PER_FILE_RETENTION_MB,
     processBudgetMb,
     RECYCLE_LIMIT_MB,
     shardCount,
@@ -206,8 +208,14 @@ const budgetMb = processBudgetMb(environmentKnob('JEST_PROCESS_BUDGET_MB'));
 /** The budget above, capped by the guard rail against an idle machine over-promising a shard. */
 const targetMb = shardTargetMb(budgetMb);
 
-/** How many files one shard may hold before its retention reaches {@link targetMb}. */
-const perShard = filesPerShard(targetMb);
+/**
+ * How many files one shard may hold before its retention reaches {@link targetMb}. A parallel layer
+ * states no figure of its own; narrowed to one worker it runs in band and takes the default.
+ */
+const perShard = filesPerShard(
+    targetMb,
+    suite.serialized ? suite.fileRetentionMb : PER_FILE_RETENTION_MB
+);
 
 /** How many files this layer's patterns actually match, right now. */
 const fileCount = countTestFiles();
