@@ -59,7 +59,7 @@ drive the 5xx rate.
 
 ## What the bytes do once accepted
 
-An image is not data; it is a program for a decoder. Every row here is about the decoder.
+An image is not data; it is a program for a decoder.
 
 | Attack                    | How it works                                                          | This boilerplate                                                                                                                                                                                                                                        |
 | ------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,6 +67,8 @@ An image is not data; it is a program for a decoder. Every row here is about the
 | XML bomb (billion laughs) | recursive entity definitions exhaust memory                           | No surface: nothing parses XML — see [XXE](injection.md#into-a-protocol-or-a-document).                                                                                                                                                                 |
 | Image-processing exploits | ImageMagick / libpng / libjpeg CVEs; SVG with script or external refs | Every accepted image is decoded and re-encoded through libvips into the same format, so a payload smuggled in an ancillary chunk does not survive the round trip — `image.ts#digestImage`. SVG is refused by name, so the XML decoder is never reached. |
 | Metadata leakage          | EXIF GPS, author names, revision history                              | EXIF/ICC/XMP are dropped on re-encode; orientation is baked into the pixels FIRST so the strip does not rotate the photo — `image.ts#decode`                                                                                                            |
+| Malware in an upload      | a file carries a virus for whoever downloads it                       | No scanner (ASVS 5.4.3, accepted): the type allowlist, the byte sniff and the libvips re-encode stand in for one; adding a scan is a code change, since there is no hook                                                                                |
+| Download filename         | a served file has no Content-Disposition name (ASVS 5.4.1)            | Images only: names are server-made (`<ownerId>-<hash>`), served inline by the operator's proxy; a download route sets one (core's account export)                                                                                                       |
 
 ## What gets served back
 

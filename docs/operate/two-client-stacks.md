@@ -161,17 +161,17 @@ under which jurisdiction, is [Hosting](./hosting.md)'s capability matrix:
 
 This is why silo maps onto Kubernetes cleanly: the model does not change, only the machinery.
 
-| Compose today                          | Kubernetes later                                                                              |
-| -------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `docker compose -p acme`               | a **namespace** per client                                                                    |
-| `clients/acme/.env`                    | a **Helm** values file per client                                                             |
-| "don't let a client hog the box"       | **ResourceQuota** + **LimitRange** per namespace                                              |
-| separate stacks can't reach each other | **NetworkPolicy**                                                                             |
-| secrets in an untracked `.env`         | **Sealed Secrets** or **External Secrets Operator** — per-client secrets that can live in git |
-| your proxy's ACME client               | **cert-manager**                                                                              |
-| the app's `GET /livez` healthcheck     | a **liveness probe** — already there; `GET /readyz` is the **readiness probe**                |
-| the one-shot `setup` service           | a **Job**, or a pre-upgrade Helm hook                                                         |
-| the `mongo-data` volume                | **StatefulSet** + **PersistentVolumeClaim**                                                   |
+| Compose today                                                                                         | Kubernetes later                                                                              |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `docker compose -p acme`                                                                              | a **namespace** per client                                                                    |
+| `clients/acme/.env`                                                                                   | a **Helm** values file per client                                                             |
+| "don't let a client hog the box"                                                                      | **ResourceQuota** + **LimitRange** per namespace                                              |
+| separate stacks can't reach each other                                                                | **NetworkPolicy**                                                                             |
+| secrets as mounted files; Garage's key, and the admin key where there is one, in the untracked `.env` | **Sealed Secrets** or **External Secrets Operator** — per-client secrets that can live in git |
+| your proxy's ACME client                                                                              | **cert-manager**                                                                              |
+| the app's `GET /livez` healthcheck                                                                    | a **liveness probe** — already there; `GET /readyz` is the **readiness probe**                |
+| the one-shot `setup` service                                                                          | a **Job**, or a pre-upgrade Helm hook                                                         |
+| the `mongo-data` volume                                                                               | **StatefulSet** + **PersistentVolumeClaim**                                                   |
 
 **The last row is the one that genuinely hurts**, and it is the strongest argument for moving Mongo
 to a managed service _before_ moving to Kubernetes, not after. Running stateless app containers on

@@ -11,7 +11,7 @@ Why a handful of narrow security choices were made as they were.
 | ------------------------------------------------------------------------------------------------------------------------------ |
 | [Why the metrics endpoint has its own credential](../modules/observability.md#why-the-metrics-endpoint-has-its-own-credential) |
 | [Why search text is escaped before it reaches `$regex`](#why-search-text-is-escaped-before-it-reaches-regex)                   |
-| [Redis and RabbitMQ stay plaintext](#redis-and-rabbitmq-stay-plaintext)                                                        |
+| [Redis, RabbitMQ, media and telemetry stay plaintext](#redis-rabbitmq-media-and-telemetry-stay-plaintext)                      |
 | [One environment switch](#one-environment-switch)                                                                              |
 | [`trust proxy`, and the two ways to get it wrong](#trust-proxy-and-the-two-ways-to-get-it-wrong)                               |
 | [401 or 403, and why the guards agree](#_401-or-403-and-why-the-guards-agree)                                                  |
@@ -37,12 +37,21 @@ One detail is load-bearing: a term that vanishes under stripping returns **`unde
 empty pattern. `$regex: ''` matches every document, so it would silently turn a filter into
 "everything" — the exact inversion of what the caller asked for.
 
-## Redis and RabbitMQ stay plaintext
+## Redis, RabbitMQ, media and telemetry stay plaintext
 
 Redis and RabbitMQ are reached over plaintext on the compose network of the single host, and
 publish no port outside it. Nothing refuses a plaintext URL: a deployment that crosses a network
 sets `rediss://` and `amqps://` itself. Sentry's and GitLab's self-hosted setups make the same
 choice for their own bundled stores.
+
+**Media:** the S3 hop (`http://media:3900` by default) stays on the compose network, and S3 request
+signing never sends the secret key over the wire.
+
+**Telemetry:** the OTLP endpoint is the operator's (`OTEL_EXPORTER_OTLP_ENDPOINT`), and they set
+`https://` when it crosses a network.
+
+These plaintext hops are a deviation from ASVS 12.3.1 and 12.3.3. Mongo uses TLS on the same network,
+so "same network" alone is not the reason: each hop above gives its own.
 
 The SMTP leg is the one that does cross a network, so it is the one that insists on TLS: on every port
 but 465 (encrypted from the first byte) the transport refuses to continue without STARTTLS

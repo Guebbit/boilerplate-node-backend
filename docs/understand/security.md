@@ -222,14 +222,12 @@ against a 31-character subject takes ~45s in one engine.
 
 Full detail: [Why search text is escaped before it reaches `$regex`](./security-decisions.md).
 
-## Redis and RabbitMQ stay plaintext
+## Redis, RabbitMQ, media and telemetry stay plaintext
 
-Redis and RabbitMQ are reached over plaintext on the compose network of the single host, and
-publish no port outside it. Nothing refuses a plaintext URL: a deployment that crosses a network
-sets `rediss://` and `amqps://` itself. Sentry's and GitLab's self-hosted setups make the same
-choice for their own bundled stores.
+Redis, RabbitMQ and the media store are plaintext on the single host's compose network. Telemetry goes
+to the operator's own endpoint, plaintext unless they set `https://`. Each has its own reason.
 
-Full detail: [Redis and RabbitMQ stay plaintext](./security-decisions.md).
+Full detail: [Redis, RabbitMQ, media and telemetry stay plaintext](./security-decisions.md).
 
 ## One environment switch
 
