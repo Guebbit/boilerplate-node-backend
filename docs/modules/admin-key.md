@@ -54,8 +54,10 @@ This module sends none.
 
 ## The frontend half
 
-The frontend module of the same name shows one field, keeps the key in `sessionStorage` for the tab
-and sends it as the bearer. It checks a typed key with `GET /admin-key` before keeping it.
+The frontend module of the same name shows one field in dev and e2e builds only, keeps the key in
+`sessionStorage` for the tab and sends it as the bearer. It checks a typed key with `GET /admin-key`
+before keeping it. A production frontend build has no key screen: there the key is used by hand, with
+`curl` or a script of your own.
 
 ## Read next
 

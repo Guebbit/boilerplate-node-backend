@@ -49,7 +49,8 @@ Without it every guarded route answers 401. See [admin-key](docs/modules/admin-k
 The empty tier ships everything below switched off. One line and one command or variable each:
 
 - **Sign-in (the admin key)** — `openssl rand -hex 32`, then `NODE_ADMIN_KEY=<the output>` in `.env`. Send
-  `Authorization: Bearer <the key>`; the paired frontend's key screen asks for it once per browser tab.
+  `Authorization: Bearer <the key>`; in a dev or e2e build of the paired frontend, its key screen asks
+  for it once per tab; a production frontend has no key screen.
   [admin-key](docs/modules/admin-key.md)
 - **Umami analytics** — `npm run compose:up:full` starts the `analytics` profile, and `NODE_ANALYTICS_PROVIDER=umami`
   in `.env` makes the app send to it (compose defaults to `none`). The frontend's `VITE_UMAMI_SRC` and
