@@ -9,7 +9,7 @@
  */
 
 import type { AuthResolver } from '@kernel/authentication';
-import { destroySessionCookie } from './cookies';
+import { destroyCredentialCookie } from './cookies';
 import { activeStrategy } from './strategy';
 
 /**
@@ -19,7 +19,8 @@ import { activeStrategy } from './strategy';
  * Two failures that are not the same failure: a **bad credential** resolves a miss, a **valid
  * credential whose user is gone** resolves `undefined`, and an outage rejects. The guard answers
  * the first two with the same `401`, so nothing tells a caller whether an account exists; the
- * distinction stays in the miss reason the guard counts and audits.
+ * distinction stays in the miss reason the guard counts and audits. A dead cookie, either way, is
+ * cleared and the request goes on as a guest.
  */
 export const accountAuthResolver: AuthResolver = {
     fromBearer: (token, options) => activeStrategy().resolveBearer(token, options),
@@ -27,6 +28,6 @@ export const accountAuthResolver: AuthResolver = {
     watchCookie: (token) => activeStrategy().watchCookie(token),
     cookieAuthenticates: () => activeStrategy().cookieAuthenticates,
     clearDeadCookie: (response) => {
-        destroySessionCookie(response);
+        destroyCredentialCookie(response);
     }
 };

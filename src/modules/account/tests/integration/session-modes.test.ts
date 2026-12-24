@@ -766,7 +766,22 @@ describe('cookie mode only', () => {
 
         expect(response.status).toBe(401);
         expect(clears(setCookie(response, '__Host-session'))).toBe(true);
-        expect(clears(setCookie(response, 'isAuth'))).toBe(true);
+        expect(setCookie(response, 'isAuth')).toBeUndefined();
+    });
+
+    it('clears the session cookie of a deactivated account on an open route, and keeps the hint', async () => {
+        setEnvironment({ NODE_SESSION_MODE: 'cookie' });
+        const { user, session } = await account('cookie');
+        // The session row stays, so the cookie resolves to "nobody", not to a miss.
+        const loaded = await userRepository.findByIdWithCredentials(String(user._id));
+        loaded!.active = false;
+        await loaded!.save();
+
+        const response = await api().get('/locales').set('Cookie', session.cookie);
+
+        expect(response.status).toBe(200);
+        expect(clears(setCookie(response, '__Host-session'))).toBe(true);
+        expect(setCookie(response, 'isAuth')).toBeUndefined();
     });
 
     it('names the device from the User-Agent at sign-in, and keeps it through a re-proof', async () => {

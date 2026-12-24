@@ -237,16 +237,14 @@ const resolveOptionsOf = (request: Request): ResolveOptions => ({
  * @param next - called once, with the error for any failure resolving the credential
  * @param resolution - the resolver's promise for the presented credential
  * @param via - which credential carried it
- * @param onMiss - runs when the credential was refused, after the miss is counted
- * @param refuseDead - answers the request itself for a credential that names nobody (a miss, or a
- *   user who is gone); `true` means it did, so the request goes no further
+ * @param refuseDead - acts on a credential that names nobody (a miss, or a user who is gone);
+ *   `true` means it answered, so the request goes no further
  */
 const continueWithSession = (
     request: Request,
     next: NextFunction,
     resolution: ReturnType<typeof resolveBearer>,
     via: 'bearer' | 'cookie',
-    onMiss?: () => void,
     refuseDead?: () => boolean
 ): void => {
     resolution
@@ -255,7 +253,6 @@ const continueWithSession = (
                 noteMiss(request, 'session', resolved);
                 // The 401 that follows tells this person their session ended for inactivity.
                 if (resolved.miss === 'idle') request.sessionIdle = true;
-                onMiss?.();
             }
             const user = 'ok' in resolved ? resolved.ok : undefined;
             if (user) applySession(request, user, via);
@@ -336,8 +333,9 @@ const continueWithCookie = (request: Request, response: Response, next: NextFunc
 
     const resolveFromCookie = (): void => {
         /**
-         * A cookie the resolver refuses can never work again (another mode's, revoked from
-         * another device, expired): clearing it saves the lookup on every request after this one.
+         * A cookie the resolver refuses, or one whose session names an account that may no longer
+         * act, can never work again: clearing it saves the lookup on every request after this one,
+         * and a miss and a gone account get the same answer.
          */
         continueWithSession(
             request,
@@ -346,6 +344,7 @@ const continueWithCookie = (request: Request, response: Response, next: NextFunc
             'cookie',
             () => {
                 clearDeadSessionCookie(response);
+                return false;
             }
         );
     };
@@ -377,7 +376,8 @@ const refuseInvalidCredential = (response: Response): void => {
  * Credential: `Authorization: Bearer` first — an access token or a `ses_…` session id. With no
  *             header, the session cookie, in a deployment whose sessions live in one.
  * No caller:  no credential at all leaves `authContext` unset — `isAuth`/`requirePermission` are
- *             what gate a route. A cookie that names no session does the same.
+ *             what gate a route. A cookie that names no session, or an account that may no longer
+ *             act, does the same.
  * Bad bearer:  an invalid, expired, revoked or idle bearer, or one naming a user who no longer
  *             exists, is refused with 401 `invalid_token` (`SESSION_IDLE` when idle) — except on
  *             an operation whose contract says `security: []`. A build with no sign-in module
@@ -472,7 +472,6 @@ export const getAuth = (request: Request, response: Response, next: NextFunction
         next,
         resolveBearer(token, resolveOptionsOf(request)),
         'bearer',
-        undefined,
         () => refuseDeadBearer(request, response)
     );
 };

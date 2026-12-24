@@ -55,12 +55,12 @@ with `401` and `WWW-Authenticate: Bearer error="invalid_token"`, and an idle sta
 `401 SESSION_IDLE`. On `invalid_token` the client refreshes and retries as the same person; if the refresh fails
 it falls back to a guest by itself. On `SESSION_IDLE` it tells the user and carries on as a guest.
 
-| Request                                                         | Answer                                         |
-| --------------------------------------------------------------- | ---------------------------------------------- |
-| No credential at all                                            | a guest, as ever                               |
-| A cookie that names no session (`cookie` mode)                  | a guest: a browser sends the cookie unasked    |
-| A bad bearer on an operation that accepts a sign-in             | `401 invalid_token` (`SESSION_IDLE` when idle) |
-| A bad bearer on an operation whose contract says `security: []` | answered as if it were absent                  |
+| Request                                                                              | Answer                                                                                |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| No credential at all                                                                 | a guest, as ever                                                                      |
+| A cookie that names no session, or an account that may no longer act (`cookie` mode) | a guest; the credential cookie is cleared, the `isAuth` hint is left for the frontend |
+| A bad bearer on an operation that accepts a sign-in                                  | `401 invalid_token` (`SESSION_IDLE` when idle)                                        |
+| A bad bearer on an operation whose contract says `security: []`                      | answered as if it were absent                                                         |
 
 The exemption is read from the contract, not listed by hand: the generated `OPERATION_ROUTES`
 carries `securityOpenMethods` per path, and `getAuth` matches method and path against it. A new

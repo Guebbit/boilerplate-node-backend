@@ -9,7 +9,11 @@
 
 import { asStub } from '@tests/stub';
 import type { Response } from 'express';
-import { createSessionCookie, destroySessionCookie } from '@modules/account/session/cookies';
+import {
+    createSessionCookie,
+    destroyCredentialCookie,
+    destroySessionCookie
+} from '@modules/account/session/cookies';
 import { setEnvironment } from '@tests/environment';
 
 /** Captures the (name, value, options) triples the module hands to Express. */
@@ -125,6 +129,21 @@ describe('destroySessionCookie', () => {
         destroySessionCookie(response);
 
         expect(response.clearCookie.mock.calls[0][1].secure).toBe(true);
+    });
+});
+
+describe('destroyCredentialCookie', () => {
+    it('clears __Host-session with the host flags and leaves isAuth', () => {
+        const response = makeResponse();
+
+        destroyCredentialCookie(response);
+
+        expect(response.clearCookie).toHaveBeenCalledTimes(1);
+        const [name, options] = response.clearCookie.mock.calls[0];
+        expect(name).toBe('__Host-session');
+        expect(options).toEqual(
+            expect.objectContaining({ httpOnly: true, secure: true, sameSite: 'lax', path: '/' })
+        );
     });
 });
 

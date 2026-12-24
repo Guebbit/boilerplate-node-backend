@@ -57,10 +57,16 @@ export const createSessionCookie = (response: Response, credential: string, maxA
         maxAge: maxAgeMs
     });
     /**
-     * Always set beside the credential, with the same lifetime: a hint without it, or the other
-     * way round, is a client that cannot tell whether to try restoring a session.
+     * Set beside the credential, with the same lifetime, so a client can tell whether to try
+     * restoring a session. A dead credential is cleared alone (`destroyCredentialCookie`): the hint
+     * stays until the frontend's restore fails and removes it, with the 'session expired' notice.
      */
     createLoggedCookie(response, maxAgeMs);
+};
+
+/** Destroy the credential cookie alone, with the flags it was set with; the `isAuth` hint stays. */
+export const destroyCredentialCookie = (response: Response) => {
+    response.clearCookie(SESSION_COOKIE, hostCookieOptions());
 };
 
 /**
@@ -68,7 +74,7 @@ export const createSessionCookie = (response: Response, credential: string, maxA
  * clear by path/domain/attributes, not by name alone.
  */
 export const destroySessionCookie = (response: Response) => {
-    response.clearCookie(SESSION_COOKIE, hostCookieOptions());
+    destroyCredentialCookie(response);
     destroyLoggedCookie(response);
 };
 
