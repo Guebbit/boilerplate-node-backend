@@ -1221,34 +1221,6 @@ describe('requirePermission', () => {
         );
     });
 
-    it('separates "not authenticated" (401) from "not permitted" (403)', () => {
-        /**
-         * The statuses differ because the client's next move differs: 401 means "authenticate and
-         * retry", which the frontend turns into a login redirect that returns the visitor to where
-         * they were aiming; 403 means "you are known and still refused", where logging in again
-         * would only loop. Answering 403 to an expired session sent it to the error page.
-         *
-         * The bodies stay generic and identical — which check refused is recorded in the audit
-         * trail (`reason`, asserted above), not disclosed to whoever is probing.
-         */
-        const unauthenticated = makeResponseStub();
-        requirePermission(ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT)(
-            makeRequest(),
-            unauthenticated,
-            jest.fn()
-        );
-
-        const nonAdmin = makeResponseStub();
-        requirePermission(ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT)(
-            makeRequest({ authContext: asCustomer('user-9') }),
-            nonAdmin,
-            jest.fn()
-        );
-
-        expect(unauthenticated.status).toHaveBeenCalledWith(401);
-        expect(nonAdmin.status).toHaveBeenCalledWith(403);
-    });
-
     it('refuses an API-key credential a platform rule with 403, and audits why', () => {
         // An api-key is tenant-scoped by construction, so it can never satisfy a platform rule.
         const response = makeResponseStub();

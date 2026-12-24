@@ -221,7 +221,7 @@ is not obvious from the path; `ls tests/unit/<path>` is the complete list.
 | Folder                          | What lives here                                                                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tests/unit/infrastructure/`    | One subfolder per `src/infrastructure/` folder: adapters, config, http (and middlewares), i18n, observability, persistence, runtime, security, surfaces         |
-| `tests/unit/kernel/`            | The registry, permissions and ability, access queries, authentication and bearer seams, events, the outbox, step-up, the config gate                            |
+| `tests/unit/kernel/`            | The registry, permissions and ability, access queries, authentication and bearer seams, events, step-up, the config gate                                        |
 | `tests/unit/app/`               | `src/app/`: config, error handling, the entry point, process error handlers, security.txt, server timeouts, telemetry, trust proxy                              |
 | `tests/unit/domain-primitives/` | Money, time, postal address, lifecycle                                                                                                                          |
 | `tests/unit/i18n/`              | The locale an email is rendered in                                                                                                                              |
@@ -233,15 +233,15 @@ is not obvious from the path; `ls tests/unit/<path>` is the complete list.
 
 Boots the application against an in-memory MongoDB and drives it as a client would. Run serially.
 
-| Folder                           | What lives here                                                                                                                                                       | Read next                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/concurrency/` | Races: two requests that must not both win (account deletion)                                                                                                         | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
-| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
-| `tests/integration/scenarios/`   | The demo scenarios applied, restored and served                                                                                                                       | [Demo profile](../build/demo-profile.md)                |
-| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |
-| `tests/integration/journeys/`    | One user across modules (next section)                                                                                                                                | below                                                   |
+| Folder                           | What lives here                                                                                                                                                                                                                                          | Read next                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, raw body, bad bodies, malformed ids, wrong methods, conditional writes, idempotency, erasure, security middleware, upload security, webhook rules, job drain and store, orphaned images | [Integration testing](../build/integration-testing.md)  |
+| `tests/integration/concurrency/` | Races: two requests that must not both win (account deletion)                                                                                                                                                                                            | [Integration testing](../build/integration-testing.md)  |
+| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                                                                                                                 | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                                                                                                        | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
+| `tests/integration/scenarios/`   | The demo scenarios applied, restored and served                                                                                                                                                                                                          | [Demo profile](../build/demo-profile.md)                |
+| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                                                                                                            | [Data](./data.md)                                       |
+| `tests/integration/journeys/`    | One user across modules (next section)                                                                                                                                                                                                                   | below                                                   |
 
 ## `tests/integration/journeys/` — one user across modules
 
@@ -288,9 +288,9 @@ happen in a single process.
 RabbitMQ does with the arguments the unit suite only asserts we pass. `worker-shutdown.test.ts`
 spawns two real `src/worker.ts` processes and sends one SIGTERM mid-job.
 
-| Folder          | What lives here                                                             | Read next                                                                            |
-| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `tests/broker/` | The queue adapter against a real RabbitMQ; a worker's graceful stop mid-job | [RabbitMQ](../understand/rabbitmq.md) · [Broker testing](../build/broker-testing.md) |
+| Folder          | What lives here                                                                                              | Read next                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `tests/broker/` | The queue adapter and the live entry's broker gate against a real RabbitMQ; a worker's graceful stop mid-job | [RabbitMQ](../understand/rabbitmq.md) · [Broker testing](../build/broker-testing.md) |
 
 ## `tests/storage/` — a real S3 server
 

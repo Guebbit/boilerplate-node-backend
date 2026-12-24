@@ -171,8 +171,8 @@ describe('the isAuth hint set with the session cookie', () => {
         createSessionCookie(response, 'token', 3_600_000);
 
         /**
-         * If the hint outlived the credential the UI would show a logged-in state for a session
-         * the API has already stopped honouring.
+         * Equal, so the UI shows no signed-in state once the credential has expired. A dead
+         * session is different on purpose: it is cleared alone and the restore removes the hint.
          */
         expect(response.cookie.mock.calls[1][2].maxAge).toBe(3_600_000);
     });
