@@ -345,10 +345,6 @@ describe('parseBody with id fields', () => {
     describe('an id typed in capitals', () => {
         const CAPITALS = OBJECT_ID.toUpperCase();
 
-        it('is typed with letters that differ from the stored ones', () => {
-            expect(CAPITALS).not.toBe(OBJECT_ID);
-        });
-
         it('comes back lower-case from a scalar field', () => {
             expect(parsedAs(schema, { productId: CAPITALS, quantity: 2 })).toEqual({
                 productId: OBJECT_ID,

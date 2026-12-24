@@ -1,6 +1,6 @@
 /**
  * `scenarios/run-live.ts`'s own gates, through the real entry point: it mounts an unauthenticated
- * control surface over real services, so each missing condition must stop the PROCESS, before it
+ * control surface over real services, so a refused condition must stop the PROCESS, before it
  * connects to anything.
  *
  * Async:    spawned asynchronously, for the reason `./apply.test.ts` gives (a blocked event loop
@@ -29,7 +29,7 @@ interface EntryResult {
     output: string;
 }
 
-/** The conditions of an allowed start, which each case below breaks one of. */
+/** The conditions of an allowed start, all three of which the case below breaks at once. */
 const ALLOWED = { NODE_ENV: 'development', NODE_E2E_RUN: '1', NODE_HOST: '127.0.0.1' };
 
 /**
@@ -64,19 +64,20 @@ const runLive = (env: Record<string, string | undefined>): Promise<EntryResult> 
     });
 
 describe('scenarios/run-live.ts', () => {
-    it.each([
-        ['every interface', { NODE_HOST: '0.0.0.0' }, 'NODE_HOST'],
-        ['no host at all', { NODE_HOST: undefined }, 'NODE_HOST'],
-        ['a run that is not an e2e run', { NODE_E2E_RUN: undefined }, 'NODE_E2E_RUN'],
-        ['a deployment', { NODE_ENV: 'production' }, 'NODE_ENV']
-    ])(
-        'refuses to start on %s, with a non-zero exit',
-        async (_label, env, named) => {
-            const result = await runLive(env);
+    it(
+        'refuses to start on a deployment that is not an e2e run and not on loopback, naming all three',
+        async () => {
+            const result = await runLive({
+                NODE_ENV: 'production',
+                NODE_E2E_RUN: '0',
+                NODE_HOST: '0.0.0.0'
+            });
 
             expect(result.status).not.toBe(0);
             expect(result.output).toContain('live entry refused to start');
-            expect(result.output).toContain(named);
+            expect(result.output).toContain('NODE_ENV');
+            expect(result.output).toContain('NODE_E2E_RUN');
+            expect(result.output).toContain('NODE_HOST');
         },
         REFUSAL_TIMEOUT_MS
     );

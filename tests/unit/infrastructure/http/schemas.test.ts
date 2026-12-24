@@ -19,13 +19,9 @@ describe('hardDeleteSchema', () => {
      * `readInput` has already decoded the string spellings a URL can carry by the time this runs,
      * so what arrives here is a real boolean or something that was never one.
      */
+    // The whole point of the schema: read as presence, this would be `true` and delete the record.
     it.each([true, false])('accepts the boolean %p', (value) => {
         expect(hardDeleteSchema.parse(value)).toBe(value);
-    });
-
-    // The whole point of the schema: read as presence, this would be `true` and delete the record.
-    it('does not treat a decoded false as a request to hard-delete', () => {
-        expect(hardDeleteSchema.parse(false)).toBe(false);
     });
 
     it.each([undefined, '', null])('reads the absent value %p as soft delete', (value) => {

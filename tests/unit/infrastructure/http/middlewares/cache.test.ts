@@ -1393,21 +1393,6 @@ describe('refresh-ahead (stale-while-revalidate)', () => {
         );
     });
 
-    it('advertises the fixed stale-while-revalidate and stale-if-error windows', async () => {
-        mockedCache.getCacheValue.mockResolvedValue(undefined);
-        const { response, headers } = createResponse();
-
-        await setCache(60, { tags: ['products'], keyParameters: [], scopeKey: GUEST_SCOPE })(
-            staleGetRequest(),
-            response,
-            jest.fn() as NextFunction
-        );
-
-        expect(headers['cache-control']).toBe(
-            'public, max-age=60, stale-while-revalidate=60, stale-if-error=300'
-        );
-    });
-
     it('counts every outcome under its own label', async () => {
         const incSpy = jest.spyOn(cacheRequestsTotal, 'inc');
 

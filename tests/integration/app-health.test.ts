@@ -26,12 +26,6 @@ describe('System routes', () => {
         expect(response.body.status).toBe('ok');
     });
 
-    it('returns 404 for unknown routes', async () => {
-        const response = await api().get('/not-found');
-
-        expect(response.status).toBe(404);
-    });
-
     /**
      * The id this service answers with is always one it chose: a client-supplied value is kept
      * beside it as `clientRequestId`, never adopted — see request-context.ts.

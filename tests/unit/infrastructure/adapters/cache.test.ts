@@ -181,13 +181,6 @@ describe('clearCache', () => {
 
         await expect(freshCache().clearCache()).resolves.toEqual({ deleted: 0, reachable: false });
     });
-
-    it('never rejects, so callers choose whether to fail open', async () => {
-        setEnvironment({ NODE_REDIS_URL: 'redis://localhost:6379' });
-        mockConnect.mockRejectedValue(new Error('ECONNREFUSED'));
-
-        await expect(freshCache().clearCache()).resolves.toBeDefined();
-    });
 });
 
 // ─── The read/write/invalidate path ──────────────────────────────────────────

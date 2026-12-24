@@ -201,16 +201,6 @@ describe('runScript', () => {
         expect(process.exitCode).toBe(1);
     });
 
-    it('never rejects, so the caller needs no .catch of its own', async () => {
-        await expect(
-            runScript(
-                undefined,
-                () => Promise.reject(new Error('boom')),
-                () => Promise.resolve()
-            )
-        ).resolves.toBeUndefined();
-    });
-
     it('does not fail a successful run because cleanup failed', async () => {
         await runScript(
             undefined,

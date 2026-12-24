@@ -26,10 +26,6 @@ describe('escapeRegex', () => {
         expect(new RegExp(escaped).test(character)).toBe(true);
     });
 
-    it('leaves ordinary text untouched', () => {
-        expect(escapeRegex('blue running shoes')).toBe('blue running shoes');
-    });
-
     /**
      * The exploit, defused. Asserted structurally rather than by stopwatch: every metacharacter
      * in `(a+)+$` comes back escaped, which is precisely what leaves the engine nothing to

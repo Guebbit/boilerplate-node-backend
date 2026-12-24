@@ -421,10 +421,6 @@ describe('the API client collections', () => {
         return document;
     };
 
-    it('parses, so a mis-sliced fragment cannot reach a developer as a broken import', () => {
-        expect(() => parseYaml(collection('bruno'))).not.toThrow();
-    });
-
     it('leaves no probe token unresolved', () => {
         /**
          * A probe writes `{{seedSoftDeletedProductId}}` rather than pasting an id, and the

@@ -1153,8 +1153,9 @@ describe('requirePermission', () => {
 
     it('answers 401, not 403, for an unauthenticated caller', () => {
         /**
-         * No `authContext` at all means no credentials were presented — 401, distinct from the
-         * case above (authenticated, just not admin), which is 403.
+         * 401 and 403 differ because the client's next move differs: 401 means "authenticate and
+         * retry", 403 means "you are known and still refused". Both bodies stay generic; which
+         * check refused is recorded in the audit trail (see the next test).
          */
         const next = jest.fn();
         const response = makeResponseStub();
@@ -1802,20 +1803,6 @@ describe('requireFreshAuth', () => {
             'WWW-Authenticate',
             'Bearer error="insufficient_user_authentication", max_age=300'
         );
-    });
-
-    it('answers 401 defensively when mounted without isAuth first, rather than throwing', () => {
-        /**
-         * The expected path always has isAuth upstream; this is what stops a route that forgets
-         * it from crashing instead of merely misbehaving.
-         */
-        const next = jest.fn();
-        const response = makeStepUpResponseStub();
-
-        requireFreshAuth('critical')(makeRequest(), response, next);
-
-        expect(next).not.toHaveBeenCalled();
-        expect(response.status).toHaveBeenCalledWith(401);
     });
 
     /**

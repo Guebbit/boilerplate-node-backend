@@ -246,7 +246,11 @@ describe('relayOutbox', () => {
             'an event name the contract does not declare',
             { name: 'no.such_event', payload: payload(1) }
         ],
-        ['a payload missing a required field', { name: EVENT, payload: { userId: '1' } }]
+        ['a payload missing a required field', { name: EVENT, payload: { userId: '1' } }],
+        [
+            'a field of the wrong type',
+            { name: EVENT, payload: { noteId: 'n-1', userId: '1', title: 42 } }
+        ]
     ])('retries %s, then parks it dead, and no consumer runs', async (_title, row) => {
         await withEnvironmentOverrides({ NODE_OUTBOX_MAX_ATTEMPTS: '2' }, async () => {
             subscribe();

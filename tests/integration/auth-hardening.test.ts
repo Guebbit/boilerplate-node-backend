@@ -54,27 +54,6 @@ describe('the 500 handler', () => {
     });
 
     /**
-     * A REAL body-parser rejection, produced by driving the parser rather than hand-setting
-     * `.status` on an `Error`. A faked shape would assert that the handler reads the fields the
-     * test wrote, which is the one thing not in question — what matters is that the fields
-     * body-parser actually sets are the fields it reads.
-     */
-    it('answers a genuine oversized-body rejection with its own status', async () => {
-        const parsing = express();
-        parsing.use(express.json({ limit: '100b' }));
-        parsing.post('/echo', (_request, response) => response.json({ ok: true }));
-        parsing.use(handleUncaughtError);
-
-        const response = await supertest(parsing)
-            .post('/echo')
-            .set('Content-Type', 'application/json')
-            .send(JSON.stringify({ padding: 'x'.repeat(500) }));
-
-        expect(response.status).toBe(413);
-        expect(response.body.errors[0].code).toBe('CONTENT_TOO_LARGE');
-    });
-
-    /**
      * `expose` is half the contract, and the half a test has to state: a 4xx on an error the
      * thrower still considers internal is NOT the client's business. Drop the `expose` check and
      * every library that annotates an internal failure with a 4xx starts leaking its own status.

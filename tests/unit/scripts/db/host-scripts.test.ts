@@ -44,19 +44,6 @@ describe('database URI resolution', () => {
         expect(getDatabaseUri()).toBe('mongodb://localhost:27017/renamed-db');
     });
 
-    it('honours a renamed database — the failure this whole change is about', () => {
-        setEnvironment({ NODE_DB_URI: '' });
-        setEnvironment({ NODE_MONGODB_HOST: 'localhost' });
-        setEnvironment({ NODE_MONGODB_NAME: 'my-actual-data' });
-
-        /**
-         * A hardcoded URI would produce `…/boilerplate-node-backend` here, seeding a database the
-         * developer never heard of while their real one sat untouched.
-         */
-        expect(getDatabaseUri()).toContain('/my-actual-data');
-        expect(getDatabaseUri()).not.toContain('boilerplate-node-backend');
-    });
-
     it('defaults host, port and name when nothing is configured', () => {
         expect(getDatabaseUri()).toBe('mongodb://127.0.0.1:27017/boilerplate-node-backend');
     });

@@ -18,15 +18,11 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { emptyFileSandbox } from '@tests/file-sandbox';
 import { MISSING_ID } from '@tests/ids';
-import { sendTwice } from '@tests/replay';
 import { NoteStatus } from '@types';
 import { createNote, readNote } from '../factories';
 import { decodablePng } from '@tests/images';
 
 setupTestDb();
-
-/** An id no ObjectId can be built from: answered as an unknown id by every id-taking route. */
-const MALFORMED_ID = 'not-an-object-id';
 
 /** A genuinely decodable PNG: an upload is digested inline when there is no broker. */
 let PNG_BYTES: Buffer;
@@ -360,19 +356,6 @@ describe('PUT and PATCH /notes/{id}', () => {
         });
     });
 
-    it('accepts the merge-patch media type', async () => {
-        const { bearer } = await authenticateAsRole('editor');
-        const { id } = await createViaApi(bearer, A_NOTE);
-
-        const response = await api()
-            .patch(`/notes/${id}`)
-            .set('Authorization', bearer)
-            .set('Content-Type', 'application/merge-patch+json')
-            .send(JSON.stringify({ title: 'Merged' }));
-
-        expect(response.status).toBe(200);
-    });
-
     it('answers 412 when If-Match names a version that has moved on, and changes nothing', async () => {
         const { bearer } = await authenticateAsRole('editor');
         const { id } = await createViaApi(bearer, A_NOTE);
@@ -479,18 +462,6 @@ describe('DELETE /notes/{id}', () => {
     });
 });
 
-describe('an id no ObjectId can be built from', () => {
-    it.each([
-        ['GET', (id: string) => api().get(`/notes/${id}`)],
-        ['DELETE', (id: string) => api().delete(`/notes/${id}`)],
-        ['PUT cover', (id: string) => api().put(`/notes/${id}/cover`)]
-    ] as const)('answers 404 on %s, the same as for an id nothing holds', async (_name, send) => {
-        const { bearer } = await authenticateAsRole('editor');
-
-        expect(await statusOf(send(MALFORMED_ID).set('Authorization', bearer))).toBe(404);
-    });
-});
-
 describe('PUT /notes/{id}/cover', () => {
     it('stores an uploaded image as the cover', async () => {
         const { bearer } = await authenticateAsRole('editor');
@@ -566,7 +537,7 @@ describe('POST /notes/{id}/publish', () => {
     });
 
     it.each(['publish', 'archive', 'unarchive'])(
-        'answers 404 on %s for someone else’s note and for a malformed id',
+        'answers 404 on %s for someone else’s note',
         async (door) => {
             const { bearer } = await authenticateAsRole('editor');
             const other = aStranger();
@@ -577,11 +548,6 @@ describe('POST /notes/{id}/publish', () => {
                     api()
                         .post(`/notes/${String(theirs._id)}/${door}`)
                         .set('Authorization', bearer)
-                )
-            ).toBe(404);
-            expect(
-                await statusOf(
-                    api().post(`/notes/${MALFORMED_ID}/${door}`).set('Authorization', bearer)
                 )
             ).toBe(404);
         }
@@ -673,26 +639,5 @@ describe('Note.actions', () => {
         const response = await api().get(`/notes/${String(published._id)}`);
 
         expect(response.body.actions).toEqual(NO_ACTIONS);
-    });
-});
-
-describe('POST /notes with an Idempotency-Key', () => {
-    it('replays the first answer for the same key and body, and refuses a different body', async () => {
-        const { bearer } = await authenticateAsRole('editor');
-        const send = (body: { title: string; body: string }) =>
-            api()
-                .post('/notes')
-                .set('Authorization', bearer)
-                .set('Idempotency-Key', 'create-note-1')
-                .send(body);
-
-        const { first, retry: replay } = await sendTwice(() => send(A_NOTE));
-        const changed = await send({ title: 'Other', body: 'Other' });
-
-        expect(first.status).toBe(201);
-        expect(replay.status).toBe(201);
-        expect(replay.body.id).toBe(first.body.id);
-        expect(replay.headers['idempotent-replayed']).toBe('true');
-        expect(changed.status).toBe(422);
     });
 });

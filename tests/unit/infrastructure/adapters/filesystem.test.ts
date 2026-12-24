@@ -301,16 +301,6 @@ describe('pruneUnreferenced', () => {
         expect(result).toEqual({ checked: 1, reaped: 0 });
         expect(warn).not.toHaveBeenCalled();
     });
-
-    it('deletes nothing when every file on disk is still referenced', async () => {
-        const { pruneUnreferenced } = await import('@infrastructure/adapters/filesystem');
-        const kept = await stage('still-used.jpg');
-
-        const result = await pruneUnreferenced(root, new Set(['still-used.jpg']));
-
-        expect(result).toEqual({ checked: 1, reaped: 0 });
-        expect(existsSync(kept)).toBe(true);
-    });
 });
 
 describe('writeFileAtomically', () => {

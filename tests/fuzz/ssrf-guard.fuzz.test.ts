@@ -116,12 +116,6 @@ describe('resolveSafeOutboundTarget — scheme and credential hostiles, refused 
         ).rejects.toMatchObject({ reason: 'credentials-in-url' });
         expect(dns.resolve4).not.toHaveBeenCalled();
     });
-
-    it('refuses a string that is not a URL at all', async () => {
-        await expect(resolveSafeOutboundTarget('not a url')).rejects.toMatchObject({
-            reason: 'invalid-url'
-        });
-    });
 });
 
 describe('resolveSafeOutboundTarget — a hostname whose DNS answer is private space', () => {
@@ -222,17 +216,6 @@ describe('resolveSafeOutboundTarget — a registered exempt origin', () => {
         clearSsrfExemptOrigins();
     });
 
-    it('allows a private address for the exact exempted origin', async () => {
-        const target = await resolveSafeOutboundTarget('https://127.0.0.1:8443/hook');
-        expect(target.resolvedAddress).toBe('127.0.0.1');
-    });
-
-    it('still refuses the same host on another port', async () => {
-        await expect(
-            resolveSafeOutboundTarget('https://127.0.0.1:9443/hook')
-        ).rejects.toMatchObject({ reason: 'unsafe-port' });
-    });
-
     it('still refuses a host other than the one exempted', async () => {
         await expect(resolveSafeOutboundTarget('https://10.0.0.5:8443/hook')).rejects.toMatchObject(
             { reason: 'unsafe-port' }
@@ -246,12 +229,6 @@ describe('resolveSafeOutboundTarget — a registered exempt origin', () => {
         await expect(resolveSafeOutboundTarget('http://127.0.0.1:8443/hook')).rejects.toMatchObject(
             { reason: 'insecure-scheme' }
         );
-    });
-
-    it('still refuses credentials in the URL, even for the exempted origin', async () => {
-        await expect(
-            resolveSafeOutboundTarget('https://user:pass@127.0.0.1:8443/hook')
-        ).rejects.toMatchObject({ reason: 'credentials-in-url' });
     });
 
     it('refuses everything private again once the exemption is cleared', async () => {

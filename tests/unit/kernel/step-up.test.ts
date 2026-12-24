@@ -259,6 +259,7 @@ describe('requireFreshAuth with no session on the request', () => {
         expect(next).not.toHaveBeenCalled();
     });
 
+    // Also stops a route that forgets `isAuth` from crashing.
     it('answers a request with no caller at all 401 and logs it as unauthenticated, without a row', () => {
         const response = makeResponse();
         const next = jest.fn();

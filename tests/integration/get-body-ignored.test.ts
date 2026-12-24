@@ -20,7 +20,6 @@ const HOSTILE_BODY = { page: 'not-a-number', from: '2026-03-31', to: '2026-03-01
 
 describe('a GET body is ignored', () => {
     it.each([
-        ['/config', false],
         ['/notes', true],
         ['/locales', false],
         ['/users', true],

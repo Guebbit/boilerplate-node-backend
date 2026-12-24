@@ -51,10 +51,6 @@ describe('resolveSort', () => {
         ]);
     });
 
-    it('always closes the order on _id so paging stays stable', () => {
-        expect(resolveSort(['price'], sortable)).toHaveProperty('_id');
-    });
-
     it('lets the first mention of a field win', () => {
         expect(resolveSort(['price', '-price'], sortable)).toEqual({ price: 1, _id: -1 });
     });

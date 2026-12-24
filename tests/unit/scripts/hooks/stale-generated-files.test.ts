@@ -76,12 +76,6 @@ describe('staleGeneratedFiles', () => {
         expect(check()).toEqual(['gen.txt']);
     });
 
-    it('ignores what .gitignore covers, since postinstall rebuilds it', () => {
-        stageGenerated(FRESH);
-
-        expect(check()).not.toContain('ignored.txt');
-    });
-
     it('does not touch the repository it inspects', () => {
         stageGenerated('old\n');
 

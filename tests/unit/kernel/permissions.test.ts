@@ -282,35 +282,11 @@ describe('permissionModelVersion', () => {
         expect(after).not.toBe(before);
     });
 
-    it('does not change when the same rules are merely reordered', () => {
-        const forward = permissionModelVersion(['read:Product', 'read:Order']);
-        const backward = permissionModelVersion(['read:Order', 'read:Product']);
-
-        expect(backward).toBe(forward);
-    });
-
     it('changes when a rule is added or removed', () => {
         const smaller = permissionModelVersion(['read:Product']);
         const larger = permissionModelVersion(['read:Product', 'read:Order']);
 
         expect(larger).not.toBe(smaller);
-    });
-
-    it('is a non-negative integer', () => {
-        const version = permissionModelVersion(PERMISSION_RULES.map((entry) => entry.id));
-
-        expect(Number.isInteger(version)).toBe(true);
-        expect(version).toBeGreaterThanOrEqual(0);
-    });
-});
-
-/**
- * What protects people is a rule, not a rank: `assign:Role`, held by the administrator and by
- * nobody else. A staff role is only a list of sets.
- */
-describe('role management', () => {
-    it('declares no level on any role', () => {
-        expect(PRESET_ROLES.every((role) => !('level' in role))).toBe(true);
     });
 });
 

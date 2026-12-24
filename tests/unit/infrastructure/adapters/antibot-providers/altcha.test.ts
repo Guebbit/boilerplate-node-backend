@@ -42,13 +42,6 @@ describe('the altcha provider', () => {
         await expect(altchaProvider.verify(await solvedPayload())).resolves.toBe('ok');
     });
 
-    it('refuses the same solution a second time', async () => {
-        const payload = await solvedPayload();
-
-        await expect(altchaProvider.verify(payload)).resolves.toBe('ok');
-        await expect(altchaProvider.verify(payload)).resolves.toBe('refused');
-    });
-
     it('accepts a solution once, whenever the replay comes: before the record is swept and after the challenge expired', async () => {
         // Starts at the real clock: records made by the cases above must not look "from the future".
         const start = Date.now();

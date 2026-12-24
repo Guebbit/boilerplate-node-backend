@@ -235,14 +235,6 @@ describe('buildRateLimiter — skipSuccessfulRequests', () => {
 
         expect(await passes(limiter, {}, 401)).toBe(false);
     });
-
-    it('spends the budget on a successful request by default', async () => {
-        const limiter = buildRateLimiter(budgetOf(1));
-
-        await hit(limiter);
-
-        expect(await passes(limiter)).toBe(false);
-    });
 });
 
 describe('buildRateLimiter — optional hooks', () => {

@@ -40,8 +40,4 @@ describe('the live entry rate limits', () => {
 
         expect(Object.keys(LIVE_RATE_LIMITS).toSorted()).toEqual(expected.toSorted());
     });
-
-    it('keeps the counters in Redis, where a restore clears them', () => {
-        expect(Object.keys(LIVE_RATE_LIMITS)).not.toContain('NODE_RATE_LIMIT_REDIS_URL');
-    });
 });

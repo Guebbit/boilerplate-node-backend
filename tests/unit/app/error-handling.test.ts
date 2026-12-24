@@ -4,9 +4,9 @@
  * own branching, which needs no HTTP layer at all.
  *
  * `tests/integration/auth-hardening.test.ts` already covers the express-level property that a
- * synchronous throw actually reaches this handler, and the genuine body-parser rejections (their
- * own `.status`, real `expose`). This file is the narrower one: what `clientErrorStatus` does
- * with the two fields a thrown error may carry.
+ * synchronous throw actually reaches this handler, and `tests/integration/bad-bodies.test.ts`
+ * the genuine body-parser rejections (their own `.status`, real `expose`). This file is the
+ * narrower one: what `clientErrorStatus` does with the two fields a thrown error may carry.
  */
 
 import type { NextFunction, Request } from 'express';
