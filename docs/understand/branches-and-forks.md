@@ -49,6 +49,9 @@ A fix lands in **the lowest tier that has the code**, then flows forward.
 | a shop module                       | the shop        | nowhere: it is the last tier    |
 | a shared file only a later tier has | that later tier | nowhere: no earlier tier has it |
 
+After a merge into core, `git diff --stat main core -- src scripts shared ':!src/modules'` lists the shared files the two
+tiers hold differently: one that no core module needs was fixed on the wrong tier, and goes back to empty.
+
 Each tier is joined to the one below by one `-s ours` merge (the seal), so a later merge forward never replays
 the cut.
 
