@@ -161,7 +161,7 @@ const fromRefreshToken = jest.fn<Promise<unknown>, [string]>();
 /** What a stream's family recheck answers, standing in for the strategy's live-family check. */
 const recheckFamily = jest.fn<Promise<unknown>, []>();
 
-/** What the resolver is told to do with a cookie it refused. */
+/** What the resolver is told to do with a cookie it refused, or one that names nobody. */
 const clearDeadCookie = jest.fn();
 
 /** Whether the session cookie authenticates ordinary routes — `cookie` mode's switch. */
@@ -839,17 +839,30 @@ describe('getAuth in cookie mode', () => {
         expect(request.authContext).toBeUndefined();
         expect(request.sessionVia).toBeUndefined();
         expect(clearDeadCookie).toHaveBeenCalledWith(response);
+        expect(clearDeadCookie).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves a cookie alone when it resolved, even to nobody', async () => {
+    it('leaves a cookie alone when it resolved to someone', async () => {
         clearDeadCookie.mockClear();
 
         fromRefreshToken.mockResolvedValue({ ok: asCustomer('user-1') });
         await runUntilNext(getAuth, makeCookieModeRequest(), makeResponseStub());
-        fromRefreshToken.mockResolvedValue({ ok: undefined });
-        await runUntilNext(getAuth, makeCookieModeRequest(), makeResponseStub());
 
         expect(clearDeadCookie).not.toHaveBeenCalled();
+    });
+
+    it('clears a cookie that names nobody, and goes on as a guest', async () => {
+        clearDeadCookie.mockClear();
+        fromRefreshToken.mockResolvedValue({ ok: undefined });
+
+        const request = makeCookieModeRequest();
+        const response = makeResponseStub();
+        const next = await runUntilNext(getAuth, request, response);
+
+        expect(clearDeadCookie).toHaveBeenCalledTimes(1);
+        expect(clearDeadCookie).toHaveBeenCalledWith(response);
+        expect(request.authContext).toBeUndefined();
+        expect(next).toHaveBeenCalledTimes(1);
     });
 
     it('does not clear a cookie when the resolver is down: nothing says it is dead', async () => {

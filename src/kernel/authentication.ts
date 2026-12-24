@@ -54,8 +54,9 @@ export interface AuthResolver {
      */
     cookieAuthenticates: () => boolean;
     /**
-     * Clear a session cookie the resolver refused, so the browser stops sending a credential that
-     * can never work again. The flags a clear must match live with the module that set the cookie.
+     * Clear a session cookie that can never work again (refused, or naming an account that may no
+     * longer act), so the browser stops sending it. Which cookies go, and the flags a clear must
+     * match, live with the module that set it.
      */
     clearDeadCookie: (response: Response) => void;
 }
@@ -200,7 +201,11 @@ export const resolveCookie = (
 ): Promise<Resolution<AuthContext | undefined>> =>
     Promise.resolve().then(() => resolver?.fromCookie(token, options) ?? NO_SESSION);
 
-/** Clear a session cookie the resolver refused; a build with no sign-in module has none to clear. */
+/**
+ * Clear a session cookie that can never work again (refused, or naming an account that may no
+ * longer act), so the browser stops sending it. Which cookies go, and the flags a clear must match,
+ * live with the module that set it. A build with no sign-in module has none to clear.
+ */
 export const clearDeadSessionCookie = (response: Response): void => {
     resolver?.clearDeadCookie(response);
 };
