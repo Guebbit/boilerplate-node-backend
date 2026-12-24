@@ -12,6 +12,7 @@ One row per attack, with what stops it.
 | Attack                                         | Answered in                                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Account lockout DoS                            | [Denial of service](denial-of-service.md#holding-a-resource)                                     |
+| Account lockout DoS                            | [Admin key](../../modules/admin-key.md#why-a-server-side-key-used-by-hand-is-acceptable-here)    |
 | Address parser differentials                   | [Email and notifications](email.md#mail-this-app-sends)                                          |
 | Admin functionality in client bundle           | [Authorization](authorization.md#function-level-may-you-call-this-at-all)                        |
 | Aggregation / pipeline injection               | [Injection](injection.md#into-a-database-query)                                                  |
@@ -80,6 +81,7 @@ One row per attack, with what stops it.
 | CORS misconfiguration                          | [Client-side](client-side.md#rows-that-need-both-halves)                                         |
 | Coupon / voucher reuse                         | [Business logic and money](business-logic.md#concurrency)                                        |
 | Credential stuffing                            | [Automation and abuse](automation-and-abuse.md#accounts-and-content-at-scale)                    |
+| Credential stuffing                            | [Admin key](../../modules/admin-key.md#why-a-server-side-key-used-by-hand-is-acceptable-here)    |
 | CRLF injection                                 | [Injection](injection.md#into-a-protocol-or-a-document)                                          |
 | Cross-purpose key use                          | [Cryptography, secrets and transport](crypto-and-secrets.md#randomness-and-keys)                 |
 | Cross-site leaks (XS-Leaks)                    | [Client-side](client-side.md#cross-origin-reading-and-navigation)                                |
