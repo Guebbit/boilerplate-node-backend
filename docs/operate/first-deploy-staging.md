@@ -48,7 +48,9 @@ flowchart TD
    then [Check it worked](./first-deploy.md#check-it-worked).
 5. **Walk the main path by hand**, at `https://staging.<domain>`, and again after every deploy:
     - `/livez` and `/readyz` answer;
-    - sign in as the admin, create a note and publish it;
+    - as the admin, create a note and publish it (signed in; where the sign-in module is `admin-key`, with the key
+      by `curl`, since its production website has no key screen);
+    - open it at `/en/notes/published/<id>`, which a guest can see;
     - delete the note.
 6. **The three things only a real host can show:**
     - a reboot brings everything back: [Surviving a reboot](./first-deploy.md#surviving-a-reboot);
