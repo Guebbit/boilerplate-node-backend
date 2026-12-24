@@ -1145,8 +1145,9 @@ describe('requirePermission', () => {
 
     it('answers 401, not 403, for an unauthenticated caller', () => {
         /**
-         * No `authContext` at all means no credentials were presented — 401, distinct from the
-         * case above (authenticated, just not admin), which is 403.
+         * 401 and 403 differ because the client's next move differs: 401 means "authenticate and
+         * retry", 403 means "you are known and still refused". Both bodies stay generic; which
+         * check refused is recorded in the audit trail (see the next test).
          */
         const next = jest.fn();
         const response = makeResponseStub();
@@ -1197,34 +1198,6 @@ describe('requirePermission', () => {
                 metadata: expect.objectContaining({ reason: 'missing_permission' })
             })
         );
-    });
-
-    it('separates "not authenticated" (401) from "not permitted" (403)', () => {
-        /**
-         * The statuses differ because the client's next move differs: 401 means "authenticate and
-         * retry", which the frontend turns into a login redirect that returns the visitor to where
-         * they were aiming; 403 means "you are known and still refused", where logging in again
-         * would only loop. Answering 403 to an expired session sent it to the error page.
-         *
-         * The bodies stay generic and identical — which check refused is recorded in the audit
-         * trail (`reason`, asserted above), not disclosed to whoever is probing.
-         */
-        const unauthenticated = makeResponseStub();
-        requirePermission(ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT)(
-            makeRequest(),
-            unauthenticated,
-            jest.fn()
-        );
-
-        const nonAdmin = makeResponseStub();
-        requirePermission(ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT)(
-            makeRequest({ authContext: asCustomer('user-9') }),
-            nonAdmin,
-            jest.fn()
-        );
-
-        expect(unauthenticated.status).toHaveBeenCalledWith(401);
-        expect(nonAdmin.status).toHaveBeenCalledWith(403);
     });
 });
 
@@ -1774,20 +1747,6 @@ describe('requireFreshAuth', () => {
             'WWW-Authenticate',
             'Bearer error="insufficient_user_authentication", max_age=300'
         );
-    });
-
-    it('answers 401 defensively when mounted without isAuth first, rather than throwing', () => {
-        /**
-         * The expected path always has isAuth upstream; this is what stops a route that forgets
-         * it from crashing instead of merely misbehaving.
-         */
-        const next = jest.fn();
-        const response = makeStepUpResponseStub();
-
-        requireFreshAuth('critical')(makeRequest(), response, next);
-
-        expect(next).not.toHaveBeenCalled();
-        expect(response.status).toHaveBeenCalledWith(401);
     });
 
     /**

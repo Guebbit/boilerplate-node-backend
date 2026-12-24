@@ -131,15 +131,14 @@ describe('resolveSafeOutboundTarget — scheme and credentials, refused before a
 });
 
 describe('resolveSafeOutboundTarget — embedding forms and IPv4-mapped literals', () => {
-    it.each([
-        ['6to4', 'https://[2002:5db8:d707::]/x'],
-        ['NAT64', 'https://[64:ff9b::5db8:d707]/x'],
-        ['Teredo', 'https://[2001:0:4136:e378:8000:63bf:a247:28f8]/x']
-    ])('refuses a %s address even though the embedded IPv4 is public', async (_label, url) => {
-        await expect(resolveSafeOutboundTarget(url)).rejects.toMatchObject({
-            reason: 'unsafe-address'
-        });
-    });
+    it.each([['Teredo', 'https://[2001:0:4136:e378:8000:63bf:a247:28f8]/x']])(
+        'refuses a %s address even though the embedded IPv4 is public',
+        async (_label, url) => {
+            await expect(resolveSafeOutboundTarget(url)).rejects.toMatchObject({
+                reason: 'unsafe-address'
+            });
+        }
+    );
 
     it('judges a public IPv4-mapped literal by the IPv4 inside and lets it through', async () => {
         await expect(

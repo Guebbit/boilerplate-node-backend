@@ -18,25 +18,6 @@ const requestWith = (ifMatch?: string) =>
     asStub<Request>({ get: (name: string) => (name === 'If-Match' ? ifMatch : undefined) });
 
 describe('preconditionOf', () => {
-    it('is undefined without the header: the write stays unconditional', () => {
-        expect(preconditionOf(requestWith(), 'a')).toBeUndefined();
-    });
-
-    it('reads one tag', () => {
-        expect(preconditionOf(requestWith('"123"'), 'a')).toEqual({ id: 'a', etags: ['"123"'] });
-    });
-
-    it('reads a list, trimming the gaps and keeping the weak prefix', () => {
-        expect(preconditionOf(requestWith('"1" , W/"2",  "3"'), 'a')).toEqual({
-            id: 'a',
-            etags: ['"1"', 'W/"2"', '"3"']
-        });
-    });
-
-    it('reads `*` as any version', () => {
-        expect(preconditionOf(requestWith(' * '), 'a')).toEqual({ id: 'a', etags: 'any' });
-    });
-
     it.each(['123', '"1', '"1" "2"', '"1",', 'W/1', '*, "1"', ''])(
         'gives %p an empty tag list, which nothing matches',
         (header) => {

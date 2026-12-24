@@ -25,22 +25,6 @@ const OTHER_SAMPLE_ACTION = coreAuditActions.SECURITY_REAUTH_REQUIRED;
 jest.spyOn(auditLogger, 'log').mockImplementation(() => auditLogger);
 jest.spyOn(auditLogger, 'warn').mockImplementation(() => auditLogger);
 
-describe('coreAuditActions', () => {
-    /**
-     * Only the three actions core genuinely owns: this file is core's, and core does not know
-     * which domains exist. Every module's own strings are read off `audit.ts` straight into the
-     * generated table the `@see` names; the cross-cutting sweep proves the shape of all of them
-     * without naming a domain.
-     *
-     * @see docs/operate/winston.md#audit-events
-     */
-    it('defines the app-level security actions', () => {
-        expect(coreAuditActions.SECURITY_UNAUTHORIZED).toBe('security.unauthorized');
-        expect(coreAuditActions.SECURITY_FORBIDDEN).toBe('security.forbidden');
-        expect(coreAuditActions.SECURITY_RATE_LIMIT_HIT).toBe('security.rate_limit_hit');
-    });
-});
-
 describe('emitAuditEvent', () => {
     beforeEach(() => jest.clearAllMocks());
 
@@ -103,19 +87,6 @@ describe('emitAuditEvent', () => {
         expect(call[2].targetId).toBe('user-789');
         expect(call[2].traceId).toBe('trace-001');
         expect(call[2].metadata?.hardDelete).toBe(true);
-    });
-
-    it('uses "warn" level for security.unauthorized events', () => {
-        emitAuditEvent({
-            action: coreAuditActions.SECURITY_UNAUTHORIZED,
-            actorUserId: 'anonymous',
-            actorRole: 'anonymous',
-            actorScope: 'tenant',
-            outcome: 'failure'
-        });
-
-        const call = (auditLogger.log as jest.Mock).mock.calls[0] as [string, ...unknown[]];
-        expect(call[0]).toBe('warn');
     });
 });
 

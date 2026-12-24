@@ -54,7 +54,7 @@ A hand-assembled stand-in risks passing against a middleware stack the real app 
 
 Everything that needs the real stack, in `tests/integration/` (the system) and `src/modules/<module>/tests/integration/` (one module). The `run-suite.ts` pattern list is the source of truth for what counts. Typical shapes:
 
-- **Routing and gates** — `app-health.test.ts` (`GET /`, unknown route), `cors.test.ts`, `security-middleware.test.ts`
+- **Routing and gates** — `app-health.test.ts` (`GET /`), `method-not-allowed.test.ts` (unknown route, 405), `cors.test.ts`, `security-middleware.test.ts`
 - **Races** — each module's own, see [Concurrency Testing](./concurrency-testing.md)
 - **Persistence and the outbox** — `tests/integration/persistence/`, `tests/integration/kernel/`
 - **Scenarios and scripts** — `tests/integration/scenarios/`, `tests/integration/scripts/`

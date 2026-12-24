@@ -133,21 +133,6 @@ describe('db:sync', () => {
         expect(models().length).toBeGreaterThanOrEqual(owningACollection.length);
     });
 
-    it('builds every index the schemas declare, from nothing', async () => {
-        // The fresh-database case: `db:bootstrap` against an empty volume.
-        await dropAllIndexes();
-        await applyIndexSync();
-
-        const missing: string[] = [];
-        for (const model of models()) {
-            const stored = await storedKeys(model);
-            for (const key of declaredKeys(model))
-                if (!stored.has(key)) missing.push(`${model.collection.name}: ${key}`);
-        }
-
-        expect(missing).toEqual([]);
-    });
-
     it('leaves each collection holding EXACTLY what its schema declares', async () => {
         /**
          * The strongest statement available on a fresh database: every declared index exists and

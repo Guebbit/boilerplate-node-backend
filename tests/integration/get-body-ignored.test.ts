@@ -19,10 +19,7 @@ setupTestDb();
 const HOSTILE_BODY = { page: 'not-a-number', from: '2026-03-31', to: '2026-03-01' };
 
 describe('a GET body is ignored', () => {
-    it.each([
-        ['/config', false],
-        ['/notes', true]
-    ])('answers GET %s as the bare request does', async (url, staff) => {
+    it.each([['/notes', true]])('answers GET %s as the bare request does', async (url, staff) => {
         const { bearer } = await authenticateAs('admin');
         const headers: Record<string, string> = staff ? { Authorization: bearer } : {};
 

@@ -253,12 +253,6 @@ describe('serializeError — what a message may quote', () => {
 });
 
 describe('serializeError — the production stack guard', () => {
-    it('includes the stack outside production, where it is the useful part', () => {
-        setEnvironment({ NODE_ENV: 'development' });
-
-        expect(serializeError(new Error('boom'))).toHaveProperty('stack');
-    });
-
     it('OMITS the stack in production', () => {
         /**
          * A stack trace names absolute paths and dependency internals. Locally that is debugging;

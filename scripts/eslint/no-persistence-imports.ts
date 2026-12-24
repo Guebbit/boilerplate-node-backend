@@ -107,8 +107,6 @@ export const noPersistenceImports = ESLintUtils.RuleCreator.withoutDocs<Options,
                     return;
                 }
 
-                if (bindings.length === 0) return;
-
                 for (const specifier of node.specifiers) {
                     const name = specifierNames(specifier).find((candidate) =>
                         bindings.some((suffix) => candidate.endsWith(suffix))

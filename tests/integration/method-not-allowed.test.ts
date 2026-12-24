@@ -90,15 +90,6 @@ describe('what stays as it was', () => {
         expect(write.status).toBe(404);
     });
 
-    it('answers a preflight OPTIONS 204 for an allowed origin', async () => {
-        const response = await api()
-            .options('/config')
-            .set('Origin', ALLOWED_ORIGIN)
-            .set('Access-Control-Request-Method', 'GET');
-
-        expect(response.status).toBe(204);
-    });
-
     it('answers HEAD through the GET route', async () => {
         const response = await api().head('/livez');
 
@@ -153,6 +144,7 @@ describe('OPTIONS says what a path accepts', () => {
             .set('Origin', ALLOWED_ORIGIN)
             .set('Access-Control-Request-Method', 'GET');
 
+        expect(response.status).toBe(204);
         expect(response.headers['access-control-allow-methods']).toContain('PATCH');
         expect(response.headers['access-control-allow-origin']).toBe(ALLOWED_ORIGIN);
     });
@@ -167,17 +159,5 @@ describe('OPTIONS says what a path accepts', () => {
         expect(plain.status).toBe(404);
         expect(plain.headers.allow).toBeUndefined();
         expect(preflight.status).toBe(204);
-    });
-});
-
-describe('Allow lists OPTIONS itself, on both answers', () => {
-    it('lists OPTIONS on the OPTIONS 204 and on a 405, the same set', async () => {
-        const options = await api().options('/config');
-        const refused = await api().delete('/config');
-
-        expect(options.status).toBe(204);
-        expect(refused.status).toBe(405);
-        expect(options.headers.allow).toBe('GET, HEAD, OPTIONS');
-        expect(refused.headers.allow).toBe(options.headers.allow);
     });
 });

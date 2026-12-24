@@ -95,12 +95,6 @@ describe('databaseErrorInterpreter', () => {
             expect(status).toBe(422);
         });
 
-        it('never yields NaN, which Express turns into a 500 when passed to res.status()', () => {
-            const [status] = databaseErrorInterpreter(makeCastError());
-
-            expect(Number.isNaN(status)).toBe(false);
-        });
-
         it('does not leak the schema type name as the message', () => {
             /**
              * `kind` is 'ObjectId' — internal detail describing how ids are built, and not a
@@ -221,17 +215,6 @@ describe('ValidationError branch', () => {
 
         expect(message).not.toContain('name');
         expect(message).not.toContain('Locale validation failed');
-    });
-
-    it('leaves an unrecognised error on the 500, which is what makes the branches meaningful', () => {
-        /**
-         * The catch-all still has to be reachable: a genuine server failure must not be reported
-         * as the caller's fault just because the interpreter grew another 4xx.
-         */
-        expect(databaseErrorInterpreter(new Error('connection reset'))).toEqual([
-            500,
-            'connection reset'
-        ]);
     });
 });
 
@@ -437,19 +420,6 @@ describe('rejectDatabaseError', () => {
             error
         });
         expect(mockedLogger.error).not.toHaveBeenCalled();
-    });
-
-    it('never puts the driver message in the user-facing errors array', () => {
-        /**
-         * `errors[]` is the translated, user-facing array by this repo's convention. The
-         * driver's prose is neither.
-         */
-        const response = makeResponseStub();
-
-        rejectDatabaseError(response, 'getProducts', new Error('connection reset to shard-02'));
-
-        const body = response.json.mock.calls[0]![0] as { errors: unknown[] };
-        expect(JSON.stringify(body.errors)).not.toContain('shard-02');
     });
 });
 

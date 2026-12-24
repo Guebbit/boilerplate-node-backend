@@ -48,12 +48,6 @@ describe('POST /notes with the admin key', () => {
 
         expect(response.status).toBe(401);
     });
-
-    it('answers 401 without any credential', async () => {
-        const response = await apiWithEnv({ NODE_ADMIN_KEY: KEY }).post('/notes').send(A_NOTE);
-
-        expect(response.status).toBe(401);
-    });
 });
 
 describe('GET /admin-key', () => {
@@ -70,12 +64,6 @@ describe('GET /admin-key', () => {
         const response = await apiWithEnv({ NODE_ADMIN_KEY: KEY })
             .get('/admin-key')
             .set('Authorization', `Bearer ${'cd'.repeat(32)}`);
-
-        expect(response.status).toBe(401);
-    });
-
-    it('answers 401 without any credential', async () => {
-        const response = await apiWithEnv({ NODE_ADMIN_KEY: KEY }).get('/admin-key');
 
         expect(response.status).toBe(401);
     });

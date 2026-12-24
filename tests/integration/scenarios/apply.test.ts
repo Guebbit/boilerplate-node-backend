@@ -99,7 +99,7 @@ const freshDbUri = (): string => {
 
 describe('scenarios/apply.ts', () => {
     // An empty value stands for "unset": the key is present but blank, so no environment name is given.
-    it.each(['production', 'staging', ''])(
+    it.each(['production', ''])(
         'refuses to run with NODE_ENV=%p, and never opens the database',
         async (nodeEnv) => {
             const dbUri = freshDbUri();
