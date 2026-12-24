@@ -44,8 +44,8 @@ with, and a hand-kept fix is the whole point.
 
 ## Tier words (D9)
 
-This repository holds two tiers: `empty` and `core`. Core adds ten modules to empty and drops
-`admin-key`. The shop is its own repository, a fork of core, and adds the shop modules.
+This repository holds two tiers: `empty` and `core`. Core adds the modules of its row below to
+empty and drops `admin-key`. The shop is its own repository, a fork of core, and adds the shop modules.
 A file shared by the tiers reads the same on each, and neither lint nor `tsc` reads words. A comment
 in `src/kernel` that names `orders` is true in the shop and false here. The rule is
 `docs/understand/branches-and-forks.md#no-shop-words-in-core-modules`.
@@ -88,15 +88,10 @@ tier lacks, and a name worded "on a tier that has …" there is the house form.
 
 ### The parity of the shared files
 
-Words are one half of "a shared file reads the same on each tier". The other half is a script:
-`npm run audit:tier-parity` compares `src/` outside the modules, `scripts/`, `shared/` and the root
-files across the tier branches (`main`, `core`), minus what
-`scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It needs those two branches in
-this checkout; a missing one stops it, and the report says `not run` and why.
-
-Paste its output as a _Tier parity_ section of the report. Every unexplained difference is a
-candidate for step 3: judge it against `docs/understand/branches-and-forks.md`. A stale allow-list
-entry is a finding too. The script reports, it never edits a branch.
+Words are one half of "a shared file reads the same on each tier". The other half is the files themselves:
+`git diff --stat main core -- src scripts shared ':!src/modules'` lists the shared files the two tiers hold differently
+(`origin/core` where `core` is only a remote branch; with neither, the report says `not run`).
+A difference is fine when only core's own modules need it. Else it is a finding: the change belongs on empty.
 
 ## The drift classes
 
