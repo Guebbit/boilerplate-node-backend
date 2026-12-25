@@ -117,7 +117,7 @@ describe('the route door — signup and reset', () => {
                 retryAfter: Number(refused.headers['retry-after'])
             });
             expect(refused.headers.ratelimit).toBe(
-                `"mail-recipient";r=0;t=${refused.headers['retry-after']}`
+                `"mail-recipient";a=0;w=${refused.headers['retry-after']}`
             );
             expect(refused.headers['ratelimit-policy']).toBeUndefined();
             expect(other).toBe(200);

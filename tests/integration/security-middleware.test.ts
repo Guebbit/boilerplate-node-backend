@@ -17,9 +17,9 @@ import type { Response } from 'supertest';
 import { api } from '@tests/api';
 import { currentEnvironment } from '@infrastructure/config/store';
 
-/** The global budget's `remaining`, off the draft-11 `RateLimit` header (`"global";r=…;t=…`). */
+/** The global budget's `remaining`, off the draft-12 `RateLimit` header (`"global";a=…;w=…`). */
 const remainingOf = (response: Response): number =>
-    Number(/"global";r=(\d+)/.exec(response.headers.ratelimit ?? '')?.[1]);
+    Number(/"global";a=(\d+)/.exec(response.headers.ratelimit ?? '')?.[1]);
 
 describe('helmet', () => {
     /**
@@ -43,7 +43,7 @@ describe('trust proxy', () => {
      * `src/app/security.ts` does with `NODE_TRUST_PROXY_HOPS`, and a synthetic app built with
      * Express's own default (`trust proxy` unset) would pass whether or not that code ran at
      * all. `src/app/security.ts` mounts the global `rateLimiter` ahead of every route; it
-     * keys its bucket on `request.ip` with no override, so the `r` of its `"global"` `RateLimit`
+     * keys its bucket on `request.ip` with no override, so the `a` of its `"global"` `RateLimit`
      * item is a direct read on what Express resolved `request.ip` to.
      *
      * Two requests, two DIFFERENT forged `X-Forwarded-For` values, from the one real socket

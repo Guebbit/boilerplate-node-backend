@@ -47,11 +47,11 @@ contract:
 Every operation and every single-domain type lives with the module that owns it.
 
 ```
-shared/contracts/openapi.root.yaml    preamble · securitySchemes · parameters · responses ·
+shared/contracts/openapi.root.yaml    preamble · bearerAuth · parameters · responses ·
                                       the shared types · the paths no module owns
                                       (module paths are collected from the fragments, see below)
 src/modules/<name>/openapi.yaml       one standalone OpenAPI document per module:
-                                      its paths, its tags, and every schema it owns
+                                      its paths, its tags, its security scheme and every schema it owns
 ```
 
 ```bash
@@ -138,9 +138,10 @@ file (`../notes/openapi.yaml#/components/schemas/Note`). Only what has no single
 | The shell's own       | `HealthPing`, the `System` tag                                     | `GET /` belongs to no module, so neither does its answer                             |
 
 The root file is the authority for the exact set. It is the same file on every tier, and the bundle
-prunes what a tier never references. A later addition used by two or more modules, or a security
-scheme, is written here once and bubbles up from empty; a later addition only one module uses goes in
-that module. Everything else is owned: `Note` by `notes`.
+prunes what a tier never references. A later addition used by two or more modules is written here
+once and bubbles up from empty; a later addition only one module uses goes in that module. A security
+scheme goes in the fragment of the module that accepts the credential; the root keeps `bearerAuth`.
+Everything else is owned: `Note` by `notes`.
 
 **A `$ref` between two modules follows `module.yaml` `dependsOn`.** Nothing checks it: deleting
 the sibling fails the bundle on a dangling reference, which is how an undeclared one shows.

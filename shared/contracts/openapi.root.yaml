@@ -11,25 +11,17 @@ info:
         Designed for multi-project, multi-language use (client/server stubs, DTOs, SDKs).
 
         Language: every endpoint honours `Accept-Language` (q-weights and region tags
-        included). One language is picked per request, from the languages switched on in
-        `GET /locales` (and, for that staff preview, the draft asked for), and it selects the language of user-facing copy and of translated entity
+        included). One language is picked per request, from the languages the deployment switches on,
+        and it selects the language of user-facing copy and of translated entity
         fields (a record's `title`, `description`) — `errors[].message` — never the response shape, the status code, or a machine-readable field such
         as `errors[].code`. A message the API has no wording for in that language falls back to
         the default language, one message at a time. An unknown or switched-off language falls
         back instead of erroring; `Content-Language` states the language picked, the audience the
         answer is written for (RFC 9110 section 8.5), and `Vary: Accept-Language` is set with it.
-        Exception: a read whose answer carries no words in any language (`GET /config`, the `/locales`
-        reads, and any module's read that says so on its own route) is
-        the same for every caller. Its success sets neither header, and a shared cache keeps one
-        copy; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) name the
-        language of the path in `Content-Language`. A refusal on those routes is still translated,
-        so it carries both.
-        One exception, for staff: a caller allowed to read draft languages (`readAll:Locale`) whose
-        FIRST `Accept-Language` choice is a switched-off language is answered in it by every read of
-        translated content (the note read, and any module's read that translates its rows): draft text where it exists, the live chain field by field where it does not. That
-        answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
-        server never stores it. Anyone else asking for a draft gets the normal pick.
-        `GET /locales` lists what a deployment offers.
+        Exception: a read whose answer carries no words in any language (`GET /config`, and any
+        module's read that says so on its own route) is the same for every caller. Its success sets
+        neither header, and a shared cache keeps one copy. A refusal on those routes is still
+        translated, so it carries both.
 
         Successes: a 2xx answers the resource itself, with no wrapper. A list is an object, never a
         top-level array: `{ items, meta }` when paged (`meta` is `PaginationMeta`), or a named key
@@ -74,11 +66,7 @@ x-error-codes:
             status: 403,
             description: "The server understood the request and refuses it, whoever the caller is: the caller lacks the permission this route requires (a key's own `deniedCode` can replace this default with a more specific one), or a human-challenge token is missing or refused (`ANTIBOT_VERIFICATION_FAILED`)."
         }
-    ROLE_MANAGEMENT_REQUIRED:
-        {
-            status: 403,
-            description: "The caller holds the permission this route requires, but the change needs `assign:Role`, which they do not hold: it would hand out a staff role, or it would change an account that holds one. Staff without it change customers only, and a role they may not give is refused here before any role name is judged. The caller's own account is judged like any other, and an API key never acts on the account that minted it."
-        }
+
     # Raised by the kernel's session guard and the human-challenge gate, in front of every route
     # that carries them, so the root owns the catalogue entry; the routes that can answer them
     # still list the code under their own `x-error-codes`.
@@ -208,7 +196,7 @@ x-error-codes:
         {
             scope: app,
             status: 429,
-            description: "The caller spent a rate-limit budget: a request limiter, a mailbox's send budget, an account's wrong-code budget (the 2FA lock), or an account's cap on open live streams. Carries `Retry-After`, and `details.retryAfter` with the same seconds; `details.policy` names the budget when there is one."
+            description: 'The caller spent a rate-limit budget: a request limiter, or a budget an installed module declares (its tag says which). Carries `Retry-After`, and `details.retryAfter` with the same seconds; `details.policy` names the budget when there is one.'
         }
     TOO_MANY_REQUESTS:
         {
@@ -239,12 +227,12 @@ x-error-codes:
     REAUTH_REQUIRED:
         {
             status: 401,
-            description: "This action requires a session fresher than the caller's current one — see `POST /account/reauth`. `details.maxAge` is the freshness asked for; `details.methods`, when present, lists what the re-authentication must also prove (`otp`: a code from an armed second factor)."
+            description: "This action requires a session fresher than the caller's current one — re-authenticate through the installed sign-in module (its tag names the route). `details.maxAge` is the freshness asked for; `details.methods`, when present, lists what the re-authentication must also prove (`otp`: a code from an armed second factor)."
         }
     SECOND_FACTOR_ENROLLMENT_REQUIRED:
         {
             status: 403,
-            description: "The caller's staff role grants nothing until an authenticator app is armed, and this action needs it. Enrol at `POST /account/2fa/methods/totp/setup`; the account keeps its customer powers meanwhile."
+            description: "The caller's staff role grants nothing until an authenticator app is armed, and this action needs it. Enrol through the installed sign-in module (its tag names the route); the account keeps its customer powers meanwhile."
         }
 
 servers:
@@ -341,37 +329,6 @@ components:
                 (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API
                 key (see `apiKeyAuth`) or a `pat_…` personal token (see `personalTokenAuth`). In `cookie` mode the `__Host-session` cookie authenticates
                 the same routes without a header (see `cookieAuth`).
-        apiKeyAuth:
-            type: http
-            scheme: bearer
-            # No `bearerFormat` — deliberately: `JWT` would claim a structure this credential
-            # does not have. `sk_<prefix>_<secret>`, opaque, distinguished from a JWT by that
-            # prefix alone (a JWT always begins `eyJ`). See
-            # docs/understand/security.md#machine-to-machine-credentials.
-            description: An opaque `sk_...` machine-to-machine credential, minted via `POST /api-keys`.
-        personalTokenAuth:
-            type: http
-            scheme: bearer
-            # No `bearerFormat`, for the same reason as `apiKeyAuth`. `pat_<prefix>_<secret>`, opaque,
-            # distinguished from a JWT and from an `sk_` key by that prefix alone.
-            description: >-
-                An opaque `pat_...` personal token, made by a person in their own account. It acts as
-                that person, holding at most the rules it was made with and at most what the person
-                holds at the moment of each call; it never counts as a fresh login.
-        cookieAuth:
-            type: apiKey
-            in: cookie
-            name: __Host-session
-            description: >-
-                The HttpOnly session cookie — the refresh token in `jwt` mode, the session id in
-                `cookie` mode. In `jwt` mode only the two Server-Sent Events streams take it,
-                because a browser `EventSource` cannot set an `Authorization` header. In `cookie`
-                mode it authenticates every route a bearer does, and a state-changing request it
-                authenticates is refused with 403 unless its `Origin` is an allowed frontend origin.
-        metricsBearer:
-            type: http
-            scheme: bearer
-            description: The static scrape credential Prometheus sends to `GET /observability/metrics`. Not a session token, not an `sk_...` key and not a `pat_...` token.
 
     parameters:
         # `Accept-Language` is honoured by every operation and is documented in
@@ -597,8 +554,7 @@ components:
             description: >-
                 The language the answer was written in (RFC 9110 section 8.5), chosen from the caller's
                 `Accept-Language` or its stored locale. Absent on an answer no locale was resolved for,
-                and on the success of a language-neutral read (the root description says which); the two
-                dictionary reads send the language of their path.
+                and on the success of a language-neutral read (the root description says which).
             schema:
                 type: string
 
@@ -639,11 +595,11 @@ components:
             required: false
             description: >-
                 What is left of each budget in `RateLimit-Policy`, in the same order:
-                `"global";r=97;t=41, "credentials-identity";r=9;t=880` is 97 and 9 requests left,
-                resetting in 41 and 880 seconds. Back off before `r` reaches 0. Any response may
+                `"global";a=97;w=41, "credentials-identity";a=9;w=880` is 97 and 9 requests left,
+                resetting in 41 and 880 seconds. Back off before `a` reaches 0. Any response may
                 carry it. Ignore it on a response served from a cache (`Age` > 0). On a `429`, the budget that
-                refused is always listed with `r=0` and `t` equal to `Retry-After`, even one with no
-                `RateLimit-Policy` item. It is never listed on a success.
+                refused is always listed with `a=0` and `w` equal to `Retry-After`, even one with no
+                `RateLimit-Policy` item, which only a `429` lists.
             schema:
                 type: string
 
@@ -651,7 +607,7 @@ components:
             required: false
             description: >-
                 How long to wait before trying again, in whole seconds (RFC 9110 §10.2.3). A `429` always carries it: the seconds (at least 1)
-                until the refusal that answered ends (a budget's window, a cooldown, the 2FA lock);
+                until the refusal that answered ends (a budget's window, a cooldown, a lock);
                 the same number is in the error's `details.retryAfter`. A `503` carries a rough hint.
             schema:
                 type: integer
@@ -804,7 +760,7 @@ components:
                     schema:
                         $ref: '#/components/schemas/Problem'
         TooManyRequests:
-            description: The caller has spent a rate-limit budget, or hit a cooldown or the 2FA lock, and must wait. The wait is in `Retry-After` and in the error's `details.retryAfter` (the same seconds). A budget that refused is also named in `details.policy` and listed in `RateLimit` with `r=0`.
+            description: The caller has spent a rate-limit budget, or hit a cooldown or a lock, and must wait. The wait is in `Retry-After` and in the error's `details.retryAfter` (the same seconds). A budget that refused is also named in `details.policy` and listed in `RateLimit` with `a=0`.
             headers:
                 Cache-Control:
                     $ref: '#/components/headers/CacheControlNoStore'
@@ -925,7 +881,7 @@ components:
                 BCP 47 language tag, e.g. `en` or `pt-BR`. Any casing is accepted and compared
                 case-blind; the API stores and returns the canonical spelling (`pt-BR`,
                 `zh-Hant-TW`). Which tags a deployment actually supports is a runtime fact, not a
-                contract one — ask `GET /locales`.
+                contract one: a module that manages languages lists them (its tag says where).
             pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$'
             example: it
         CountryCode:

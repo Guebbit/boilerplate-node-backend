@@ -85,6 +85,8 @@ cache key cannot be built from a body the controller will not read. Give a colle
 DTO form by adding `POST /x/search`, not by declaring a body on its GET.
 
 Which parameter an endpoint reads, and in what form, is its controller and the contract's parameter list; the surface above decides only where it is looked for.
+The list and search factories declare `page` and `pageSize` as `numbers`, so only the query's text is decoded. A JSON
+body sends integers, or answers 422. A reader that calls `readInput` itself declares them too.
 
 Pagination has exactly two authorities, and they answer different questions. `@infrastructure/http/schemas`
 owns the **bounds** — `openapi.yaml` declares `minimum: 1` / `maximum: 100`, and every one of the

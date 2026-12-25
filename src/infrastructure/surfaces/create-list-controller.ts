@@ -22,9 +22,9 @@ export interface ListControllerSpec<TSchema extends ZodType, TResult> {
      */
     entity: string;
     /**
-     * The generated query schema, relaxed to accept what a query string can carry — `page`/
-     * `pageSize` from `@infrastructure/http/schemas`, then `.partial()`, since absent must stay
-     * absent for `normalizePagination` to own the defaults.
+     * The generated query schema with `page`/`pageSize` from `@infrastructure/http/schemas`, then
+     * `.partial()`, since absent must stay absent for `normalizePagination` to own the defaults.
+     * Those two take numbers only: the factory decodes the query's text first, through `numbers`.
      */
     schema: TSchema;
     /**
@@ -61,9 +61,14 @@ export const createListController = <TSchema extends ZodType, TResult>({
          * (docs/understand/request-input.md); parseBody then validates it against the query
          * schema, 422ing and returning undefined on failure.
          */
+        // `page`/`pageSize` are numbers on the query; a caller's own `numbers` are added, never replaced.
         const parsed = parseBody(
             schema,
-            readInput(request, { ...input, surface: 'list' }),
+            readInput(request, {
+                ...input,
+                surface: 'list',
+                numbers: ['page', 'pageSize', ...(input?.numbers ?? [])]
+            }),
             response
         );
         if (!parsed) return Promise.resolve();

@@ -14,7 +14,7 @@
  * @see docs/understand/security.md#_401-or-403-and-why-the-guards-agree
  */
 
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { AuthContext, Caller, CredentialKind, Resolution, ResolveOptions } from '@types';
 
 export type { Resolution, ResolveMissReason } from '@types';
@@ -108,6 +108,23 @@ const BEARER_PREFIXES: Record<BearerCredentialKind, string> = {
  */
 export const bearerCredentialKindOf = (token: string): BearerCredentialKind | undefined =>
     BEARER_CREDENTIAL_KINDS.find((kind) => token.startsWith(BEARER_PREFIXES[kind]));
+
+/**
+ * Whether `getAuth` resolved a human SESSION — by bearer header, or by cookie in a deployment whose
+ * sessions live in one.
+ *
+ * `credentialKind` is what says so, and `authContext` alone does not: `requirePermissionViaCookie`
+ * writes `authContext` from the session cookie for the one route a browser cannot send a header
+ * on, and a personal token carries its owner's `authContext` too. In `jwt` mode that cookie must
+ * not become a second way to hold a session on every route that checks for one, including ones
+ * never built to accept it — so the kind is set only by `getAuth`, and only for a credential the
+ * deployment accepts on ordinary routes. A request with no kind is never a session.
+ * `getAuth` (`kernel/middlewares/authorizations.ts`) is what sets the kind.
+ *
+ * @param request - read, never mutated
+ * @returns whether this request carries a session `getAuth` accepted
+ */
+export const hasSession = (request: Request): boolean => request.credentialKind === 'session';
 
 /** What an integration key resolves to: a `Caller` already floored to the key's own permissions. */
 export interface ResolvedApiKey {

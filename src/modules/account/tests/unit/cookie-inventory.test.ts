@@ -9,8 +9,8 @@ import { parse } from 'yaml';
 import { REPO_ROOT } from '@tests/paths';
 import { cookieData } from '@infrastructure/http/cookies.generated';
 
-/** The part of the root contract fragment this test reads. */
-interface RootContract {
+/** The part of the account module's contract fragment this test reads. */
+interface AccountContract {
     /** The spec's reusable parts; only the cookie auth scheme is read. */
     components: { securitySchemes: { cookieAuth: { name: string } } };
 }
@@ -18,8 +18,8 @@ interface RootContract {
 describe('the cookie inventory', () => {
     it("names the session cookie as the contract's cookieAuth does", () => {
         const contract = parse(
-            readFileSync(path.join(REPO_ROOT, 'shared/contracts/openapi.root.yaml'), 'utf8')
-        ) as RootContract;
+            readFileSync(path.join(REPO_ROOT, 'src/modules/account/openapi.yaml'), 'utf8')
+        ) as AccountContract;
 
         expect(cookieData.session.name).toBe(contract.components.securitySchemes.cookieAuth.name);
     });

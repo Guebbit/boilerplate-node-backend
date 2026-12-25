@@ -142,7 +142,9 @@ describe('POST /account/login — remember me', () => {
         expect(cookieMaxAge(response, '__Host-session')).toBeGreaterThan(expected - 5);
         expect(cookieMaxAge(response, '__Host-session')).toBeLessThanOrEqual(expected);
         // The UI hint expires in step with the credential it describes.
-        expect(cookieMaxAge(response, 'isAuth')).toBe(cookieMaxAge(response, '__Host-session'));
+        expect(cookieMaxAge(response, '__Host-isAuth')).toBe(
+            cookieMaxAge(response, '__Host-session')
+        );
     });
 
     it('sets browser-session cookies (no Max-Age, no Expires) when no tier is asked for', async () => {
@@ -152,7 +154,7 @@ describe('POST /account/login — remember me', () => {
             .send({ email: user.email, password: PLAIN_PASSWORD });
 
         expect(response.status).toBe(200);
-        for (const name of ['__Host-session', 'isAuth']) {
+        for (const name of ['__Host-session', '__Host-isAuth']) {
             expect(setCookie(response, name)).toBeDefined();
             expect(cookieMaxAge(response, name)).toBeUndefined();
             expect(setCookie(response, name)).not.toMatch(/expires=/i);
@@ -212,7 +214,7 @@ const loginRemembering = async (remember?: 'short' | 'medium' | 'long', email?: 
 
 /** Asserts the response sets BOTH session cookies with no `Max-Age` and no `Expires`. */
 const expectSessionCookies = (response: { headers: Record<string, unknown> }) => {
-    for (const name of ['__Host-session', 'isAuth']) {
+    for (const name of ['__Host-session', '__Host-isAuth']) {
         expect(setCookie(response, name)).toBeDefined();
         expect(cookieMaxAge(response, name)).toBeUndefined();
         expect(setCookie(response, name)).not.toMatch(/expires=/i);
@@ -292,7 +294,9 @@ describe('the "remember me" choice survives every re-mint', () => {
         // Rotation carries the REMAINING lifetime, so a whole second may have elapsed.
         expect(cookieMaxAge(rotated, '__Host-session')).toBeGreaterThan(MEDIUM - 5);
         expect(cookieMaxAge(rotated, '__Host-session')).toBeLessThanOrEqual(MEDIUM);
-        expect(cookieMaxAge(rotated, 'isAuth')).toBe(cookieMaxAge(rotated, '__Host-session'));
+        expect(cookieMaxAge(rotated, '__Host-isAuth')).toBe(
+            cookieMaxAge(rotated, '__Host-session')
+        );
     });
 
     it('refresh rotation keeps the access token on its own short window', async () => {
@@ -329,7 +333,9 @@ describe('the "remember me" choice survives every re-mint', () => {
         // Exact in `jwt` mode; `cookie` mode carries what is left of the row.
         expect(cookieMaxAge(response, '__Host-session')).toBeGreaterThan(MEDIUM - 5);
         expect(cookieMaxAge(response, '__Host-session')).toBeLessThanOrEqual(MEDIUM);
-        expect(cookieMaxAge(response, 'isAuth')).toBe(cookieMaxAge(response, '__Host-session'));
+        expect(cookieMaxAge(response, '__Host-isAuth')).toBe(
+            cookieMaxAge(response, '__Host-session')
+        );
     });
 
     it('reauth keeps a browser-session login a session cookie', async () => {

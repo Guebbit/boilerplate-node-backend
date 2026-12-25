@@ -15,10 +15,10 @@ import type { UserListItem } from '@types';
 import type { PaginatedMeta } from '@infrastructure/persistence/search';
 
 /**
- * Extends the orval-generated `SearchUsersBody`; page/pageSize and `active` are coerced from
- * strings since GET carries them as query text, not JSON types. page/pageSize and `active` come
- * from the shared http schemas so all search endpoints agree on what's legal; absent stays
- * absent, since `normalizePagination` owns the defaults.
+ * Extends the orval-generated `SearchUsersBody` with the shared `page`/`pageSize` and `active`
+ * schemas, so all search endpoints agree on what's legal; the search factory decodes the GET
+ * form's `page`/`pageSize` text, and `active` reads its own. Absent stays absent, since
+ * `normalizePagination` owns the defaults.
  */
 const searchUsersQuerySchema = SearchUsersBody.extend({
     page: pageSchema,

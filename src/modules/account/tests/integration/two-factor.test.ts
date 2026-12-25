@@ -742,7 +742,7 @@ describe('logging in with a device factor', () => {
         expect(response.status).toBe(200);
         expect(setCookie(response, '__Host-session')).toBeDefined();
         expect(setCookie(response, '__Host-session')).not.toMatch(/max-age=|expires=/i);
-        expect(setCookie(response, 'isAuth')).not.toMatch(/max-age=|expires=/i);
+        expect(setCookie(response, '__Host-isAuth')).not.toMatch(/max-age=|expires=/i);
     });
 
     it('refuses a tier the contract does not declare on the 2FA step', async () => {

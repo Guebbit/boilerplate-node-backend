@@ -185,10 +185,10 @@ describe('GET /account/oauth/:provider/callback', () => {
         expect(response.status).toBe(302);
         expect(response.headers.location).toBe('http://localhost:8080/oauth/callback');
         expect(setCookie(response, '__Host-session')).toBeTruthy();
-        expect(setCookie(response, 'isAuth')).toBeTruthy();
+        expect(setCookie(response, '__Host-isAuth')).toBeTruthy();
         // No "remember me" box on a provider round trip: browser-session cookies.
         expect(setCookie(response, '__Host-session')).not.toMatch(/max-age=|expires=/i);
-        expect(setCookie(response, 'isAuth')).not.toMatch(/max-age=|expires=/i);
+        expect(setCookie(response, '__Host-isAuth')).not.toMatch(/max-age=|expires=/i);
         // A completed login marks the browser familiar, as the password path does.
         expect(setCookie(response, '__Host-device')).toBeTruthy();
 
@@ -437,7 +437,7 @@ describe('GET /account/oauth/:provider/callback — 2FA armed (1b)', () => {
         expect(methods.map((m) => m.method)).toEqual(['totp']);
         // No session — the whole point of 1b.
         expect(setCookie(challenged, '__Host-session')).toBeUndefined();
-        expect(setCookie(challenged, 'isAuth')).toBeUndefined();
+        expect(setCookie(challenged, '__Host-isAuth')).toBeUndefined();
         expect(setCookie(challenged, '__Host-oauth_mfa_challenge')).toBeTruthy();
 
         /**

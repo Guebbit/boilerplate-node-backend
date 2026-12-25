@@ -18,7 +18,7 @@ import { catchAs, parseBody, refused } from '@infrastructure/http/controller';
 
 /**
  * Relaxes a generated list query schema the way every list controller does: `page`/`pageSize`
- * swapped for the coercing infra pair, and `text` blank-to-undefined so `?text=` reads as "no
+ * swapped for the shared infra pair (numbers only: `readInput` decodes the query), and `text` blank-to-undefined so `?text=` reads as "no
  * filter" rather than tripping the generated `.min(1)`. Both list routes take the same three
  * filters, so one builder serves both.
  *
@@ -60,7 +60,11 @@ const listEntries = (
      * Query params only — a GET has no body to carry a search payload.
      * See docs/understand/request-input.md.
      */
-    const parsed = parseBody(schema, readInput(request, { surface: 'list' }), response);
+    const parsed = parseBody(
+        schema,
+        readInput(request, { surface: 'list', numbers: ['page', 'pageSize'] }),
+        response
+    );
     if (!parsed) return Promise.resolve();
 
     return localeService

@@ -100,7 +100,7 @@ const budgetWindowMs = (budget: Pick<RateLimitBudget, 'windowMs'>): number =>
 
 /**
  * Whole seconds from now until a window resets, at least 1 — the one rounding every rate-limit
- * answer uses (`Retry-After`, and `t` in the `RateLimit` header).
+ * answer uses (`Retry-After`, and `w` in the `RateLimit` header).
  *
  * @param resetTime - when the window resets; absent means "now", so the answer is the minimum
  */

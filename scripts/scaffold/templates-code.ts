@@ -703,8 +703,8 @@ import { createListController } from '@infrastructure/surfaces/create-list-contr
 import { ${names.entityCamel}Service } from '../services';
 
 /**
- * GET ${names.basePath} (admin). page and pageSize are coerced from query text; partial() keeps an
- * absent value absent so the pagination defaults stay in one place.
+ * GET ${names.basePath} (admin). The list factory decodes page and pageSize from query text;
+ * partial() keeps an absent value absent so the pagination defaults stay in one place.
  */
 export const get${names.plural} = createListController({
     entity: '${names.pluralCamel}',

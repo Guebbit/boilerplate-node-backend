@@ -142,13 +142,13 @@ describe('buildRateLimiter — the limit', () => {
         expect(refused.status).toBe(429);
     });
 
-    it('sends the named draft-11 RateLimit entries and no X-RateLimit-* ones', async () => {
+    it('sends the named draft-12 RateLimit entries and no X-RateLimit-* ones', async () => {
         const budget = budgetOf(5);
         const { headers } = await hit(buildRateLimiter(budget));
 
         expect(headers['ratelimit-policy']).toBe(`"${budget.namespace}";q=5;w=60`);
         expect(headers.ratelimit).toMatch(
-            new RegExp(String.raw`^"${budget.namespace}";r=4;t=\d+$`)
+            new RegExp(String.raw`^"${budget.namespace}";a=4;w=\d+$`)
         );
         expect(headers['x-ratelimit-limit']).toBeUndefined();
     });
@@ -193,7 +193,7 @@ describe('buildRateLimiter — the limit', () => {
         const { headers, status } = await hit(limiter);
 
         expect(status).toBe(429);
-        expect(headers.ratelimit).toMatch(/;r=0;t=\d+$/);
+        expect(headers.ratelimit).toMatch(/;a=0;w=\d+$/);
         // The refusal lists its budget once, not once from the limiter and once from the envelope.
         expect(String(headers.ratelimit).split(`"${budget.namespace}";`)).toHaveLength(2);
         expect(Number(headers['retry-after'])).toBeGreaterThanOrEqual(1);

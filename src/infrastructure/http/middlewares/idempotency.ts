@@ -210,13 +210,21 @@ export const settleIdempotencyMarks = (timeoutMs: number): Promise<void> =>
 /**
  * The headers an answer carries that a retry must see too: the challenge of a 401, the allowed
  * methods of a 405, the `ETag` of a write that answers its row's new tag and the `Content-Location`
- * it belongs to. Without them a replayed refusal is a bare status, and a replayed write hands back
- * no tag.
+ * it belongs to, and the `Content-Language` of the body it carries: a retry under another
+ * `Accept-Language` gets the first answer's words, so it must get their label (RFC 9110 §8.5), as
+ * the response cache does. Without them a replayed refusal is a bare status, and a replayed write
+ * hands back no tag.
  *
  * `Retry-After` is left out: a stored 503 must not say "retry later" for the whole retention
  * window, under a key that can never succeed.
  */
-const REPLAYED_HEADERS = ['WWW-Authenticate', 'Allow', 'ETag', 'Content-Location'] as const;
+const REPLAYED_HEADERS = [
+    'WWW-Authenticate',
+    'Allow',
+    'ETag',
+    'Content-Location',
+    'Content-Language'
+] as const;
 
 /**
  * The replayable headers the handler set on this response, by name.

@@ -20,7 +20,17 @@ x-error-codes:
 tags:
     - name: Locales
       x-family: Core
-      description: Supported languages, and the translations a deployment serves for its API messages, client screens and entities.
+      description: >-
+          Supported languages, and the translations a deployment serves for its API messages, client screens and entities.
+          `GET /locales` lists what a deployment offers. The `/locales` reads carry no words in any language, so they
+          are the same for every caller; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`)
+          name the language of the path in `Content-Language`. One exception, for staff: a caller allowed to read
+          draft languages (`readAll:Locale`) whose FIRST `Accept-Language` choice is a switched-off language is
+          answered in it by every read of translated content (the note read, and any module's read that translates
+          its rows): draft text where it exists, the live chain field by field where it does not. That answer says
+          `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the server never stores it.
+          Anyone else asking for a draft gets the normal pick. A note's other languages are written through
+          `/locales/translations/note/{id}`.
 
 # ── Two tiers, and they never merge ──────────────────────────────────────────────────────────
 #

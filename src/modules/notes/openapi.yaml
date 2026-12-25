@@ -400,7 +400,7 @@ components:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
                 title:
                     type: string
-                    description: The title in the request's language, falling back to the stored default-language one. Other languages are written through `/locales/translations/note/{id}`; the default language is this title itself.
+                    description: The title in the request's language, falling back to the stored default-language one. The default language is this title itself.
                 body:
                     type: string
                 status:

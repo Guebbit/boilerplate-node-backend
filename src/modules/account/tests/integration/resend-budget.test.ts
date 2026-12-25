@@ -11,12 +11,12 @@ import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 setupTestDb();
 
 /**
- * Reads the `r=` (remaining) of the signed-in budget off a response's `RateLimit` header.
+ * Reads the `a=` (available) of the signed-in budget off a response's `RateLimit` header.
  * @throws {Error} when the header carries no signed-in budget
  */
 const signedInRemaining = (response: { headers: Record<string, unknown> }): number => {
     const header = String(response.headers.ratelimit);
-    const match = /"credentials-signed-in";r=(\d+)/.exec(header);
+    const match = /"credentials-signed-in";a=(\d+)/.exec(header);
     if (!match) throw new Error(`no signed-in budget in RateLimit: ${header}`);
     return Number(match[1]);
 };

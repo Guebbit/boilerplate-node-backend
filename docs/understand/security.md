@@ -166,14 +166,14 @@ One named item per budget the request went through, so a request to a limited ro
 
 ```
 RateLimit-Policy: "global";q=100;w=60, "uploads";q=20;w=60
-RateLimit: "global";r=97;t=41, "uploads";r=19;t=41
+RateLimit: "global";a=97;w=41, "uploads";a=19;w=41
 ```
 
-- The name is the budget's `namespace`, the Namespace column of the table above; `q` is the limit, `w` the window in
-  seconds, `r` what is left, `t` seconds to the reset.
+- The name is the budget's `namespace`, the Namespace column of the table above; `q` is the limit, `w` (in
+  `RateLimit-Policy`) the window in seconds; `a` what is left, `w` (in `RateLimit`) seconds to the reset.
 - A refusal (`429`) carries the same two headers plus `Retry-After`, the same number as
   `details.retryAfter` (at least one second). The refusing budget is always listed in `RateLimit`
-  with `r=0` and `t` equal to `Retry-After`, and named in `details.policy`.
+  with `a=0` and `w` equal to `Retry-After`, and named in `details.policy`.
 - We write them ourselves instead of using express-rate-limit's `draft-8` writer: that one always
   adds `pk`, a truncated unsalted hash of the caller's key (an IPv4 address for the global brake).
   `pk` identifies the caller, so no identifier of the caller is sent.

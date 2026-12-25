@@ -26,6 +26,7 @@ import {
     resolveCredential,
     cookieAuthenticatesRequests,
     bearerCredentialKindOf,
+    hasSession,
     type Resolution,
     type ResolveMissReason
 } from '@kernel/authentication';
@@ -509,22 +510,6 @@ const cookieUnauthorizedErrors = (): ResponseErrorItem[] => [
 ];
 
 /**
- * Whether `getAuth` resolved a human SESSION — by bearer header, or by cookie in a deployment whose
- * sessions live in one.
- *
- * `credentialKind` is what says so, and `authContext` alone does not: {@link requirePermissionViaCookie}
- * writes `authContext` from the session cookie for the one route a browser cannot send a header
- * on, and a personal token carries its owner's `authContext` too. In `jwt` mode that cookie must
- * not become a second way to hold a session on every route that checks for one, including ones
- * never built to accept it — so the kind is set only by `getAuth`, and only for a credential the
- * deployment accepts on ordinary routes. A request with no kind is never a session.
- *
- * @param request - read, never mutated
- * @returns whether this request carries a session `getAuth` accepted
- */
-const hasSession = (request: Request): boolean => request.credentialKind === 'session';
-
-/**
  * Whether `getAuth` resolved an `sk_...` key or a `pat_...` token rather than a human session.
  *
  * `caller`'s own presence cannot tell the two apart: {@link requirePermissionViaCookie} sets it
@@ -762,7 +747,7 @@ export const requirePermission = <TSubject extends PermissionSubject>(
          * trail should say WHY, not just that the check failed. A request with no kind is refused
          * too: only `getAuth` says a session is one.
          */
-        if (request.credentialKind !== 'session' && scope === 'platform') {
+        if (!hasSession(request) && scope === 'platform') {
             auditRefusal(request, {
                 action: coreAuditActions.SECURITY_FORBIDDEN,
                 actorScope: scope,
@@ -798,7 +783,7 @@ export const requirePermission = <TSubject extends PermissionSubject>(
          * to re-authenticate for an action they could never take either way hands them a fact
          * about the permission model they had not earned. Refused first, challenged second.
          */
-        if (allowed && declared.stepUp && request.credentialKind !== 'session') {
+        if (allowed && declared.stepUp && !hasSession(request)) {
             refuseCredentialStepUp(request, response, declared.stepUp, scope);
             return;
         }
@@ -1123,7 +1108,7 @@ export const requireFreshAuth =
          * no caller at all a route mounted this guard without `isAuth` first, so it answers like
          * any other unauthenticated request.
          */
-        if (request.credentialKind !== 'session' || !authContext) {
+        if (!hasSession(request) || !authContext) {
             if (request.caller || authContext) {
                 refuseCredentialStepUp(request, response, tier);
                 return;

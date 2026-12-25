@@ -2,7 +2,7 @@
  * @module
  * Cookie service — HTTP cookie creation and destruction, decoupled from how a session is kept. Two
  * cookies, two jobs: `__Host-session` carries the credential (the refresh token in `jwt` mode, the
- * session id in `cookie` mode), `isAuth` is a non-secret UI hint so the client shell can render
+ * session id in `cookie` mode), `__Host-isAuth` is a non-secret UI hint so the client shell can render
  * the right chrome before its first request answers. The flag-by-flag rationale is on the linked
  * page.
  *
@@ -64,7 +64,7 @@ export const createSessionCookie = (response: Response, credential: string, maxA
     createLoggedCookie(response, maxAgeMs);
 };
 
-/** Destroy the credential cookie alone, with the flags it was set with; the `isAuth` hint stays. */
+/** Destroy the credential cookie alone, with the flags it was set with; the `__Host-isAuth` hint stays. */
 export const destroyCredentialCookie = (response: Response) => {
     response.clearCookie(SESSION_COOKIE, hostCookieOptions());
 };
@@ -79,14 +79,15 @@ export const destroySessionCookie = (response: Response) => {
 };
 
 /**
- * Non-secure UI-hint cookie indicating logged-in state.
+ * Script-readable UI-hint cookie indicating logged-in state.
  *
  * @param maxAgeMs - milliseconds, or `undefined` for a browser-session cookie — see
  *   `createSessionCookie`, which this is always set alongside with the same value.
  */
 const createLoggedCookie = (response: Response, maxAgeMs?: number) => {
     response.cookie(cookieData.isAuth.name, 'true', {
-        // No `httpOnly`/`secure`: this cookie holds no credential, only a hint the client may read.
+        // No `httpOnly`: the client reads it. `Secure`, because the `__Host-` prefix requires it.
+        secure: true,
         maxAge: maxAgeMs,
         sameSite: 'lax',
         path: '/'
@@ -98,6 +99,7 @@ const createLoggedCookie = (response: Response, maxAgeMs?: number) => {
  */
 const destroyLoggedCookie = (response: Response) => {
     response.clearCookie(cookieData.isAuth.name, {
+        secure: true,
         path: '/'
     });
 };

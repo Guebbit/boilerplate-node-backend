@@ -7,7 +7,9 @@ info:
 tags:
     - name: Observability
       x-family: Core
-      description: Operational observability endpoints (metrics, health, audit, events). Protected endpoints require admin role.
+      description: >-
+          Operational observability endpoints (metrics, health, audit, events). Protected endpoints require admin role.
+          Open live streams are capped per account (`RATE_LIMITED`).
 
 paths:
     # --------- Observability ---------
@@ -191,6 +193,11 @@ paths:
                 '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
 
 components:
+    securitySchemes:
+        metricsBearer:
+            type: http
+            scheme: bearer
+            description: The static scrape credential Prometheus sends to `GET /observability/metrics`. Not a session token, not an `sk_...` key and not a `pat_...` token.
     schemas:
         # ---------- observability — the schemas only this module's paths reference. ----------
         ObservabilityHealthTelemetry:

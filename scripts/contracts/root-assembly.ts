@@ -5,7 +5,7 @@
  *
  * `shared/contracts/openapi.root.yaml` keeps only the paths no module owns. Every module path is
  * collected here, alphabetically: membership is what the module fragments
- * declare on disk, so the root never lists them.
+ * declare on disk, so the root never lists them. A module's sign-in schemes are copied the same way.
  *
  * Pure: takes the root's text and what each fragment declares, returns the text to bundle. The
  * caller owns the disk.
@@ -41,6 +41,8 @@ export interface ModuleFragment {
     declaredTags?: readonly DeclaredTag[];
     /** The module's tier (`module.yaml`'s `tier:` tag): the family of any of its tags that names none. */
     tier?: string;
+    /** The sign-in schemes the fragment declares, by name. */
+    securitySchemes?: Readonly<Record<string, unknown>>;
 }
 
 /** JSON Pointer escaping: `~` then `/`, in that order. */
@@ -75,6 +77,32 @@ const appendModulePaths = (
                 );
             owners.set(url, `module ${section}`);
             paths.set(url, document.createNode({ $ref: pathRefFor(section, url) }));
+        }
+};
+
+/**
+ * Copies every fragment's `components.securitySchemes` into the root's, in section order.
+ *
+ * @throws Error if a name is declared twice: by two modules, or by a module and the root
+ */
+const appendModuleSchemes = (document: Document, fragments: readonly ModuleFragment[]): void => {
+    const owners = new Map<string, string>();
+    // `yaml` node API: `getIn` walks to one entry by its path, `isMap` guards a mapping node.
+    const declared = document.getIn(['components', 'securitySchemes']);
+    if (isMap(declared))
+        for (const pair of declared.items)
+            if (isScalar(pair.key)) owners.set(String(pair.key.value), 'the root');
+
+    for (const { section, securitySchemes } of fragments)
+        for (const [name, scheme] of Object.entries(securitySchemes ?? {})) {
+            const owner = owners.get(name);
+            if (owner !== undefined)
+                throw new Error(
+                    `[openapi] security scheme ${name} is declared by ${owner} and by module ${section}: one owner per scheme.`
+                );
+            owners.set(name, `module ${section}`);
+            // `setIn` creates the maps on the way when the root has none.
+            document.setIn(['components', 'securitySchemes', name], document.createNode(scheme));
         }
 };
 
@@ -168,7 +196,7 @@ const appendTagGroups = (document: Document, fragments: readonly ModuleFragment[
 };
 
 /**
- * The root document with every module path and tag added from the fragments.
+ * The root document with every module path, sign-in scheme and tag added from the fragments.
  *
  * The root keeps only the paths it owns; module paths are appended after them, in section order.
  * Tags the root already lists keep their place. Comments are preserved (the document is edited,
@@ -177,7 +205,7 @@ const appendTagGroups = (document: Document, fragments: readonly ModuleFragment[
  * @param rootText - `shared/contracts/openapi.root.yaml`, verbatim
  * @param fragments - every module fragment on disk, in the order they should be appended
  * @returns the YAML to hand to `redocly bundle`
- * @throws Error if the root has no `paths` map, or a path has two owners
+ * @throws Error if the root has no `paths` map, or a path or a scheme has two owners
  */
 export const assembleRoot = (rootText: string, fragments: readonly ModuleFragment[]): string => {
     /**
@@ -189,6 +217,7 @@ export const assembleRoot = (rootText: string, fragments: readonly ModuleFragmen
     if (!isMap(paths)) throw new Error('[openapi] the root document has no `paths` map.');
 
     appendModulePaths(document, paths, fragments);
+    appendModuleSchemes(document, fragments);
     appendMissingTags(document, fragments);
     appendTagGroups(document, fragments);
 
@@ -225,6 +254,7 @@ export const readModuleFragments = (modulesRoot: string): ModuleFragment[] =>
             paths: Object.keys(parsed.paths ?? {}),
             tags: [...new Set(operations.flatMap((operation) => operation?.tags ?? []))],
             declaredTags: parsed.tags ?? [],
-            tier: tierOfModule(modulesRoot, section)
+            tier: tierOfModule(modulesRoot, section),
+            securitySchemes: parsed.components?.securitySchemes ?? {}
         };
     });

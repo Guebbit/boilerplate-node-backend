@@ -10,7 +10,11 @@ tags:
       description: Sign up, log in, refresh and end a session, and recover or verify an account by email.
     - name: Account
       x-family: Core
-      description: The signed-in user's own account - profile, credentials, two-factor, data export and deletion.
+      description: >-
+          The signed-in user's own account - profile, credentials, two-factor, data export and deletion.
+          Re-authenticate at `POST /account/reauth` (`REAUTH_REQUIRED`). Enrol an authenticator at
+          `POST /account/2fa/methods/totp/setup` (`SECOND_FACTOR_ENROLLMENT_REQUIRED`). Its wrong-code budget is
+          the 2FA lock (`RATE_LIMITED`). Mails it sends on request spend a per-mailbox budget (`RATE_LIMITED`).
 
 x-error-codes:
     EMAIL_ALREADY_CURRENT: { status: 409, description: 'The requested address is the one the account already has, so there is nothing to change.' }
@@ -1375,6 +1379,17 @@ paths:
                 '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
 
 components:
+    securitySchemes:
+        cookieAuth:
+            type: apiKey
+            in: cookie
+            name: __Host-session
+            description: >-
+                The HttpOnly session cookie — the refresh token in `jwt` mode, the session id in
+                `cookie` mode. In `jwt` mode only the two Server-Sent Events streams take it,
+                because a browser `EventSource` cannot set an `Authorization` header. In `cookie`
+                mode it authenticates every route a bearer does, and a state-changing request it
+                authenticates is refused with 403 unless its `Origin` is an allowed frontend origin.
     schemas:
         # ---------- account — the schemas only this module's paths reference. ----------
         # `AccountExportResponse` is the export file's document. Only the account's own half is written here: every other

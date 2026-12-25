@@ -15,8 +15,8 @@ import { createSearchController } from '@infrastructure/surfaces/create-search-c
 import { noteService } from '../services';
 
 /**
- * The generated body schema, with `page`/`pageSize` coerced from strings: the GET form carries
- * them as query text, not as JSON numbers.
+ * The generated body schema with the shared `page`/`pageSize` bounds; the search factory decodes
+ * the GET form's query text.
  */
 const searchNotesQuerySchema = SearchNotesBody.extend({
     page: pageSchema,

@@ -2,9 +2,10 @@
  * @module
  * Auth cookies (`session/cookies.ts`) — four one-liners that together decide whether a session
  * can be stolen, asserted individually: `jwt` must be httpOnly (script access is account
- * takeover); `isAuth` must NOT be (the frontend reads it and it carries no secret); `secure`
- * must track production; and clearing must repeat the same flags, or a mismatched
- * `clearCookie` leaves the session cookie in place — a logout that silently does nothing.
+ * takeover); `__Host-isAuth` must NOT be (the frontend reads it and it carries no secret), and is
+ * always `secure`, as its prefix requires; the session cookie is `secure` in every environment too;
+ * and clearing must repeat the same flags, or a mismatched `clearCookie` leaves the session cookie
+ * in place — a logout that silently does nothing.
  */
 
 import { asStub } from '@tests/stub';
@@ -133,7 +134,7 @@ describe('destroySessionCookie', () => {
 });
 
 describe('destroyCredentialCookie', () => {
-    it('clears __Host-session with the host flags and leaves isAuth', () => {
+    it('clears __Host-session with the host flags and leaves the __Host-isAuth hint', () => {
         const response = makeResponse();
 
         destroyCredentialCookie(response);
@@ -147,20 +148,21 @@ describe('destroyCredentialCookie', () => {
     });
 });
 
-describe('the isAuth hint set with the session cookie', () => {
+describe('the __Host-isAuth hint set with the session cookie', () => {
     it('is a readable hint rather than a credential', () => {
         const response = makeResponse();
 
         createSessionCookie(response, 'token', 3_600_000);
 
         const [name, value, options] = response.cookie.mock.calls[1];
-        expect(name).toBe('isAuth');
+        expect(name).toBe('__Host-isAuth');
         expect(value).toBe('true');
         /**
          * Deliberately NOT httpOnly: the frontend has to read it. Asserted explicitly so the
          * two cookies can never be "hardened" into each other's role by mistake.
          */
         expect(options.httpOnly).toBeUndefined();
+        expect(options.secure).toBe(true);
         expect(options.sameSite).toBe('lax');
         expect(options.path).toBe('/');
     });
@@ -186,12 +188,15 @@ describe('the isAuth hint set with the session cookie', () => {
     });
 });
 
-describe('the isAuth hint cleared with the session cookie', () => {
+describe('the __Host-isAuth hint cleared with the session cookie', () => {
     it('is cleared on the same path it was set', () => {
         const response = makeResponse();
 
         destroySessionCookie(response);
 
-        expect(response.clearCookie).toHaveBeenCalledWith('isAuth', { path: '/' });
+        expect(response.clearCookie).toHaveBeenCalledWith('__Host-isAuth', {
+            path: '/',
+            secure: true
+        });
     });
 });

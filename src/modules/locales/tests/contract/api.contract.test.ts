@@ -790,6 +790,19 @@ describe('GET /locales/:locale/entries', () => {
         }
     );
 
+    it('decodes ?page=2 from the query, since the page schema takes numbers only', async () => {
+        const { bearer } = await authenticateAs('admin');
+        await createLanguage(bearer);
+        await createEntry(bearer, 'pt', 'cart.title', 'Carrinho');
+
+        const response = await api()
+            .get('/locales/pt/entries?page=2&pageSize=1')
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.meta.page).toBe(2);
+    });
+
     it('422s a stale ?app= filter, instead of widening it to every app', async () => {
         const { bearer } = await authenticateAs('admin');
         await createLanguage(bearer);

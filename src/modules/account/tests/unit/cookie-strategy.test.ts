@@ -402,7 +402,7 @@ describe('issue', () => {
 
         expect(issued).toEqual({});
         expect(cookieSet(cookie, '__Host-session')?.[2].maxAge).toBeUndefined();
-        expect(cookieSet(cookie, 'isAuth')?.[2].maxAge).toBeUndefined();
+        expect(cookieSet(cookie, '__Host-isAuth')?.[2].maxAge).toBeUndefined();
         const row = insertedRow();
         expect(row.remember).toBeUndefined();
         expect(row.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 3_600_000);
@@ -424,7 +424,7 @@ describe('issue', () => {
         const maxAge = cookieSet(cookie, '__Host-session')?.[2].maxAge ?? 0;
         expect(maxAge).toBeGreaterThan(2_592_000_000 - 5000);
         expect(maxAge).toBeLessThanOrEqual(2_592_000_000);
-        expect(cookieSet(cookie, 'isAuth')?.[2].maxAge).toBe(maxAge);
+        expect(cookieSet(cookie, '__Host-isAuth')?.[2].maxAge).toBe(maxAge);
     });
 
     it('names the device from the client that signed in, and leaves it off when it says nothing', async () => {

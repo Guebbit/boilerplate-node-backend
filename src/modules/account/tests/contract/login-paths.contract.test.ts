@@ -150,7 +150,7 @@ const oauthPath: LoginPath = {
         expect(response.status).toBe(302);
         expect(response.headers.location).toContain('error=');
         expect(setCookie(response, '__Host-session')).toBeUndefined();
-        expect(setCookie(response, 'isAuth')).toBeUndefined();
+        expect(setCookie(response, '__Host-isAuth')).toBeUndefined();
     },
     attemptSuccess: async (role) => {
         const user = await createUser({ email: FAKE_OAUTH_EMAIL, verifiedAt: new Date() }, role);
@@ -303,7 +303,7 @@ describe.each(ARMED_ATTEMPTS)('%s on an account with a second factor armed', (_n
         const response = await attempt();
 
         expect(setCookie(response, '__Host-session')).toBeUndefined();
-        expect(setCookie(response, 'isAuth')).toBeUndefined();
+        expect(setCookie(response, '__Host-isAuth')).toBeUndefined();
         // Password answers 200 with the challenge in the body, OAuth redirects to the MFA page.
         const signal =
             response.status === 302

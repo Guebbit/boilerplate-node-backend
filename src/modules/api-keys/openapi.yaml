@@ -136,6 +136,15 @@ paths:
                 '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
 
 components:
+    securitySchemes:
+        apiKeyAuth:
+            type: http
+            scheme: bearer
+            # No `bearerFormat` — deliberately: `JWT` would claim a structure this credential
+            # does not have. `sk_<prefix>_<secret>`, opaque, distinguished from a JWT by that
+            # prefix alone (a JWT always begins `eyJ`). See
+            # docs/understand/security.md#machine-to-machine-credentials.
+            description: An opaque `sk_...` machine-to-machine credential, minted via `POST /api-keys`.
     schemas:
         # ---------- api-keys — the schemas only this module's paths reference. ----------
         # The ONE sort grammar, shared with every list (docs/reference/sorting.md). `-` sorts

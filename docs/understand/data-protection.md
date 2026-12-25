@@ -80,7 +80,7 @@ purpose and lifetime cells translated.
 The list is `shared/rules/cookies.generated.yaml`, the file the code reads its cookie names and
 lifetimes from and the log scrubber reads its secret names from: each cookie carries its purpose
 and lifetime there. The file is assembled by `npm run regenerate`: the session cookie, which the kernel
-reads, and `isAuth`, the sign-in hint the frontend shell reads, are in `shared/rules/cookies.root.yaml`;
+reads, and `__Host-isAuth`, the sign-in hint the frontend shell reads, are in `shared/rules/cookies.root.yaml`;
 every other cookie is a row in the `cookies.yaml` of the module that sets it, so a build without that module does not list it. The visitor-facing list is the
 frontend's privacy page (`#cookies`); the browser-side rows above are the frontend's own
 inventory.

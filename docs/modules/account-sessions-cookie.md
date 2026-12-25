@@ -65,9 +65,10 @@ same check covers every state-changing request the cookie authenticates.
 | `domain`   | none            | Host-locked: a sibling subdomain cannot set or overwrite the cookie.                 |
 | `maxAge`   | the chosen tier | The cookie expires when the token does, rather than outliving it.                    |
 
-There is a second, deliberately **non-secure** cookie carrying nothing but a logged-in hint, so the
-client shell can render the right chrome before its first request answers. It holds no credential
-and is safe to read from script — that is its entire job.
+There is a second cookie, `__Host-isAuth`, carrying nothing but a logged-in hint, so the client
+shell can render the right chrome before its first request answers. It holds no credential and is
+deliberately not `httpOnly` — reading it from script is its entire job. It is `Secure`, as the
+`__Host-` prefix requires.
 
 A third cookie is the **familiar-device** one (`session/device-cookie.ts`). It holds up to five
 HMACs of account emails under `NODE_DEVICE_COOKIE_SECRET`, names no one and proves no password.

@@ -55,12 +55,12 @@ with `401` and `WWW-Authenticate: Bearer error="invalid_token"`, and an idle sta
 `401 SESSION_IDLE`. On `invalid_token` the client refreshes and retries as the same person; if the refresh fails
 it falls back to a guest by itself. On `SESSION_IDLE` it tells the user and carries on as a guest.
 
-| Request                                                                              | Answer                                                                                |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| No credential at all                                                                 | a guest, as ever                                                                      |
-| A cookie that names no session, or an account that may no longer act (`cookie` mode) | a guest; the credential cookie is cleared, the `isAuth` hint is left for the frontend |
-| A bad bearer on an operation that accepts a sign-in                                  | `401 invalid_token` (`SESSION_IDLE` when idle)                                        |
-| A bad bearer on an operation whose contract says `security: []`                      | answered as if it were absent                                                         |
+| Request                                                                              | Answer                                                                                       |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| No credential at all                                                                 | a guest, as ever                                                                             |
+| A cookie that names no session, or an account that may no longer act (`cookie` mode) | a guest; the credential cookie is cleared, the `__Host-isAuth` hint is left for the frontend |
+| A bad bearer on an operation that accepts a sign-in                                  | `401 invalid_token` (`SESSION_IDLE` when idle)                                               |
+| A bad bearer on an operation whose contract says `security: []`                      | answered as if it were absent                                                                |
 
 The exemption is read from the contract, not listed by hand: the generated `OPERATION_ROUTES`
 carries `securityOpenMethods` per path, and `getAuth` matches method and path against it. A new
@@ -214,7 +214,7 @@ email change, both resends, and a data export can each be pointed at a stranger'
 
 ### On the wire and in an outage
 
-A login carries the global brake plus up to four credential budgets in `RateLimit-Policy` (the per-account one is skipped on a familiar device; the device one counts only a forged or stale device cookie): `"credentials-identity";q=10;w=900`, `"credentials-address";q=30;w=900`, `"credentials-block";q=100;w=900`. After a lockout this account's later windows double (up to 7200 s), so `t` and `Retry-After` can exceed `w`; `t` is the real wait. The doubling is in [authentication](defences/authentication.md). Login's challenge gate reads the same per-worker fallback when Redis is down, so it keeps working. A refusal's budget is always listed in `RateLimit` with `r=0` and `t` equal to `Retry-After`, and named in `details.policy`, even a mailbox budget charged by hand that has no `RateLimit-Policy` item. Cooldowns and the 2FA lock send `Retry-After` only.
+A login carries the global brake plus up to four credential budgets in `RateLimit-Policy` (the per-account one is skipped on a familiar device; the device one counts only a forged or stale device cookie): `"credentials-identity";q=10;w=900`, `"credentials-address";q=30;w=900`, `"credentials-block";q=100;w=900`. After a lockout this account's later windows double (up to 7200 s), so the `w` in `RateLimit`, and `Retry-After`, can exceed the policy's `w`; they are the real wait. The doubling is in [authentication](defences/authentication.md). Login's challenge gate reads the same per-worker fallback when Redis is down, so it keeps working. A refusal's budget is always listed in `RateLimit` with `a=0` and `w` equal to `Retry-After`, and named in `details.policy`, even a mailbox budget charged by hand that has no `RateLimit-Policy` item. Cooldowns and the 2FA lock send `Retry-After` only.
 
 ### Signing-key rotation
 

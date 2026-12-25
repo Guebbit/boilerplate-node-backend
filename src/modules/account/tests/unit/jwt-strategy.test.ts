@@ -144,7 +144,7 @@ describe('issue', () => {
         expect(issued).toEqual({ token: 'access-token' });
         expect(cookieSet(cookie, '__Host-session')?.[1]).toBe('refresh-from-login');
         expect(cookieSet(cookie, '__Host-session')?.[2].maxAge).toBeUndefined();
-        expect(cookieSet(cookie, 'isAuth')?.[2].maxAge).toBeUndefined();
+        expect(cookieSet(cookie, '__Host-isAuth')?.[2].maxAge).toBeUndefined();
     });
 
     it('persists both cookies for the ticked tier', async () => {
@@ -158,7 +158,7 @@ describe('issue', () => {
         });
 
         expect(cookieSet(cookie, '__Host-session')?.[2].maxAge).toBe(86_400_000);
-        expect(cookieSet(cookie, 'isAuth')?.[2].maxAge).toBe(86_400_000);
+        expect(cookieSet(cookie, '__Host-isAuth')?.[2].maxAge).toBe(86_400_000);
     });
 
     it('ignores the bearer transport: there is no session id to hand back', async () => {

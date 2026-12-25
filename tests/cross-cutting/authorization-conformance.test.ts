@@ -21,26 +21,22 @@ import { subject } from '@casl/ability';
 import type { Caller } from '@types';
 import { buildAbility } from '@kernel/ability';
 import { AUDIENCE_ROLES, assembleCaller, permissionsOfRole } from '@kernel/permissions';
-import type { AudienceName } from '@kernel/permissions';
+import type { AudienceName, CallerPlacement } from '@kernel/permissions';
 
 /**
  * A caller as the YAML writes it. `role` and `audience` are expanded from the roles file; raw
  * `permissions` stays for cases about the model itself.
  */
-interface CaseCaller {
+type CaseCaller = {
     /** The caller's account id; `null` for an anonymous one. */
     id: string | null;
-    /** Whether the caller acts for the platform or a tenant. */
-    scope: Caller['scope'];
-    /** The tenant the caller belongs to; `null` outside one. */
-    tenantId: string | null;
     /** Raw permission keys, for a case about the model itself. */
     permissions?: string[];
     /** A role name from the roles file, expanded to its permissions. */
     role?: string;
     /** An audience from the roles file, expanded the same way. */
     audience?: AudienceName;
-}
+} & CallerPlacement;
 
 /** One row of the shared cases file. */
 interface ConformanceCase {
@@ -71,15 +67,21 @@ const { cases } = parse(
  * role change in the roles file reaches every case that names it.
  */
 const callerOf = (declared: CaseCaller): Caller =>
-    assembleCaller(declared.id, declared.tenantId, declared.scope, [
-        ...new Set([
-            ...(declared.role === undefined ? [] : permissionsOfRole(declared.role)),
-            ...(declared.audience === undefined
-                ? []
-                : AUDIENCE_ROLES[declared.audience].permissions),
-            ...(declared.permissions ?? [])
-        ])
-    ]);
+    assembleCaller(
+        declared.id,
+        declared.scope === 'platform'
+            ? { scope: 'platform', tenantId: null }
+            : { scope: 'tenant', tenantId: declared.tenantId },
+        [
+            ...new Set([
+                ...(declared.role === undefined ? [] : permissionsOfRole(declared.role)),
+                ...(declared.audience === undefined
+                    ? []
+                    : AUDIENCE_ROLES[declared.audience].permissions),
+                ...(declared.permissions ?? [])
+            ])
+        ]
+    );
 
 /** Floor on how many cases the file holds, so an emptied file cannot pass. */
 const MIN_CASES = 20;

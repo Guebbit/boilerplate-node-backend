@@ -43,8 +43,7 @@ const rulesHeldBy = (owner: UserDocument, tenant: string): Promise<ReadonlySet<s
             heldRules(
                 assembleCaller(
                     String(owner._id),
-                    tenant,
-                    'tenant',
+                    { scope: 'tenant', tenantId: tenant },
                     keysInScope(role, 'tenant', audienceOf({ verified: Boolean(owner.verifiedAt) }))
                 )
             )

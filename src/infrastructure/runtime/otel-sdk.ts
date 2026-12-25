@@ -53,12 +53,12 @@ import {
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 // Relative: this file loads first, before anything that resolves path aliases is wired.
 import { isRelaxedEnvironment, loggingConfig, tracingConfig } from './config';
-import { correlationDigest } from '../security/pseudonymise';
 import {
     isSensitiveKey,
     maskCredentialShapes,
     maskMessage,
     normalizeKey,
+    personalFieldStandIn,
     redactionRules
 } from '../adapters/log-scrub';
 import { scrubbingExporter } from './span-scrub';
@@ -83,12 +83,6 @@ import { MongooseInstrumentation } from '@opentelemetry/instrumentation-mongoose
 import { RedisInstrumentation } from '@opentelemetry/instrumentation-redis';
 
 /**
- * The marker the logger writes for a removed value, the same string on a span: one marker to
- * search for, whichever signal it shows up in.
- */
-const REDACTED = '[REDACTED]';
-
-/**
  * Query parameters no span may carry in clear: the OAuth callback's one-time `code` and its CSRF
  * `state`, and the `email` of a staff search, which the HTTP instrumentation otherwise records in
  * the span's URL attributes.
@@ -101,24 +95,9 @@ const QUERY_SECRETS = new Set(redactionRules.traceUrlSecrets);
  * The marker a URL attribute carries for a hidden value: `REDACTED` without brackets, the one
  * the OTel `url.query` spec (and `instrumentation-http`'s own `sig=REDACTED`) uses; a bracket
  * would be percent-encoded in a query anyway. Every other attribute and every log keeps
- * {@link REDACTED}.
+ * the log's `[REDACTED]` (`log-scrub.ts`).
  */
 const URL_REDACTED = 'REDACTED';
-
-/**
- * What stands in for a caller's address on a span, by `NODE_LOG_PERSONAL_FIELDS`, the one policy a
- * log line's `ip` follows:
- * - `hash`   the digest the log shows, so a trace and its logs still correlate.
- * - `redact` the `[REDACTED]` marker: the operator asked for removal, not a pseudonym.
- * - `plain`  the address itself (local dev).
- *
- * @param address - an email or IP address, lowercased
- */
-const standIn = (address: string): string => {
-    const mode = loggingConfig().NODE_LOG_PERSONAL_FIELDS;
-    if (mode === 'plain') return address;
-    return mode === 'redact' ? REDACTED : correlationDigest(address);
-};
 
 /**
  * One raw `name=value` pair of a query string. The value is hidden when the name is a
@@ -138,8 +117,11 @@ const redactQueryPair = (pair: string): string => {
     const rest = pair.slice(sentName.length);
     if (QUERY_SECRETS.has(name) || isSensitiveKey(normalizeKey(name)))
         return `${rawName}=${URL_REDACTED}`;
+    // A span shows what a log line shows, so a trace and its logs still correlate.
     const masked = maskMessage(maskCredentialShapes(value, URL_REDACTED), (address) =>
-        loggingConfig().NODE_LOG_PERSONAL_FIELDS === 'redact' ? URL_REDACTED : standIn(address)
+        loggingConfig().NODE_LOG_PERSONAL_FIELDS === 'redact'
+            ? URL_REDACTED
+            : personalFieldStandIn(address)
     );
     return masked === value ? `${rawName}${rest}` : `${rawName}=${masked}`;
 };
@@ -265,7 +247,7 @@ export const linkInboundTrace = (span: Span, request: ClientRequest | IncomingMe
 const ADDRESS_ATTRIBUTES = ['client.address', 'network.peer.address'];
 
 /**
- * Apply {@link standIn} to the caller's IP address on an incoming span.
+ * Apply {@link personalFieldStandIn} to the caller's IP address on an incoming span.
  *
  * The attribute is read back off the span rather than recomputed: the instrumentation derives
  * `client.address` from `Forwarded` / `X-Forwarded-For` / the socket, and a copy of that logic
@@ -280,7 +262,7 @@ const pseudonymiseAddresses = (span: Span): void => {
     const { attributes = {} } = span as Partial<ReadableSpan>;
     for (const name of ADDRESS_ATTRIBUTES) {
         const address = attributes[name];
-        if (typeof address === 'string') span.setAttribute(name, standIn(address));
+        if (typeof address === 'string') span.setAttribute(name, personalFieldStandIn(address));
     }
 };
 
@@ -307,7 +289,7 @@ export const stampClientAddress = (
 ): void => {
     const span = serverSpans.get(request);
     if (span && request.ip && loggingConfig().NODE_LOG_PERSONAL_FIELDS !== 'plain')
-        span.setAttribute('client.address', standIn(request.ip));
+        span.setAttribute('client.address', personalFieldStandIn(request.ip));
     next();
 };
 

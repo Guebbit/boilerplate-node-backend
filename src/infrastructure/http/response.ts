@@ -291,7 +291,7 @@ export const generateReject = (
  * refusal built here cannot leave the wait out.
  *
  * `details.policy` (a budget's namespace) is the other key `rejectResponse` reads, to list that
- * budget in `RateLimit` with `r=0`.
+ * budget in `RateLimit` with `a=0`.
  *
  * @param retryAfter - whole seconds, at least 1, until THIS caller's refusal ends (a budget's window, a cooldown, a lock)
  * @param item - the code, text and extra details; defaults to `RATE_LIMITED` with the generic text
@@ -309,7 +309,7 @@ export const generateRateLimited = (
     ]);
 
 /**
- * One item of the `RateLimit` header: `"<name>";r=<remaining>;t=<seconds>`.
+ * One item of the `RateLimit` header: `"<name>";a=<available>;w=<seconds>`.
  * https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/
  *
  * @param name - the budget's namespace
@@ -317,7 +317,7 @@ export const generateRateLimited = (
  * @param seconds - whole seconds until the window resets
  */
 export const rateLimitItem = (name: string, remaining: number, seconds: number): string =>
-    `${JSON.stringify(name)};r=${String(remaining)};t=${String(seconds)}`;
+    `${JSON.stringify(name)};a=${String(remaining)};w=${String(seconds)}`;
 
 /**
  * Whether the response already lists the budget `name` in its `RateLimit` header.
@@ -439,7 +439,7 @@ export const rejectResponse = (
     if (status === 429 && retryAfter !== undefined)
         response.setHeader('Retry-After', String(retryAfter));
     /**
-     * A refusing budget is always listed with `r=0`, even one no limiter announced (a mailbox
+     * A refusing budget is always listed with `a=0`, even one no limiter announced (a mailbox
      * charged by hand). Only here, on the refusal: a success never names a budget (draft §8.2).
      */
     const policy = rejection.errors[0].details?.policy;

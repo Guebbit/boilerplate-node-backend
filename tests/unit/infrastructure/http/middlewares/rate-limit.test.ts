@@ -549,8 +549,8 @@ describe('refuseRateLimited — what the refusal says', () => {
             })
         );
         expect(response.setHeader).toHaveBeenCalledWith('Retry-After', '42');
-        // No limiter announced it (a budget charged by hand), so the refusal lists it with r=0.
+        // No limiter announced it (a budget charged by hand), so the refusal lists it with a=0.
         expect(response.append).toHaveBeenCalledTimes(1);
-        expect(response.append).toHaveBeenCalledWith('RateLimit', '"policy-test";r=0;t=42');
+        expect(response.append).toHaveBeenCalledWith('RateLimit', '"policy-test";a=0;w=42');
     });
 });

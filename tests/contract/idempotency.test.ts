@@ -46,6 +46,15 @@ describe('Idempotency-Key — POST /notes', () => {
         expect(await idempotencyRecordModel.countDocuments({})).toBe(1);
     });
 
+    it("replays the first answer's Content-Language to a retry in another language", async () => {
+        const first = await create(PAYLOAD, 'lang-key').set('Accept-Language', 'it');
+        const second = await create(PAYLOAD, 'lang-key').set('Accept-Language', 'en');
+
+        expect(first.headers['content-language']).toBe('it');
+        expect(second.headers['idempotent-replayed']).toBe('true');
+        expect(second.headers['content-language']).toBe('it');
+    });
+
     it('replays a refusal as the problem it was, with its status and media type', async () => {
         const invalid = { ...PAYLOAD, title: '' };
         const first = await create(invalid, 'replay-error-key');

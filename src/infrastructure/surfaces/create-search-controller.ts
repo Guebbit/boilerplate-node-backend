@@ -39,6 +39,7 @@ export interface SearchControllerSpec<TSchema extends ZodType, TResult> {
  *
  * Shared so the response cache can key on the very value the controller will validate — a key
  * built any other way could disagree with the controller about which question a request asks.
+ * A JSON body's values are taken as sent (`readInput` decodes only string transports).
  *
  * @param request - the incoming request
  * @param extendInput - the module's overlay, if it has one — see {@link SearchControllerSpec}
@@ -60,7 +61,8 @@ export const mergedSearchInput = (
     const input = readInput(request, {
         surface: 'search',
         stringArrays: ['id'],
-        csvLists: ['sort']
+        csvLists: ['sort'],
+        numbers: ['page', 'pageSize']
     });
     /**
      * extendInput: the module's own overlay — coercions or request-derived values a plain

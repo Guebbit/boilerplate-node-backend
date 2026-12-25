@@ -538,7 +538,7 @@ describe.each(MODES)('sessions in %s mode', (mode) => {
             // `cookie` mode counts down from the row's own expiry, so a second can tick away.
             expect(credential).toBeGreaterThanOrEqual(seconds - 2);
             expect(credential).toBeLessThanOrEqual(seconds);
-            expect(maxAgeOf(setCookie(login, 'isAuth'))).toBe(credential);
+            expect(maxAgeOf(setCookie(login, '__Host-isAuth'))).toBe(credential);
             const [row] = await sessionRowsOf(user.id);
             expect(row?.expiresAt.getTime()).toBeGreaterThanOrEqual(before + seconds * 1000);
             expect(row?.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + seconds * 1000);
@@ -551,25 +551,25 @@ describe.each(MODES)('sessions in %s mode', (mode) => {
 
         const login = await logIn(user.email);
 
-        expect(maxAgeOf(setCookie(login, 'isAuth'))).toBeUndefined();
+        expect(maxAgeOf(setCookie(login, '__Host-isAuth'))).toBeUndefined();
         const [row] = await sessionRowsOf(user.id);
         expect(row?.expiresAt.getTime()).toBeGreaterThanOrEqual(before + TIERS[0][1] * 1000);
     });
 
-    it('sets a script-readable `isAuth` hint beside the credential, and logout clears both', async () => {
+    it('sets a script-readable `__Host-isAuth` hint beside the credential, and logout clears both', async () => {
         const { session } = await account(mode);
-        const hint = setCookie(session.response, 'isAuth') ?? '';
+        const hint = setCookie(session.response, '__Host-isAuth') ?? '';
 
         const out = await api()
             .post('/account/logout')
             .set('Origin', FRONTEND)
             .set('Cookie', session.cookie);
 
-        expect(hint).toMatch(/^isAuth=true;/);
+        expect(hint).toMatch(/^__Host-isAuth=true;/);
         expect(hint).not.toMatch(/;\s*HttpOnly/i);
         expect(hint).toMatch(/;\s*SameSite=Lax/i);
         expect(clears(setCookie(out, '__Host-session'))).toBe(true);
-        expect(clears(setCookie(out, 'isAuth'))).toBe(true);
+        expect(clears(setCookie(out, '__Host-isAuth'))).toBe(true);
     });
 
     it('ends every session when a mailed password reset completes', async () => {
@@ -766,7 +766,7 @@ describe('cookie mode only', () => {
 
         expect(response.status).toBe(401);
         expect(clears(setCookie(response, '__Host-session'))).toBe(true);
-        expect(setCookie(response, 'isAuth')).toBeUndefined();
+        expect(setCookie(response, '__Host-isAuth')).toBeUndefined();
     });
 
     it('clears the session cookie of a deactivated account on an open route, and keeps the hint', async () => {
@@ -781,7 +781,7 @@ describe('cookie mode only', () => {
 
         expect(response.status).toBe(200);
         expect(clears(setCookie(response, '__Host-session'))).toBe(true);
-        expect(setCookie(response, 'isAuth')).toBeUndefined();
+        expect(setCookie(response, '__Host-isAuth')).toBeUndefined();
     });
 
     it('names the device from the User-Agent at sign-in, and keeps it through a re-proof', async () => {
@@ -1188,7 +1188,7 @@ describe.each(MODES)('ending a session on purpose in %s mode', (mode) => {
 
         expect(revoked.status).toBe(204);
         expect(clears(setCookie(revoked, '__Host-session'))).toBe(true);
-        expect(clears(setCookie(revoked, 'isAuth'))).toBe(true);
+        expect(clears(setCookie(revoked, '__Host-isAuth'))).toBe(true);
     });
 
     it('sends no cookie clear when it revokes another device’s session', async () => {

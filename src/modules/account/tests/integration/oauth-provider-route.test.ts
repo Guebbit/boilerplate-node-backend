@@ -159,12 +159,12 @@ describe('GET /account/oauth/google/callback issuer check (RFC 9207)', () => {
 });
 
 /**
- * The `r=` (remaining) of the address budget, read off a response's `RateLimit` header.
+ * The `a=` (available) of the address budget, read off a response's `RateLimit` header.
  * @throws {Error} when the header carries no address budget
  */
 const addressRemaining = (response: { headers: Record<string, unknown> }): number => {
     const header = String(response.headers.ratelimit);
-    const match = /"credentials-address";r=(\d+)/.exec(header);
+    const match = /"credentials-address";a=(\d+)/.exec(header);
     if (!match) throw new Error(`no address budget in RateLimit: ${header}`);
     return Number(match[1]);
 };
@@ -174,7 +174,7 @@ const FORGED_COOKIES = '__Host-oauth_state=x; __Host-oauth_verifier=y';
 
 /**
  * How many units of the address budget `callback` cost: the remaining count a probe request sees
- * before it, minus the one it sees after. The limiter writes `r=` before the handler runs, and a
+ * before it, minus the one it sees after. The limiter writes `a=` before the handler runs, and a
  * refund lands after the response, so the second probe is what shows the first one's outcome.
  *
  * @param callback - the callback URL path and query to fire
