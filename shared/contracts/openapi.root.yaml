@@ -325,10 +325,8 @@ components:
             # No `bearerFormat`: the credential's shape depends on the deployment's session mode and
             # on the client, so `JWT` would be a claim that is sometimes false.
             description: >-
-                A session credential: an access JWT (`jwt` mode), an opaque `ses_…` session id
-                (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API
-                key (see `apiKeyAuth`) or a `pat_…` personal token (see `personalTokenAuth`). In `cookie` mode the `__Host-session` cookie authenticates
-                the same routes without a header (see `cookieAuth`).
+                A bearer credential of the module that signs a person in, when one is installed;
+                that module's tags say which forms it takes.
 
     parameters:
         # `Accept-Language` is honoured by every operation and is documented in

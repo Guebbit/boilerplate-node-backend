@@ -181,7 +181,8 @@ Everything the module's paths need and nothing else:
 Anything used by two or more modules — the error body (`Problem`), pagination parameters — stays in the shared root
 fragment. A security scheme is the exception: the module that accepts the credential declares it under
 `components.securitySchemes` in its own fragment, and a sign-in whose module is absent drops out of the bundle
-(`scripts/contracts/installed-schemes.ts`). The root keeps `bearerAuth`. **Duplicating a shared schema into two fragments is
+(`scripts/contracts/installed-schemes.ts`). The root keeps `bearerAuth`: a build with no sign-in module must still bundle.
+**Duplicating a shared schema into two fragments is
 the failure mode to watch for**: the bundle will contain two definitions that drift apart silently,
 and nothing but a careful reading catches it.
 
