@@ -11,12 +11,8 @@ import { types } from 'node:util';
 import type { ToObjectOptions } from 'mongoose';
 import { carryVersion } from './versioning';
 import { EDIT_REVISION } from './revision-plugin';
-import {
-    moneyPathsOf,
-    padMoneyPaths,
-    stringifyDecimals,
-    type MoneyWalkableSchema
-} from './money-field';
+import { stringifyDecimals } from './decimal-field';
+import { moneyPathsOf, padMoneyPaths, type MoneyWalkableSchema } from './money-field';
 
 /** A model's serializer: mutates a plain object into its wire shape and returns it. */
 export type SerializeTransform = (serialized: Record<string, unknown>) => Record<string, unknown>;

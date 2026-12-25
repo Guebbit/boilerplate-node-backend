@@ -1,15 +1,7 @@
 /**
  * @module
- * Money at rest: a stored amount is a `Decimal128`, and everything above the persistence layer
- * still sees the amount as decimal text (`"19.9"`): exact, never a float. The serializer pads it to
- * the currency's places on the way out.
- *
- * ```
- * write  text → cast by Mongoose → Decimal128            (`moneyPath`)
- * read   hydrated   → the path getter                    (`moneyPath`)
- *        lean       → the post-find hook                 (`moneyPlugin`)
- *        toJSON     → the serializer's transform         (`stringifyDecimals`)
- * ```
+ * Money at rest: an exact decimal field (`decimal-field`) marked as money, which the serializer
+ * pads to its currency's places on the way out.
  *
  * Why Decimal128: MongoDB calls `double` unsuitable for money. Stored exactly, a database `$sum`
  * needs no conversion and is exact. The arithmetic in code is unchanged: integer minor units in
@@ -17,137 +9,28 @@
  * https://www.mongodb.com/docs/manual/tutorial/model-monetary-data/
  */
 
-import { Schema, type Query } from 'mongoose';
 import { padDecimal } from '@domain-primitives/money';
+import { decimalPath, isWalkable, type DecimalPathOptions } from './decimal-field';
 
 /**
- * Whether a value is a BSON `Decimal128`. Read by its `_bsontype` tag rather than `instanceof`,
- * so it does not depend on which copy of the BSON library built the value.
- */
-const isDecimal128 = (value: unknown): value is { toString: () => string } =>
-    typeof value === 'object' && value !== null && Reflect.get(value, '_bsontype') === 'Decimal128';
-
-/**
- * A plain object or an array: the two shapes a stored document nests, and the only ones worth
- * walking. An ObjectId, a Date or a Buffer is none of them.
- */
-const isWalkable = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' &&
-    value !== null &&
-    (Array.isArray(value) || Object.prototype.toString.call(value) === '[object Object]');
-
-/**
- * Turn a stored `Decimal128` into its decimal text.
- *
- * The text keeps whatever scale the database holds (`$inc`/`$sum` lose trailing zeros); the
- * serializer pads it to the currency's places, never this reader.
- *
- * @param value - what the database held
- * @returns the text for a `Decimal128`, the plain text of a number or a string; `undefined` for an absent field
- */
-export const decimalToString = (value: unknown): string | undefined => {
-    if (isDecimal128(value)) return value.toString();
-    if (typeof value === 'string') return value;
-    return typeof value === 'number' ? String(value) : undefined;
-};
-
-/**
- * Replace every `Decimal128` in a document with its decimal text, in place, however deep.
- *
- * @param value - a lean row, a serialized document, or any value nested in one
- * @returns `value` itself, or the text it was when it was a `Decimal128`
- */
-export const stringifyDecimals = (value: unknown): unknown => {
-    if (isDecimal128(value)) return value.toString();
-    if (!isWalkable(value)) return value;
-    for (const [key, nested] of Object.entries(value)) {
-        const revived = stringifyDecimals(nested);
-        if (revived !== nested) Reflect.set(value, key, revived);
-    }
-    return value;
-};
-
-/**
- * `Decimal128`, typed the way Mongoose types a `String` field's `type`.
- *
- * The document interfaces say `price: string` (what every reader sees), while Mongoose's
- * definition types only accept `String` for such a field and know nothing of the getter that
- * makes the two agree. The one cast says so, once, here.
- */
-const DECIMAL128_FOR_TEXT_FIELD = ((type: unknown) => type as StringConstructor)(
-    Schema.Types.Decimal128
-);
-
-/** What a money field may ask for beyond being a money field. */
-export interface MoneyPathOptions {
-    /** Refuse a missing value. */
-    required?: boolean;
-    /** Refuse a negative amount: Decimal128 has no `min` of its own. */
-    nonNegative?: boolean;
-    /** Stored when the field is absent. */
-    default?: string;
-}
-
-/**
- * Whether a stored amount may be written: finite, and not negative when the field says so.
- * @param nonNegative - whether a negative amount is refused
- */
-const isWritableAmount =
-    (nonNegative: boolean) =>
-    (stored: unknown): boolean => {
-        const text = decimalToString(stored);
-        const amount = text === undefined ? NaN : Number(text);
-        return Number.isFinite(amount) && (!nonNegative || amount >= 0);
-    };
-
-/**
- * The schema definition of one money field: `Decimal128` at rest, decimal text through the getter.
- * Mongoose casts a `number` or text written to it, so no setter is needed.
+ * The schema definition of one money field: a {@link decimalPath} the serializer pads.
  *
  * @param options - what the field requires
  * @returns a definition to put under the field's name
  */
-export const moneyPath = ({
-    required = false,
-    nonNegative = false,
-    default: initial
-}: MoneyPathOptions = {}) => ({
-    type: DECIMAL128_FOR_TEXT_FIELD,
-    // Custom option Mongoose keeps on the path: `moneyPathsOf` finds the money fields by it.
-    money: true,
-    required,
-    get: decimalToString,
-    validate: {
-        validator: isWritableAmount(nonNegative),
-        // Mongoose hands a function-form message `{ path }`; the `{PATH}` token only works in a string.
-        message: ({ path }: { path: string }): string =>
-            `${path} must be ${nonNegative ? 'a non-negative ' : 'a finite '}amount`
-    },
-    ...(initial === undefined ? {} : { default: initial })
-});
-
-/**
- * Mongoose plugin: a lean read of this model hands back decimal text, not `Decimal128` objects.
- *
- * A hydrated document is covered by each path's getter and `toJSON` by the serializer; only
- * `.lean()` bypasses both, so the post-find hook converts the rows it returns. An aggregation is
- * not hooked: its output is whatever the pipeline shaped, and a `$sum` should stay exact until it
- * is read as minor units.
- *
- * @param schema - a schema with at least one {@link moneyPath}
- */
-export const moneyPlugin = (schema: Schema): void => {
-    /**
-     * Mongoose query middleware: `post('find', fn)` runs after the query resolves, with its result.
-     * `mongooseOptions().lean` is the flag `.lean()` set on this query.
-     * https://mongoosejs.com/docs/middleware.html#types-of-middleware
-     */
-    schema.post(
-        ['find', 'findOne', 'findOneAndUpdate', 'findOneAndDelete', 'findOneAndReplace'],
-        function reviveLean(this: Query<unknown, unknown>, result: unknown) {
-            if (this.mongooseOptions().lean) stringifyDecimals(result);
+export const moneyPath = (options: DecimalPathOptions = {}) => {
+    const definition = decimalPath(options);
+    return {
+        ...definition,
+        // Custom option Mongoose keeps on the path: `moneyPathsOf` finds the money fields by it.
+        money: true,
+        validate: {
+            ...definition.validate,
+            // Money is refused as an "amount", a general decimal as a "number".
+            message: ({ path }: { path: string }): string =>
+                `${path} must be ${options.nonNegative ? 'a non-negative ' : 'a finite '}amount`
         }
-    );
+    };
 };
 
 /** The two things `moneyPathsOf` reads off a schema type: its options and any embedded schema. */

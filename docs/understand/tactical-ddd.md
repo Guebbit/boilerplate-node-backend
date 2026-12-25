@@ -176,7 +176,8 @@ integers.
 
 A stored amount is a BSON `Decimal128`, MongoDB's own recommendation for money (a `double` is
 "unsuitable for monetary arithmetic"). It is exact on disk and in the database, so a `$sum` over it
-needs no conversion. Nothing above the persistence layer sees one.
+needs no conversion. A hydrated, lean or JSON read hands it up as decimal text; `toObject()` and an
+aggregation hand back the stored `Decimal128`.
 
 ### Which decimals a currency has
 
