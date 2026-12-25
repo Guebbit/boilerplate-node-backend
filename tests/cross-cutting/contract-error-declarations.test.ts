@@ -198,14 +198,13 @@ describe('declared error codes', () => {
     const IDEMPOTENCY_CODES = new Set(['IDEMPOTENCY_KEY_REQUIRED', 'IDEMPOTENCY_OUTCOME_UNKNOWN']);
 
     /**
-     * The codes only a guard of a sign-in module makes (the human check, step-up, the role
-     * guard, the idle timeout). The catalogue is the root contract's, so the empty tier keeps
+     * The codes only a guard of a sign-in module makes (the human check, step-up, the idle
+     * timeout). The catalogue is the root contract's, so the empty tier keeps
      * them with no operation to list them on.
      */
     const SIGN_IN_GUARD_CODES = new Set([
         'ANTIBOT_VERIFICATION_FAILED',
         'REAUTH_REQUIRED',
-        'ROLE_MANAGEMENT_REQUIRED',
         'SESSION_IDLE'
     ]);
     const someOperationTakesAKey = listOperations().some((operation) =>

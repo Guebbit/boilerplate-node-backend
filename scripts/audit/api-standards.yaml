@@ -372,11 +372,11 @@ rules:
       lint: no
       difference: null
 
-    # IETF RateLimit header fields, latest draft (draft-11 when written; re-check it).
+    # IETF RateLimit header fields, latest draft (draft-12 when written; re-check it).
     - id: ratelimit-header-syntax
       standard: ratelimit-headers
       section: field syntax
-      rule: '`RateLimit` and `RateLimit-Policy` are Structured Fields: a list of quoted policy names with `q`, `w`, `r`, `t` parameters.'
+      rule: '`RateLimit` and `RateLimit-Policy` are Structured Fields: a list of quoted policy names with `q` and `w` (Policy), `a` and `w` (RateLimit) parameters.'
       source: https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/
       evidence: [src/infrastructure/http/middlewares/rate-limit.ts, docs/understand/security.md]
       lint: no
@@ -398,8 +398,8 @@ rules:
     - id: ratelimit-server-behavior
       standard: ratelimit-headers
       section: server behavior
-      house: 'A 429 from a declared budget names that budget in `RateLimit` with `r=0` and `t` equal to `Retry-After`, a mailbox budget charged by hand included; cooldowns and the 2FA lock send `Retry-After` only (docs/understand/security.md#response-headers).'
-      rule: 'A server MAY send `RateLimit` and `RateLimit-Policy` on any status, a 429 included; when a response carries both `Retry-After` and `RateLimit`, `Retry-After` SHOULD NOT point earlier than the end of the effective window (§6). Judge the window of the policies at `r=0`, the ones the wait is for.'
+      house: 'A 429 from a declared budget names that budget in `RateLimit` with `a=0` and `w` equal to `Retry-After`, a mailbox budget charged by hand included; cooldowns and the 2FA lock send `Retry-After` only (docs/understand/security.md#response-headers).'
+      rule: 'A server MAY send `RateLimit` and `RateLimit-Policy` on any status, a 429 included; when a response carries both `Retry-After` and `RateLimit`, `Retry-After` SHOULD NOT point earlier than the end of the effective window (§6). Judge the window of the policies at `a=0`, the ones the wait is for.'
       source: https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/
       evidence:
           [

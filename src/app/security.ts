@@ -214,8 +214,8 @@ export const installSecurity = (app: Express): void => {
                 'Session-Passive'
             ],
             /**
-             * What a browser client may read off a response: the rate-limit answer (IETF draft-11
-             * headers, see `rate-limit.ts`) is what lets it back off instead of retrying blind.
+             * What a browser client may read off a response: the rate-limit answer (the IETF
+             * RateLimit headers, see `rate-limit.ts`) is what lets it back off instead of retrying blind.
              */
             exposedHeaders: [
                 'x-request-id',

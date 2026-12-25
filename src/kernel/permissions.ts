@@ -580,37 +580,30 @@ export const keysInScope = (
  */
 const SYSTEM_ACTOR_ID = 'system';
 
+/** Where a caller acts: a site with its id, or the platform, which has none. */
+export type CallerPlacement =
+    { scope: 'tenant'; tenantId: string } | { scope: 'platform'; tenantId: null };
+
 /**
  * Assemble a `Caller` from its raw fields, `unrestricted` computed rather than trusted —
  * the one shape `callerInScope`'s two branches below build, and a credential resolver
  * builds for a key on every use.
  *
  * @param id - who they are, `null`/`undefined` for a stranger
- * @param tenantId - the site this caller acts in, or `null` for a platform caller
- * @param scope - which of the two worlds this caller acts in
- * @param permissions - every rule this caller currently holds in `scope`
+ * @param placement - the world this caller acts in, with its site id when it is a tenant's
+ * @param permissions - every rule this caller currently holds in `placement.scope`
  */
 export const assembleCaller = (
     id: string | null | undefined,
-    tenantId: string | null,
-    scope: AuthorizationScope,
+    placement: CallerPlacement,
     permissions: readonly string[]
-): Caller => {
-    const assembled = {
-        id,
-        tenantId,
-        scope,
-        permissions,
-        unrestricted: holdsEveryDeclaredRule(scope, permissions),
-        system: id === SYSTEM_ACTOR_ID
-    };
-    /**
-     * `tenantId` and `scope` are correlated by every caller of this function (`null` only ever
-     * paired with 'platform', a site id only ever paired with 'tenant') — a correlation runtime
-     * code guarantees but the type checker cannot see across four independent parameters.
-     */
-    return assembled as Caller;
-};
+): Caller => ({
+    id,
+    ...placement,
+    permissions,
+    unrestricted: holdsEveryDeclaredRule(placement.scope, permissions),
+    system: id === SYSTEM_ACTOR_ID
+});
 
 /**
  * The `Caller` an `AuthContext` becomes in a named scope — the primitive {@link callerForSubject}
@@ -631,14 +624,15 @@ export function callerInScope(context: AuthContext, scope: AuthorizationScope): 
      * Platform scope is tenant-less by definition; carrying a tenantId here would let a platform
      * rule be narrowed by a site it does not belong to.
      */
-    const tenantId = scope === 'platform' ? null : context.tenantId;
+    const placement: CallerPlacement =
+        scope === 'platform' ? { scope, tenantId: null } : { scope, tenantId: context.tenantId };
     const held = scope === 'platform' ? context.roles.platform : context.roles.tenant;
     /**
      * A staff role grants nothing until an authenticator app is armed: the account keeps what its
      * audience holds (a customer's own rows) and can enrol, nothing more.
      */
     const owned = keysInScope(staffRoleWithheld(context) ? null : held, scope, audienceOf(context));
-    return assembleCaller(context.id, tenantId, scope, cappedByToken(context, scope, owned));
+    return assembleCaller(context.id, placement, cappedByToken(context, scope, owned));
 }
 
 /**

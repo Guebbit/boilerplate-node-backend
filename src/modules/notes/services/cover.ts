@@ -85,7 +85,9 @@ const applyCover = (
  * Replace a note's cover with this request's upload.
  *
  * @param id - the note's id
- * @param image - the image fields the upload middleware produced
+ * @param image - the image fields the upload middleware produced: server-decided
+ *   (`readUploadedImage`), never a caller's string. A made-up `imageUrl` would point the next cover
+ *   change or delete at that file.
  * @param context - the caller; they need `update` on the note
  * @returns 404 when the caller may not edit one by that id, otherwise the note with its new
  *   cover

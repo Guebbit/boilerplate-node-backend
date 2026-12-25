@@ -12,6 +12,7 @@
 
 import type { Request } from 'express';
 import { heldRules } from '@kernel/ability';
+import { hasSession } from '@kernel/authentication';
 import type { PermissionRuleId } from '@kernel/permissions';
 import { callerContextOf } from '@infrastructure/http/request';
 import { recordAudit, type AuditAction } from '@infrastructure/observability/audit';
@@ -46,11 +47,7 @@ export const recordStaffRead = (request: Request, target: StaffReadTarget): void
     if (!caller || !heldRules(caller).has(target.key)) return;
     // A key is not an account: only a session reads its own record (a personal token carries
     // its owner's id, so the kind check stays).
-    if (
-        request.credentialKind === 'session' &&
-        target.subjectId !== undefined &&
-        target.subjectId === caller.id
-    )
+    if (hasSession(request) && target.subjectId !== undefined && target.subjectId === caller.id)
         return;
 
     recordAudit(callerContextOf(request), {

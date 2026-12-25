@@ -4,7 +4,7 @@
  * tag no operation uses.
  *
  * Why it exists: the root keeps the shared components, and a deleted module leaves some of them
- * orphaned (a security scheme, a response only its routes used). Without this the published
+ * orphaned (a parameter or a response only its routes used). Without this the published
  * contract keeps describing what the deployment no longer has.
  *
  * Why it runs LAST: `redocly bundle --remove-unused-components` runs too early. The steps before

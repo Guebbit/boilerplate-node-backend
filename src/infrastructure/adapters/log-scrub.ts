@@ -2,8 +2,10 @@
  * @module
  * What of an error and of a message text may reach a log line.
  *
- * Three jobs, shared by the log line and the span:
+ * Four jobs, shared by the log line and the span:
  * - The name list: which key names are credentials ({@link isSensitiveKey}).
+ * - The stand-in for a personal value ({@link personalFieldStandIn}), the one
+ *   `NODE_LOG_PERSONAL_FIELDS` policy for a log line and a span.
  * - {@link scrubError}: a known error class keeps its identifying fields, never its message.
  * - Message text, which redaction by key name never reads: {@link maskMessage} (addresses) and
  *   {@link maskCredentialShapes} (a key's or a session's own shape).
@@ -19,6 +21,34 @@
 import { loadSharedRules } from '../config/shared-rules/load';
 import { logRedactionSchema } from '../config/shared-rules/log-redaction';
 import { cookieData } from '../http/cookies.generated';
+import { loggingConfig } from '../runtime/config';
+import { correlationDigest } from '../security/pseudonymise';
+
+/** Replacement marker. A fixed string (rather than deletion) keeps log shape stable for parsers. */
+export const REDACTED = '[REDACTED]';
+
+/**
+ * What stands in for one personal value, by `NODE_LOG_PERSONAL_FIELDS`: `plain` the value itself,
+ * `redact` {@link REDACTED}, otherwise (`hash`) its digest.
+ *
+ * `hash` is a keyed hash (`pseudonymise('log', …)`), not a bare `sha256(value)`.
+ * A bare hash of an IPv4 or a common email is brute-forced in seconds (2³² addresses, or a
+ * breach list); a keyed hash is reversible only by whoever holds the key. GDPR pseudonymisation:
+ * Art. 4(5), EDPB Guidelines 01/2025.
+ *
+ * Truncated to 12 hex characters (48 bits): a LOG CORRELATION aid, not a security boundary the
+ * way a password hash is — nobody needs 256 bits of collision resistance to notice "same user,
+ * three log lines". `hmac:` prefixed, not `sha256:` — the algorithm name alone can't tell a
+ * reader (or downstream parser) whether the digest was keyed, and this one only ever is.
+ *
+ * @param value - the personal value, a log field or an address
+ */
+export const personalFieldStandIn = (value: string): string => {
+    const mode = loggingConfig().NODE_LOG_PERSONAL_FIELDS;
+    if (mode === 'plain') return value;
+    if (mode === 'redact') return REDACTED;
+    return correlationDigest(value);
+};
 
 /**
  * The redaction lists, from `shared/rules/log-redaction.yaml` — the file the PHP twin reads too.

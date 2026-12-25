@@ -20,13 +20,14 @@ import { hostname } from 'node:os';
  */
 import { topAppFrame } from './top-app-frame';
 import { isRelaxedEnvironment, loggingConfig, PERSONAL_FIELD_MODES } from '../runtime/config';
-import { correlationDigest } from '../security/pseudonymise';
 import { toSemanticNames } from './semantic-names';
 import {
+    REDACTED,
     isSensitiveKey,
     maskCredentialShapes,
     maskMessage,
     normalizeKey,
+    personalFieldStandIn,
     redactionRules,
     scrubError
 } from './log-scrub';
@@ -58,9 +59,6 @@ export interface Logger {
     /** The level is an explicit first argument rather than a fixed method — `audit.ts` picks it per event. */
     log(level: string, message: string, meta?: unknown): void;
 }
-
-/** Replacement marker. A fixed string (rather than deletion) keeps log shape stable for parsers. */
-const REDACTED = '[REDACTED]';
 
 /** Marker for a value already on the path being walked — a cycle, which would recurse forever. */
 const CIRCULAR = '[Circular]';
@@ -99,26 +97,6 @@ export const resolvePersonalFieldMode = (): PersonalFieldMode =>
     loggingConfig().NODE_LOG_PERSONAL_FIELDS;
 
 /**
- * Applies the resolved {@link PersonalFieldMode} to one personal-data value.
- *
- * `hash` is a keyed hash (`pseudonymise('log', …)`), not a bare `sha256(value)`.
- * A bare hash of an IPv4 or a common email is brute-forced in seconds (2³² addresses, or a
- * breach list); a keyed hash is reversible only by whoever holds the key. GDPR pseudonymisation:
- * Art. 4(5), EDPB Guidelines 01/2025.
- *
- * Truncated to 12 hex characters (48 bits): a LOG CORRELATION aid, not a security boundary the
- * way a password hash is — nobody needs 256 bits of collision resistance to notice "same user,
- * three log lines". `hmac:` prefixed, not `sha256:` — the algorithm name alone can't tell a
- * reader (or downstream parser) whether the digest was keyed, and this one only ever is.
- */
-const applyPersonalFieldMode = (value: string): string => {
-    const mode = resolvePersonalFieldMode();
-    if (mode === 'plain') return value;
-    if (mode === 'redact') return REDACTED;
-    return correlationDigest(value);
-};
-
-/**
  * Recursively redact sensitive fields from objects and arrays.
  * Any key present in SENSITIVE_FIELDS is replaced with the literal `[REDACTED]`; in every other
  * string, a credential's shape (an API key, a personal token, a session id) loses its secret part.
@@ -126,10 +104,8 @@ const applyPersonalFieldMode = (value: string): string => {
  * Exported for direct unit testing. Note it returns *copies* rather than mutating: the caller
  * usually passes live request/domain objects, and mutating them would corrupt the actual request.
  */
-export const redactSensitiveFields = (
-    input: unknown,
-    ancestors: WeakSet<object> = new WeakSet()
-): unknown => redactWalk(input, ancestors, true);
+export const redactSensitiveFields = (input: unknown): unknown =>
+    redactWalk(input, new WeakSet(), true);
 
 /**
  * The credential half of {@link redactSensitiveFields}: same walk, but personal fields are left
@@ -206,7 +182,7 @@ const redactEntries = (
          */
         if (isSensitiveKey(normalized)) result[key] = REDACTED;
         else if (scrubPersonal && PERSONAL_FIELDS.has(normalized) && typeof value === 'string')
-            result[key] = applyPersonalFieldMode(maskCredentialShapes(value, REDACTED));
+            result[key] = personalFieldStandIn(maskCredentialShapes(value, REDACTED));
         /**
          * Otherwise recurse so nested secrets (`{ user: { credentials: { password } } }`) and
          * nested personal data are caught too.
@@ -226,7 +202,7 @@ const maskText = (text: string): string => {
     const shapesMasked = maskCredentialShapes(text, REDACTED);
     return resolvePersonalFieldMode() === 'plain'
         ? shapesMasked
-        : maskMessage(shapesMasked, applyPersonalFieldMode);
+        : maskMessage(shapesMasked, personalFieldStandIn);
 };
 
 /**

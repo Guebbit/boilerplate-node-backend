@@ -64,18 +64,26 @@ describe('optionalBooleanSchema', () => {
 });
 
 describe('pageSchema / pageSizeSchema', () => {
-    it('coerces the text a query string carries', () => {
-        expect(pageSchema.parse('3')).toBe(3);
-        expect(pageSizeSchema.parse('25')).toBe(25);
+    it("takes numbers only: a string is the query decoder's job", () => {
+        expect(pageSchema.safeParse('3').success).toBe(false);
+        expect(pageSizeSchema.safeParse('25').success).toBe(false);
+        expect(pageSchema.parse(3)).toBe(3);
     });
 
     /**
      * Absent stays absent — `normalizePagination` is the single authority on the defaults, and a
      * second set here could only be overwritten by it.
      */
-    it.each([undefined, '', null])('leaves the absent value %p undefined', (value) => {
-        expect(pageSchema.parse(value)).toBeUndefined();
+    it.each([undefined, '', null])('leaves the absent page size %p undefined', (value) => {
         expect(pageSizeSchema.parse(value)).toBeUndefined();
+    });
+
+    it('leaves an absent page undefined', () => {
+        expect(pageSchema.parse(undefined)).toBeUndefined();
+    });
+
+    it.each(['', null, true, '2'])('refuses the page %p', (value) => {
+        expect(pageSchema.safeParse(value).success).toBe(false);
     });
 
     it.each([0, -1, 'abc'])('rejects the page %p', (value) => {
@@ -99,14 +107,14 @@ describe('pageSchema / pageSizeSchema', () => {
 
 describe('paginationSchema', () => {
     it('parses the pair together', () => {
-        expect(paginationSchema.parse({ page: '2', pageSize: '5' })).toEqual({
+        expect(paginationSchema.parse({ page: 2, pageSize: 5 })).toEqual({
             page: 2,
             pageSize: 5
         });
     });
 
     it('reports which of the two was wrong', () => {
-        const result = paginationSchema.safeParse({ page: '1', pageSize: '500' });
+        const result = paginationSchema.safeParse({ page: 1, pageSize: 500 });
 
         expect(result.success).toBe(false);
         expect(result.error?.issues[0].path).toEqual(['pageSize']);

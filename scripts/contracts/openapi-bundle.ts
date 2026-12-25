@@ -3,7 +3,8 @@
  * `openapi.yaml` — the REST contract, compiled from one standalone document per module.
  *
  * WHAT A MODULE OWNS: `src/modules/<name>/openapi.yaml` is a complete, valid OpenAPI document —
- * the paths under that module's `basePath` and the schemas only those paths reference. Anything
+ * the paths under that module's `basePath`, the schemas only those paths reference and the sign-in
+ * schemes of the credentials it accepts. Anything
  * two or more modules use lives in `openapi.root.yaml` and is reached by `$ref` across the file
  * boundary, never by assuming a neighbour's text is concatenated above.
  *
@@ -12,8 +13,9 @@
  * is parsed once, each step in `bundleSteps` edits that one object in order, and it is stringified
  * once. A step is `(document) => void` and never touches text.
  *
- * Every module's paths and tags are added to the root from the fragments on disk before redocly runs
- * ({@link assembleRoot}), so adding a module is its own `openapi.yaml` and deleting one is `rm -rf`.
+ * Every module's paths, sign-in schemes and tags are added to the root from the fragments on disk
+ * before redocly runs ({@link assembleRoot}), so adding a module is its own `openapi.yaml` and
+ * deleting one is `rm -rf`.
  *
  * @see docs/build/contract-fragmentation.md#why-the-rest-contract-stopped-concatenating-and-the-rest-did-not
  */
@@ -25,6 +27,7 @@ import path from 'node:path';
 import { type CompiledBundle } from './bundle-kinds';
 import { assembleRoot, readModuleFragments } from './root-assembly';
 import { withCookieAuth } from './cookie-auth';
+import { withInstalledSchemesOnly } from './installed-schemes';
 import { withPermissionErrorCodes } from './permission-security';
 import { withImageUploadEncoding } from './image-upload-encoding';
 import { webhookEventNames } from './asyncapi-webhook-events';
@@ -562,6 +565,8 @@ const bundleSteps = (errorCodes: Record<string, ErrorCodeEntry>): readonly Step[
         withPropertyExtensions(extensions),
         // The upload encoding on image-upload bodies.
         withImageUploadEncoding,
+        // Sign-ins of modules not installed: their alternatives go, and a route left with none refuses to build.
+        withInstalledSchemesOnly,
         // `cookieAuth` on every bearer operation, with the origin `403` on its unsafe methods.
         withCookieAuth,
         // The root's `x-app-level-responses` into every operation that doesn't declare its own.

@@ -175,8 +175,8 @@ Every finished attempt is stored, a server fault (5xx) included, and replayed fo
 [retention](#retention) window with `Idempotent-Replayed: true`. So a retry under the same key
 re-sends the failure without running the handler again; only a new key runs it.
 
-The replay carries the stored status, body, `Content-Type` and the `Location`,
-`WWW-Authenticate`, `Allow`, `ETag` and `Content-Location` headers the original answer had.
+The replay carries the stored status, body, `Content-Type` and the `Location`, `WWW-Authenticate`,
+`Allow`, `ETag`, `Content-Location` and `Content-Language` headers the original answer had.
 `Retry-After` is not replayed: a stored 503 must not say "retry later" for the whole retention
 window, under a key that can never succeed.
 

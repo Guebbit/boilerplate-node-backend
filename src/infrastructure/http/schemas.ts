@@ -44,7 +44,7 @@ const HARD_DELETE_DEFAULT = false;
 /**
  * A blank value means "not specified", not "specified as empty".
  *
- * `?page=` and `?hardDelete=` are what a form submits for an untouched field, and neither is an
+ * `?pageSize=` and `?hardDelete=` are what a form submits for an untouched field, and neither is an
  * attempt to set anything. Mapping them to `undefined` lets `.optional()` / `.default()` handle
  * them as absent instead of producing a spurious 422.
  */
@@ -95,29 +95,25 @@ export const hardDeleteSchema = z.preprocess(
 );
 
 /**
- * `page` as a caller sends it: coerced because a query string carries numbers as text,
- * integer-only because `?page=1.5` produced a fractional `skip`. Bounded because `openapi.yaml`
- * declares `maximum: 10000` ({@link PAGE_MAX}) — an unbounded `page` times `pageSize` is an
- * unbounded Mongo `skip`, and this is the endpoint's own declared bound, not a new rule.
+ * `page` as a caller sends it: a number, decoded from query text by `readInput`'s `numbers` (the
+ * list and search factories declare it). No blank-means-absent: `Page` is a non-nullable integer
+ * (`openapi.root.yaml` `Page`), so an empty value is a 422. Integer-only (`?page=1.5` gave a
+ * fractional `skip`) and bounded by the declared `maximum: 10000` ({@link PAGE_MAX}).
  *
- * Absent stays absent — `normalizePagination` (`@infrastructure/persistence/search`) is the single
- * authority on defaults, and defaulting here too would just add numbers it always overwrites.
+ * Absent stays absent: `normalizePagination` (`@infrastructure/persistence/search`) owns defaults.
  */
-export const pageSchema = z.preprocess(
-    blankToUndefined,
-    z.coerce.number().int().min(1).max(PAGE_MAX).optional()
-);
+export const pageSchema = z.number().int().min(1).max(PAGE_MAX).optional();
 
 /**
  * `pageSize` as a caller sends it.
  *
- * Same coercion as {@link pageSchema}, bounded because `openapi.yaml` declares `maximum: 100`
- * ({@link PAGE_SIZE_MAX}) and an endpoint that ignores its own declared bound is not honouring its
- * contract.
+ * Absent or empty is the default, as the contract says. Bounded because `openapi.yaml` declares
+ * `maximum: 100` ({@link PAGE_SIZE_MAX}) and an endpoint that ignores its own declared bound is not
+ * honouring its contract.
  */
 export const pageSizeSchema = z.preprocess(
     blankToUndefined,
-    z.coerce.number().int().min(1).max(PAGE_SIZE_MAX).optional()
+    z.number().int().min(1).max(PAGE_SIZE_MAX).optional()
 );
 
 /** The pair, for an endpoint that validates nothing else — strict, so a filter it does not know is a 422, not a silent no-op. */

@@ -36,7 +36,7 @@ export interface IdempotencyRecordDocument extends Document {
     location?: string;
     /** The `Content-Type` the handler set before answering; absent when Express's JSON default applied. */
     contentType?: string;
-    /** The replayable headers an answer carried (`Retry-After`, `WWW-Authenticate`, `Allow`), by name. */
+    /** The replayable headers an answer carried (`REPLAYED_HEADERS` in `idempotency.ts`), by name; `Retry-After` is never one. */
     headers?: Record<string, string>;
     createdAt?: Date;
     updatedAt?: Date;

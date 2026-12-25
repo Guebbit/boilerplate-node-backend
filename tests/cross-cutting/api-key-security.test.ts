@@ -6,7 +6,8 @@
  * four `users` deletes it cannot finish are not offered to it. It lists `personalTokenAuth` exactly
  * when its route mounts `isAuthOrCredential` or `isAuthOrOwnerToken`, on the same condition (a
  * token never counts as a fresh login). Derived from the mounted routers, so a route that gains or
- * loses the guard fails here until the spec follows.
+ * loses the guard fails here until the spec follows. A scheme no installed module declares is
+ * listed nowhere, whatever the guards say.
  *
  * An optional read mounts no identity guard at all (`getAuth` alone: an anonymous caller reads
  * what is public, a key holding the wider rule sees drafts), so the guards cannot name it. Such
@@ -31,11 +32,17 @@ type Security = Record<string, string[]>[];
  */
 const KEY_AWARE_OPTIONAL_READS = new Set<string>(['GET /notes/{id}']);
 
+/** The bundled contract, as far as this test reads it. */
+const spec = parse(readFileSync(path.join(REPO_ROOT, 'openapi.yaml'), 'utf8')) as {
+    paths: Record<string, Record<string, { security?: Security }>>;
+    components: { securitySchemes: Record<string, unknown> };
+};
+
+/** Whether an installed module declares the scheme: an absent one lists it nowhere. */
+const declares = (name: string): boolean => name in spec.components.securitySchemes;
+
 /** `METHOD /spec/{path}` for each operation's security list, read from the bundle. */
 const specSecurity = (): Map<string, Security | undefined> => {
-    const spec = parse(readFileSync(path.join(REPO_ROOT, 'openapi.yaml'), 'utf8')) as {
-        paths: Record<string, Record<string, { security?: Security }>>;
-    };
     const rows = Object.entries(spec.paths).flatMap(([specPath, item]) =>
         ['get', 'post', 'put', 'patch', 'delete']
             .filter((method) => method in item)
@@ -87,10 +94,11 @@ describe('apiKeyAuth and personalTokenAuth in the contract match the routes that
                 );
 
             expect(listsApiKey(security.get(operation))).toBe(
-                admitsKey || KEY_AWARE_OPTIONAL_READS.has(operation)
+                declares('apiKeyAuth') && (admitsKey || KEY_AWARE_OPTIONAL_READS.has(operation))
             );
             expect(listsPersonalToken(security.get(operation))).toBe(
-                admitsToken || KEY_AWARE_OPTIONAL_READS.has(operation)
+                declares('personalTokenAuth') &&
+                    (admitsToken || KEY_AWARE_OPTIONAL_READS.has(operation))
             );
         }
     );
@@ -105,9 +113,9 @@ describe('apiKeyAuth and personalTokenAuth in the contract match the routes that
         for (const operation of KEY_AWARE_OPTIONAL_READS) expect(optional).toContain(operation);
         expect(
             optional.filter((operation) => listsApiKey(security.get(operation))).toSorted()
-        ).toEqual([...KEY_AWARE_OPTIONAL_READS].toSorted());
+        ).toEqual(declares('apiKeyAuth') ? [...KEY_AWARE_OPTIONAL_READS].toSorted() : []);
         expect(
             optional.filter((operation) => listsPersonalToken(security.get(operation))).toSorted()
-        ).toEqual([...KEY_AWARE_OPTIONAL_READS].toSorted());
+        ).toEqual(declares('personalTokenAuth') ? [...KEY_AWARE_OPTIONAL_READS].toSorted() : []);
     });
 });

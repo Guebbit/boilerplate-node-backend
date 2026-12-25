@@ -538,7 +538,7 @@ describe('rejectResponse', () => {
         expect(setHeader).toHaveBeenCalledWith('Retry-After', '42');
     });
 
-    it('lists the refusing budget in RateLimit with r=0, unless a limiter already did', () => {
+    it('lists the refusing budget in RateLimit with a=0, unless a limiter already did', () => {
         const fresh = makeResponseStub();
         const append = jest.fn();
         Reflect.set(fresh, 'append', append);
@@ -546,14 +546,14 @@ describe('rejectResponse', () => {
         const appendAgain = jest.fn();
         Reflect.set(announced, 'append', appendAgain);
         Reflect.set(announced, 'getHeader', (name: string) =>
-            name === 'RateLimit' ? '"mail";r=0;t=9' : undefined
+            name === 'RateLimit' ? '"mail";a=0;w=9' : undefined
         );
         const refusal = generateRateLimited(9, { details: { policy: 'mail' } }).errors;
 
         rejectResponse(fresh, 429, refusal);
         rejectResponse(announced, 429, refusal);
 
-        expect(append).toHaveBeenCalledWith('RateLimit', '"mail";r=0;t=9');
+        expect(append).toHaveBeenCalledWith('RateLimit', '"mail";a=0;w=9');
         expect(appendAgain).not.toHaveBeenCalled();
     });
 

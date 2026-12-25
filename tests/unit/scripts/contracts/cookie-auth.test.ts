@@ -8,6 +8,9 @@ import { parseOpenApi } from '../../../../scripts/contracts/openapi-document';
 
 /** A document with one operation per case below. */
 const DOCUMENT = `
+components:
+  securitySchemes:
+    cookieAuth: { type: apiKey, in: cookie, name: __Host-session }
 paths:
   /things:
     get:
@@ -63,6 +66,16 @@ describe('withCookieAuth', () => {
         expect(run().paths?.['/things']?.delete?.responses?.['403']).toEqual({
             description: 'own refusal'
         });
+    });
+
+    it('adds no cookieAuth when no module declares it', () => {
+        const document = parseOpenApi(DOCUMENT);
+        delete document.components;
+
+        withCookieAuth(document);
+
+        expect(document.paths?.['/things']?.get?.security).toEqual([{ bearerAuth: [] }]);
+        expect(document.paths?.['/things']?.post?.responses).not.toHaveProperty('403');
     });
 
     it('leaves a public operation and a cookie-only one as they were', () => {

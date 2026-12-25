@@ -51,8 +51,8 @@ export interface OpenApiFragment {
     tags?: DeclaredTag[];
     /** Path to verb to operation, reduced to its tags and cache policy. */
     paths?: Record<string, Record<string, { tags?: string[]; 'x-cache'?: string } | undefined>>;
-    /** The module's reusable schemas, by name. */
-    components?: { schemas?: Record<string, unknown> };
+    /** The module's reusable schemas and the sign-in schemes of the credentials it accepts, by name. */
+    components?: { schemas?: Record<string, unknown>; securitySchemes?: Record<string, unknown> };
     /** The module's error-code catalogue. */
     'x-error-codes'?: Record<string, unknown>;
     /** The export sections the module contributes, by key. */

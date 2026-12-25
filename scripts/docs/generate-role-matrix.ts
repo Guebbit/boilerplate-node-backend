@@ -25,7 +25,8 @@ import {
     PRESET_ROLES,
     assembleCaller,
     keysInScope,
-    type AudienceName
+    type AudienceName,
+    type CallerPlacement
 } from '@kernel/permissions';
 import { heldRules } from '@kernel/ability';
 import { applyMarkerBlocks } from './marker-block';
@@ -102,10 +103,13 @@ const callerFor = (persona: Persona): Caller => {
      * Never `system` — this generates the DOCUMENTED role matrix, and `system` is not a role a
      * deployment assigns or a reader looks up by name.
      */
+    const placement: CallerPlacement =
+        persona.scope === 'platform'
+            ? { scope: 'platform', tenantId: null }
+            : { scope: 'tenant', tenantId: 'generated' };
     return assembleCaller(
         persona.audience === 'guest' ? null : 'generated',
-        persona.scope === 'platform' ? null : 'generated',
-        persona.scope,
+        placement,
         permissions
     );
 };

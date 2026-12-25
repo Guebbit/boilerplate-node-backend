@@ -32,6 +32,9 @@ const takesBearer = (
  * NEVER overwrites a `403`: an operation's own is more specific than the origin refusal.
  */
 export const withCookieAuth: Step = (document_) => {
+    // A deployment whose sign-in module declares no cookie lists none.
+    if (!document_.components?.securitySchemes?.cookieAuth) return;
+
     for (const { method, operation } of operationsOf(document_)) {
         if (!takesBearer(operation.security)) continue;
         if (operation.security.every((alternative) => !('cookieAuth' in alternative)))

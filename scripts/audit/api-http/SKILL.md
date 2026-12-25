@@ -152,9 +152,9 @@ Output goes to `tmp/reports/audit-<run>/api-http/<SCOPE>…`. `<run>` and `<SCOP
           codes)
         - `tests/cross-cutting/request-headers-conformance.test.ts`
         - `tests/unit/infrastructure/http/middlewares/rate-limit-build.test.ts`: the syntax every
-          `buildRateLimiter` budget writes (named items, `q`/`w`/`r`/`t`, no `pk`, no `X-RateLimit-*`,
+          `buildRateLimiter` budget writes (named items, `q`/`w` and `a`/`w`, no `pk`, no `X-RateLimit-*`,
           stacked budgets all shown, a skipped limiter adds nothing, its own 429 names it with
-          `r=0`). It does not see budgets charged by hand (`chargeBudget`), cooldowns or the 2FA lock
+          `a=0`). It does not see budgets charged by hand (`chargeBudget`), cooldowns or the 2FA lock
         - On a tier that has the `account` module, `src/modules/account/tests/integration/mail-recipient-budget.test.ts`:
           `mail-recipient`'s doors, the route ones (signup, reset) and the service ones (the resends,
           the email change)
@@ -229,8 +229,8 @@ Output goes to `tmp/reports/audit-<run>/api-http/<SCOPE>…`. `<run>` and `<SCOP
       `TranslatableTarget`), not against the door's schema. Name the entities checked.
     - Part D, start where the gaps were: `grep -rnE '\b429\b' src`: every 429 goes through
       `generateRateLimited`, not `generateReject(429`; hand-made ones are `chargeBudget` callers,
-      `resendTooSoon`, `rejectLocked`, `refuseRateLimited`. On a 429, `t` equals `Retry-After`. Every
-      budget with `escalation`: check `w` and `t` against the escalated wait. What a public-cacheable
+      `resendTooSoon`, `rejectLocked`, `refuseRateLimited`. On a 429, `w` equals `Retry-After`. Every
+      budget with `escalation`: check `w` in `RateLimit-Policy` and in `RateLimit` against the escalated wait. What a public-cacheable
       response carries: advisory fields only, no `pk`; the draft's §7.3 caching line is in the docs.
 3. A doc that contradicts the code: say which side is wrong, and cite the section.
 4. A finding a rule could catch mechanically: verdict `LINT-CANDIDATE` with the JSONPath. It is

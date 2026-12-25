@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import type { Request, Response } from 'express';
 import { asStub } from '@tests/stub';
+import { pageSchema } from '@infrastructure/http/schemas';
 import { createSearchController } from '@infrastructure/surfaces/create-search-controller';
 
 /** The query schema the controller validates with. */
@@ -53,6 +54,41 @@ describe('createSearchController — id is a batch filter, not a lookup', () => 
             expect.objectContaining({ id: ['a'] }),
             expect.anything()
         );
+    });
+});
+
+/** The shared paging scalar, as a module's query schema carries it. */
+const pagedSchema = z.object({ page: pageSchema });
+
+describe('createSearchController — page is a number', () => {
+    it('decodes ?page=2 from the query', async () => {
+        const runSearch = jest.fn().mockResolvedValue({ items: [] });
+
+        await createSearchController({ entity: 'widgets', schema: pagedSchema, runSearch })(
+            makeRequest({ page: '2' }),
+            makeResponse()
+        );
+
+        expect(runSearch.mock.calls[0]?.[0]).toEqual({ page: 2 });
+    });
+
+    it('answers 422 to a body page sent as text', async () => {
+        const runSearch = jest.fn();
+        const response = makeResponse();
+        const request = asStub<Request>({
+            params: {},
+            query: {},
+            body: { page: '2' },
+            is: () => false
+        });
+
+        await createSearchController({ entity: 'widgets', schema: pagedSchema, runSearch })(
+            request,
+            response
+        );
+
+        expect(response.status).toHaveBeenCalledWith(422);
+        expect(runSearch).not.toHaveBeenCalled();
     });
 });
 
