@@ -22,8 +22,10 @@ flowchart LR
 ```
 
 - Alloy reads `/var/lib/docker/containers/*/*-json.log` on the host.
-- It parses Docker's JSON envelope, then Winston's structured JSON fields (`level`, `service.name`, `trace_id`) as Loki labels; the `service` label is read from `service.name`, the
-  OpenTelemetry name the logger writes. See [Winston](./winston.md#field-names-in-the-log-line).
+- It parses Docker's JSON envelope, then turns three fields of Winston's JSON into Loki labels: `level`,
+  `log_type` (`audit` on an audit line) and `service`, read from `service.name`, the OpenTelemetry name the
+  logger writes. Every other field, `trace_id` included, stays in the line. See
+  [Winston](./winston.md#field-names-in-the-log-line).
 
 **Podman (rootless, k8s-file log driver)**
 
@@ -86,6 +88,8 @@ which routes it by severity like any other warning ([alert routing](./prometheus
   when one of the error's frames is the app's own ([an error line](./winston.md#what-an-error-log-looks-like)).
   The request log's own 5xx line carries no error, so it does not.
 - It reads logs only, so it needs the `logs` profile (the `observability` profile locally) and nothing from the app.
+- It does not watch Loki's own disk. `loki-data` has no size cap and the audit lines pile up for 180 days: in
+  production the host-disk alert (`DiskAlmostFull`, [Prometheus](./prometheus.md)) is what warns you.
 - `docker/observability/loki-rules-test.sh` starts a throwaway Loki from the pinned image and checks that the
   ruler loads and evaluates the file; CI runs it in the `alert-rules` job.
 
@@ -94,7 +98,13 @@ which routes it by severity like any other warning ([alert routing](./prometheus
 Config file: `docker/observability/loki.config.yaml`
 
 - Single-process mode, filesystem storage.
-- Log retention: 7 days.
+- Log retention: 7 days (`retention_period`), and 180 days for the audit lines (`retention_stream`, the
+  `log_type="audit"` label). They are the security trail, and 180 days is the floor of the 6 to 12 months
+  [CNIL](https://www.cnil.fr/fr/la-cnil-publie-une-recommandation-relative-aux-mesures-de-journalisation)
+  recommends for security logs. The development and the production stack mount the same file.
+- Loki reads the file when it starts: recreate the `loki` container after a change.
+- Loki refuses a query over more than 30 days (`max_query_length`, 721h by default), so a search through
+  180 days of audit lines runs in steps of 30 days or less.
 
 ## Works with
 

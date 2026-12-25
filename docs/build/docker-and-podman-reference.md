@@ -75,7 +75,7 @@ Versions are in `compose.override.yaml`, not here; `docker/observability/validat
 | `alertmanager` | Receives firing alerts from Prometheus. Routes/groups notifications by the `ALERT_*` knobs; email goes to mailpit by default in local dev. |
 | `ntfy`         | A local push server, the stand-in for the operator's own, so the critical-alert path can be proven without a phone.                        |
 | `gatus`        | Stand-in for the off-host heartbeat service: mails mailpit when Alertmanager's `Watchdog` pings stop.                                      |
-| `loki`         | Stores log lines shipped by Alloy. 7-day retention.                                                                                        |
+| `loki`         | Stores log lines shipped by Alloy. 7-day retention, 180 days for the audit lines.                                                          |
 | `alloy`        | Tails container log files and pushes entries to Loki. Needs `CONTAINER_LOGS_PATH` in `.env` on Podman.                                     |
 
 Images are in `compose.override.yaml`; the host ports are [the host port map](./pairing-and-ports.md#host-port-map).

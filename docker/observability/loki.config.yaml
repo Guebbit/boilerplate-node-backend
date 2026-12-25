@@ -46,8 +46,17 @@ ruler:
     alertmanager_url: http://alertmanager:9093
 
 limits_config:
-    # Keep one week of logs in local stack.
+    # Every line but the audit ones: one week. The dev and the production stack both mount this file.
     retention_period: 168h
+    # The audit lines are the security trail: 180 days, the floor of the 6 to 12 months that CNIL (the
+    # French data-protection authority) recommends for security logs. `log_type` is a label Alloy sets.
+    # https://www.cnil.fr/fr/la-cnil-publie-une-recommandation-relative-aux-mesures-de-journalisation
+    # The compactor below enforces both periods; a selector takes label matchers only.
+    # https://grafana.com/docs/loki/latest/operations/storage/retention/
+    retention_stream:
+        - selector: '{log_type="audit"}'
+          priority: 1
+          period: 4320h
 
 compactor:
     working_directory: /var/loki/compactor
