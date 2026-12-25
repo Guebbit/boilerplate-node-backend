@@ -175,6 +175,20 @@ export interface UserRecord extends Omit<
      * undo, and useless without the one-time undo token that names this account.
      */
     previousEmail?: string;
+
+    /**
+     * When the live undo link ends — `select: false`. Until then nobody else takes `previousEmail`
+     * and the email cannot be changed again. Written by each change request from a proven address;
+     * cleared by the undo and the nightly previous-email sweep.
+     */
+    emailUndoUntil?: Date;
+
+    /**
+     * When the FIRST request of an unbroken run of undo links was made — `select: false`. A later
+     * request keeps it while a link is live, so asking again cannot move it forward. Cleared with
+     * `emailUndoUntil`.
+     */
+    emailChangeRequestedAt?: Date;
 }
 
 /** The four fields one delivered code occupies — in a method's entry and in `reauthCode` alike. */
@@ -473,6 +487,15 @@ export const userSchema = new Schema<UserDocument, UserModel>(
             lowercase: true,
             trim: true
         },
+        /* When the live undo link ends, and when its run of requests began — see the interface fields. */
+        emailUndoUntil: {
+            type: Date,
+            select: false
+        },
+        emailChangeRequestedAt: {
+            type: Date,
+            select: false
+        },
         deletedAt: {
             type: Date
         },
@@ -699,6 +722,17 @@ userSchema.index(
     }
 );
 /**
+ * The sign-up lookup asks whether an address is reserved for an undo, so it must not scan. NOT
+ * unique: a lapsed copy may still be stored when somebody else takes the address.
+ */
+userSchema.index(
+    { previousEmail: 1 },
+    {
+        name: 'users_previous_email',
+        partialFilterExpression: { previousEmail: { $exists: true } }
+    }
+);
+/**
  * The purge job's read: owner-scheduled rows only, so the index stays as small as the set of
  * accounts in their grace.
  */
@@ -753,7 +787,9 @@ const WIRE_OMITTED_FIELDS = [
     'mfaTotalFailures',
     'mfaLockedUntil',
     'tokensValidAfter',
-    'previousEmail'
+    'previousEmail',
+    'emailUndoUntil',
+    'emailChangeRequestedAt'
 ] as const;
 
 /**

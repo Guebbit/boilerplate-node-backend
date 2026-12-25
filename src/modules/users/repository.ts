@@ -50,7 +50,7 @@ import { DAY_MS } from '@domain-primitives/time';
  * keeping re-selection in one place instead of scattered `.select('+password')` calls.
  */
 const CREDENTIAL_FIELDS =
-    '+password +twoFactorMethods +pendingAuthenticator +twoFactorBackupCodes +twoFactorBackupCodeSalt +reauthCode +oauthAccounts +pendingEmail +previousEmail';
+    '+password +twoFactorMethods +pendingAuthenticator +twoFactorBackupCodes +twoFactorBackupCodeSalt +reauthCode +oauthAccounts +pendingEmail +previousEmail +emailUndoUntil +emailChangeRequestedAt';
 
 /**
  * A user's last proof of life, as an aggregation `$expr`: `lastActiveAt` (stamped on every session
@@ -60,6 +60,15 @@ const CREDENTIAL_FIELDS =
  * this account used" is answered once rather than reimplemented per query and drifting.
  */
 const LAST_ACTIVE_EXPR = { $max: ['$lastActiveAt', '$createdAt'] };
+
+/**
+ * The account that still holds `email` for its undo link: the address was moved away from it and
+ * the link to take it back is live.
+ */
+const reservedBy = (email: string) => ({
+    previousEmail: email,
+    emailUndoUntil: trusted({ $gt: new Date() })
+});
 
 /** What decides when and for how long the wrong-code window locks — `account`'s call, passed on every reservation. */
 export interface MfaLockPolicy {
@@ -191,6 +200,16 @@ const trustedSignInFilter = (now: Date) => ({
     $or: [{ deletedAt: null }, { deletedBy: 'owner' as const, purgeAt: trusted({ $gt: now }) }]
 });
 
+/** Clear `fields` on every account matching `where`, and answer how many changed. No edit stamp. */
+const unsetOnEvery = (
+    where: QueryFilter<UserDocument>,
+    fields: Record<string, ''>
+): Promise<number> =>
+    userModel
+        .updateMany(where, { $unset: fields }, { timestamps: false })
+        .exec()
+        .then(({ modifiedCount }) => modifiedCount);
+
 /** An `$unset` document that clears every field of the code in a slot. */
 const clearedCode = (slot: DeliveredCodeSlot): Record<string, ''> =>
     Object.fromEntries(DELIVERED_CODE_FIELDS.map((name) => [codeSlotPath(slot, name), '']));
@@ -214,7 +233,7 @@ export const userRepository: Repository<UserDocument, UserWire> & {
         session?: ClientSession
     ) => Promise<UserDocument | null>;
     emailOrPendingEmailTaken: (email: string, excludingId: string) => Promise<boolean>;
-    emailTaken: (email: string) => Promise<boolean>;
+    emailTaken: (email: string, session?: ClientSession) => Promise<boolean>;
     findStaffContacts: (ids: readonly string[]) => Promise<UserDocument[]>;
     findAuthenticatableById: (id: string) => Promise<UserDocument | null>;
     findForSignInByEmail: (email: string, now: Date) => Promise<UserDocument | null>;
@@ -223,7 +242,7 @@ export const userRepository: Repository<UserDocument, UserWire> & {
         providerId: string,
         now: Date
     ) => Promise<UserDocument | null>;
-    clearLapsedPreviousEmail: (keepUserIds: readonly string[]) => Promise<number>;
+    clearLapsedPreviousEmail: (now: Date) => Promise<number>;
     linkOAuthAccount: (
         userId: string,
         account: OAuthAccount,
@@ -351,10 +370,10 @@ export const userRepository: Repository<UserDocument, UserWire> & {
             .exec(),
 
     /**
-     * Whether `email` already backs another account — either its proven `email`, or another
-     * account's `pendingEmail` in flight. The REQUEST-TIME half of the collision rule;
-     * `users_pending_email` and `users_email` (both unique) are the swap-time half, since this read
-     * and the eventual swap are up to 24 hours apart and only the indexes are still there for both.
+     * Whether `email` already backs another account: its proven `email`, its `pendingEmail` in
+     * flight, or an address reserved for its undo ({@link reservedBy}). The REQUEST-TIME half of
+     * the collision rule; `users_pending_email` and `users_email` (both unique) are the swap-time
+     * half, since the swap is up to 24 hours later and only the indexes are still there for both.
      *
      * @see docs/modules/account.md#proving-an-address
      * @param email - the address being requested
@@ -365,20 +384,23 @@ export const userRepository: Repository<UserDocument, UserWire> & {
         userModel
             .exists({
                 _id: trusted({ $ne: toObjectId(excludingId) }),
-                $or: [{ email }, { pendingEmail: email }]
+                $or: [{ email }, { pendingEmail: email }, reservedBy(email)]
             })
             .setOptions(EXTERNAL_KEY_QUERY)
             .then((match) => match !== null),
 
     /**
-     * Whether any account holds this email. Signup's duplicate-email pre-check; the address came
-     * from the request body.
+     * Whether any account holds this email, as its address or reserved for its undo
+     * ({@link reservedBy}). The duplicate-email check of everything that creates or takes an
+     * address; it often comes from a request body.
      *
      * @param email - the address, already normalised
+     * @param session - a write's transaction, when the answer must hold inside it
      */
-    emailTaken: (email: string) =>
+    emailTaken: (email: string, session?: ClientSession) =>
         userModel
-            .exists({ email })
+            .exists({ $or: [{ email }, reservedBy(email)] })
+            .session(session ?? null)
             .setOptions(EXTERNAL_KEY_QUERY)
             .then((match) => match !== null),
 
@@ -444,27 +466,36 @@ export const userRepository: Repository<UserDocument, UserWire> & {
             .exec(),
 
     /**
-     * Forget the previous address of every account whose undo window has closed: it holds a
-     * `previousEmail` and is not among the accounts whose undo link is still live. The address is
-     * only there for that link, so keeping it past the link is personal data kept for nothing.
-     * Nightly job only: an unindexed whole-collection `updateMany`.
+     * Forget what an ended undo window left: the old address, its dates, and a change still waiting
+     * when the window ended. Kept past the link, all of it is personal data kept for nothing. An
+     * old address with no date is forgotten too: nothing reserves it. Nightly job only: an
+     * unindexed whole-collection `updateMany`.
      *
-     * @param keepUserIds - the accounts whose undo link still works; passed in because the links
-     *   belong to `account`, which this module may not import.
+     * @param now - the moment a window is compared against
      * @returns how many accounts were cleared
      */
-    clearLapsedPreviousEmail: (keepUserIds: readonly string[]) =>
-        userModel
-            .updateMany(
+    clearLapsedPreviousEmail: (now: Date) => {
+        const dates = {
+            previousEmail: '',
+            emailUndoUntil: '',
+            emailChangeRequestedAt: ''
+        } as const;
+
+        // The two filters cannot match one account: the first requires the date, the second its absence.
+        return Promise.all([
+            unsetOnEvery(
+                { emailUndoUntil: trusted({ $lte: now }) },
+                { ...dates, pendingEmail: '' }
+            ),
+            unsetOnEvery(
                 {
-                    previousEmail: { $exists: true },
-                    _id: { $nin: keepUserIds.map((id) => toObjectId(id)) }
+                    previousEmail: trusted({ $exists: true }),
+                    emailUndoUntil: trusted({ $exists: false })
                 },
-                { $unset: { previousEmail: '' } },
-                { timestamps: false }
+                dates
             )
-            .exec()
-            .then(({ modifiedCount }) => modifiedCount),
+        ]).then(([lapsed, undated]) => lapsed + undated);
+    },
 
     /**
      * Link a provider identity to an account — atomic `$push`, never read-modify-write, same rule

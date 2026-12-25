@@ -129,26 +129,31 @@ export const verifyRequestEmail = (
  * Email-change notice: sent to the OLD address the moment a change is REQUESTED, not when it
  * completes — a warning that arrives before a takeover is a warning, one that arrives after is a
  * receipt. Carries the one-time undo link, valid for 7 days and kept through a password change:
- * the one thing the old mailbox can do about a change it did not ask for
+ * the one thing the old mailbox can do about a change it did not ask for. An address nobody proved
+ * gets no link, so whoever holds that mailbox cannot act on the account through it.
  *
  * @see docs/modules/account.md#proving-an-address
- * @param undoToken - the plaintext `email-change-undo` token, for the link only
+ * @param undoToken - the plaintext `email-change-undo` token, for the link only; absent for an
+ *   unproved address
  */
 export const emailChangeNoticeEmail = (
     locale: string,
     name: string,
     newEmail: string,
-    undoToken: string
+    undoToken?: string
 ): EmailContent => {
     return accountMail({
         template: 'account.email-change-notice',
         locale,
         name,
-        body: (t) => ({
-            body: t('account.email.email-change-notice.body', { newEmail }),
-            linkLabel: t('account.email.email-change-notice.link-label'),
-            linkUrl: accountFrontendLink('email-undo', { locale, token: undoToken })
-        }),
+        body: (t) =>
+            undoToken === undefined
+                ? { body: t('account.email.email-change-notice.body-unproven') }
+                : {
+                      body: t('account.email.email-change-notice.body', { newEmail }),
+                      linkLabel: t('account.email.email-change-notice.link-label'),
+                      linkUrl: accountFrontendLink('email-undo', { locale, token: undoToken })
+                  },
         security: true
     });
 };

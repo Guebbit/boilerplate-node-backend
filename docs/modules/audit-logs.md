@@ -281,7 +281,7 @@ process counts alone, so a window can hold a row per process, or lines and no ro
 
 The line-only ones are `security.unauthorized`, with `metadata.reason` saying which: `not_authenticated`,
 or the resolver's own (`expired`, `revoked`, `idle`, `suspended`) beside `metadata.kind`
-(`session` or `api_key`). Each carries the route, the method and the address (as every audit line
+(`session`, `api_key` or `personal_token`). Each carries the route, the method and the address (as every audit line
 carries it, under `NODE_LOG_PERSONAL_FIELDS`) and never the credential: `redactCredentials` scrubs the metadata (a key in the
 route keeps its public name, `sk_a1b2c3d4_[REDACTED]`), and the token is not put in it to begin with. A row for each would be a write the caller chooses to make
 at any rate, and a customer's expired tab sends one every few minutes. One request

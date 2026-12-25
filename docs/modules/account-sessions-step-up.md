@@ -98,8 +98,8 @@ management and the data export stay password-only (ASVS 5.0 §7.5.1).
   [wrong-code cap](./account-two-factor.md#changing-factors-needs-a-factor), and earns `otp`.
 - **Unchanged without 2FA.** An account with no factor is asked nothing new; the password change
   still proves the current password and nothing more.
-- **The undo.** An email change can be undone from the old address's link for 7 days, through
-  a password change — see [Proving an address](./account.md#proving-an-address).
+- **The undo.** An email change can be undone from a proved old address's link for 7 days, through
+  a password change. While the link lives the address cannot be changed again or taken — see [Proving an address](./account.md#proving-an-address).
 - **Mail.** An OAuth-only account passes step-up only through a mailed code, so a deployment that
   enables a provider needs mail that delivers. The demo registers its fake provider in code, not
   through the provider variables.

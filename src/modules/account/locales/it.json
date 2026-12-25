@@ -57,6 +57,7 @@
             "already-pending": "Questo indirizzo è già in attesa di conferma. Usa il pulsante di reinvio per ricevere di nuovo il link.",
             "already-used": "L'email è già stata utilizzata.",
             "too-soon": "Una modifica dell'email è appena stata richiesta. Attendi un momento prima di richiederne un'altra.",
+            "frozen": "Il tuo indirizzo email è stato modificato di recente, quindi non può essere modificato di nuovo fino al {{date}}. Per farlo prima, annulla quella modifica con il link che abbiamo inviato al tuo vecchio indirizzo.",
             "token-not-found": "Token non valido o scaduto, riprova."
         },
         "email": {
@@ -162,6 +163,7 @@
                 "meta-title": "Modifica email richiesta",
                 "greeting": "Ciao, {{name}}!",
                 "body": "Qualcuno ha richiesto di modificare l'indirizzo email di questo account in {{newEmail}}. Se sei stato tu, non devi fare nulla — la modifica avrà effetto una volta confermato il nuovo indirizzo. Se non sei stato tu, annulla la modifica con il link qui sotto: funziona per 7 giorni, anche dopo la conferma del nuovo indirizzo, e disconnette tutti i dispositivi.",
+                "body-unproven": "Se questo account non è tuo, ignora questa email. Se è tuo e non l'hai chiesto tu, usa \"Password dimenticata\".",
                 "link-label": "Annulla questa modifica"
             },
             "two-factor-changed": {

@@ -57,6 +57,7 @@
             "already-pending": "This address is already waiting for confirmation. Use the resend button to get the link again.",
             "already-used": "Email was already used.",
             "too-soon": "An email change was just requested. Please wait a moment before requesting another.",
+            "frozen": "Your email address was changed recently, so it can't be changed again until {{date}}. To change it sooner, first undo that change with the link we sent to your old address.",
             "token-not-found": "Invalid or expired token, please try again."
         },
         "email": {
@@ -162,6 +163,7 @@
                 "meta-title": "Email change requested",
                 "greeting": "Hello, {{name}}!",
                 "body": "Someone asked to change the email address on this account to {{newEmail}}. If this was you, no action is needed — it takes effect once the new address is confirmed. If it wasn't, undo the change with the link below: it works for 7 days, even after the new address is confirmed, and signs every device out.",
+                "body-unproven": "If this account isn't yours, ignore this mail. If it is and you didn't ask, use Forgot password.",
                 "link-label": "Undo this change"
             },
             "two-factor-changed": {

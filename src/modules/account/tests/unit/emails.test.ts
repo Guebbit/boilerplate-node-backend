@@ -489,6 +489,27 @@ describe('account emails — the reset confirmation advice', () => {
     });
 });
 
+describe('the email-change notice', () => {
+    it('carries the undo link for a proven address', () => {
+        const { data } = emailChangeNoticeEmail('en', NAME, 'new@example.com', TOKEN);
+
+        expect(data.linkUrl).toBe(
+            accountFrontendLink('email-undo', { locale: 'en', token: TOKEN })
+        );
+        expect(data.body).toContain('new@example.com');
+    });
+
+    it('carries no link and no new address for an address nobody proved, in both languages', () => {
+        for (const locale of ['en', 'it']) {
+            const { data } = emailChangeNoticeEmail(locale, NAME, 'new@example.com');
+
+            expect(data.linkUrl).toBeUndefined();
+            expect(data.linkLabel).toBeUndefined();
+            expect(data.body).not.toMatch(/new@example\.com|^account\.email\./);
+        }
+    });
+});
+
 /** One built email of every kind that is a notice about the account's own security. */
 const securityNotices = (): Record<string, unknown>[] => [
     passwordChangedEmail('en', NAME).data,

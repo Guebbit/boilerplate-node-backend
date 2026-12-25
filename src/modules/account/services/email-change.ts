@@ -6,7 +6,7 @@
 
 import { emailChangeNoticeEmail, greetableName, recipientLocale } from '../emails';
 import { sendAccountMail } from './mail';
-import { emailChangeNext, emailChangeStateOf } from '../domain';
+import { emailChangeNext, emailChangeStateOf, undoWindow } from '../domain';
 import {
     issueVerificationLink,
     mailVerificationLink,
@@ -33,10 +33,11 @@ import { accountAuditActions } from '../audit';
 import { issueToken, removeTokens } from './tokens';
 import { auditRefusedWrite, loadCurrentAccount, withOwnAccount } from './caller';
 import { withTransaction } from '@infrastructure/runtime/database';
+import type { ClientSession } from 'mongoose';
 import { mailRecipientRefusal } from '../mail-budget';
 import { resendTooSoon } from '../cooldown';
 import { ERROR_CODES, type ErrorCode } from '@api/error-codes';
-import { t } from '@infrastructure/i18n';
+import { getCurrentLocale, longUtcDateTime, t } from '@infrastructure/i18n';
 
 /**
  * `POST /account/email-change` — parks the requested address as `pendingEmail`, never as `email`.
@@ -45,10 +46,11 @@ import { t } from '@infrastructure/i18n';
  *
  * Outcomes, in the order they are judged:
  * - CURRENT address: 409 `EMAIL_ALREADY_CURRENT`, nothing changes.
+ * - FROZEN, the last change's undo link still live: 409 `EMAIL_CHANGE_FROZEN`.
  * - PENDING address: 409 `EMAIL_CHANGE_ALREADY_PENDING`, nothing mailed (`/resend` mails again).
- * - Held by ANOTHER account (its `email` or `pendingEmail`): 409 `EMAIL_ALREADY_USED` — the
- *   REQUEST-TIME half of the collision rule. `users_pending_email` and `users_email` (both unique)
- *   are the swap-time half, since the two are up to 24 hours apart and only indexes are still there.
+ * - Held by ANOTHER account (its `email`, `pendingEmail` or reserved address): 409
+ *   `EMAIL_ALREADY_USED` — the REQUEST-TIME half of the collision rule. The unique indexes and
+ *   `refuseTakenEmail` are the swap-time half, since the two are up to 24 hours apart.
  * - Inside the minute after the last request: 429 `EMAIL_CHANGE_TOO_SOON`. A genuine change mails
  *   two addresses, so it is paced like the resend button. Answered before the mailbox budget is
  *   touched, so a paced request spends nothing.
@@ -73,7 +75,12 @@ export const requestEmailChange = (
                 ERROR_CODES.EMAIL_ALREADY_CURRENT,
                 'account.email-change.already-current'
             );
-        if (user.pendingEmail !== undefined && wanted === normalizeEmail(user.pendingEmail))
+        const frozen = frozenRefusal(user);
+        if (frozen) return frozen;
+        if (
+            emailChangeStateOf(user, new Date()) === 'pending' &&
+            wanted === normalizeEmail(user.pendingEmail ?? '')
+        )
             return alreadyHeld(
                 ERROR_CODES.EMAIL_CHANGE_ALREADY_PENDING,
                 'account.email-change.already-pending'
@@ -99,6 +106,27 @@ export const requestEmailChange = (
  */
 const alreadyHeld = (code: ErrorCode, messageKey: string): ResponseReject =>
     generateReject(409, [{ code, message: t(messageKey) }]);
+
+/**
+ * The 409 for an account that may not ask for a change yet: its address moved and the undo link is
+ * still live. Says until when.
+ *
+ * @param user - the account, loaded with credentials
+ * @returns the refusal, or `undefined` when a request applies
+ */
+const frozenRefusal = (user: UserDocument): ResponseReject | undefined => {
+    const state = emailChangeStateOf(user, new Date());
+    if (emailChangeNext(state, 'request') !== undefined || !user.emailUndoUntil) return undefined;
+
+    return generateReject(409, [
+        {
+            code: ERROR_CODES.EMAIL_CHANGE_FROZEN,
+            message: t('account.email-change.frozen', {
+                date: longUtcDateTime(getCurrentLocale(), user.emailUndoUntil)
+            })
+        }
+    ]);
+};
 
 /**
  * The pacing, the mailbox budget, the write and the two mails of a genuine request — everything
@@ -155,7 +183,8 @@ export const cancelPendingEmailChange = (
              * Only `pendingEmail` is loaded here: enough to tell whether `cancel` applies, which
              * is all the table is asked for.
              */
-            const hadPending = emailChangeNext(emailChangeStateOf(user), 'cancel') !== undefined;
+            const state = emailChangeStateOf(user, new Date());
+            const hadPending = emailChangeNext(state, 'cancel') !== undefined;
             return accountUserService
                 .cancelPendingEmail(user)
                 .then((saved) => revokeCanceledChange(hadPending, saved, context))
@@ -182,16 +211,42 @@ const revokeCanceledChange = (
     });
 };
 
-/** A stored request: the account as saved, and the two links its mails carry. */
+/** A stored request: the account as saved, and the links its mails carry. */
 interface RequestedEmail {
     saved: UserDocument;
-    undoToken: string;
+    /** Absent for an address nobody proved: it gets no undo link. */
+    undoToken: string | undefined;
     confirmToken: string;
 }
 
 /**
- * Park the address and issue both links in ONE transaction, read first under the request's epoch:
- * a change that ends the sessions in between leaves neither the address nor a live link.
+ * The undo link of a request from a proven address, and the two dates that reserve the address
+ * while it lives. An unproved address gets neither. The link is issued first, so the date is never
+ * earlier than the link's own end. The dates are assigned, not saved.
+ *
+ * @param user - the account as read in the request's transaction
+ * @param session - that transaction
+ * @returns the link's plaintext, or `undefined` for an unproved address
+ */
+const openUndoLink = (user: UserDocument, session: ClientSession): Promise<string | undefined> => {
+    if (!user.verifiedAt) return Promise.resolve(undefined);
+
+    // Read now, before the link: the run's first moment is this transaction's start, not its end.
+    const { emailChangeRequestedAt } = undoWindow(user, new Date(), EMAIL_CHANGE_UNDO_TTL_MS);
+    return issueToken(user.id, EMAIL_CHANGE_UNDO_TOKEN_TYPE, EMAIL_CHANGE_UNDO_TTL_MS, {
+        session
+    }).then((undoToken) => {
+        const { emailUndoUntil } = undoWindow(user, new Date(), EMAIL_CHANGE_UNDO_TTL_MS);
+        user.emailUndoUntil = emailUndoUntil;
+        user.emailChangeRequestedAt = emailChangeRequestedAt;
+        return undoToken;
+    });
+};
+
+/**
+ * Park the address and issue the links in ONE transaction, read first under the request's epoch:
+ * a change that ends the sessions in between, a confirm included, leaves neither the address nor a
+ * live link.
  * Only the newest request's undo link lives: issuing replaces an older one, since it would restore
  * an address this change no longer leaves behind.
  *
@@ -204,23 +259,23 @@ const storeRequestedEmail = (
     requestedEmail: string,
     sessionEpoch: number | undefined
 ): Promise<RequestedEmail> =>
-    withTransaction((session) =>
-        loadCurrentAccount(userId, sessionEpoch, session)
-            .then((current) => accountUserService.setPendingEmail(current, requestedEmail, session))
-            .then((saved) =>
-                issueToken(userId, EMAIL_CHANGE_UNDO_TOKEN_TYPE, EMAIL_CHANGE_UNDO_TTL_MS, {
-                    session
-                }).then((undoToken) =>
-                    issueVerificationLink(userId, EMAIL_CHANGE_TOKEN_TYPE, session).then(
-                        (confirmToken) => ({ saved, undoToken, confirmToken })
-                    )
-                )
-            )
-    );
+    withTransaction(async (session) => {
+        const current = await loadCurrentAccount(userId, sessionEpoch, session);
+        // Not frozen, so nothing reserves it any more, and a later undo would restore it.
+        current.previousEmail = undefined;
+        const undoToken = await openUndoLink(current, session);
+        const saved = await accountUserService.setPendingEmail(current, requestedEmail, session);
+        const confirmToken = await issueVerificationLink(userId, EMAIL_CHANGE_TOKEN_TYPE, {
+            session,
+            endsAt: saved.emailUndoUntil
+        });
+        return { saved, undoToken, confirmToken };
+    });
 
 /**
- * Sends the two mails a genuine change owes, after the commit: a notice to the OLD address carrying
- * a 7-day undo link, see {@link emailChangeNoticeEmail}, and the verification link to the new one.
+ * Sends the two mails a genuine change owes, after the commit: a notice to the OLD address, with a
+ * 7-day undo link when that address was proven (see {@link emailChangeNoticeEmail}), and the
+ * verification link to the new one.
  * Then records that it was requested: what is worth auditing is that a confirmation is now in
  * someone's inbox, not that a field was set. AWAITED, unlike most account mail, so the response
  * does not race the mails.

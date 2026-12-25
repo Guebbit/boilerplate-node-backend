@@ -46,8 +46,8 @@ Two ways to stay signed in, picked per deployment (`session` on `GET /config` sa
 
 Expired sessions and one-time tokens need no sweep: each row carries its own expiry date and the
 database deletes it. The one nightly job here, `reap:previous-emails`
-(`services/previous-email-cleanup.ts`), forgets the previous address of an account whose undo link
-has lapsed. There is no endpoint for it: a manual run is `npm run job reap:previous-emails` (inside a running container:
+(`services/previous-email-cleanup.ts`), forgets the previous address of an account whose
+[undo window](../modules/account-proof-and-export.md#undo-window) has ended. There is no endpoint for it: a manual run is `npm run job reap:previous-emails` (inside a running container:
 `cd /app && node --import tsx scripts/ops/run-job.ts reap:previous-emails`).
 
 ## Users (staff)

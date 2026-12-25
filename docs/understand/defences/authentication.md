@@ -70,7 +70,8 @@ in](../sessions.md) sets the two side by side.
 
 Login answers one shape for "no such email" and "wrong password", and the reset endpoint answers
 the same 204 whether or not the address exists. `POST /account/signup` does NOT: a registered
-address gets `409`, a fresh one `201`. That is a one-request enumeration oracle and it is
+address, or one [reserved by an undo link](../../modules/account-proof-and-export.md#undo-window),
+gets `409`, a fresh one `201`. That is a one-request enumeration oracle and it is
 deliberate.
 
 Why it stays:
@@ -141,8 +142,10 @@ through a guard that was not there when it was issued.
 For an account with a second factor armed, the identity routes (email, password, delete) demand
 more than recency: an `otp` in the fresh session's `amr`. A re-authentication claims only what it
 proved, so a password-only one does not carry the login's `otp` over; the `401 REAUTH_REQUIRED`
-names the missing proof in `details.methods`. An email change can also be undone for 7 days from the
-old address's link, through a password change — `account/services/verification.ts#undoEmailChangeByToken`.
+names the missing proof in `details.methods`. An email change can also be undone for 7 days from a
+proved old address's link, through a password change — `account/services/verification.ts#undoEmailChangeByToken`.
+While that link lives the thief cannot change the address again or take the old one
+([the undo window](../../modules/account-proof-and-export.md#undo-window)).
 
 Mounted per-route in `account/routes.ts` and `users/routes.ts`; enumerated by
 `tests/cross-cutting/step-up-auth-routes.test.ts` so a new sensitive route cannot quietly skip it.

@@ -72,7 +72,7 @@ flowchart TD
     Q1 -->|"yes"| L["log in<br/><i>case 1</i>"]
     Q1 -->|"no"| Q3{"provider vouches<br/>for the address?"}
     Q3 -->|"no"| X["refuse —<br/>?error=email_unverified"]
-    Q3 -->|"yes"| Q2{"an account with<br/>this email?"}
+    Q3 -->|"yes"| Q2{"an account with this email,<br/>or reserving it?"}
     Q2 -->|"no"| S["sign up, password-less<br/><i>case 3</i>"]
     Q2 -->|"yes"| K["link nothing —<br/>?error=account_exists<br/><i>case 2</i>"]
 
@@ -132,17 +132,17 @@ Only two failures answer with a body. Everything past the state check redirects 
 with `?error=<code>`, because by then the browser is mid-navigation and a JSON body has nowhere to
 be read:
 
-| Failure                            | Answer                          |
-| ---------------------------------- | ------------------------------- |
-| provider never configured          | `404`                           |
-| `state` missing or mismatched      | `400`                           |
-| consent declined                   | `302 ?error=access_denied`      |
-| no `code`, or the exchange failed  | `302 ?error=provider_error`     |
-| email the provider won't vouch for | `302 ?error=email_unverified`   |
-| email matches an existing account  | `302 ?error=account_exists`     |
-| …and that account never proved it  | `302 ?error=account_unverified` |
-| connect: identity held elsewhere   | `302 ?error=already_linked`     |
-| connect: token missing or spent    | `302 ?error=link_expired`       |
+| Failure                                               | Answer                          |
+| ----------------------------------------------------- | ------------------------------- |
+| provider never configured                             | `404`                           |
+| `state` missing or mismatched                         | `400`                           |
+| consent declined                                      | `302 ?error=access_denied`      |
+| no `code`, or the exchange failed                     | `302 ?error=provider_error`     |
+| email the provider won't vouch for                    | `302 ?error=email_unverified`   |
+| email matches an account, or one reserved for an undo | `302 ?error=account_exists`     |
+| …and that account never proved it                     | `302 ?error=account_unverified` |
+| connect: identity held elsewhere                      | `302 ?error=already_linked`     |
+| connect: token missing or spent                       | `302 ?error=link_expired`       |
 
 Every row counts against the credential budgets, the `302` ones too: the controller flags the
 failure (`credentialAttemptFailed`) so a redirect is not refunded as a success.

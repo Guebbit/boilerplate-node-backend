@@ -4,6 +4,7 @@
  */
 
 import type { ClientSession } from 'mongoose';
+import { ConflictError } from '@infrastructure/http/errors';
 import { userRepository } from '../repository';
 
 /**
@@ -52,9 +53,35 @@ export const findByOAuthIdentity = (provider: string, providerId: string) =>
  */
 export const findByIdWithPendingEmail = (id: string) => userRepository.findByIdWithPendingEmail(id);
 
-/** Request-time collision check; the unique indexes do the swap-time check. */
+/**
+ * The request-time collision check, a reserved address included; the unique indexes do the
+ * swap-time check.
+ */
 export const emailOrPendingEmailTaken = (email: string, excludingId: string) =>
     userRepository.emailOrPendingEmailTaken(email, excludingId);
 
-/** Whether an account already exists for this email — signup's duplicate-email pre-check. */
+/**
+ * Whether this email is some account's, or reserved for its undo — the pre-check of every door
+ * that makes an account.
+ */
 export const emailTaken = (email: string): Promise<boolean> => userRepository.emailTaken(email);
+
+/** A write wanted an address that is taken or reserved; the response layer answers 409. */
+export class EmailTakenError extends ConflictError {
+    /** What logs and `error.name` print. */
+    override name = 'EmailTakenError';
+}
+
+/**
+ * {@link emailTaken} inside a write's transaction. The unique index guards a current address only,
+ * so every write that gives an account a new one asks this first: it is what keeps a reserved
+ * address reserved.
+ *
+ * @param email - the address, already normalised
+ * @param session - the write's transaction
+ * @throws {EmailTakenError} when the address is taken or reserved
+ */
+export const refuseTakenEmail = (email: string, session: ClientSession): Promise<void> =>
+    userRepository.emailTaken(email, session).then((taken) => {
+        if (taken) throw new EmailTakenError('Already exists');
+    });

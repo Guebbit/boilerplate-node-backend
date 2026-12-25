@@ -13,7 +13,7 @@ import { cookieHeader } from '@tests/cookies';
 import { accountUserService } from '@modules/users/friends/account';
 import { accountService } from '../../services';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
-import { markDomainEventsWired, onDomainEvent } from '@kernel/events';
+import { markDomainEventsWired, onDomainEvent, resetDomainEvents } from '@kernel/events';
 import { logger } from '@infrastructure/adapters/logger';
 import { verificationTokenRepository } from '../../repository';
 import {
@@ -363,9 +363,10 @@ describe('"this wasn\'t me" ends the sessions with the restore', () => {
     let release: (() => void) | undefined;
 
     afterEach(() => {
-        // A failed case must not leave the held transaction open.
+        // A failed case must not leave the held transaction open, or its listener wired.
         release?.();
         jest.restoreAllMocks();
+        resetDomainEvents();
     });
 
     it('refuses every old token even when the old address was taken meanwhile (409)', async () => {
@@ -471,7 +472,7 @@ describe('"this wasn\'t me" ends the sessions with the restore', () => {
         );
     });
 
-    it('is not held back by a subscriber of the address change that keeps failing', async () => {
+    it('is not held back by a subscriber of the address change that fails', async () => {
         await changedAccount();
         markDomainEventsWired();
         onDomainEvent('user.profile_changed', jest.fn().mockRejectedValueOnce(new Error('down')));

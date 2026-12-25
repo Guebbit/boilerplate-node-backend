@@ -63,6 +63,7 @@ export const accountConfig = defineConfig({
         /**
          * Ceiling in code, not in the contract: nothing on the wire is bounded by it. 31 is the
          * longest month; `purgeAt` is also capped at one calendar month (GDPR Art. 12(3)).
+         * Below 7, a thief's deletion can erase the account before the owner's email undo link ends.
          */
         NODE_ACCOUNT_DELETION_GRACE_DAYS: int({ default: 30, min: 1, max: 31 }),
         // 220 days: the default backup keep (6 monthly snapshots, up to ~7 months back) plus a margin.

@@ -85,6 +85,8 @@ export class OAuthAccountUnavailableError extends Error {
  * subscriber account for every linking function. The caller signs in the way the account allows
  * and connects the provider from their profile (`startOAuthLink`). The callback controller turns
  * this into `?error=account_exists`.
+ *
+ * Also thrown when no account uses the address now but one keeps it reserved for its undo link.
  */
 export class OAuthAccountExistsError extends Error {
     /** @param email - the address the provider asserted, for the log line. */
@@ -408,11 +410,18 @@ export const loginOrCreateFromOAuth = (
                 if (byEmail && !isAuthenticatable(byEmail))
                     throw new OAuthAccountUnavailableError(byEmail.id);
 
+                /**
+                 * No account holds it, but one may keep it reserved for its undo link: refused like
+                 * a held address, which is what this one was before the change.
+                 */
                 if (!byEmail)
-                    return signupFromOAuth(provider, identity, context).then((user) => ({
-                        user,
-                        outcome: 'signup' as const
-                    }));
+                    return accountUserService.emailTaken(identity.email).then((reserved) => {
+                        if (reserved) throw new OAuthAccountExistsError(identity.email);
+                        return signupFromOAuth(provider, identity, context).then((user) => ({
+                            user,
+                            outcome: 'signup' as const
+                        }));
+                    });
 
                 /**
                  * Both sides must have proved the address, not just the provider — see

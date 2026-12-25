@@ -9,7 +9,7 @@ import { encryptPii } from '@infrastructure/security/pii-encryption';
 import { setupTestDb } from '@tests/setup-test-db';
 import { callerContextAs } from '@tests/callers';
 import { outboxEventModel } from '@kernel/outbox';
-import { createUser } from '@modules/users/tests/factories';
+import { createUser, openUndoWindow } from '@modules/users/tests/factories';
 import { userService } from '@modules/users/services';
 import { accountUserService } from '../../friends/account';
 import { phoneAad, userModel } from '../../model';
@@ -91,7 +91,9 @@ describe('user.profile_changed', () => {
 
     it('is written by an email-change confirmation and by its undo', async () => {
         const user = await createUser({ email: 'old@example.com', username: 'emailer' });
-        const loaded = await userModel.findById(user.id).orFail();
+        // The old address is kept only inside an undo window.
+        await openUndoWindow(user.id);
+        const loaded = await userModel.findById(user.id).select('+emailUndoUntil').orFail();
 
         await withTransaction((session) =>
             accountUserService.applyEmailChange(loaded, 'new@example.com', session)

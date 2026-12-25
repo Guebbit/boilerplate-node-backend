@@ -240,7 +240,9 @@ describe('the profile section of the export', () => {
                     mfaFailures: 7,
                     mfaLockedUntil: new Date('2031-01-01T00:00:00.000Z'),
                     tokensValidAfter: new Date('2032-02-02T00:00:00.000Z'),
-                    previousEmail: 'marker-previous@example.com'
+                    previousEmail: 'marker-previous@example.com',
+                    emailUndoUntil: new Date('2033-03-03T00:00:00.000Z'),
+                    emailChangeRequestedAt: new Date('2034-04-04T00:00:00.000Z')
                 }
             }
         );
@@ -258,7 +260,7 @@ describe('the profile section of the export', () => {
         );
         // The values, wherever they would have landed in the file.
         expect(JSON.stringify(profile)).not.toMatch(
-            /marker-|2031-01-01|2032-02-02|"mfaFailures"|"tokensValidAfter"|"password"/
+            /marker-|2031-01-01|2032-02-02|2033-03-03|2034-04-04|"mfaFailures"|"tokensValidAfter"|"password"/
         );
     });
 

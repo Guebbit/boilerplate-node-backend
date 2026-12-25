@@ -98,14 +98,16 @@ person restored and an erased one comes back:
 
 ## The previous email after a change
 
-A confirmed email change keeps the old address in `previousEmail`, for one purpose: the 7-day undo
-link mailed to that old address. When the link lapses the purpose is over, so the address goes.
+A confirmed change of a proved address keeps the old one in `previousEmail`, for one purpose: the
+7-day undo link mailed to it, and the [reservation that protects that link](../modules/account-proof-and-export.md#undo-window).
+Two dates go with it: `emailUndoUntil`, when the window ends, and `emailChangeRequestedAt`, the first
+request of the run of links. When the window ends the purpose is over, so all three go.
 
-- **Who clears it:** the nightly `reap:previous-emails` job, under its own lease.
-  It unsets `previousEmail` on every account that holds one and has no live undo token.
-- **Why that test:** the link's own expiry is the window, so the clock is the one the user was told.
-  A link that was spent or revoked ends the window early, and the same test catches that too.
-- **The undo itself** still clears it at once; the sweep only covers the case nobody undid.
+- **Who clears them:** the nightly `reap:previous-emails` job, under its own lease. It also drops a
+  change still waiting at that date, and a `previousEmail` that has no date.
+- **Why that test:** `emailUndoUntil` is never earlier than the link's own end, so the clock is the one
+  the user was told.
+- **The undo itself** clears them at once; the sweep only covers the case nobody undid.
 
 The states are in [Proving an address](../modules/account.md#proving-an-address).
 

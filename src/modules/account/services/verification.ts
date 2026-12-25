@@ -47,7 +47,7 @@ import type { EmailVerificationRequested } from '@types';
 import { recordAudit } from '@infrastructure/observability/audit';
 import type { AuditAction } from '@infrastructure/observability/audit';
 import { accountAuditActions } from '../audit';
-import { emailChangeNext, emailChangeStateOf, undoRestoresPreviousEmail } from '../domain';
+import { emailChangeNext, emailChangeStateOf } from '../domain';
 import { auditRefusedWrite, recordAccountAudit, withOwnAccount } from './caller';
 import { StaleProofError } from '../session/mint-guard';
 import { sessionEnded } from '../domain/epoch';
@@ -79,18 +79,28 @@ const VERIFICATION_TARGETS: Record<
  * is the one that works". Both kinds share a lifetime, tunable because the safe direction is
  * SHORTER and how long an unclaimed mailbox stays trustworthy is a deployment's call.
  *
+ * A waiting email change ends with its undo link, so its confirmation link never outlives that.
+ *
  * @param userId - the account
  * @param type - which address the link proves
- * @param session - the transaction the link commits with, if any
+ * @param options - `session`: the transaction the link commits with; `endsAt`: the latest moment
+ *   the link may work to
  * @returns the plaintext token
  * @internal Mints a link for any account; only this module's flows may, so it stays off `accountService`.
  */
 export const issueVerificationLink = (
     userId: string,
     type: VerifyLinkType,
-    session?: ClientSession
-): Promise<string> =>
-    issueToken(userId, type, accountConfig().NODE_EMAIL_VERIFY_TTL_MS, { session });
+    { session, endsAt }: { session?: ClientSession; endsAt?: Date } = {}
+): Promise<string> => {
+    const ttlMs = accountConfig().NODE_EMAIL_VERIFY_TTL_MS;
+    return issueToken(
+        userId,
+        type,
+        endsAt ? Math.min(ttlMs, endsAt.getTime() - Date.now()) : ttlMs,
+        { session }
+    );
+};
 
 /**
  * Enqueue the mail that carries an issued link.
@@ -282,12 +292,13 @@ export const resendPendingEmailVerificationFor = (
 ): Promise<ResponseSuccess<EmailVerificationRequested> | ResponseReject> =>
     withOwnAccount(userId, (user) => {
         const { pendingEmail } = user;
-        if (emailChangeNext(emailChangeStateOf(user), 'resend') === undefined || !pendingEmail)
+        const state = emailChangeStateOf(user, new Date());
+        if (emailChangeNext(state, 'resend') === undefined || !pendingEmail)
             return generateSuccess<EmailVerificationRequested>({ resendAfter: 0 }, 200);
 
         // The recipient is the stored pending address.
         return pacedSend(user, EMAIL_CHANGE_TOKEN_TYPE, pendingEmail, context, () =>
-            issueVerificationLink(user.id, EMAIL_CHANGE_TOKEN_TYPE)
+            issueVerificationLink(user.id, EMAIL_CHANGE_TOKEN_TYPE, { endsAt: user.emailUndoUntil })
                 .then((token) =>
                     withdrawIfSessionsEnded(user.id, context.sessionEpoch, token).then(() =>
                         mailVerificationLink(user, context, EMAIL_CHANGE_TOKEN_TYPE, token)
@@ -354,13 +365,14 @@ const auditProvenAddress = (
  * @param user - the link's holder, loaded with credentials (`pendingEmail`)
  */
 const swappableEmail = (user: UserDocument): string | undefined =>
-    emailChangeNext(emailChangeStateOf(user), 'confirm') === undefined
+    emailChangeNext(emailChangeStateOf(user, new Date()), 'confirm') === undefined
         ? undefined
         : user.pendingEmail;
 
 /**
- * The write of an undo link: put the account back as it was before the change. While the change is
- * still pending it is canceled; once the new address was confirmed the previous one is restored.
+ * The write of an undo link: put the account back as it was before the change, and close its undo
+ * window. While the change is still pending it is canceled; once the new address was confirmed the
+ * previous one is restored.
  * Nothing to undo (the change was already canceled) is not an error: the account is as the caller
  * wants it.
  *
@@ -377,7 +389,10 @@ const undoWrite = (userId: string, session: ClientSession): Promise<UserDocument
     accountUserService.findByIdWithCredentials(userId, session).then((fresh) => {
         if (!fresh) return undefined;
 
-        return undoRestoresPreviousEmail(emailChangeStateOf(fresh))
+        fresh.emailUndoUntil = undefined;
+        fresh.emailChangeRequestedAt = undefined;
+        // Not by the date: the link was just found live, and a clock read later must not say otherwise.
+        return fresh.previousEmail
             ? accountUserService.restorePreviousEmail(fresh, session)
             : accountUserService.cancelPendingEmail(fresh, session);
     });
@@ -467,8 +482,8 @@ export const confirmEmailVerification = (
  * @param token - the token from the mailed link
  * @param context - the caller
  * @returns success, or a 422 for a link that is unknown, expired or already used
- * @throws a duplicate-key error when another account took the new address meanwhile; the link
- *   stays live
+ * @throws `EmailTakenError` when the new address is taken or reserved by now, or a
+ *   duplicate-key error when the unique index catches a race; the link stays live
  */
 export const confirmEmailChange = (
     token: string,

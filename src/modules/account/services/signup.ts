@@ -98,8 +98,8 @@ const guardEmailPolicy = (input: SignupInput): Promise<ResponseSuccess<UserDocum
     );
 
 /**
- * The one database round trip signup can't skip: an email already on an account refuses here,
- * everything else creates one — one `.catch` for both, since a taken email is answered from the
+ * The one database round trip signup can't skip: an email already on an account, or reserved for
+ * one's undo, refuses here, everything else creates one — one `.catch` for both, since a taken email is answered from the
  * same lookup a database error would also throw from.
  */
 const createAccountIfEmailFree = (

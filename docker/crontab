@@ -21,7 +21,7 @@
 * * * * * cd /app && node --import tsx scripts/ops/run-job.ts sweep:outbox
 # Minimises an account inactive past NODE_INACTIVE_MINIMISE_DAYS; with deletion turned on, warns, then soft-, then hard-deletes one inactive past NODE_INACTIVE_ACCOUNT_DAYS.
 5 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:inactive-accounts
-# Forgets the previous email of an account whose undo link has lapsed (sessions and one-time tokens delete themselves at their own expiry date).
+# Forgets the previous email and undo dates of an account whose undo window ended, and a change still waiting then (sessions and one-time tokens delete themselves at their own expiry date).
 7 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:previous-emails
 # Deletes built data exports (file and row) past NODE_ACCOUNT_EXPORT_TTL_DAYS; the account can ask again.
 9 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:account-exports

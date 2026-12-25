@@ -23,7 +23,8 @@ import {
     createUser,
     userRepository,
     PLAIN_PASSWORD,
-    REPLACEMENT_PASSWORD
+    REPLACEMENT_PASSWORD,
+    openUndoWindow
 } from '@modules/users/tests/factories';
 import { verificationTokenRepository } from '../../repository';
 import { buildLoginChallenge } from '../../services/two-factor-challenge';
@@ -82,6 +83,7 @@ const pendingChange = async () => {
         { _id: user.id },
         { $set: { pendingEmail: 'after@example.com' } }
     );
+    await openUndoWindow(user.id);
     await plantToken(user.id, 'email-change', 'confirm-me');
     return user;
 };

@@ -90,6 +90,36 @@ export const createAdminUser = (overrides: UserOverrides = {}): Promise<UserDocu
     ).then((user) => seedMembership(user.id, null, 'platform', 'operator').then(() => user));
 
 /**
+ * Put an account inside an email change's undo window, as a request from a proven address leaves
+ * it: with `previousEmail` the change is confirmed, without it still waiting. A past `until` is a
+ * window the nightly sweep has not reached yet.
+ *
+ * @param userId - a stored account
+ * @param window - the old address, the window's end (a day ahead unless pinned) and the run's
+ *   first moment (now unless pinned)
+ */
+export const openUndoWindow = (
+    userId: string,
+    {
+        previousEmail,
+        until = new Date(Date.now() + DAY_MS),
+        requestedAt = new Date()
+    }: { previousEmail?: string; until?: Date; requestedAt?: Date } = {}
+): Promise<void> =>
+    userRepository
+        .updateMany(
+            { _id: userId },
+            {
+                $set: {
+                    emailUndoUntil: until,
+                    emailChangeRequestedAt: requestedAt,
+                    ...(previousEmail && { previousEmail })
+                }
+            }
+        )
+        .then(() => undefined);
+
+/**
  * Erase an account the way the purge job does: mark it owner-scheduled with its grace run out,
  * then take the real {@link eraseScheduledDeletion} door, cascade included. For a test about what
  * an erasure leaves behind; the account is stored as locked first, as it would be in production.

@@ -13,9 +13,14 @@ export {
     EMAIL_CHANGE_STATES,
     emailChangeNext,
     emailChangeStateOf,
-    undoRestoresPreviousEmail
+    undoWindow
 } from './email-change';
-export type { EmailChangeEvent, EmailChangeFields, EmailChangeState } from './email-change';
+export type {
+    EmailChangeEvent,
+    EmailChangeFields,
+    EmailChangeState,
+    UndoWindow
+} from './email-change';
 
 export { AMR, firstSessionRefused, withProofs } from './session-proof';
 export { REVOCATION, announces } from './revocation';

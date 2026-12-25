@@ -308,19 +308,6 @@ describe('verificationTokenRepository.findLive / spend', () => {
     });
 });
 
-describe('verificationTokenRepository.userIdsWithLive', () => {
-    it('names the accounts holding a live token of the kind, and not an expired one', async () => {
-        const live = await createUser({ email: 'live@example.com' });
-        const lapsed = await createUser({ email: 'lapsed@example.com' });
-        await plantToken(live.id, 'email-change-undo', 'live-undo');
-        await plantToken(lapsed.id, 'email-change-undo', 'lapsed-undo', { ttlMs: -1000 });
-
-        await expect(
-            verificationTokenRepository.userIdsWithLive('email-change-undo', new Date())
-        ).resolves.toEqual([live.id]);
-    });
-});
-
 describe('verificationTokenRepository.lastSentAt / removeOfTypes', () => {
     it('reports the send time of the kind, and removes only the named kinds', async () => {
         const user = await createUser();

@@ -8,7 +8,7 @@
  *   `NODE_LOG_PERSONAL_FIELDS` policy for a log line and a span.
  * - {@link scrubError}: a known error class keeps its identifying fields, never its message.
  * - Message text, which redaction by key name never reads: {@link maskMessage} (addresses) and
- *   {@link maskCredentialShapes} (a key's or a session's own shape).
+ *   {@link maskCredentialShapes} (a key's, personal token's or session's own shape).
  *
  * The masks are pinned by `shared/cases/log-redaction.cases.yaml` (kinds `message`, `traceUrl`),
  * the file the PHP twin runs too. The expressions are NOT shared: each backend writes its own.

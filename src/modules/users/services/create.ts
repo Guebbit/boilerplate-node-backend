@@ -21,6 +21,8 @@ import { usersAnalyticsEvents } from '../analytics';
 import { usersAuditActions } from '../audit';
 import { USER_SETUP_REQUESTED } from '../events';
 import { enqueueIfPending } from './image';
+import { refuseTakenEmail } from './lookups';
+import { normalizeEmail } from '@infrastructure/persistence/normalize-email';
 import { roleRefusalReject } from './role-refusal';
 
 /**
@@ -78,16 +80,19 @@ export const create = (
              */
             announceInTransaction(
                 (session) =>
-                    userRepository
-                        .create(
-                            {
-                                verifiedAt: new Date(),
-                                ...data,
-                                /** `null` means no image: mapped to `undefined`, stored as absent. */
-                                imageUrl: data.imageUrl ?? undefined,
-                                password
-                            },
-                            session
+                    // A duplicate key covers current addresses; an address reserved for an undo has none.
+                    refuseTakenEmail(normalizeEmail(data.email), session)
+                        .then(() =>
+                            userRepository.create(
+                                {
+                                    verifiedAt: new Date(),
+                                    ...data,
+                                    /** `null` means no image: mapped to `undefined`, stored as absent. */
+                                    imageUrl: data.imageUrl ?? undefined,
+                                    password
+                                },
+                                session
+                            )
                         )
                         // The membership is the ONLY grant — there is no column beside it.
                         .then((user) =>

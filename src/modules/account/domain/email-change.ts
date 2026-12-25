@@ -1,22 +1,22 @@
 /**
  * @module
  * The email-change flow as a table, with no I/O: which event applies in which state, and where it
- * leaves the account. The state is derived from two optional fields on the User document, never
+ * leaves the account. The state is derived from fields of the User document and the clock, never
  * stored, so the table is the one place that lists every edge.
  *
  * @see docs/modules/account.md#proving-an-address
  */
 
-/** The four states the two fields spell out between them. */
-export const EMAIL_CHANGE_STATES = ['idle', 'pending', 'changed', 'changedPending'] as const;
+/** The three states the fields spell out between them. */
+export const EMAIL_CHANGE_STATES = ['idle', 'pending', 'changed'] as const;
 
 /**
  * Where an account stands in an email change.
  *
- * - `idle`:           no change pending, no previous address kept.
- * - `pending`:        a new address waits for its proof link.
- * - `changed`:        the swap happened; the old address is kept for the undo window.
- * - `changedPending`: a second change was requested during that window.
+ * - `idle`:    no change pending, no previous address kept.
+ * - `pending`: a new address waits for its proof link.
+ * - `changed`: the swap happened and the undo link is live: the old address is kept, and no
+ *   further change can be asked for.
  */
 export type EmailChangeState = (typeof EMAIL_CHANGE_STATES)[number];
 
@@ -49,17 +49,52 @@ export interface EmailChangeFields {
 
     /** The address held before the last confirmed change, if still kept. */
     previousEmail?: string | null;
+
+    /** When the live undo link ends; absent for an address nobody proved. */
+    emailUndoUntil?: Date | null;
 }
 
 /**
- * The state a `{ pendingEmail, previousEmail }` pair spells out.
- * @param fields - the two fields, as loaded with the credentials
+ * The state the fields spell out at `now`. A change waiting past its undo link has ended with it,
+ * so nobody can confirm what can no longer be undone.
+ *
+ * @param fields - as loaded with the credentials
+ * @param now - the moment the undo window is compared against
  */
-export const emailChangeStateOf = (fields: EmailChangeFields): EmailChangeState => {
-    const pending = Boolean(fields.pendingEmail);
-    const changed = Boolean(fields.previousEmail);
-    if (pending) return changed ? 'changedPending' : 'pending';
-    return changed ? 'changed' : 'idle';
+export const emailChangeStateOf = (fields: EmailChangeFields, now: Date): EmailChangeState => {
+    const until = fields.emailUndoUntil;
+    if (fields.previousEmail && until && until > now) return 'changed';
+    if (until && until <= now) return 'idle';
+    return fields.pendingEmail ? 'pending' : 'idle';
+};
+
+/** The dates a change request from a proven address writes. */
+export interface UndoWindow {
+    /** When the new undo link ends. */
+    emailUndoUntil: Date;
+
+    /** When the first request of this unbroken run of links was made. */
+    emailChangeRequestedAt: Date;
+}
+
+/**
+ * The undo window a request opens. While an earlier link is live the run it began goes on, so
+ * asking again cannot move its first date forward.
+ *
+ * @param fields - the dates as stored before this request
+ * @param now - the request's moment
+ * @param ttlMs - how long the new undo link lives
+ */
+export const undoWindow = (
+    fields: Pick<EmailChangeFields, 'emailUndoUntil'> & { emailChangeRequestedAt?: Date | null },
+    now: Date,
+    ttlMs: number
+): UndoWindow => {
+    const running = fields.emailUndoUntil && fields.emailUndoUntil > now;
+    return {
+        emailUndoUntil: new Date(now.getTime() + ttlMs),
+        emailChangeRequestedAt: (running ? fields.emailChangeRequestedAt : undefined) ?? now
+    };
 };
 
 /**
@@ -77,15 +112,7 @@ const TRANSITIONS: Readonly<
         cancel: 'idle',
         undo: 'idle'
     },
-    changed: { request: 'changedPending', undo: 'idle', lapse: 'idle' },
-    changedPending: {
-        request: 'changedPending',
-        resend: 'changedPending',
-        confirm: 'changed',
-        cancel: 'changed',
-        undo: 'changed',
-        lapse: 'pending'
-    }
+    changed: { undo: 'idle', lapse: 'idle' }
 };
 
 /**
@@ -97,10 +124,3 @@ export const emailChangeNext = (
     state: EmailChangeState,
     event: EmailChangeEvent
 ): EmailChangeState | undefined => TRANSITIONS[state][event];
-
-/**
- * Whether an undo link restores the old address, rather than cancelling a pending one. Only a
- * confirmed swap with nothing pending has an address to put back.
- * @param state - the state the account is in when the link is spent
- */
-export const undoRestoresPreviousEmail = (state: EmailChangeState): boolean => state === 'changed';

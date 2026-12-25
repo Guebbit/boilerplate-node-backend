@@ -190,8 +190,9 @@ jobs:
     reapPreviousEmails:
         name: reap:previous-emails
         schedule: 7 2 * * *
-        summary: Forgets the previous email of an account whose undo link has lapsed (sessions and
-            one-time tokens delete themselves at their own expiry date).
+        summary: Forgets the previous email and undo dates of an account whose undo window ended,
+            and a change still waiting then (sessions and one-time tokens delete themselves at
+            their own expiry date).
     reapAccountExports:
         name: reap:account-exports
         schedule: 9 2 * * *

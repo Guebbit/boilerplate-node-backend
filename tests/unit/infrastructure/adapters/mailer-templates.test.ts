@@ -214,6 +214,18 @@ describe('email templates render in every supported locale', () => {
     });
 });
 
+describe('an email-change notice with no undo link', () => {
+    it('renders with no anchor at all', async () => {
+        const content = emailChangeNoticeEmail('en', 'Ada', 'new@example.com');
+        const html = await ejs.renderFile(templateFile(content.template), content.data, {
+            root: process.cwd()
+        });
+
+        expect(html).toContain('use Forgot password');
+        expect(html).not.toContain('<a ');
+    });
+});
+
 /**
  * A name is escaped once, by the template (the HTML sink). i18next must not escape it first, or
  * `O'Brien` arrives as `O&amp;#39;Brien` in the HTML and `O&#39;Brien` in a plain-text subject.
