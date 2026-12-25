@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import type winston from 'winston';
 import { parse } from 'yaml';
+import { auditLogger } from '@infrastructure/adapters/logger';
 import { composeImage } from '@tests/compose-image';
 import { REPO_ROOT } from '@tests/paths';
 
@@ -541,6 +543,40 @@ describe('the logs profile', () => {
 
         expect(compose.services.loki.volumes).toContain(`${rule}:ro`);
         expect(dev.services.loki.volumes).toContain(`${rule}:ro,Z`);
+    });
+
+    /**
+     * A selector that matches nothing fails silently: the audit lines would expire with the rest. So
+     * it is held to the value `auditLogger` writes and to the labels Alloy sets.
+     */
+    it('keeps the audit lines longer than the rest, by the label Alloy sets', () => {
+        const observability = path.join(REPO_ROOT, 'docker/observability');
+        // Our own file: only the keys read below are named.
+        const loki = parse(readFileSync(path.join(observability, 'loki.config.yaml'), 'utf8')) as {
+            limits_config: {
+                retention_period: string;
+                retention_stream: { selector: string; period: string }[];
+            };
+            compactor: { retention_enabled: boolean };
+        };
+        const alloy = readFileSync(path.join(observability, 'alloy.logs.config.alloy'), 'utf8');
+        // `logger.ts` builds it with `winston.createLogger`, which its narrow `Logger` port hides.
+        // winston types `defaultMeta` as `any`; the same call sets this field.
+        const { log_type: value } = (auditLogger as winston.Logger).defaultMeta as {
+            log_type: string;
+        };
+        const audit = loki.limits_config.retention_stream.find(
+            ({ selector }) => selector === `{log_type="${value}"}`
+        );
+
+        // Alloy has to read the field out of the line, then make it a label.
+        expect(alloy).toMatch(/expressions = \{[^}]*\blog_type\s*=/);
+        expect(alloy).toMatch(/stage\.labels \{[^}]*\blog_type\s*=/);
+        expect(loki.compactor.retention_enabled).toBe(true);
+        // Both periods are written in hours.
+        expect(Number.parseInt(audit?.period ?? '0', 10)).toBeGreaterThan(
+            Number.parseInt(loki.limits_config.retention_period, 10)
+        );
     });
 
     /**

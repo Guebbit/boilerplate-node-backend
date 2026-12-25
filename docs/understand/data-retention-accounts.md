@@ -141,8 +141,9 @@ flowchart LR
 The ledger is a layer of one design, not a rival of the standards: a deletion concept (this page,
 ISO/IEC 27555), a ledger that outlives the backups, a quarantine restore (SDM Baustein 60, M60.S10:
 erase again **immediately, before use**) and a restoration log (ISO/IEC 27701). The earlier
-`auditlogs` and Loki sources are no longer-lived than the backups (180 days and 7 by default), which is why
-they are only the fallback for a lost host together with a lost newest snapshot.
+`auditlogs` and Loki sources are no ledger: a restore rolls the trail back, and log lines are no list to
+replay (180 days each by default, the audit lines being the ones Loki keeps that long). So they are only
+the fallback for a lost host together with a lost newest snapshot.
 
 **Deletion locks.** The ledger also records `scheduled` (with the promised `purgeAt`, stored so a
 changed grace setting cannot move it) and `canceled`. After a restore the latest event per account wins:

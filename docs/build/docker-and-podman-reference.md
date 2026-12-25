@@ -82,7 +82,7 @@ Versions are in `compose.override.yaml`, not here; `docker/observability/validat
 | `prometheus`     | Scrapes `/observability/metrics` from the app every 15 s. Evaluates alert rules. 7-day retention.                                                                                                                    |
 | `alertmanager`   | Receives firing alerts from Prometheus. Routes/groups notifications by the `ALERT_*` knobs; email goes to mailpit by default in local dev.                                                                           |
 | `gatus`          | Stand-in for the off-host heartbeat service: mails mailpit when Alertmanager's `Watchdog` pings stop.                                                                                                                |
-| `loki`           | Stores log lines shipped by Alloy. Queried by Grafana via LogQL. 7-day retention.                                                                                                                                    |
+| `loki`           | Stores log lines shipped by Alloy. Queried by Grafana via LogQL. 7-day retention, 180 days for the audit lines.                                                                                                      |
 | `alloy`          | Tails container log files and pushes entries to Loki, and receives browser telemetry (Grafana Faro) from the frontend, fanning it into Loki and the OTel Collector. Needs `CONTAINER_LOGS_PATH` in `.env` on Podman. |
 | `grafana`        | Unified UI: explore traces (Tempo), metrics (Prometheus), and logs (Loki). Anonymous admin access in local dev.                                                                                                      |
 

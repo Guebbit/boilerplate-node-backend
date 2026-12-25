@@ -354,8 +354,9 @@ exactly this:
   that meet at one instant share no row and miss none.
 - The Winston log lines in Loki (the actor is `user.id`, the address `client.address`; see
   [Winston](../operate/winston.md#field-names-in-the-log-line)), same actor or time window, once the queryable collection's
-  180-day window (`NODE_AUDIT_RETENTION_DAYS`) is not enough — Loki's own retention is longer or
-  shorter depending on how the stack is configured, see [ops: Data retention](../reference/ops.md#data-retention).
+  180-day window (`NODE_AUDIT_RETENTION_DAYS`) is not enough — the shipped Loki keeps the audit lines the
+  same 180 days, so this helps where that window was raised or the audit lines are forwarded off the
+  host, see [ops: Data retention](../reference/ops.md#data-retention).
 
 ## Read next
 

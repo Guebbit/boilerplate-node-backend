@@ -109,7 +109,7 @@ Observability is the ability to understand what a running system is doing from i
 
 **Problem it solves.** Full-text indexed log stores (Elasticsearch) are expensive to run and scale because every word in every log line is indexed. Most log queries start with a label filter anyway (`service=api, level=error`). Loki's label-only index makes it much cheaper to operate while remaining fast for the most common query patterns.
 
-**In this repo.** Receives log lines from Alloy. Winston writes structured JSON to stdout; the container runtime captures it to a log file; Alloy tails that file and pushes to Loki. Labels parsed: `service`, `level`, `job`. Retention is 7 days. Queried via LogQL in Grafana.
+**In this repo.** Receives log lines from Alloy. Winston writes structured JSON to stdout; the container runtime captures it to a log file; Alloy tails that file and pushes to Loki. Labels parsed: `service`, `level`, `log_type`, `job`. Retention is 7 days, 180 for the audit lines. Queried via LogQL in Grafana.
 
 → [Loki](../operate/loki.md)
 

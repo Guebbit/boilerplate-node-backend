@@ -22,6 +22,8 @@ Two profiles, both **off by default**:
   node_exporter (the host's disk, for `DiskAlmostFull`). Turn it on with `COMPOSE_PROFILES=bundled,monitoring`.
 - **`logs`**: Loki (stores container logs) and Alloy (ships them). It needs `monitoring`, because Loki's
   ruler posts to Alertmanager: `COMPOSE_PROFILES=bundled,monitoring,logs`. Compose refuses `logs` alone.
+  Without this profile the only log store is the containers' own files. They are capped by size (five files of
+  10 MB per container with the default driver), so how many days they hold depends on the traffic.
 
 There is no Grafana: it costs about a gigabyte of memory and the alerts do not need a screen.
 

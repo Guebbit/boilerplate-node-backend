@@ -177,9 +177,10 @@ one removes or unsets, and why (the inactive-account step and its two dials), is
 [Data Retention](../understand/data-retention.md). The sweeps that heal other state belong to their
 module: the webhook retries in [webhooks](../modules/webhooks.md#the-delivery-path).
 
-Log lines are Loki's retention, not Mongo's: `docker/observability/loki.config.yaml` sets
-`retention_period: 168h` (7 days) for the local stack. A production deployment tunes this
-independently — it is the one retention window this repo does not read from `.env`.
+Log lines are Loki's retention, not Mongo's: `docker/observability/loki.config.yaml` keeps every line
+7 days (`retention_period: 168h`) and the audit lines 180 (`retention_stream`), in the development and
+the production stack alike. This repo does not read these windows from `.env`: edit the file to change
+them.
 
 The lawful basis behind each of these windows, and the subject-request and breach runbooks that
 sit on top of them, are in [Data Protection](../understand/data-protection.md).

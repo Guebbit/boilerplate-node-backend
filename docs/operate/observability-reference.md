@@ -57,12 +57,12 @@ flowchart LR
 
 ### Signal roles at a glance
 
-| Signal      | Path                                                        | Storage                 | Query UI                                                  | Dedicated page                                            |
-| ----------- | ----------------------------------------------------------- | ----------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| **Traces**  | App → OTel Collector → Tempo                                | Tempo volume            | Grafana → Explore → Tempo                                 | [OpenTelemetry](./opentelemetry.md) · [Tempo](./tempo.md) |
-| **Metrics** | Prometheus scrapes `/observability/metrics` → Prometheus DB | Prometheus volume (7 d) | Grafana → Explore → Prometheus or `http://localhost:9090` | [Prometheus](./prometheus.md)                             |
-| **Logs**    | Winston → stdout → Alloy → Loki                             | Loki volume (7 d)       | Grafana → Explore → Loki                                  | [Winston](./winston.md) · [Loki](./loki.md)               |
-| **Alerts**  | Prometheus evaluates rules → Alertmanager                   | in-memory               | `http://localhost:9093`                                   | [Prometheus](./prometheus.md)                             |
+| Signal      | Path                                                        | Storage                              | Query UI                                                  | Dedicated page                                            |
+| ----------- | ----------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------- |
+| **Traces**  | App → OTel Collector → Tempo                                | Tempo volume                         | Grafana → Explore → Tempo                                 | [OpenTelemetry](./opentelemetry.md) · [Tempo](./tempo.md) |
+| **Metrics** | Prometheus scrapes `/observability/metrics` → Prometheus DB | Prometheus volume (7 d)              | Grafana → Explore → Prometheus or `http://localhost:9090` | [Prometheus](./prometheus.md)                             |
+| **Logs**    | Winston → stdout → Alloy → Loki                             | Loki volume (7 d, audit lines 180 d) | Grafana → Explore → Loki                                  | [Winston](./winston.md) · [Loki](./loki.md)               |
+| **Alerts**  | Prometheus evaluates rules → Alertmanager                   | in-memory                            | `http://localhost:9093`                                   | [Prometheus](./prometheus.md)                             |
 
 ## Tool-by-tool config reference
 
@@ -121,12 +121,12 @@ Repo file: [`docker/observability/tempo.config.yaml`](https://github.com/Guebbit
 
 Repo file: [`docker/observability/loki.config.yaml`](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docker/observability/loki.config.yaml)
 
-| Config section                                                   | What it does                  | Why local value                      | Common tweak                          | Dev vs prod                                  |
-| ---------------------------------------------------------------- | ----------------------------- | ------------------------------------ | ------------------------------------- | -------------------------------------------- |
-| `schema_config`                                                  | index/storage schema config   | TSDB `v13` is current local baseline | update when upgrading Loki            | prod changes need planned migrations         |
-| `storage_config.filesystem`                                      | where chunks/index are stored | low-friction local disk              | mount persistent volume               | prod usually object storage + index shipper  |
-| `limits_config.retention_period` + `compactor.retention_enabled` | log retention enforcement     | `168h` keeps one week logs           | shorter retention if disk constrained | prod retention follows compliance/cost rules |
-| `ruler.alertmanager_url`                                         | forwards Loki alerts          | wired to local Alertmanager          | add rule files and enable alerts      | prod typically HA Alertmanager               |
+| Config section                                                                          | What it does                  | Why local value                                               | Common tweak                                     | Dev vs prod                                                            |
+| --------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
+| `schema_config`                                                                         | index/storage schema config   | TSDB `v13` is current local baseline                          | update when upgrading Loki                       | prod changes need planned migrations                                   |
+| `storage_config.filesystem`                                                             | where chunks/index are stored | low-friction local disk                                       | mount persistent volume                          | prod usually object storage + index shipper                            |
+| `limits_config.retention_period` and `retention_stream` + `compactor.retention_enabled` | log retention enforcement     | `168h` for every line, `4320h` (180 days) for the audit lines | a shorter `retention_period` if disk constrained | same file in both stacks; why 180 days: [Loki](./loki.md#local-config) |
+| `ruler.alertmanager_url`                                                                | forwards Loki alerts          | wired to local Alertmanager                                   | add rule files and enable alerts                 | prod typically HA Alertmanager                                         |
 
 ### Alloy (container logs)
 
