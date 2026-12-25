@@ -102,3 +102,9 @@ contract.generated.bruno.yml
 2BRAIN.html
 .2brain/view/
 # 2brain:end
+
+# Git gets only what costs money to make again: the graph and its run files rebuild in seconds.
+.2brain/graphify-out/graph.json*
+.2brain/graphify-out/manifest.json*
+.2brain/graphify-out/.graphify_labels.json*
+!.2brain/modules/.modules-cache.json

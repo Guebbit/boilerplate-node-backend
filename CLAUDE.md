@@ -23,9 +23,14 @@ Anything else needs the user's yes for that exact item.
 Ignored files belong to the folder, not to the branch. A worktree reused for another tier keeps the
 previous tier's ignored state, and a tool that reads it works on the wrong tier.
 
-- **2brain** commits its state in `.2brain/` (graph, manifest, labels, `graphify-out/cache/semantic/`)
-  and writes its own `.gitignore` and `.gitattributes` blocks; each tier keeps its own state on a merge.
-  Commit it with `git add -- .2brain`, never `-f`.
+- **2brain** commits what costs money to make again: its pages, the saved AI answers
+  (`graphify-out/cache/semantic/`) and the module notes (`modules/.modules-cache.json`). The graph,
+  its manifest and its labels stay ignored: `2brain .` and `2brain graph .` rebuild them. After a tier
+  change run one of the two before `2brain wiki`.
+- On a merge each tier keeps its own answers and notes (`.gitattributes`); for the pages, keep the
+  receiving tier's. Commit with `git add -- .2brain`, never `-f`.
+- What 2brain reads: `.graphifyignore` leaves a file out of everything, `.2brainignore` only out of
+  the wiki and the search.
 - **Never delete `graphify-out/cache/`**: it holds AI results already paid for.
 
 ## The gate

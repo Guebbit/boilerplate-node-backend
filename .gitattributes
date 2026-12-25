@@ -47,3 +47,6 @@ api.generated/**                                               linguist-generate
 .2brain/graphify-out/cache/semantic/** merge=ours -diff
 .2brain/.2brain-state.json merge=ours
 # 2brain:end
+
+# Each tier keeps its own module notes, or a tier merge conflicts on them.
+.2brain/modules/.modules-cache.json merge=ours -diff
