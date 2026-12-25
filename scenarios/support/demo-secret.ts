@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 
 /**
  * `.env`'s own value, else a new random 32-byte key on every start, so no working credential sits
- * in the repository. `||`: `.env-example` ships an empty `NODE_ADMIN_KEY=`, and empty is no key.
+ * in the repository. `||`: an empty value in `.env` is no key.
  *
  * @param fromDotenv - what `.env` holds for the variable
  */
