@@ -25,6 +25,7 @@ import {
     twoFactorCodeEmail,
     reauthCodeEmail,
     emailChangeNoticeEmail,
+    emailChangeUndoneEmail,
     signInMethodChangedEmail,
     twoFactorChangedEmail,
     twoFactorLockedEmail,
@@ -106,6 +107,15 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
         'new@example.com',
         'undo-token'
     ),
+    'account.email-change-undone': emailChangeUndoneEmail(locale, 'Ada', 'a-token', {
+        passwordCancelled: true,
+        providers: ['google'],
+        appRemoved: true,
+        appKept: true,
+        emailedCodesKept: true,
+        codesRemoved: true,
+        purgeAt: new Date('2026-11-05T00:00:00Z')
+    }),
     'account.two-factor-changed': twoFactorChangedEmail(locale, 'Ada', 'enrolled', 'email'),
     'account.sign-in-method-changed': signInMethodChangedEmail(locale, 'Ada', 'linked', 'google'),
     'account.two-factor-locked': twoFactorLockedEmail(locale, 'Ada', 15),

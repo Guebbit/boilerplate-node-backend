@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="<%= locale %>">
+<%- include("/shared/templates/layouts/email-template-head.ejs"); %>
+<body>
+<main class="centered">
+    <h1><%= greeting %></h1>
+    <p><%= intro %></p>
+    <% if (facts.length > 0) { %>
+    <ul>
+        <% for (const fact of facts) { %>
+        <li><%= fact %></li>
+        <% } %>
+    </ul>
+    <% } %>
+    <p><a href="<%= linkUrl %>"><%= linkLabel %></a></p>
+    <p><%= expired %></p>
+</main>
+<%- include("/shared/templates/layouts/default-footer.ejs"); %>
+</body>
+</html>

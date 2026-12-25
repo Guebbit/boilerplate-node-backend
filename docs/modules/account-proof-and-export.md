@@ -29,7 +29,8 @@ a confirm or undo link and the address write commit in one transaction
 ([Spending a link](./account-sessions.md#spending-a-link)): a 409 on the restore or the swap
 leaves the link live, so it can be followed again once the address is free. The undo reads the
 account inside that transaction and decides cancel-or-restore from that fresh copy, so a
-confirmation racing it is restored, not skipped.
+confirmation racing it is restored, not skipped. The undo also takes back the ways in:
+[what it takes away](#undo-reclaims).
 
 A change never writes `user.email` directly. It parks the requested address in `pendingEmail`, so
 the account keeps its current, proven address — and its `verified` flag, which describes that
@@ -37,6 +38,48 @@ proven address — until the new one is confirmed. The request parks the address
 in one transaction, under the request's session epoch
 ([credential writes](./account-sessions-cookie.md#credential-writes)), and mails them after the
 commit: sessions that end meanwhile leave neither a pending address nor a live link.
+
+### What the undo takes away {#undo-reclaims}
+
+Whoever changed the address passed a fresh sign-in, so they may know the password, or have added a
+way in of their own. All of this commits in the same transaction as the restore, also when the
+change was already cancelled and nothing is left to restore (`services/email-change-undo.ts`):
+
+| What                    | Rule                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password                | Removed, not replaced by a random one: with none, "Confirm it's you" mails a code instead.                                                                                                                                                                                                              |
+| Google and GitHub links | All disconnected, whenever they were connected. The owner connects theirs again from the profile.                                                                                                                                                                                                       |
+| Authenticator app       | Removed only when the account had none before the first change request (`authenticatorEnabledAt >= emailChangeRequestedAt`; a replacement keeps the older date), with its backup codes and the wrong-code lockout. Never on a [staff account](./account-two-factor.md#staff-need-an-authenticator-app). |
+| Emailed codes           | Kept: they go to the restored address.                                                                                                                                                                                                                                                                  |
+| One-time links          | The pending ones are deleted and one password-reset link is made.                                                                                                                                                                                                                                       |
+
+```mermaid
+flowchart TB
+    U["undo link followed"] --> T{"does the transaction commit?"}
+    T -->|"no, a 409 among others"| F["sessions, keys, tokens and links end<br/><i>password, sign-ins and app stay, no mail</i>"]
+    T -->|yes| D["address back · password removed<br/>providers disconnected · new app removed"]
+    D --> M["mail: choose a new password<br/><i>to the restored address, urgent</i>"]
+    M --> A["session rows and links deleted,<br/>then the audit rows"]
+
+    classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
+    classDef warn fill:#fee2e2,stroke:#dc2626,color:#111827;
+    classDef done fill:#ccfbf1,stroke:#0f766e,color:#111827;
+    class U,D,A step;
+    class F warn;
+    class M done;
+```
+
+The mail is `account.email-change-undone`: the link to choose a password (the reset link's own
+lifetime; "Forgot password" gives another), then one line per thing taken away or left, among them
+a scheduled deletion the owner can still cancel by signing in. The
+[sign-in method](./account-oauth.md#connected-accounts) and two-factor notices are not sent beside
+it. The audit trail gets `auth.email_change.undone`, one `auth.oauth.unlinked` per provider and, for
+a removed app, `auth.two_factor.disabled`, each of the last two with `reason: 'email-change-undo'`. The mail leaves
+first: with the link spent it is the only way in, so an audit row that cannot be written is logged
+and the undo stands.
+
+A "Forgot password" for the refused address, asked before the undo and issued after it, mails
+nothing: the reset request reads the account again and issues its link in one transaction.
 
 ### While the undo link lives {#undo-window}
 
@@ -69,7 +112,7 @@ flowchart TB
     W --> V["verification link → NEW address<br/><i>email-change token · 24h at most</i>"]
     V --> F["POST /account/email-change/confirm"]
     F --> S["pendingEmail → email<br/>verified = true<br/>refresh tokens revoked"]
-    N --> U["POST /account/email-change/undo<br/><i>cancels, or restores the old address and ends every session</i>"]
+    N --> U["POST /account/email-change/undo<br/><i>cancels, or restores, ends every session, removes the password and mails a new link</i>"]
     D["DELETE /account/email-change"] --> X["pendingEmail cleared<br/><i>no mail, no token</i>"]
     Q["POST /account/email-change/resend"] --> V2["fresh link → NEW address only<br/><i>the old link dies · 60 s cooldown</i>"]
 

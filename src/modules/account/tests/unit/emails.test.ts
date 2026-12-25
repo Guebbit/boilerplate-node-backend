@@ -23,7 +23,9 @@ import {
     twoFactorLockedEmail,
     exportFailedEmail,
     exportReadyEmail,
-    greetableName
+    greetableName,
+    emailChangeUndoneEmail,
+    type EmailUndoFacts
 } from '@modules/account/emails';
 import { accountExportLink, accountFrontendLink, accountTermsLink } from '@modules/account/config';
 import { privacyFrontendLink } from '@modules/users';
@@ -255,6 +257,57 @@ describe('account emails — the data export link', () => {
             expect(value).not.toBe('');
             expect(value).not.toMatch(/^account\.email\./);
         }
+    });
+});
+
+/** The undo mail with nothing taken away and nothing left armed. */
+const NOTHING: EmailUndoFacts = {
+    passwordCancelled: false,
+    providers: [],
+    appRemoved: false,
+    appKept: false,
+    emailedCodesKept: false,
+    codesRemoved: false
+};
+
+/** The lines of an undo mail for these facts. */
+const linesOf = (locale: string, facts: Partial<EmailUndoFacts>): string[] =>
+    emailChangeUndoneEmail(locale, NAME, TOKEN, { ...NOTHING, ...facts }).data.facts as string[];
+
+describe('account emails — the undone email change', () => {
+    it('carries the reset link, and no line at all when the undo took and left nothing', () => {
+        const mail = emailChangeUndoneEmail('en', NAME, TOKEN, NOTHING);
+
+        expect(mail.template).toBe('account.email-change-undone');
+        expect(mail.data.linkUrl).toBe(
+            accountFrontendLink('reset', { locale: 'en', token: TOKEN })
+        );
+        expect(mail.data.facts).toEqual([]);
+    });
+
+    it.each(['en', 'it'])('says each fact on its own line, in real copy, in %s', (locale) => {
+        const lines = linesOf(locale, {
+            passwordCancelled: true,
+            providers: ['google', 'github'],
+            appRemoved: true,
+            appKept: true,
+            emailedCodesKept: true,
+            codesRemoved: true,
+            purgeAt: PURGE_AT
+        });
+
+        expect(lines).toHaveLength(6);
+        for (const line of lines) expect(line).not.toMatch(/account\.email\.|\{\{/);
+        expect(lines[1]).toContain('Google, Github');
+    });
+
+    it('asks for new backup codes only when the undo removed them', () => {
+        const kept = linesOf('en', { emailedCodesKept: true });
+        const removed = linesOf('en', { emailedCodesKept: true, codesRemoved: true });
+
+        expect(removed[0]).toContain(kept[0]);
+        expect(removed[0]).toContain('Make new backup codes');
+        expect(kept[0]).not.toContain('backup codes');
     });
 });
 

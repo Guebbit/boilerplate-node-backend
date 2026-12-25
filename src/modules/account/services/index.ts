@@ -36,6 +36,7 @@ import * as deletionSignIn from './deletion-sign-in';
 import * as purgeDeletions from './purge-deletions';
 import * as profile from './profile';
 import * as verification from './verification';
+import * as emailChangeUndo from './email-change-undo';
 import * as tokens from './tokens';
 import * as previousEmailCleanup from './previous-email-cleanup';
 import * as sessions from './sessions';
@@ -105,7 +106,7 @@ export const accountService = {
     resendPendingEmailVerificationFor: verification.resendPendingEmailVerificationFor,
     confirmEmailVerification: verification.confirmEmailVerification,
     confirmEmailChange: verification.confirmEmailChange,
-    undoEmailChangeByToken: verification.undoEmailChangeByToken,
+    undoEmailChangeByToken: emailChangeUndo.undoEmailChangeByToken,
     restoreAccountByLink: accountDeletion.restoreAccountByLink,
     restoreAtSignIn: deletionSignIn.restoreAtSignIn,
     purgeScheduledDeletions: purgeDeletions.purgeScheduledDeletions,

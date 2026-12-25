@@ -70,11 +70,13 @@ export const issueToken = (
  *
  * @param userId - the account
  * @param types - the kinds to remove
+ * @param session - the transaction the removal joins, if any
  */
 export const removeTokens = (
     userId: string,
-    types: readonly VerificationTokenType[]
-): Promise<void> => verificationTokenRepository.removeOfTypes(userId, types);
+    types: readonly VerificationTokenType[],
+    session?: ClientSession
+): Promise<void> => verificationTokenRepository.removeOfTypes(userId, types, session);
 
 /**
  * When the account was last sent a token of this kind, for a resend cooldown.

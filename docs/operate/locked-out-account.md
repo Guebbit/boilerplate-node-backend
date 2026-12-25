@@ -41,6 +41,15 @@ flowchart LR
 | 5    | **Password reset.** The person uses "forgot password" like anyone; a reset never clears a factor.                                                                                                                                                                                                     |
 | 6    | **The edit**, at once, below.                                                                                                                                                                                                                                                                         |
 
+**A takeover by an email change** (step 2 found one). Try these before any edit:
+
+1. The undo link in the old inbox is not used yet (7 days from the request): the owner uses it
+   first. It [takes back most of it](../modules/account-proof-and-export.md#undo-reclaims), and you
+   stop here unless the next point applies.
+2. Still asked for a code they never set up: find when the app came, `auth.two_factor.enrolled`
+   beside `auth.email_change.requested` in the audit trail. An app armed before the request stays
+   after an undo, and so does any app on a staff account.
+
 ## The edit
 
 ```bash

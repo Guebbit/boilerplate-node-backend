@@ -162,9 +162,24 @@
                 "subject": "Your email address is changing",
                 "meta-title": "Email change requested",
                 "greeting": "Hello, {{name}}!",
-                "body": "Someone asked to change the email address on this account to {{newEmail}}. If this was you, no action is needed — it takes effect once the new address is confirmed. If it wasn't, undo the change with the link below: it works for 7 days, even after the new address is confirmed, and signs every device out.",
+                "body": "Someone asked to change the email address on this account to {{newEmail}}. If this was you, no action is needed — it takes effect once the new address is confirmed. If it wasn't, undo the change with the link below: it works for 7 days, even after the new address is confirmed. It signs every device out and cancels the password, and we email you a link to choose a new one.",
                 "body-unproven": "If this account isn't yours, ignore this mail. If it is and you didn't ask, use Forgot password.",
                 "link-label": "Undo this change"
+            },
+            "email-change-undone": {
+                "subject": "Your account is yours again: choose a new password",
+                "meta-title": "Email change undone",
+                "greeting": "Hello, {{name}}!",
+                "intro": "You told us this change of email address was not yours. It is undone and every device is signed out.",
+                "password-cancelled": "We cancelled your password too, in case somebody else knows it.",
+                "link-label": "Choose a new password",
+                "expired": "If the link no longer works, use \"Forgot password\" on the sign-in page: we send a new one to this address.",
+                "providers-removed": "Disconnected sign-in methods: {{providers}}. Connect yours again from your profile.",
+                "app-removed": "We removed the authenticator app added after the change was requested, and its backup codes.",
+                "app-kept": "An authenticator app is still on. If you are asked for a code you never set up, contact us.",
+                "emailed-codes-kept": "Emailed codes are still on: we send them to this address.",
+                "new-backup-codes": "Make new backup codes from your profile.",
+                "deletion": "Somebody also asked to delete this account. It will be erased on {{date}}, unless you sign in before then and keep it."
             },
             "two-factor-changed": {
                 "subject": "Your two-factor settings changed",

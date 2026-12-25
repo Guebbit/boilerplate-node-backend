@@ -7,12 +7,10 @@
  * @see docs/modules/account-proof-and-export.md#proving-an-address
  */
 
-import { SignJWT, generateKeyPair } from 'jose';
 import { api, loginBearer } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { setEnvironment } from '@tests/environment';
 import { advanceDate, freezeDate } from '@tests/clock';
-import { cookieHeader } from '@tests/cookies';
 import { gated } from '@tests/gate';
 import {
     createAdminUser,
@@ -24,6 +22,7 @@ import {
 import { accountUserService } from '@modules/users/friends/account';
 import { longUtcDateTime } from '@infrastructure/i18n';
 import { tokenRowsOf } from '../factories';
+import { OAUTH_ENVIRONMENT, federatedSignIn } from '../federated';
 
 /** Every queued mail, newest last: the token of a mailed link is read off its `linkUrl`. */
 const mockOutbox: { to?: string; template: string; data: Record<string, unknown> }[] = [];
@@ -57,25 +56,10 @@ const HOUR = 3_600_000;
 /** One day, ms. */
 const DAY = 24 * HOUR;
 
-/** The client id the stubbed Google ID token is made for. */
-const GOOGLE_CLIENT_ID = 'freeze-google-client';
-
-/** Gives the stubbed ID tokens a well-formed RS256 signature. */
-let signing: Awaited<ReturnType<typeof generateKeyPair>>;
-
-beforeAll(async () => {
-    signing = await generateKeyPair('RS256');
-});
-
 beforeEach(() => {
     setEnvironment({
         NODE_MAIL_TRANSPORT: 'outbox',
-        NODE_URL: 'https://api.example/',
-        NODE_FRONTEND_URL: 'https://app.example',
-        NODE_OAUTH_GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID,
-        NODE_OAUTH_GOOGLE_CLIENT_SECRET: 'freeze-google-secret',
-        NODE_OAUTH_GITHUB_CLIENT_ID: 'freeze-github-client',
-        NODE_OAUTH_GITHUB_CLIENT_SECRET: 'freeze-github-secret'
+        ...OAUTH_ENVIRONMENT
     });
     mockOutbox.length = 0;
 });
@@ -160,51 +144,6 @@ const nearlyOver = async () => {
     freezeDate();
     await openUndoWindow(stage.user.id, { until: new Date(Date.now() + HOUR) });
     return stage;
-};
-
-/** A signed Google ID token for one address. */
-const googleIdToken = (email: string) =>
-    new SignJWT({
-        iss: 'https://accounts.google.com',
-        aud: GOOGLE_CLIENT_ID,
-        sub: 'freeze-subject',
-        email,
-        email_verified: true
-    })
-        .setProtectedHeader({ alg: 'RS256' })
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(signing.privateKey);
-
-/** Stubs both providers' servers so each vouches for `email`. */
-const mockProviders = async (email: string) => {
-    const idToken = await googleIdToken(email);
-    jest.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (url.startsWith('https://oauth2.googleapis.com/token'))
-            return Promise.resolve(
-                Response.json({ access_token: 'g', token_type: 'Bearer', id_token: idToken })
-            );
-        if (url.startsWith('https://github.com/login/oauth/access_token'))
-            return Promise.resolve(Response.json({ access_token: 'h', token_type: 'bearer' }));
-        if (url.startsWith('https://api.github.com/user/emails'))
-            return Promise.resolve(Response.json([{ email, primary: true, verified: true }]));
-        if (url.startsWith('https://api.github.com/user'))
-            return Promise.resolve(Response.json({ id: 4242, login: 'new', name: 'New' }));
-        return Promise.reject(new Error(`unexpected fetch: ${url}`));
-    });
-};
-
-/** A whole federated sign-in with a provider vouching for `email`: where the browser is sent. */
-const federatedSignIn = async (provider: 'google' | 'github', email: string) => {
-    await mockProviders(email);
-    const started = await api().get(`/account/oauth/${provider}`);
-    const state = new URL(started.headers.location).searchParams.get('state') ?? '';
-    const issuer = provider === 'google' ? '&iss=https%3A%2F%2Faccounts.google.com' : '';
-    const response = await api()
-        .get(`/account/oauth/${provider}/callback?code=a-code&state=${state}${issuer}`)
-        .set('Cookie', cookieHeader(started, '__Host-oauth_state', '__Host-oauth_verifier'));
-    return response.headers.location;
 };
 
 describe('a second change while the undo link lives', () => {
@@ -465,6 +404,16 @@ describe('the undo window', () => {
 
         expect(await storedField(user.id, 'emailUndoUntil')).toBeUndefined();
         expect(await storedField(user.id, 'emailChangeRequestedAt')).toBeUndefined();
+        // The undo took the password away: the owner chooses one with the mailed link.
+        const chosen = api()
+            .post('/account/password/reset/confirm')
+            .send({
+                token: tokenOfLast('account.email-change-undone'),
+                password: PLAIN_PASSWORD,
+                passwordConfirm: PLAIN_PASSWORD,
+                termsAccepted: true
+            });
+        expect(await statusOf(chosen)).toBe(204);
         const bearer = await loginBearer(OWNER);
         expect(await statusOf(requestChange(bearer, THIEF_AGAIN))).toBe(200);
     });

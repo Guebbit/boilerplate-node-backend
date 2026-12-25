@@ -100,6 +100,7 @@ management and the data export stay password-only (ASVS 5.0 §7.5.1).
   still proves the current password and nothing more.
 - **The undo.** An email change can be undone from a proved old address's link for 7 days, through
   a password change. While the link lives the address cannot be changed again or taken — see [Proving an address](./account.md#proving-an-address).
+  Following it also [removes the password and every provider link](./account-proof-and-export.md#undo-reclaims).
 - **Mail.** An OAuth-only account passes step-up only through a mailed code, so a deployment that
   enables a provider needs mail that delivers. The demo registers its fake provider in code, not
   through the provider variables.
@@ -151,7 +152,8 @@ Consequences worth knowing:
   the thief stays out even though the restore failed.
 - **The undo reads the account inside its transaction.** Restore-or-cancel is decided from that
   fresh copy, not from the one read when the link was looked up: a confirmation that lands between
-  the two is restored, not skipped.
+  the two is restored, not skipped. The same transaction removes the password and the provider links
+  and makes the one reset link ([what it takes away](./account-proof-and-export.md#undo-reclaims)).
 - **A refused OAuth attempt keeps its token** (no session, wrong account, identity taken): the
   checks run before the spend, and the token expires on its own after five minutes.
 - **The login challenge's spend has no action of its own.** The code was consumed by its own

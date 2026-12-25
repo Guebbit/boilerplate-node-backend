@@ -162,9 +162,24 @@
                 "subject": "Il tuo indirizzo email sta per cambiare",
                 "meta-title": "Modifica email richiesta",
                 "greeting": "Ciao, {{name}}!",
-                "body": "Qualcuno ha richiesto di modificare l'indirizzo email di questo account in {{newEmail}}. Se sei stato tu, non devi fare nulla — la modifica avrà effetto una volta confermato il nuovo indirizzo. Se non sei stato tu, annulla la modifica con il link qui sotto: funziona per 7 giorni, anche dopo la conferma del nuovo indirizzo, e disconnette tutti i dispositivi.",
+                "body": "Qualcuno ha richiesto di modificare l'indirizzo email di questo account in {{newEmail}}. Se sei stato tu, non devi fare nulla — la modifica avrà effetto una volta confermato il nuovo indirizzo. Se non sei stato tu, annulla la modifica con il link qui sotto: funziona per 7 giorni, anche dopo la conferma del nuovo indirizzo. Disconnette tutti i dispositivi e annulla la password, e ti inviamo un link per sceglierne una nuova.",
                 "body-unproven": "Se questo account non è tuo, ignora questa email. Se è tuo e non l'hai chiesto tu, usa \"Password dimenticata\".",
                 "link-label": "Annulla questa modifica"
+            },
+            "email-change-undone": {
+                "subject": "Il tuo account è di nuovo tuo: scegli una nuova password",
+                "meta-title": "Modifica email annullata",
+                "greeting": "Ciao, {{name}}!",
+                "intro": "Ci hai detto che questa modifica dell'indirizzo email non era tua. È stata annullata e tutti i dispositivi sono stati disconnessi.",
+                "password-cancelled": "Abbiamo annullato anche la tua password, nel caso qualcun altro la conosca.",
+                "link-label": "Scegli una nuova password",
+                "expired": "Se il link non funziona più, usa \"Password dimenticata\" nella pagina di accesso: ne inviamo uno nuovo a questo indirizzo.",
+                "providers-removed": "Metodi di accesso scollegati: {{providers}}. Ricollega i tuoi dal profilo.",
+                "app-removed": "Abbiamo rimosso l'app di autenticazione aggiunta dopo la richiesta di modifica, e i suoi codici di backup.",
+                "app-kept": "Un'app di autenticazione è ancora attiva. Se ti viene chiesto un codice che non hai mai configurato, contattaci.",
+                "emailed-codes-kept": "I codici via email sono ancora attivi: li inviamo a questo indirizzo.",
+                "new-backup-codes": "Crea nuovi codici di backup dal profilo.",
+                "deletion": "Qualcuno ha anche chiesto di eliminare questo account. Verrà cancellato il {{date}}, a meno che tu non acceda prima e scelga di tenerlo."
             },
             "two-factor-changed": {
                 "subject": "Le tue impostazioni di verifica in due passaggi sono cambiate",

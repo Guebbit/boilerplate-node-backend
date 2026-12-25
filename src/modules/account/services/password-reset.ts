@@ -29,8 +29,8 @@ import { t } from '@infrastructure/i18n';
 /**
  * The write a completed reset rides along on: the proven mailbox verifies the address, and the
  * 2FA wrong-code window and lock clear — the WAIT ends, the running total (`mfaTotalFailures`)
- * does not: only a right code resets that. Someone who can read the mailbox has the account's
- * own recovery path, so the lock holds nothing back from them.
+ * does not: only a right code resets that, or an email undo that removes the app. Someone who can
+ * read the mailbox has the account's own recovery path, so the lock holds nothing back from them.
  *
  * An account with no Terms record (staff created it) gets its holder's own record in this same
  * write: the first password set is the first screen that person acts on.

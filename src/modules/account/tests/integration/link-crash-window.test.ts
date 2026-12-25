@@ -5,15 +5,18 @@
  * retry with the same link succeeds. One case per flow, each failing the flow's own write once.
  *
  * Failing a write AFTER the spend ran (not the spend itself) is what proves the rollback: the
- * token row is back only because the transaction aborted.
+ * token row is back only because the transaction aborted. The email undo, whose transaction also
+ * takes the password and the other ways in, is raced here too.
  *
  * @see docs/modules/account-sessions.md#spending-a-link
  */
 
 import { MongoServerError } from 'mongodb';
-import { api } from '@tests/http';
+import { api, loginBearer } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { setEnvironment } from '@tests/environment';
+import { gate, gated } from '@tests/gate';
+import { armAuthenticator } from '@tests/authenticator';
 import { codeFor } from '@tests/totp';
 import { cookieHeader } from '@tests/cookies';
 import { forgetSessionEpoch } from '@tests/session-epoch';
@@ -27,18 +30,42 @@ import {
     openUndoWindow
 } from '@modules/users/tests/factories';
 import { verificationTokenRepository } from '../../repository';
+import { accountService } from '../../services';
 import { buildLoginChallenge } from '../../services/two-factor-challenge';
 import {
     linkProviderToSignedInAccount,
     OAuthIdentityTakenError,
     startOAuthLink
 } from '../../services/oauth';
-import { plantToken, sessionRowsOf, tokenTypesOf } from '../factories';
+import { accountUserService } from '@modules/users/friends/account';
+import {
+    ageTokenSend,
+    holdRestoreOpen,
+    plantToken,
+    sessionRowsOf,
+    tokenTypesOf
+} from '../factories';
+
+/** Every queued mail, newest last. */
+const mockOutbox: { to?: string; template: string; data: Record<string, unknown> }[] = [];
+
+jest.mock('@infrastructure/adapters/mailer', () => ({
+    ...jest.requireActual<typeof import('@infrastructure/adapters/mailer')>(
+        '@infrastructure/adapters/mailer'
+    ),
+    enqueueEmail: jest.fn(
+        (envelope: { to?: string }, template: string, data: Record<string, unknown>) => {
+            mockOutbox.push({ to: envelope.to, template, data });
+            return Promise.resolve();
+        }
+    )
+}));
 
 setupTestDb();
 
 beforeEach(() => {
     setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' });
+    mockOutbox.length = 0;
 });
 
 afterEach(() => {
@@ -267,6 +294,217 @@ describe('email change undo link', () => {
 
         expect(retried.status).toBe(204);
         expect(await storedField(user.id, 'email')).toBe('old@example.com');
+    });
+});
+
+/** The mails of one template. */
+const mailsOf = (template: string) => mockOutbox.filter((mail) => mail.template === template);
+
+/**
+ * The token of the newest mail of one template.
+ *
+ * @throws {Error} when no link of that template was mailed
+ */
+const tokenOfLast = (template: string): string => {
+    const token = /token=([^&]+)/.exec(String(mailsOf(template).at(-1)?.data.linkUrl))?.[1];
+    if (!token) throw new Error(`No ${template} link was mailed`);
+    return token;
+};
+
+/** Set a new password with a mailed link: the status it answered. */
+const choosePassword = (token: string) =>
+    api()
+        .post('/account/password/reset/confirm')
+        .send({
+            token,
+            password: REPLACEMENT_PASSWORD,
+            passwordConfirm: REPLACEMENT_PASSWORD,
+            termsAccepted: true
+        })
+        .then((response) => response.status);
+
+/** `POST /account/email-change/undo` with the planted link: the status it answered. */
+const undoPlanted = () =>
+    api()
+        .post('/account/email-change/undo')
+        .send({ token: 'undo-me' })
+        .then((response) => response.status);
+
+/** What the undo takes away from an account: the address too, to see all of it move or none. */
+const reclaimable = (userId: string) =>
+    userRepository.findByIdWithCredentials(userId).then((account) => ({
+        email: account?.email,
+        password: account?.password,
+        providers: account?.oauthAccounts.map((link) => link.provider),
+        methods: account?.twoFactorMethods.map((entry) => entry.method)
+    }));
+
+describe('email change undo link, its last write failing', () => {
+    it('leaves address, password, providers and app as they were, and works on retry', async () => {
+        const user = await changedAccount();
+        await userRepository.updateMany(
+            { _id: user.id },
+            { $set: { emailChangeRequestedAt: new Date(Date.now() - 60_000) } }
+        );
+        await armAuthenticator(user.id);
+        await userRepository.linkOAuthAccount(user.id, {
+            provider: 'google',
+            providerId: 'thief-subject',
+            connectedAt: new Date()
+        });
+        const before = await reclaimable(user.id);
+        jest.spyOn(verificationTokenRepository, 'issue').mockRejectedValueOnce(connectionReset());
+
+        expect(await undoPlanted()).toBeGreaterThanOrEqual(500);
+
+        expect(await reclaimable(user.id)).toEqual(before);
+        expect(await holds(user.id, 'email-change-undo')).toBe(true);
+        expect(mailsOf('account.email-change-undone')).toEqual([]);
+
+        expect(await undoPlanted()).toBe(204);
+        expect(await reclaimable(user.id)).toEqual({
+            email: 'old@example.com',
+            password: undefined,
+            providers: [],
+            methods: []
+        });
+    });
+
+    it('mails one link, a working one, when a transient error runs the transaction again', async () => {
+        await changedAccount();
+        const { issue } = verificationTokenRepository;
+        jest.spyOn(verificationTokenRepository, 'issue').mockImplementationOnce((...args) =>
+            issue(...args).then(() => {
+                throw transientFailure();
+            })
+        );
+
+        expect(await undoPlanted()).toBe(204);
+
+        expect(mailsOf('account.email-change-undone')).toHaveLength(1);
+        expect(await choosePassword(tokenOfLast('account.email-change-undone'))).toBe(204);
+    });
+});
+
+/** A "Forgot password" for the thief's address, held after its pacing check and before its issue. */
+const heldForgotPassword = async () => {
+    const hold = gated();
+    const { lastSentAt } = verificationTokenRepository;
+    jest.spyOn(verificationTokenRepository, 'lastSentAt').mockImplementationOnce(
+        hold.after(lastSentAt)
+    );
+    const sent = accountService.requestPasswordReset('new@example.com', sessionCallerContext);
+    await hold.reached;
+    return { sent, release: hold.release };
+};
+
+describe('email change undo link racing a "Forgot password" for the refused address', () => {
+    it('kills a link issued while its transaction is open', async () => {
+        await changedAccount();
+        const forgot = await heldForgotPassword();
+        const restore = holdRestoreOpen();
+        const undoing = undoPlanted();
+        await restore.arrived;
+
+        forgot.release();
+        await expect(forgot.sent).resolves.toBe(true);
+        restore.release();
+
+        await expect(undoing).resolves.toBe(204);
+        expect(await choosePassword(tokenOfLast('account.reset-request'))).toBe(422);
+        expect(await choosePassword(tokenOfLast('account.email-change-undone'))).toBe(204);
+    });
+
+    it('mails nothing when it tries to issue while the undo is committing', async () => {
+        await changedAccount();
+        const forgot = await heldForgotPassword();
+        const undoHold = gated();
+        const tried = gate();
+        const { issue } = verificationTokenRepository;
+        jest.spyOn(verificationTokenRepository, 'issue')
+            // The undo's own issue: held after its write, before the commit.
+            .mockImplementationOnce(undoHold.after(issue))
+            .mockImplementationOnce((...args) => issue(...args).finally(tried.open));
+        const undoing = undoPlanted();
+        await undoHold.reached;
+
+        forgot.release();
+        await tried.promise;
+        undoHold.release();
+
+        await expect(undoing).resolves.toBe(204);
+        await expect(forgot.sent).resolves.toBe(false);
+        expect(mailsOf('account.reset-request')).toEqual([]);
+        expect(await choosePassword(tokenOfLast('account.email-change-undone'))).toBe(204);
+    });
+
+    it('mails nothing when it issues after the undo committed', async () => {
+        await changedAccount();
+        const forgot = await heldForgotPassword();
+
+        expect(await undoPlanted()).toBe(204);
+        forgot.release();
+
+        await expect(forgot.sent).resolves.toBe(false);
+        expect(mailsOf('account.reset-request')).toEqual([]);
+        expect(await choosePassword(tokenOfLast('account.email-change-undone'))).toBe(204);
+    });
+});
+
+describe('email change undo link racing a resend and its confirmation', () => {
+    it('keeps the owner’s address when the resend slipped past the first purge', async () => {
+        const user = await pendingChange();
+        await plantToken(user.id, 'email-change-undo', 'undo-me');
+        await ageTokenSend(user.id, 'email-change', 61_000);
+        const thief = await loginBearer('before@example.com');
+
+        const resendHold = gated();
+        const { lastSentAt, spend } = verificationTokenRepository;
+        jest.spyOn(verificationTokenRepository, 'lastSentAt').mockImplementationOnce(
+            resendHold.after(lastSentAt)
+        );
+        const resending = api()
+            .post('/account/email-change/resend')
+            .set('Authorization', thief)
+            .then((response) => response.status);
+        await resendHold.reached;
+
+        // The undo, past its purge of the pending links and not yet spent.
+        const undoHold = gated();
+        jest.spyOn(verificationTokenRepository, 'spend').mockImplementationOnce(
+            undoHold.before(spend)
+        );
+        const undoing = undoPlanted();
+        await undoHold.reached;
+        resendHold.release();
+        await expect(resending).resolves.toBe(200);
+
+        // The confirmation of the resent link, holding its copy of the account.
+        const confirmHold = gated();
+        const find = accountUserService.findByIdWithCredentials;
+        jest.spyOn(accountUserService, 'findByIdWithCredentials').mockImplementationOnce(
+            confirmHold.after(find)
+        );
+        const confirming = api()
+            .post('/account/email-change/confirm')
+            .send({ token: tokenOfLast('account.verify-request') })
+            .then((response) => response.status);
+        await confirmHold.reached;
+
+        // Confirm between the undo's commit and its clean-up, which is the one delete with no session.
+        const cleanupHold = gated();
+        const { removeOfTypes } = verificationTokenRepository;
+        jest.spyOn(verificationTokenRepository, 'removeOfTypes').mockImplementation((...args) =>
+            args[2] ? removeOfTypes(...args) : cleanupHold.before(removeOfTypes)(...args)
+        );
+        undoHold.release();
+        await cleanupHold.reached;
+        confirmHold.release();
+
+        await expect(confirming).resolves.toBe(422);
+        cleanupHold.release();
+        await expect(undoing).resolves.toBe(204);
+        expect(await addressesOf(user.id)).toMatchObject({ email: 'before@example.com' });
     });
 });
 

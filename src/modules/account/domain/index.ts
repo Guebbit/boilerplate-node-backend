@@ -9,6 +9,7 @@
  */
 
 export {
+    authenticatorAddedSince,
     EMAIL_CHANGE_EVENTS,
     EMAIL_CHANGE_STATES,
     emailChangeNext,

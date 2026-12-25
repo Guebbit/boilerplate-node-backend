@@ -14,9 +14,9 @@ import { enqueueEmail, type EmailContent } from '@infrastructure/adapters/mailer
 
 /**
  * Queue one of this module's own mails. Never rejects (`enqueueEmail` logs its own failure).
- * Normal by default; `urgent` is for the few a person is sitting on a screen waiting for — a
- * verification link, a reset link, a two-factor code, the export-ready link, the deletion link —
- * which travel on their own queue so ordinary mail never waits ahead of them.
+ * Normal by default; `urgent` is for the few a person is sitting on a screen waiting for: a
+ * verification link, a reset link (also after an undone email change), a two-factor code, the
+ * export-ready link, the deletion link. They travel on their own queue, ahead of ordinary mail.
  * @param to - the recipient address
  * @param mail - the finished template + subject + data, from one of `../emails.ts`'s builders
  * @param options - `urgent`: send on the urgent queue

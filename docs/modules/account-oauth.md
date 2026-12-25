@@ -177,6 +177,9 @@ that acts): NIST SP 800-63C-4 §3.8 says the account holder SHALL be told when a
 is added or removed, and a change made from a stolen session is otherwise silent. An account made
 through a provider gets no such mail, since nothing was added to an account somebody already had.
 
+[Undoing an email change](./account-proof-and-export.md#undo-reclaims) disconnects every provider:
+its own mail lists them, and the removal mail is not sent.
+
 There is **no guard on removing the last sign-in method**, by decision: forgot-password recovers a
 passwordless account, so a lock-out here is the owner's to repair, not a state to forbid. The
 password-reset confirmation mail names the providers still connected (or says none are): a reset

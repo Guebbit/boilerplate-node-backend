@@ -260,6 +260,8 @@ to a backup code. A backup code that matches clears the
 total, the window and the lock, and the factors work again. About 14 hours of guessing reach 100.
 Anyone who knows the password can switch the app off this way on purpose, so the backup codes are
 the way back, and an owner with none left needs a technician ([the procedure](../operate/locked-out-account.md)).
+One exception removes a factor: [undoing an email change](./account-proof-and-export.md#undo-reclaims)
+takes away an app armed since that change was first asked for, never on a staff account.
 
 **A code typed with spaces, dashes or capitals is accepted.** Every door cleans it the same way
 (`cleanTypedCode`: letters and digits only, lower case) before comparing: the login challenge, the
@@ -339,11 +341,16 @@ flowchart LR
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------- |
 | `account.two-factor-code`                                                                               | a login with the email factor, setting it up, or "Confirm it's you" with an emailed code (neutral copy) | the account owner     |
 | `account.two-factor-changed`                                                                            | a method is added or replaced, removed, 2FA is turned off, or the backup codes are replaced             | the account owner     |
+| `account.email-change-undone`                                                                           | an email change is undone; says whether an app armed since was removed, and what stays armed            | the account owner     |
 | `account.two-factor-locked`                                                                             | the tenth wrong code of a window, after a real miss; carries the wait, and a stop line at 100           | the account owner     |
 | `account.two-factor-backup-code-used`                                                                   | a backup code signs someone in, or confirms it is them for a guarded action, with the count left        | the account owner     |
 | `auth.two_factor.setup`                                                                                 | a setup was started: success, wrong code, locked, no code                                               | the audit trail       |
 | `auth.two_factor.enrolled` / `disabled` / `code_sent` / `challenge_failed` / `backup_codes_regenerated` | the action of that name                                                                                 | the audit trail       |
 | `account.authenticator_removed`                                                                         | the last app of an account holding a staff role goes (same transaction as the removal; outbox)          | no subscriber on core |
+
+The [email undo](./account-proof-and-export.md#undo-reclaims) that removes an app records
+`auth.two_factor.disabled` with `reason: 'email-change-undo'` and does not send
+`account.two-factor-changed`.
 
 A backup code that proves a sign-in, a re-check, a setup, a removal, a turn-off or a regeneration
 leaves `factor: 'backup-code'` in the audit row's metadata (not `backupCode`: the audit scrubber

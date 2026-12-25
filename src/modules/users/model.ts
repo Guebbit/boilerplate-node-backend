@@ -105,8 +105,8 @@ export interface UserRecord extends Omit<
     /**
      * Wrong codes in a row across every window, counted only when a readable app or a live emailed
      * code was compared. At the policy's ceiling the app and emailed codes stop and only a backup
-     * code works. A right code and nothing else clears it. Written by `countFactorMiss` and
-     * `resetMfaAttempts`.
+     * code works. A right code clears it, and so does an email undo that removes the app; nothing
+     * else. Written by `countFactorMiss`, `resetMfaAttempts` and that undo.
      */
     mfaTotalFailures: number;
 

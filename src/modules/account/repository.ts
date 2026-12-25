@@ -583,13 +583,15 @@ const spendVerificationToken = (
  *
  * @param userId - the account
  * @param types - the kinds to remove
+ * @param session - the transaction the removal joins, if any
  */
 const removeVerificationTokens = (
     userId: string,
-    types: readonly VerificationTokenType[]
+    types: readonly VerificationTokenType[],
+    session?: ClientSession
 ): Promise<void> =>
     verificationTokenModel
-        .deleteMany({ userId: toObjectId(userId), type: { $in: [...types] } })
+        .deleteMany({ userId: toObjectId(userId), type: { $in: [...types] } }, { session })
         .exec()
         .then(() => undefined);
 

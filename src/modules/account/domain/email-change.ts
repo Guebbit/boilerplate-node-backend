@@ -98,6 +98,19 @@ export const undoWindow = (
 };
 
 /**
+ * Whether the account had no authenticator app before the change was asked for and has one now:
+ * the one an email undo takes away, as possibly the thief's. `authenticatorEnabledAt` keeps its
+ * date through a replacement, so an older app replaced since does not count.
+ *
+ * @param requestedAt - `emailChangeRequestedAt`, the first request of the run, not the latest
+ * @param enabledAt - `authenticatorEnabledAt`, the date the account first armed an app
+ */
+export const authenticatorAddedSince = (
+    requestedAt: Date | null | undefined,
+    enabledAt: Date | null | undefined
+): boolean => !!requestedAt && !!enabledAt && enabledAt >= requestedAt;
+
+/**
  * Where each event leaves each state. A missing entry means the event does not apply there: the
  * caller answers with a no-op, never an error, since each one is safe to repeat.
  */

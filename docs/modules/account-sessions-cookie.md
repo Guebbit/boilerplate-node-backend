@@ -170,17 +170,17 @@ stored **or a later one** (order, not equality: a redelivered event must spare w
 made). One with no epoch is revoked. A token's own resolver never reads it: a token acts as its
 owner, not as a session.
 
-| Event                                 | Epoch moves                                                                             | The caller                                                                              |
-| ------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| logout everywhere                     | yes                                                                                     | signed out too                                                                          |
-| password change                       | yes, and pending one-time tokens and MFA challenges are purged                          | survives: re-minted under the epoch the change stored                                   |
-| password reset                        | yes, and pending one-time tokens and MFA challenges are purged                          | n/a: the reset link is the credential                                                   |
-| 2FA factor armed, removed or disabled | yes                                                                                     | survives: refresh cookie re-minted, the client's next `/refresh` swaps the access token |
-| email change confirmed                | yes                                                                                     | the confirming request is usually the mailbox, not a session                            |
-| email change undone ("not me")        | yes, with the restore (alone if that fails), and pending links are purged first         | n/a: the undo link is the credential                                                    |
-| refresh reuse detected                | yes                                                                                     | n/a                                                                                     |
-| admin ban or soft delete              | yes, in the same transaction as `active` / `deletedAt`; a ban also purges pending links | n/a: an unban or a restore does not bring the old tokens back                           |
-| plain logout                          | no, but its session family goes, so its access token stops at once                      | n/a                                                                                     |
+| Event                                 | Epoch moves                                                                              | The caller                                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| logout everywhere                     | yes                                                                                      | signed out too                                                                          |
+| password change                       | yes, and pending one-time tokens and MFA challenges are purged                           | survives: re-minted under the epoch the change stored                                   |
+| password reset                        | yes, and pending one-time tokens and MFA challenges are purged                           | n/a: the reset link is the credential                                                   |
+| 2FA factor armed, removed or disabled | yes                                                                                      | survives: refresh cookie re-minted, the client's next `/refresh` swaps the access token |
+| email change confirmed                | yes                                                                                      | the confirming request is usually the mailbox, not a session                            |
+| email change undone ("not me")        | yes, with the restore (alone if that fails); pending links purged, a new reset link made | n/a: the undo link is the credential                                                    |
+| refresh reuse detected                | yes                                                                                      | n/a                                                                                     |
+| admin ban or soft delete              | yes, in the same transaction as `active` / `deletedAt`; a ban also purges pending links  | n/a: an unban or a restore does not bring the old tokens back                           |
+| plain logout                          | no, but its session family goes, so its access token stops at once                       | n/a                                                                                     |
 
 ### One table, keyed by cause {#revocation}
 
@@ -209,7 +209,7 @@ address is back, and the list of what was revoked is mailed there. When the rest
 through (409: the old address was taken meanwhile), epoch and row commit on their own: the thief is
 out when the owner retries (the undo link survives that 409, see
 [Spending a link](./account-sessions-step-up.md#spending-a-link)), and the list goes to the address
-the account still holds. Deleting the session rows afterwards is housekeeping; its failure is logged.
+the account still holds. That transaction also takes back [the other ways in](./account-proof-and-export.md#undo-reclaims). Deleting the session rows afterwards is housekeeping; its failure is logged.
 
 ### A credential write asks again {#credential-writes}
 

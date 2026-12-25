@@ -16,6 +16,8 @@ import { recordAudit } from '@infrastructure/observability/audit';
 import { accountAuditActions } from '../audit';
 import { authPasswordResetTotal } from '../metrics';
 import { logger } from '@infrastructure/adapters/logger';
+import type { ClientSession } from 'mongoose';
+import { withTransaction } from '@infrastructure/runtime/database';
 import { issueToken, tokenSentAt } from './tokens';
 
 /**
@@ -43,21 +45,45 @@ const resetRecentlySent = (user: UserDocument): Promise<boolean> =>
  * leave two. Any other token (a session, an email-change link) is untouched.
  *
  * @param user - the account
+ * @param session - the transaction the token commits with, if any
  * @returns the plaintext token, for the emailed link only
+ * @internal Mints a password link for any account; only this module's flows may, so it stays off
+ *   `accountService`.
  */
-const issueResetToken = (user: UserDocument): Promise<string> =>
+export const issueResetToken = (user: UserDocument, session?: ClientSession): Promise<string> =>
     /**
      * How long a reset link works: how long a stolen mailbox stays useful. Tunable because the safe
      * direction is SHORTER, and that trade against a user who reads mail on a delay is a
      * deployment's call, not this file's.
      */
-    issueToken(user.id, PASSWORD_RESET_TOKEN_TYPE, accountConfig().NODE_PASSWORD_RESET_TTL_MS);
+    issueToken(user.id, PASSWORD_RESET_TOKEN_TYPE, accountConfig().NODE_PASSWORD_RESET_TTL_MS, {
+        session
+    });
+
+/**
+ * Issue the reset link only while the account still holds the address it was found by. `user` is a
+ * copy loaded before: an email undo may have taken the address back since, and the link would go to
+ * the address the owner has just refused. In one transaction with the read, so an undo committing
+ * in between is a write conflict on the token and the read runs again.
+ *
+ * @param user - the account as found by the address
+ * @returns the plaintext token, or `undefined` when the address is no longer the account's
+ */
+const issueResetTokenFor = (user: UserDocument): Promise<string | undefined> =>
+    withTransaction((session) =>
+        accountUserService
+            .findByIdWithCredentials(user.id, session)
+            .then((current) =>
+                current?.email === user.email ? issueResetToken(current, session) : undefined
+            )
+    );
 
 /**
  * Mint a reset link for a known account and queue its mail, unless one went out inside
  * {@link RESET_REQUEST_SECONDS}. Paced silently: a 429 would tell a stranger which addresses have
  * an account, the one thing the route's uniform 200 exists to hide. Nothing is sent and nothing is
- * minted on a skip, so the link already mailed stays the live one.
+ * minted on a skip, so the link already mailed stays the live one. Nothing is sent either when
+ * the account has left that address since it was found.
  *
  * @param user - the account the address belongs to
  * @param context - the caller, for the mail's locale fallback
@@ -67,7 +93,8 @@ const mailResetLink = (user: UserDocument, context: CallerContext): Promise<bool
     resetRecentlySent(user).then((recent) => {
         if (recent) return false;
 
-        return issueResetToken(user).then((token) => {
+        return issueResetTokenFor(user).then((token) => {
+            if (token === undefined) return false;
             /**
              * The account's own language, so the email matches the rest of what this user
              * receives from us rather than the browser that happened to submit the form. The

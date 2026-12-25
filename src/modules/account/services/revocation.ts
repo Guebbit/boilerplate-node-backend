@@ -55,14 +55,24 @@ export const sessionsRevokedAnnouncement = (
  * a kind added later must opt IN to being purged, and the email-change undo token deliberately
  * never does (its own flow purges these first and spends the link right after, in the restore's
  * transaction; purging it here would kill the link before its action ran).
+ *
+ * @internal Only the undo deletes them inside its own transaction.
  */
-const PENDING_TOKEN_TYPES: readonly VerificationTokenType[] = [
+export const PENDING_TOKEN_TYPES: readonly VerificationTokenType[] = [
     PASSWORD_RESET_TOKEN_TYPE,
     EMAIL_VERIFY_TOKEN_TYPE,
     EMAIL_CHANGE_TOKEN_TYPE,
     MFA_CHALLENGE_TOKEN_TYPE,
     DELETION_RESTORE_TOKEN_TYPE
 ];
+
+/**
+ * What an email undo may delete outside its transaction: never a reset link, which is the one it
+ * has just mailed, or the one a double click's first request mailed.
+ */
+const UNDO_PURGED_TOKEN_TYPES = PENDING_TOKEN_TYPES.filter(
+    (type) => type !== PASSWORD_RESET_TOKEN_TYPE
+);
 
 /**
  * Move the epoch, for a cause that owns it. An announcing cause writes the
@@ -94,11 +104,16 @@ const moveEpoch = (cause: RevocationCause, userId: string): Promise<void> => {
  *
  * @param cause - why sessions end
  * @param userId - the account
+ * @param pendingTypes - the links a cause with `pending` deletes
  */
-const settle = (cause: RevocationCause, userId: string): Promise<void> =>
+const settle = (
+    cause: RevocationCause,
+    userId: string,
+    pendingTypes: readonly VerificationTokenType[] = PENDING_TOKEN_TYPES
+): Promise<void> =>
     Promise.all([
         sessionRepository.removeAll(userId),
-        REVOCATION[cause].pending ? removeTokens(userId, PENDING_TOKEN_TYPES) : undefined
+        REVOCATION[cause].pending ? removeTokens(userId, pendingTypes) : undefined
     ])
         .then(() => undefined)
         .catch((error: unknown) => {
@@ -113,12 +128,13 @@ const settle = (cause: RevocationCause, userId: string): Promise<void> =>
 /**
  * Delete the pending one-time links AHEAD of a write that a live one could undo: a confirmation
  * link would swap back in the address an email undo is restoring. Best effort, like the clean-up
- * after the epoch: a failure is logged, and the flow goes on to end the sessions.
+ * after the epoch: a failure is logged, and the flow goes on to end the sessions. A reset link
+ * stays: see {@link settleEmailUndo}.
  *
  * @param userId - the account
  */
 export const purgePendingLinks = (userId: string): Promise<void> =>
-    removeTokens(userId, PENDING_TOKEN_TYPES).catch((error: unknown) => {
+    removeTokens(userId, UNDO_PURGED_TOKEN_TYPES).catch((error: unknown) => {
         logger.warn({
             message: 'Deleting the pending links ahead of an email undo failed.',
             userId,
@@ -136,3 +152,13 @@ export const purgePendingLinks = (userId: string): Promise<void> =>
  */
 export const revokeFor = (cause: RevocationCause, userId: string): Promise<void> =>
     moveEpoch(cause, userId).then(() => settle(cause, userId));
+
+/**
+ * The rows and links left after an email undo that did not fail: its transaction has moved the
+ * epoch. Every pending link goes but a reset link, which the undo mails to the restored address.
+ * A FAILED undo calls {@link revokeFor} instead, which deletes that kind too.
+ *
+ * @param userId - the account
+ */
+export const settleEmailUndo = (userId: string): Promise<void> =>
+    settle('email-change-undo', userId, UNDO_PURGED_TOKEN_TYPES);

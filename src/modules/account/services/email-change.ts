@@ -1,7 +1,7 @@
 /**
  * @module
  * Requesting and cancelling an email change (`POST` / `DELETE /account/email-change`). Which event applies in which state is
- * `../domain/email-change`; confirming and undoing are `./verification`.
+ * `../domain/email-change`; confirming is `./verification`, undoing `./email-change-undo`.
  */
 
 import { emailChangeNoticeEmail, greetableName, recipientLocale } from '../emails';

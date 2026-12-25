@@ -294,14 +294,14 @@ neither group calls the other.
 
 Inside `services/`, one file per flow, as `account` does:
 
-| Files                                                                          | The flow                                                      |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `signup.ts`, `login.ts`, `logout.ts`, `refresh.ts`                             | getting in, getting out, staying in                           |
-| `password-reset-request.ts`, `password-reset.ts`, `password.ts`                | asking for a reset link, spending it, changing                |
-| `account-deletion.ts`, `purge-deletions.ts`                                    | locking the account, restoring it, and erasing it at the end  |
-| `email-change.ts`, `verification.ts`, `profile.ts`                             | the address, its proof, and the other profile fields          |
-| `two-factor-enrollment.ts`, `two-factor-challenge.ts`, `two-factor-lockout.ts` | `twoFactorService`: managing factors, the login step, the cap |
-| `two-factor-outcomes.ts`                                                       | internal: what the 2FA flows say back                         |
+| Files                                                                          | The flow                                                       |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `signup.ts`, `login.ts`, `logout.ts`, `refresh.ts`                             | getting in, getting out, staying in                            |
+| `password-reset-request.ts`, `password-reset.ts`, `password.ts`                | asking for a reset link, spending it, changing                 |
+| `account-deletion.ts`, `purge-deletions.ts`                                    | locking the account, restoring it, and erasing it at the end   |
+| `email-change.ts`, `email-change-undo.ts`, `verification.ts`, `profile.ts`     | the address, its undo, its proof, and the other profile fields |
+| `two-factor-enrollment.ts`, `two-factor-challenge.ts`, `two-factor-lockout.ts` | `twoFactorService`: managing factors, the login step, the cap  |
+| `two-factor-outcomes.ts`                                                       | internal: what the 2FA flows say back                          |
 
 `tokens.ts` is the one worth reading for the reason a
 split like this pays off in the first place:
@@ -457,7 +457,7 @@ OAuth handshake was would be holding a business rule.
 
 ## Its mail and the broker
 
-`account/services/mail.ts` is the caller of `enqueueEmail` for the reset, verification and restore links. The few mails a person is sitting on a screen waiting for go to the urgent queue, `worker.email.urgent`: the verification link, the password-reset link, a two-factor code, the export-ready link and the account-deletion link. Security notices (a password changed, an email-change undo link) stay on the ordinary queue. While the broker is down, a reset token or a two-factor code sits in the database only while undelivered, and an account export is held like any other job, because its pending marker only says "not done", not "queued". See [RabbitMQ](../understand/rabbitmq.md).
+`account/services/mail.ts` is the caller of `enqueueEmail` for the reset, verification and restore links. The few mails a person is sitting on a screen waiting for go to the urgent queue, `worker.email.urgent`: the verification link, the password-reset link, a two-factor code, the export-ready link, the account-deletion link and the link mailed after an email change was undone ([what the undo takes away](./account-proof-and-export.md#undo-reclaims)), sent to the restored address. Security notices (a password changed, an email-change undo link) stay on the ordinary queue. While the broker is down, a reset token or a two-factor code sits in the database only while undelivered, and an account export is held like any other job, because its pending marker only says "not done", not "queued". See [RabbitMQ](../understand/rabbitmq.md).
 
 ## Two endpoints that do not parse a generated schema
 
@@ -579,6 +579,10 @@ Its concurrency suite is `src/modules/account/tests/integration/auth-races.test.
 | ------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Check-then-insert against a non-unique index            | Two accounts on one address                                         | Unique index, after the error interpreter answers 409 for a duplicate key |
 | Read-modify-write of `oauthAccounts` (`push`, `save()`) | Concurrent link and unlink silently lose or restore a provider link | Atomic `$push` / `$pull`, evaluated by the database at write time         |
+
+One whole-array write is meant: the [email undo](./account-proof-and-export.md#undo-reclaims) sets
+`oauthAccounts = []`, read and written in one transaction, so a link landing in between is a write
+conflict and the transaction runs again.
 
 Mongoose records the **change**, not the resulting value. `doc.oauthAccounts.push(entry)` then `save()` sends `$push`, so two writers keep both entries. `doc.oauthAccounts = doc.oauthAccounts.filter(…)` or `= [...doc.oauthAccounts, entry]` sends `$set` of the whole array, so an unlink silently restores a provider link, or a fresh link goes missing. Sessions and one-time tokens are their own rows, one per session, so there is nothing to rebuild.
 

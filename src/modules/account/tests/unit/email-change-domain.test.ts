@@ -6,6 +6,7 @@
  */
 
 import {
+    authenticatorAddedSince,
     EMAIL_CHANGE_EVENTS,
     EMAIL_CHANGE_STATES,
     emailChangeNext,
@@ -111,5 +112,21 @@ describe('undoWindow', () => {
         const fields = { emailUndoUntil: PAST, emailChangeRequestedAt: FIRST };
 
         expect(undoWindow(fields, NOW, TTL).emailChangeRequestedAt).toEqual(NOW);
+    });
+});
+
+describe('authenticatorAddedSince', () => {
+    const REQUESTED = new Date('2026-04-30T00:00:00.000Z');
+    const BEFORE = new Date(REQUESTED.getTime() - 1);
+    const AFTER = new Date(REQUESTED.getTime() + 1);
+
+    it.each([
+        ['armed after the request', REQUESTED, AFTER, true],
+        ['armed in the same millisecond', REQUESTED, REQUESTED, true],
+        ['armed before the request', REQUESTED, BEFORE, false],
+        ['never armed', REQUESTED, undefined, false],
+        ['no request on record', undefined, AFTER, false]
+    ])('%s', (_name, requestedAt, enabledAt, expected) => {
+        expect(authenticatorAddedSince(requestedAt, enabledAt)).toBe(expected);
     });
 });

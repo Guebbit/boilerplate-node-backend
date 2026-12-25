@@ -1,8 +1,9 @@
 /**
  * @module
  * Which account mails ride the urgent queue. A person is sitting on a screen waiting for exactly
- * five: the verification link, the password-reset link, a two-factor code, the export-ready link
- * (`export.test.ts`) and the account-deletion link. Every other mail the module sends, an undo
+ * six: the verification link, the password-reset link, a two-factor code, the export-ready link
+ * (`export.test.ts`), the account-deletion link and the link mailed after an email change was
+ * undone (`undo-reclaims-the-account.test.ts`). Every other mail the module sends, an undo
  * notice and a restore confirmation among them, stays on the ordinary queue, or the urgent queue
  * stops meaning anything.
  */
