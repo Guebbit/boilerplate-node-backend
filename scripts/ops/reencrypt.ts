@@ -70,6 +70,7 @@ const main = (): Promise<void> =>
                 message: 'Re-encryption finished.',
                 dryRun,
                 rewritten: report.rewritten,
+                skipped: report.skipped,
                 found,
                 unreadable: report.unreadable
             });
