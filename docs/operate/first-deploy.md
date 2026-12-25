@@ -133,6 +133,7 @@ for name in mongo_root_password mongo_app_password mongo_backup_password restic_
   chmod 0644 "clients/acme/secrets/$name"
 done
 # The integrations: fill in the ones you use. An empty file is unset.
+# antibot_altcha_secret is yours to make, like the keys above: openssl rand -hex 32 (32 bytes at least).
 for name in smtp_password oauth_google_client_secret \
             oauth_github_client_secret antibot_altcha_secret antibot_turnstile_secret \
             posthog_personal_api_key alert_webhook_url alert_heartbeat_token \

@@ -1,8 +1,8 @@
 /**
  * @module
- * Access-log middleware — one line per request, timed with `hrtime` for sub-millisecond precision,
- * with a severity derived from the response's own status so a 5xx surfaces as loud as the failure
- * it is.
+ * Access-log middleware — one line per request, saying who made it and from where, timed with
+ * `hrtime` for sub-millisecond precision, with a severity derived from the response's own status
+ * so a 5xx surfaces as loud as the failure it is.
  */
 
 import type { Request, Response, NextFunction } from 'express';
@@ -15,6 +15,8 @@ import { getRouteLabel } from '@infrastructure/observability/metrics-http';
  */
 export const requestLogger = (request: Request, response: Response, next: NextFunction): void => {
     const startTime = process.hrtime.bigint();
+    // Read now: a client gone before `finish` leaves no socket address to read.
+    const { ip } = request;
 
     // `finish` rather than `close`: the entry describes a response that was actually sent.
     response.once('finish', () => {
@@ -32,6 +34,10 @@ export const requestLogger = (request: Request, response: Response, next: NextFu
         logger.log(level, `${method} ${route} ${statusCode} ${durationMs.toFixed(1)}ms`, {
             requestId,
             clientRequestId,
+            // Set by `getAuth`, so read here and not on entry. Absent when nobody signed in.
+            actorUserId: request.authContext?.id,
+            // A personal field: the log format hashes, redacts or keeps it (`NODE_LOG_PERSONAL_FIELDS`).
+            ip,
             method,
             route,
             statusCode,

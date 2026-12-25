@@ -131,6 +131,10 @@ describe('createWorker', () => {
 
                 expect(response.headers.get('x-powered-by')).toBeNull();
                 expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+                expect(response.headers.get('x-frame-options')).toBe('DENY');
+                expect(response.headers.get('content-security-policy')).toContain(
+                    "frame-ancestors 'none'"
+                );
                 expect(response.status).toBe(404);
                 expect(response.headers.get('content-type')).toContain('application/problem+json');
             }));

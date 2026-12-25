@@ -28,6 +28,8 @@ One slim line per request, only the fields that actually help:
     "message": "GET /notes 200 12.4ms",
     "service.name": "api",
     "app.request.id": "1b2c3d…",
+    "user.id": "000000000000000000000001",
+    "client.address": "hmac:3f9a1c0b7d2e",
     "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
     "http.request.method": "GET",
     "http.route": "/notes",
@@ -35,6 +37,10 @@ One slim line per request, only the fields that actually help:
     "app.request.duration_ms": 12.4
 }
 ```
+
+`user.id` is the account that made the request, absent when nobody signed in. `client.address`
+follows `NODE_LOG_PERSONAL_FIELDS` ([Personal data](#personal-data)), so by default it is the same
+digest the audit lines and the trace span carry.
 
 The `trace_id` is the bridge to Grafana → Tempo: paste it in Explore to see the full request timeline, every DB query, every error attribute.
 

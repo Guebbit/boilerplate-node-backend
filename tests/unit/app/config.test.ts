@@ -337,10 +337,37 @@ describe('the antibot provider group', () => {
     it('accepts a fully configured provider', () => {
         configure();
         setEnvironment({ NODE_ANTIBOT_PROVIDER: 'altcha' });
-        setEnvironment({ NODE_ANTIBOT_ALTCHA_SECRET: 'an-altcha-signing-secret-value' });
+        setEnvironment({ NODE_ANTIBOT_ALTCHA_SECRET: 'a1'.repeat(32) });
 
         expect(assertApp).not.toThrow();
     });
+
+    it('refuses an altcha secret that decodes to fewer than 32 bytes', () => {
+        configure();
+        setEnvironment({ NODE_ANTIBOT_PROVIDER: 'altcha' });
+        setEnvironment({ NODE_ANTIBOT_ALTCHA_SECRET: 'a'.repeat(16) });
+
+        expect(assertApp).toThrow(/NODE_ANTIBOT_ALTCHA_SECRET/);
+    });
+
+    it('asks for the secret when the provider is written ALTCHA', () => {
+        configure();
+        setEnvironment({ NODE_ANTIBOT_PROVIDER: ' ALTCHA ' });
+        setEnvironment({ NODE_ANTIBOT_ALTCHA_SECRET: 'a'.repeat(16) });
+
+        expect(assertApp).toThrow(/NODE_ANTIBOT_ALTCHA_SECRET/);
+    });
+
+    it.each(['none', undefined])(
+        'leaves a short altcha secret alone while the provider is %p',
+        (provider) => {
+            configure();
+            setEnvironment({ NODE_ANTIBOT_PROVIDER: provider });
+            setEnvironment({ NODE_ANTIBOT_ALTCHA_SECRET: 'short' });
+
+            expect(assertApp).not.toThrow();
+        }
+    );
 });
 
 describe('the antibot email-policy group', () => {

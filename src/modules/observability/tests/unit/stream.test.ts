@@ -221,7 +221,7 @@ describe('the SSE metrics stream', () => {
 
             expect(fake.status).toHaveBeenCalledWith(200);
             expect(fake.headers).toEqual({
-                'Content-Type': 'text/event-stream',
+                'Content-Type': 'text/event-stream; charset=utf-8',
                 'Cache-Control': 'no-store, no-transform',
                 Connection: 'keep-alive',
                 'X-Accel-Buffering': 'no'

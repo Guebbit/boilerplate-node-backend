@@ -193,7 +193,7 @@ export const refuseRateLimited =
         );
 
         /**
-         * Every refusal, audited or not — `installSecurity` mounts these limiters before
+         * Every refusal, audited or not — `src/app.ts` mounts the global limiter before
          * `installRequestContext` mounts the request logger, so a 429 short-circuits before
          * anything else would record it, leaving the global brake with no trace at all.
          */
@@ -466,7 +466,7 @@ export const addressBlockOf = (request: Request): string => {
     return isIPv4(key) ? `${key.split('.').slice(0, 3).join('.')}.0/24` : key;
 };
 
-/** This file's own budget: the global browsing brake, mounted in `app/security.ts`. */
+/** This file's own budget: the global browsing brake, mounted in `src/app.ts`. */
 const GLOBAL_RATE_LIMIT_BUDGET: RateLimitBudget = {
     ...infrastructureRateLimitData.global,
     keyedBy: KEYED_BY_ADDRESS,
@@ -490,8 +490,9 @@ const GLOBAL_RATE_LIMIT_BUDGET: RateLimitBudget = {
 /**
  * The burst brake: requests per address per window, across the whole surface.
  *
- * Mounted globally in `app/security.ts` rather than per route, so a request that matches no route
- * counts too — see {@link GLOBAL_RATE_LIMIT_BUDGET}.
+ * Mounted globally in `src/app.ts` rather than per route, so a request that matches no route counts
+ * too. An `OPTIONS` never reaches it (`answerOptions` in `app/security.ts` ends it earlier), nor
+ * does a served static file — see {@link GLOBAL_RATE_LIMIT_BUDGET}.
  */
 export const rateLimiter: RequestHandler = buildRateLimiter(GLOBAL_RATE_LIMIT_BUDGET);
 

@@ -1,11 +1,11 @@
 /**
  * @module
  * Transport-level protections and body parsing, grouped because the order matters and isn't
- * obvious: `trust proxy` before the rate limiter (which keys buckets on `request.ip`), the rate
- * limiter before the body parsers (a throttled flood should not pay for parsing), body parsers
- * before anything reading `request.body`. Two installs, so `src/app.ts` can serve static files
- * between them. Infrastructure supplies the handlers; this decides which ones this application
- * installs, and in what order.
+ * obvious: `trust proxy` before anything that reads `request.ip`, the body guards before the
+ * parser, the parser before anything reading `request.body`. Two installs, so `src/app.ts` can
+ * serve static files, run the global limiter and open the access line between them.
+ * Infrastructure supplies the handlers; this decides which ones this application installs, and in
+ * what order.
  *
  * @see docs/understand/security.md#main-security-tools
  */
@@ -13,10 +13,8 @@
 import express from 'express';
 import type { Express, Request } from 'express';
 import type { Server } from 'node:http';
-import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { rateLimiter } from '@infrastructure/http/middlewares/rate-limit';
 import { requireDeclaredContentType } from '@infrastructure/http/middlewares/content-type';
 import { limitJsonDepth, JSON_BODY_TYPES } from '@infrastructure/http/middlewares/json-depth';
 import { requireJsonObjectBody } from '@infrastructure/http/middlewares/json-object';
@@ -27,6 +25,7 @@ import { isAllowedOrigin } from '@infrastructure/http/origins';
 import { dropUnownedValidators } from '@infrastructure/http/preconditions';
 import { stampClientAddress } from '@infrastructure/runtime/otel-sdk';
 import { appConfig } from './config';
+import { secureHeaders } from './secure-headers';
 import { enabledModules, servedModuleNames } from '../modules';
 
 /**
@@ -136,7 +135,7 @@ export const installSecurity = (app: Express): void => {
     /**
      * Secure headers
      */
-    app.use(helmet());
+    app.use(secureHeaders);
 
     /**
      * `Vary: Origin` on EVERY response. `cors` adds it only when it reflects an allowed origin, so
@@ -248,15 +247,13 @@ export const installSecurity = (app: Express): void => {
 };
 
 /**
- * Install rate limiting, then body parsing. Mounted after static files, so an image a page loads
- * does not spend the caller's request budget.
+ * Install the body guards, the JSON parser and the cookie parser. Mounted after the global
+ * limiter, so a throttled flood does not pay for parsing, and after the access log and telemetry,
+ * so a body refused here still leaves its line and its sample.
  *
  * @param app - the express application to configure
  */
 export const installRequestParsing = (app: Express): void => {
-    // First: a request past its budget is refused before its body is read.
-    app.use(rateLimiter);
-
     /**
      * Before every parser: a body on a write that declares none is refused with this 415, never
      * the parser's 400 or 413, and the body is not read first.

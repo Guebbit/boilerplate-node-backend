@@ -51,4 +51,22 @@ describe('a rate-limited request', () => {
         expect(refused.status).toBe(429);
         expect(refused.headers['cache-control']).toBe('no-store');
     });
+
+    it('writes no access line for a 429: the limiter logs its own', async () => {
+        const { app, logger } = await withReloadedRateLimits(
+            () => Promise.all([import('../../src/app'), import('@infrastructure/adapters/logger')]),
+            { NODE_RATE_LIMIT_MAX: '1' },
+            ([{ createApp }, loaded]) => ({ app: createApp().app, logger: loaded.logger })
+        );
+        const log = jest.spyOn(logger, 'log').mockImplementation(() => logger);
+        const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+
+        const served = await supertest(app).get('/');
+        const refused = await supertest(app).get('/');
+
+        expect([served.status, refused.status]).toEqual([200, 429]);
+        // `GET `, not `GET /`: a refused request's access line would read `GET unmatched 429`.
+        expect(log.mock.calls.filter(([, message]) => message.startsWith('GET '))).toHaveLength(1);
+        expect(warn).toHaveBeenCalledTimes(1);
+    });
 });

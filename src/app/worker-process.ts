@@ -16,7 +16,6 @@
  */
 
 import express, { type Express } from 'express';
-import helmet from 'helmet';
 import type { Server } from 'node:http';
 import { logger } from '@infrastructure/adapters/logger';
 import { rejectResponse } from '@infrastructure/http/response';
@@ -26,6 +25,7 @@ import { registerModules } from '@kernel/registry';
 import { enabledModules } from '../modules';
 import { APP_CONFIG_SLICES } from './config';
 import { bootProcess, createStop } from './process-boot';
+import { secureHeaders } from './secure-headers';
 import { registerWorkers } from './workers';
 
 /** What {@link createWorker} returns. */
@@ -48,8 +48,8 @@ export interface WorkerInstance {
 const createWorkerApp = (): Express => {
     const app = express();
 
-    // The API's secure headers (it also drops `X-Powered-By`): https://helmetjs.github.io/
-    app.use(helmet());
+    // The API's secure headers.
+    app.use(secureHeaders);
 
     // Nothing a scraper or a probe asks for may be cached.
     app.use((_request, response, next) => {

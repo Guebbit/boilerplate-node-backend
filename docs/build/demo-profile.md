@@ -76,7 +76,6 @@ A build failure mid-restore answers a `500` problem document with the real cause
 {
   "scenario": "furnished",
   "accounts": {},
-  "adminKey": "644fdac9f3bfa73cb8631497e4db1ebded912c7145e4a3ac63d79a46009c7dc1",
   "subjects": {}
 }
 ```
@@ -95,7 +94,9 @@ flowchart LR
 
 ## Signing in to the demo
 
-A tier with sign-in modules seeds the identities each of them needs, and its module pages name them. The `admin-key` module, where present, adds the shared admin key (`NODE_ADMIN_KEY`), sent as the bearer. `scenarios/run-server.ts` gives the key a public, throwaway value when neither the shell nor `.env` sets one, and `GET /__test/scenario` publishes whatever the effective key is, so the paired frontend's Cypress suite keeps no copy. The seeded notes are owned by the identity the key stands for.
+A tier with sign-in modules seeds the identities each of them needs, and its module pages name them. The `admin-key` module, where present, adds the shared admin key (`NODE_ADMIN_KEY`), sent as the bearer. `scenarios/run-server.ts` takes it from the shell, else from `.env`, else makes a random one on every start and prints it; `GET /__test/scenario` publishes the effective one, so the paired frontend's Cypress suite keeps no copy. The seeded notes are owned by the identity the key stands for.
+
+On a tier that has the `account` module the token signing secrets are made the same way and never printed, so a restart ends every demo session. Keys that encrypt stored rows stay fixed: a demo database kept across restarts must still decrypt. A placeholder left in `.env` is a value too: boot refuses it, as for `npm run dev`.
 
 `scenarios/accounts.ts` also holds the two logins the generated API client collection signs in with (`NODE_SEED_ADMIN_PASSWORD`, `NODE_SEED_USER_PASSWORD`); nothing seeds them.
 

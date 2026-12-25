@@ -36,14 +36,16 @@ import './support/development-doubles';
 import '@infrastructure/runtime/mongoose-boot';
 import { currentEnvironment, installEnvironment } from '@infrastructure/config/store';
 import { installDemoClock, registerDemoClock } from './support/demo-clock';
+import { demoSecret } from './support/demo-secret';
 import { startEphemeralMongo } from './support/ephemeral-mongo';
 import { startInProcessMongod } from './support/ephemeral-mongod';
 import { SCRIPTED_RATE_LIMITS } from './rate-limits';
 
 /**
  * `.env` read in isolation, once — never `import 'dotenv/config'` here: that would load every key,
- * and `.env`'s real rate limits and token secrets are exactly what `REQUIRED_DEFAULTS`/
- * `SCRIPTED_RATE_LIMITS` below exist to override for this throwaway profile. `parseEnv` only reads
+ * and `.env`'s real rate limits and encryption keys are exactly what `REQUIRED_DEFAULTS`/
+ * `SCRIPTED_RATE_LIMITS` below exist to override for this throwaway profile. A key read from here on
+ * purpose (`demoSecret`, `NODE_CORS_ORIGIN`) wins. `parseEnv` only reads
  * the text into a plain object, with no `process.env` write; a checkout with no `.env` gets an
  * empty one, and `REQUIRED_DEFAULTS`' own fallbacks cover it.
  * https://nodejs.org/api/util.html#utilparseenvcontent
@@ -70,26 +72,27 @@ const shellValue = (key: string): string | undefined => {
 
 /**
  * Environment values this profile sets when the shell and `.env` give none: enough for a bare
- * checkout (every CI runner) to boot. Throwaway secrets, loopback host, known demo keys.
+ * checkout (every CI runner) to boot. Throwaway secrets, loopback host.
  */
 const REQUIRED_DEFAULTS: Record<string, string> = {
     NODE_ENV: 'development',
     /**
-     * Loopback only: this profile's tokens are signed with a public, hard-coded secret, and its
-     * control surface wipes the database on request — every interface would hand both to anyone
-     * on the LAN. `NODE_HOST=0.0.0.0 npm run demo` overrides it, the same way as `NODE_PORT`
-     * above, for the rare case of reaching it from another device.
+     * Loopback only: this profile's control surface has no login: it publishes the sign-in and
+     * wipes the database on request, so every interface would hand both to anyone on the LAN.
+     * `NODE_HOST=0.0.0.0 npm run demo` overrides it, the same way as `NODE_PORT` above, for the
+     * rare case of reaching it from another device.
      */
     NODE_HOST: '127.0.0.1',
     /**
-     * Real secrets guard real tokens; a demo signs throwaway tokens for a throwaway database.
-     * Public, throwaway, 32-byte hex: the boot check refuses anything shorter or not hex/base64.
+     * The token signing secrets: `.env`'s own, else new on every start, so a restart ends every
+     * demo session. Never printed.
      */
-    NODE_TOKEN_ACCESS: '644fdac9f3bfa73cb8631497e4db1ebded912c7145e4a3ac63d79a46009c7dc1',
-    NODE_TOKEN_REFRESH: 'be6d19cc08ee1fd32e2edb158e250e51b70dd1cc1ba3e5e4c7e3350e33f8299f',
+    NODE_TOKEN_ACCESS: demoSecret(DOTENV.NODE_TOKEN_ACCESS),
+    NODE_TOKEN_REFRESH: demoSecret(DOTENV.NODE_TOKEN_REFRESH),
     /**
-     * Same for the at-rest encryption keys: a key ring with no key cannot encrypt, and a checkout
-     * with no `.env` (every CI runner) died on it.
+     * Fixed, unlike the secrets above: they encrypt stored rows, and a demo database kept across
+     * restarts (`NODE_TEST_MONGO_URI`) must still decrypt. Without them a checkout with no `.env`
+     * (every CI runner) could not encrypt.
      */
     NODE_PII_ENCRYPTION_KEY: '0de7cfab8ea0f3676609c67a34b42cee6355e7e72c8a51e30d66633e60529dc9',
     NODE_TOTP_ENCRYPTION_KEY: '371235f9725b90a6a87b6b9877e29313e804682717b699e1264bd816973f5769',
