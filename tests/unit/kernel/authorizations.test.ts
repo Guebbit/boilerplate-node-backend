@@ -1659,9 +1659,9 @@ describe('stillSignedInViaCookie', () => {
 });
 
 /**
- * `requireFreshAuth`/`requireFreshAuthWhen` — the step-up gate. MUST run
- * after `isAuth`, so every case here starts from an already-authenticated `authContext` carrying
- * `authTime`.
+ * `requireFreshAuth`/`requireFreshAuthWhen` — the step-up gate. MUST run after an identity guard
+ * (`isAuth`, `isAuthOrOwnerToken` or `isAuthOrCredential`), so every case here starts from an
+ * already-authenticated `authContext` carrying `authTime`.
  */
 describe('requireFreshAuth', () => {
     /** Undoes `freezeDate` from the boundary test, pass or fail. */

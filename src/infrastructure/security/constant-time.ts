@@ -1,7 +1,7 @@
 /**
  * @module
  * Constant-time string comparison — the one primitive every static-credential check in this repo
- * needs (a metrics scraper token, an api-key hash, a webhook signature, a 2FA code) and none of
+ * needs (a shared key, a credential's hash, a signature, a one-time code) and none of
  * them may hand-roll with `===`, which leaks how many leading bytes matched through response
  * timing.
  */

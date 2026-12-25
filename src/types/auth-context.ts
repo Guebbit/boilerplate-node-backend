@@ -32,16 +32,15 @@ export interface AuthContext {
      * being checked belongs to, so a tenant-scope rule is never
      * answered from the platform role and a platform-scope rule is never answered from the tenant one.
      *
-     * A name is data a deployment may rename; a key is code. Nothing decides anything from these
+     * A name is data, kept in the roles YAML; a key is code. Nothing decides anything from these
      * directly — `callerForSubject` (`kernel/permissions.ts`) turns them into keys first.
      */
     roles: {
         /**
-         * The role held inside the site, or `null` when no membership row exists — every real
-         * signup path writes one immediately, so this is a rare, defensive case rather than the
-         * common one. `permissions.ts`'s `keysInScope` treats it as "no role", never as a guess:
-         * the anonymous baseline, same as a stranger gets, never less. A stranger never reaches
-         * this type at all — they are `guest` via `anonymousCaller()`, a `Caller` built directly.
+         * The staff role held inside the site, or `null` for none, as for a customer. The account
+         * then keeps its audience's rules (`keysInScope` in `permissions.ts`), never a guessed
+         * role. A stranger never reaches this type at all — they are `guest` via
+         * `anonymousCaller()`, a `Caller` built directly.
          */
         tenant: string | null;
         /** The role held over the installation, or `null` for the overwhelming majority. */
@@ -56,12 +55,15 @@ export interface AuthContext {
     tenantId: string;
     imageUrl?: string;
     /**
-     * Epoch seconds this session last actually proved itself — carried from the token's own
-     * required `auth_time` claim, never derived here. See `TokenData` in a session token module.
-     * `requireFreshAuth` is what reads this; nothing else should need to.
+     * Epoch seconds at which the caller last proved who they are, set by the sign-in module's
+     * resolver; `0` for a personal token and the system actor. The step-up checks read it:
+     * `requireFreshAuth`, and `requirePermission` on a rule with a `stepUp` tier.
      */
     authTime: number;
-    /** How `authTime` was proved — RFC 8176 values, `['pwd']` today. Same source as `authTime`. */
+    /**
+     * How `authTime` was proved (`pwd`, `otp`, …); `[]` for a personal token or the system actor.
+     * Same source as `authTime`.
+     */
     amr: readonly string[];
     /**
      * Whether the account has a second factor armed, read fresh off the document on every request
@@ -195,7 +197,7 @@ export interface PlatformCaller {
     permissions: readonly string[];
     /** Same as {@link TenantCaller.unrestricted}, for the platform scope. */
     unrestricted: boolean;
-    /** Same as {@link TenantCaller.system} — `SYSTEM_ACTOR` never actually resolves to this arm (it holds no platform role), but the field stays on both so a `Caller` read never has to narrow first. */
+    /** Same as {@link TenantCaller.system}, for the platform scope. */
     system: boolean;
 }
 
@@ -275,9 +277,9 @@ export interface CallerContext {
  *
  * Exists so a tenant-only module's services can take `context.caller.tenantId` as a `string` and
  * state that requirement in their signature, instead of each one narrowing the union back at
- * runtime. `api-keys` and `webhooks` are entirely tenant-scoped — every key either declares
- * `scope: tenant` in `shared/authorization-keys.generated.yaml` — so both would otherwise need their own
- * identical `tenantOf()` helper to do exactly that.
+ * runtime. `api-keys` and `webhooks`, on a tier that has them, are entirely tenant-scoped — every
+ * key either declares `scope: tenant` in `shared/authorization-keys.generated.yaml` — so both would
+ * otherwise need their own identical `tenantOf()` helper to do exactly that.
  */
 export interface TenantCallerContext extends CallerContext {
     caller: TenantCaller;

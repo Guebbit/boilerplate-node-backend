@@ -125,7 +125,7 @@ export interface ManagedConnection<THandle> {
 
     /**
      * Like {@link get}, but REJECTS instead of resolving `undefined` when the dependency cannot be
-     * reached — for the one caller (the rate limiter) that must fail closed, not open.
+     * reached, for a caller that picks its own fallback.
      */
     getOrThrow: () => Promise<THandle>;
 
@@ -225,7 +225,9 @@ export const manageConnection = <THandle>({
         return running;
     };
 
-    /** Implements {@link ManagedConnection.getOrThrow} — fail closed instead of resolving `undefined`. */
+    /**
+     * Implements {@link ManagedConnection.getOrThrow} — rejects instead of resolving `undefined`.
+     */
     const getOrThrow = (): Promise<THandle> => {
         if (!isEnabled()) return Promise.reject(new NotConfigured());
         if (handle && isReady(handle)) return Promise.resolve(handle);

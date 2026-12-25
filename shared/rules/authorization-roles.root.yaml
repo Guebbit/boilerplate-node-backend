@@ -17,8 +17,8 @@
 # Node twin does not store them that way at all, so two independently written seeders would produce
 # two different installations that both pass every test.
 #
-# Nobody is handed an empty permission matrix. A deployment gets these on day one and may edit
-# them afterwards — they are a starting point, not a schema.
+# Nobody is handed an empty permission matrix. Every deployment gets these on day one. A fork that
+# wants other roles edits the root file or a module's `authorization-roles.yaml`, then regenerates.
 #
 # A STAFF ROLE IS ONLY A LIST OF PERMISSION SETS, and nothing else: no level, no rank. A person holds
 # at most one stored role per scope. What protects PEOPLE is a rule, `assign:Role` (the

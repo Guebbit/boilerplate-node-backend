@@ -1,10 +1,9 @@
 /**
  * @module
- * Field-level encryption for the GDPR-flagged PII this codebase stores outside the account's own
- * secrets — an address-book entry's fullName/street/city/zip/country/phone, a user's own phone.
- * Same AES-256-GCM primitive a TOTP wrapper's TOTP secret uses
- * (`versioned-secret.ts`), under a DIFFERENT key (`NODE_PII_ENCRYPTION_KEY`) so rotating one never
- * touches the other. The rotation procedure is shared with the TOTP/webhook rings.
+ * Field-level encryption for personal text a module chooses to encrypt, such as a phone number.
+ * Same AES-256-GCM primitive as every other encrypted value (`versioned-secret.ts`), under its OWN
+ * key (`NODE_PII_ENCRYPTION_KEY`), so rotating one never touches another. The rotation procedure is
+ * the same for every ring.
  *
  * @see docs/understand/security.md#database-credential-and-key-rotation
  */

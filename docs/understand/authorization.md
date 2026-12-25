@@ -16,12 +16,12 @@ This page is about what the right person is allowed to do once they are in.
 | Axis                            | Answers                             | Where it lives                                                         |
 | ------------------------------- | ----------------------------------- | ---------------------------------------------------------------------- |
 | **Who they are**                | may this caller act at all?         | the rules their role's sets hold — `holds`, behind `requirePermission` |
-| **How strongly they proved it** | did they prove it _recently_?       | `amr` on the token + the freshness guards                              |
+| **How strongly they proved it** | did they prove it _recently_?       | `authTime` and `amr` on the caller + the freshness guards              |
 | **Which rows**                  | of the things they may read, which? | `kernel/access/query.ts` — the same rules, compiled into the filter    |
 
-The middle axis is the one most applications never build. This one has it: the `amr` claim
-(RFC 8176) and a `stepUp` tier let a high-risk action demand a recently proved session rather than
-merely a valid one. The tier is declared on the RULE, so a new route guarding that rule inherits it
+The middle axis is the one most applications never build. This one has it: the time of the last
+proof (`authTime`), how it was made (`amr`, RFC 8176) and a `stepUp` tier let a high-risk action
+demand a recently proved session rather than merely a valid one. The tier is declared on the RULE, so a new route guarding that rule inherits it
 instead of having to remember it.
 
 ## The rule that everything else is arranged around

@@ -9,8 +9,8 @@
 # `.prettierignore` / `dprint.json`, for the same reason `spectral.yaml` is excluded: two
 # formatters over one shared artefact is a silent fork.
 #
-# ROLES ARE DATA, PERMISSIONS ARE CODE. A deployment may create roles at runtime. It may never
-# invent a rule, because a rule nothing checks grants nothing while looking like it grants
+# ROLES ARE DATA, PERMISSIONS ARE CODE. The preset roles come from the roles file. A deployment may
+# never invent a rule, because a rule nothing checks grants nothing while looking like it grants
 # something. Assignment validates against this file, not against a string.
 #
 # THREE LAYERS, the CanCan model as Solidus uses it:
@@ -170,10 +170,10 @@ stepUp:
 # thing.
 #
 # Modules absent from this list have no rules, and that is deliberate rather than an omission:
-# A module whose rows are only ever *your own things* (`account`, on every tier) needs no staff
-# rule. What you may do with them follows from being signed in, not from a role, and giving them a
-# staff rule would invite a role that grants access to someone else's. Such a module may still
-# declare own-rows `read` and `write` rules (`userId: $caller.id`), so a personal token can be
+# A module whose rows are only ever *your own things* (`account`, on a tier that has it) needs no
+# staff rule. What you may do with them follows from being signed in, not from a role, and giving
+# them a staff rule would invite a role that grants access to someone else's. Such a module may
+# still declare own-rows `read` and `write` rules (`userId: $caller.id`), so a personal token can be
 # narrowed to part of them, and a rule about the ACCOUNT (has this address been proven?). Never a
 # rule that reaches another person's rows.
 

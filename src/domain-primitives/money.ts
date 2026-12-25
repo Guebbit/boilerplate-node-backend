@@ -243,9 +243,8 @@ export const subtractMoney = (minuend: Money, subtrahend: Money): Money =>
  * {@link scaleMoney} (an exact whole-count repeat), a rate multiply is inherently fractional, so
  * this is the one place a rate multiply rounds: half-up, to the nearest minor unit.
  *
- * Half-up rounds a negative result TOWARD +∞ (`Math.round(-0.5) === -0`, not `-1`) — harmless
- * today, since every amount passed in is `min: 0`. Revisit this the day a share of a negative
- * amount is needed.
+ * Half-up rounds a negative result TOWARD +∞ (`Math.round(-0.5) === -0`, not `-1`), so do not pass
+ * a negative amount before that rounding is settled.
  * @param amount - the amount to take a share of
  * @param rate - the share, as a decimal (0.22 for 22%)
  * @returns the share, rounded to the nearest minor unit

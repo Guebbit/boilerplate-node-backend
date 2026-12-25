@@ -98,7 +98,10 @@ export const queueConfig = defineConfig({
     }
 });
 
-/** Redis: the connection shared by the cache and the rate limiter, and the cache's own switches. */
+/**
+ * Redis: the response cache's connection and its switches. The rate limiter and the single-use
+ * claims have their own (`NODE_RATE_LIMIT_REDIS_URL`).
+ */
 export const redisConfig = defineConfig({
     name: 'redis',
     shape: {
