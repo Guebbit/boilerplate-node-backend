@@ -41,14 +41,17 @@ export interface EncryptedField {
 }
 
 /**
- * What one run found: how many values sat on each key label, per field, how many it moved, and
- * (dry run only) which ones no ring key opens. With `dryRun` `rewritten` is always 0.
+ * What one run found: how many values sat on each key label, per field, how many it moved, how many
+ * it skipped, and (dry run only) which ones no ring key opens. With `dryRun`, `rewritten` and
+ * `skipped` are always 0.
  */
 export interface ReencryptReport {
     /** `label` → key label → value count, counted BEFORE any move; a label no ring key has is `unknown`. */
     found: Record<string, Record<string, number>>;
-    /** Values rewritten under the newest key. */
+    /** Values the database really changed, now under the newest key. */
     rewritten: number;
+    /** Values left as they are: changed or deleted between this run's read and its write. */
+    skipped: number;
     /** A dry run DECRYPTS every value: the ones that failed, by field and document, never the value. */
     unreadable: { field: string; documentId: string }[];
 }
@@ -85,15 +88,21 @@ export const reencryptOf =
         reencryptCollection({ ...spec, model }, dryRun);
 
 /** A report with nothing in it yet. */
-export const emptyReport = (): ReencryptReport => ({ found: {}, rewritten: 0, unreadable: [] });
+export const emptyReport = (): ReencryptReport => ({
+    found: {},
+    rewritten: 0,
+    skipped: 0,
+    unreadable: []
+});
 
 /**
  * Two reports as one: the per-field counts side by side (labels never collide across
- * collections) and the rewrites summed.
+ * collections) and the rewritten and skipped counts summed.
  */
 export const mergeReports = (first: ReencryptReport, second: ReencryptReport): ReencryptReport => ({
     found: { ...first.found, ...second.found },
     rewritten: first.rewritten + second.rewritten,
+    skipped: first.skipped + second.skipped,
     unreadable: [...first.unreadable, ...second.unreadable]
 });
 
@@ -208,12 +217,20 @@ const reencryptCollection = <TDocument extends Document>(
             const writes = planPage(page, job, report, dryRun);
             const last = page.at(-1)!._id;
             const apply =
-                writes.length > 0 ? job.model.collection.bulkWrite(writes) : Promise.resolve();
-            return apply.then(() => {
-                report.rewritten += writes.length;
-                return page.length < BATCH_SIZE
-                    ? report
-                    : reencryptCollection(job, dryRun, last, report);
-            });
+                writes.length === 0
+                    ? Promise.resolve()
+                    : /**
+                       * MongoDB driver: `matchedCount` is the writes whose filter still found the
+                       * value, `modifiedCount` the writes that changed a value (two fields of one
+                       * document count twice). The rest were edited or deleted meanwhile.
+                       * https://www.mongodb.com/docs/drivers/node/current/crud/bulk-write/
+                       */
+                      job.model.collection.bulkWrite(writes).then((result) => {
+                          report.rewritten += result.modifiedCount;
+                          report.skipped += writes.length - result.matchedCount;
+                      });
+            return apply.then(() =>
+                page.length < BATCH_SIZE ? report : reencryptCollection(job, dryRun, last, report)
+            );
         });
 };

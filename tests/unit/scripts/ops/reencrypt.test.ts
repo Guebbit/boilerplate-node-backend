@@ -43,13 +43,14 @@ afterEach(() => {
 });
 
 /**
- * Loads the script as `npm run tool -- reencrypt --dry-run` would, in a fresh module registry so
+ * Loads the script as `npm run tool -- reencrypt <flags>` would, in a fresh module registry so
  * each case runs it once, and waits for its cleanup, the last thing it does.
  *
+ * @param flags - the arguments after the script's name
  * @returns what it logged at info level
  */
-const runDry = async (): Promise<Record<string, unknown>[]> => {
-    process.argv = [...ORIGINAL_ARGV.slice(0, 2), '--dry-run'];
+const runWith = async (flags: string[] = []): Promise<Record<string, unknown>[]> => {
+    process.argv = [...ORIGINAL_ARGV.slice(0, 2), ...flags];
     await jest.isolateModulesAsync(async () => {
         const { stopDatabase } = await import('@infrastructure/runtime/database');
         await import('../../../../scripts/ops/reencrypt');
@@ -67,20 +68,23 @@ const runDry = async (): Promise<Record<string, unknown>[]> => {
 
 describe('scripts/ops/reencrypt.ts --dry-run', () => {
     it('logs the counts as rows and exits 0 when every value is readable', async () => {
-        mockWalks = [
-            () =>
-                Promise.resolve({
-                    found: { 'users.twoFactorMethods.secret': { abc123: 2 } },
-                    rewritten: 0,
-                    unreadable: []
-                })
-        ];
+        const walk = jest.fn((_dryRun: boolean) =>
+            Promise.resolve({
+                found: { 'users.twoFactorMethods.secret': { abc123: 2 } },
+                rewritten: 0,
+                skipped: 0,
+                unreadable: []
+            })
+        );
+        mockWalks = [walk];
 
-        const [entry] = await runDry();
+        const [entry] = await runWith(['--dry-run']);
 
+        expect(walk).toHaveBeenCalledWith(true);
         expect(entry).toMatchObject({
             dryRun: true,
             rewritten: 0,
+            skipped: 0,
             found: [{ field: 'users.twoFactorMethods.secret', label: 'abc123', count: 2 }],
             unreadable: []
         });
@@ -95,15 +99,43 @@ describe('scripts/ops/reencrypt.ts --dry-run', () => {
                 Promise.resolve({
                     found: { 'users.phone': { unknown: 1 } },
                     rewritten: 0,
+                    skipped: 0,
                     unreadable: [{ field: 'users.phone', documentId: '64b000000000000000000001' }]
                 })
         ];
 
-        const [entry] = await runDry();
+        const [entry] = await runWith(['--dry-run']);
 
         expect(entry.unreadable).toEqual([
             { field: 'users.phone', documentId: '64b000000000000000000001' }
         ]);
         expect(process.exitCode).toBe(1);
+    });
+});
+
+describe('scripts/ops/reencrypt.ts', () => {
+    it('logs the rewritten and skipped values of every walk, summed', async () => {
+        const first = jest.fn((_dryRun: boolean) =>
+            Promise.resolve({ found: {}, rewritten: 2, skipped: 1, unreadable: [] })
+        );
+        const second = jest.fn((_dryRun: boolean) =>
+            Promise.resolve({ found: {}, rewritten: 1, skipped: 1, unreadable: [] })
+        );
+        mockWalks = [first, second];
+
+        const [entry] = await runWith();
+
+        expect(first).toHaveBeenCalledWith(false);
+        expect(second).toHaveBeenCalledWith(false);
+        // The whole entry: counts, and no value or key of what was left.
+        expect(entry).toEqual({
+            message: 'Re-encryption finished.',
+            dryRun: false,
+            rewritten: 3,
+            skipped: 2,
+            found: [],
+            unreadable: []
+        });
+        expect(process.exitCode).toBe(ORIGINAL_EXIT_CODE);
     });
 });

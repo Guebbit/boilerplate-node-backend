@@ -124,6 +124,17 @@ npm run gen:asyncapi
 
 The generator (`scripts/contracts/generate-asyncapi-types.ts`) reads `asyncapi.yaml` with `yaml`, converts each `components.schemas` entry into a TypeScript interface, appends the channel-name constants and the SSE payload map, and writes the result to the path given by `--out`.
 
+It also writes a Zod validator per schema (`scripts/contracts/asyncapi-zod-emitter.ts`), which checks every validation
+keyword the contracts use: `pattern`, `format` (`email`, `date-time`, `date`), `minLength`, `maxLength`, `minimum`,
+`minItems`, `enum`, `required`. Any other keyword or format makes `npm run regenerate` fail and names the schema:
+teach the emitter, or drop the keyword.
+
+The check runs where the message is read, after the producer has answered: a value that breaks a bound is parked
+(a queue message or a held job) or retried and then dead (an outbox row), so a producer validates its own input by the
+same rule. A parked message or job logs a warning and counts in `queue_jobs_dead_lettered_total`, which
+`QueueJobsParked` alerts on; a dead outbox row logs an error, counts in `outbox_events_dead_total` and emits
+`outbox.event_dead`.
+
 ### One alias per message
 
 Every `components.messages` entry gets its own `export type <Message> = <Payload>` alias, even
@@ -139,7 +150,7 @@ way `mailer.ts` names its own `EmailJob` rather than a generated `EmailJobMessag
 
 This script is NOT byte-identical to `scripts/contracts/generate-asyncapi-types.ts` in
 `boilerplate-vue-frontend`, though both write the same path: the frontend's copy also emits an inlined-JSON-Schema map for its own runtime SSE-frame
-validation, which this backend copy has no use for and emits queue-payload Zod validators instead.
+validation, which this backend copy has no use for and emits queue-payload Zod validators instead (`asyncapi-zod-emitter.ts`).
 What both copies still share is the input format and the channel/message-naming machinery.
 
 | Repo     | Command                                                                                  | Reads                                                          |

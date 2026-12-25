@@ -59,7 +59,9 @@ The encryption key rotates as a ring (`NODE_PII_ENCRYPTION_KEY`). How the ring w
    value: it prints, per field, how many sit on each key label (`unknown` when the ring has none of that
    label), then lists the values no ring key opens (field and document id, never the value) and exits 1.
    Run it after every [restore](./backups-restoring.md) too (step 4e). Batched, and safe to repeat: a value already on
-   the newest key is not touched, so a second run writes nothing. Each owning module declares its own walk
+   the newest key is not touched, so a second run writes nothing. The run logs `rewritten` (values the database changed)
+   and `skipped`: a skipped value was changed or deleted during the run and is left as it is; the dry run of step 3
+   shows whether any is still on the old key; if so, run this step again. Each owning module declares its own walk
    on its manifest (`reencrypt` in `module.ts`); `scripts/ops/reencrypt.ts` runs every
    enabled module's, so it names none. Not scheduled: a rotation is an event, not a cadence.
    Until it finishes, both entries must stay in the ring.

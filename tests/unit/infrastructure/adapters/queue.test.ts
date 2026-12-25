@@ -990,6 +990,52 @@ describe('consumeFromQueue contract validation', () => {
         expect(mockAck).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['messageId', 'no-brackets@example.com'],
+        ['messageId', '<a@example.com>\r\nBcc: x@example.com'],
+        ['inReplyTo', 'plain'],
+        ['replyTo', 'not an address']
+    ])('parks a mail job whose %s breaks the contract: %p', async (field, value) => {
+        const handler = jest.fn().mockResolvedValue(true);
+        const onMessage = await captureConsumerCallback(handler, EmailJobPayloadSchema);
+
+        await onMessage(
+            delivery({
+                request: { to: 'a@example.com', [field]: value },
+                templateName: 'account.reset',
+                data: {}
+            })
+        );
+        await settle();
+
+        expect(handler).not.toHaveBeenCalled();
+        expect(mockNack).toHaveBeenCalledWith(expect.anything(), false, false);
+        expect(mockSendToQueue).not.toHaveBeenCalled();
+        expect(mockAck).not.toHaveBeenCalled();
+    });
+
+    it('runs the handler for a mail job with valid thread headers', async () => {
+        const handler = jest.fn().mockResolvedValue(true);
+        const onMessage = await captureConsumerCallback(handler, EmailJobPayloadSchema);
+
+        await onMessage(
+            delivery({
+                request: {
+                    to: 'a@example.com',
+                    messageId: '<a@example.com>',
+                    inReplyTo: '<b@example.com>',
+                    replyTo: 'ada@example.com'
+                },
+                templateName: 'account.reset',
+                data: {}
+            })
+        );
+        await settle();
+
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(mockAck).toHaveBeenCalledTimes(1);
+    });
+
     it('runs the handler when the payload carries a field the contract does not declare', async () => {
         const handler = jest.fn().mockResolvedValue(true);
         const onMessage = await captureConsumerCallback(handler, EmailJobPayloadSchema);

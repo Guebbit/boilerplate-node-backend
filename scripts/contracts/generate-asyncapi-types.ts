@@ -4,8 +4,9 @@
  *
  * SHARED SCRIPT, in two copies that differ. Both repos write `src/types/asyncapi.generated.ts`.
  * The frontend's also emits an inlined-JSON-Schema map for its runtime SSE-frame validation; this
- * one emits queue-payload Zod validators instead. They share the input format and the
- * channel/message-naming machinery: keep a fix to either half in step by hand across both.
+ * one emits queue-payload Zod validators instead (`asyncapi-zod-emitter.ts`). They share the
+ * input format and the channel/message-naming machinery: keep a fix to either half in step by
+ * hand across both.
  * Input:   the backend generates from the whole contract, the frontend from the public subset, so
  *          only the backend's output carries the queue payloads.
  * Schemas: one the bundler copied in from the REST contract (`x-openapi-schema: <Name>`) is
@@ -32,6 +33,13 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { requiredPath } from '../cli';
 import { REPO_ROOT } from '../modules-on-disk';
+import {
+    lastRefSegment,
+    refToTypeName,
+    renderZodSchemas,
+    toPascalCase,
+    type JsonSchema
+} from './asyncapi-zod-emitter';
 import { writeOrCheck } from './generated-file';
 
 /** The slice of an AsyncAPI 3.0 channel this generator reads. */
@@ -64,32 +72,6 @@ interface AsyncApiServer {
     protocol?: string;
 }
 
-/** The JSON Schema keywords the contract's payloads use; anything else is ignored. */
-interface JsonSchema {
-    /** A pointer into `components`, resolved before use. */
-    $ref?: string;
-    /** The JSON type of the value. */
-    type?: string;
-    /** The only values it may take. */
-    enum?: unknown[];
-    /** Exactly one branch matches. */
-    oneOf?: JsonSchema[];
-    /** The property whose value picks the `oneOf` member — AsyncAPI spells it as a bare name, see `zodExpression`. */
-    discriminator?: string;
-    /** At least one branch matches. */
-    anyOf?: JsonSchema[];
-    /** Every branch matches. */
-    allOf?: JsonSchema[];
-    /** Property names that must be present. */
-    required?: string[];
-    /** An object's fields, by name. */
-    properties?: Record<string, JsonSchema>;
-    /** The schema of each array element. */
-    items?: JsonSchema;
-    /** `false` refuses unknown keys; a schema types them. */
-    additionalProperties?: boolean | JsonSchema;
-}
-
 /** The slice of the bundled AsyncAPI document this generator reads. */
 interface AsyncApiDocument {
     /** Every channel, by name. */
@@ -109,39 +91,6 @@ const INPUT = path.resolve(REPO_ROOT, 'asyncapi.yaml');
 
 /** Absolute path of the file to generate, from `--out`. */
 const OUTPUT = requiredPath('out', REPO_ROOT);
-
-/**
- * Converts source names into `PascalCase`.
- *
- * @param value Source name from the AsyncAPI contract.
- * @returns Sanitized `PascalCase` identifier.
- */
-const toPascalCase = (value: string): string =>
-    value
-        .replaceAll(/[^A-Za-z0-9]+/gu, ' ')
-        .trim()
-        .split(/\s+/u)
-        .filter(Boolean)
-        .map((segment) => `${segment.charAt(0).toUpperCase()}${segment.slice(1)}`)
-        .join('');
-
-/**
- * The last path segment of a `$ref` — the raw name, before any casing is applied. Shared by
- * {@link refToTypeName} (which title-cases it for a TS identifier) and the server/message lookups
- * below (which need the exact key `document.servers`/`components.messages` declared it under).
- *
- * @param reference AsyncAPI `$ref` value.
- * @returns The ref's final path segment, unmodified.
- */
-const lastRefSegment = (reference: string): string => reference.split('/').pop() ?? '';
-
-/**
- * Resolves `#/components/...` refs to their generated type names.
- *
- * @param reference AsyncAPI `$ref` value.
- * @returns TypeScript type name for the referenced model.
- */
-const refToTypeName = (reference: string): string => toPascalCase(lastRefSegment(reference));
 
 /**
  * The real payload type a message carries — never the message's own alias name, which
@@ -494,124 +443,6 @@ const messageTypeBlocks = Object.keys(messages)
     .filter(Boolean);
 
 /**
- * One JSON-Schema node as a Zod expression.
- *
- * Deliberately narrow: it covers what the worker payload schemas actually use, and throws on
- * anything else rather than emitting a permissive `z.unknown()` that would silently stop
- * validating the day a contract grows a construct this does not handle.
- *
- * @param schema - the node to render
- * @param depth - nesting level, for indentation
- * @param tolerant - true once we're inside a QUEUE payload's schema tree — see
- *   {@link queuePayloadSchemaNames}. Threaded down through every recursive call so a nested
- *   object gets the same treatment as the payload it belongs to.
- * @returns the Zod expression as source text
- * @throws When the node uses a construct this emitter does not cover.
- */
-const zodExpression = (schema: JsonSchema, depth = 0, tolerant = false): string => {
-    if (schema.$ref) return `${refToTypeName(schema.$ref)}Schema`;
-
-    if (schema.enum)
-        return `z.enum([${schema.enum.map((value) => JSON.stringify(value)).join(', ')}])`;
-
-    /**
-     * A union: `oneOf` with a `discriminator` becomes `z.discriminatedUnion`, which picks the member
-     * by that property's value instead of trying each one — the same reading the OpenAPI side
-     * (`ReauthRequest`, `Notification`) gives the keyword. Without one, a plain `z.union`. Members
-     * must already be defined above (a `const` is not hoisted), so a contract lists them first.
-     */
-    if (schema.oneOf) {
-        const members = schema.oneOf.map((member) => zodExpression(member, depth, tolerant));
-        return schema.discriminator
-            ? `z.discriminatedUnion(${JSON.stringify(schema.discriminator)}, [${members.join(', ')}])`
-            : `z.union([${members.join(', ')}])`;
-    }
-
-    switch (schema.type) {
-        case 'string': {
-            return 'z.string()';
-        }
-        case 'number': {
-            return 'z.number()';
-        }
-        case 'integer': {
-            return 'z.number().int()';
-        }
-        case 'boolean': {
-            return 'z.boolean()';
-        }
-        case 'array': {
-            return `z.array(${schema.items ? zodExpression(schema.items, depth, tolerant) : 'z.unknown()'})`;
-        }
-        case 'object': {
-            /**
-             * No declared properties means "any object" — `data`/`templateData`, whose whole point
-             * is that the producer decides what the template prints. A typed `additionalProperties`
-             * makes it a map whose every value has that type (locale → title).
-             */
-            if (!schema.properties) {
-                const value =
-                    typeof schema.additionalProperties === 'object'
-                        ? zodExpression(schema.additionalProperties, depth, tolerant)
-                        : 'z.unknown()';
-                return `z.record(z.string(), ${value})`;
-            }
-
-            /**
-             * Indented by hand: this file is in `.prettierignore`, because the freshness check
-             * compares the generator's bytes to the committed ones and a second formatter would
-             * make that check fail on a file nobody edited.
-             */
-            const pad = '    '.repeat(depth + 1);
-            const required = new Set(schema.required);
-            const fields = Object.entries(schema.properties)
-                .map(
-                    ([name, property]) =>
-                        `${pad}    ${JSON.stringify(name)}: ${zodExpression(property, depth + 1, tolerant)}${
-                            required.has(name) ? '' : '.optional()'
-                        }`
-                )
-                .join(',\n');
-            /**
-             * `additionalProperties: false` becomes `.strict()` EXCEPT inside a queue payload
-             * (`tolerant`), where it is left off instead — Zod's default already drops a key the
-             * schema doesn't know rather than keeping it, which is the tolerant-reader behaviour
-             * (Postel's law): a producer adding a field is not a reason to reject the whole message.
-             * Everywhere else `.strict()` still stands, so the runtime refuses what the contract
-             * forbids instead of quietly dropping it.
-             */
-            const strict =
-                !tolerant && schema.additionalProperties === false ? `\n${pad}.strict()` : '';
-            return `z\n${pad}.object({\n${fields}\n${pad}})${strict}`;
-        }
-        default: {
-            throw new Error(
-                `asyncapi Zod emitter: unsupported schema node ${JSON.stringify(schema)}`
-            );
-        }
-    }
-};
-
-/**
- * Every `components.schemas` entry as a runtime validator.
- *
- * The TypeScript interfaces above are a claim about the wire; these are the check. A queue payload
- * crosses a process boundary, where a type stops being a fact — see `consumeFromQueue`.
- *
- * @param schemas - the document's `components.schemas`
- * @param tolerant - payload schema names that should read tolerantly — see
- *   {@link queuePayloadSchemaNames}
- */
-const renderZodSchemas = (
-    schemas: Record<string, JsonSchema>,
-    tolerant: ReadonlySet<string>
-): string[] =>
-    Object.entries(schemas).map(
-        ([name, schema]) =>
-            `export const ${toPascalCase(name)}Schema = ${zodExpression(schema, 0, tolerant.has(name))};`
-    );
-
-/**
  * Builds the full generated file output content.
  *
  * @param modelBlocks Modelina-generated schema blocks.
@@ -648,7 +479,7 @@ const buildOutput = (modelBlocks: string[], restModels: string[]): string => {
         '',
         ...messageTypeBlocks,
         '',
-        '/* Runtime validators for the same payloads — see renderZodSchemas in the generator. */',
+        '/* Runtime validators for the same payloads — see `scripts/contracts/asyncapi-zod-emitter.ts`. */',
         '',
         ...zodSchemaBlocks,
         '',
