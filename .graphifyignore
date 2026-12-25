@@ -7,5 +7,24 @@
 # not gitignored (they are committed on purpose), so without this file
 # graphify would extract generated prose back into the next graph.
 .2brain/
-.codeboarding/
 # 2brain:end
+
+# Not read by 2brain at all: docs, deployment and tool folders, images, generated files.
+/docs/
+/docker/
+/k8s/
+/scenarios/
+/.github/
+/.claude/
+/.husky/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.svg
+*.gif
+*.ico
+*.avif
+*.pdf
+*.woff2
+*.generated.*

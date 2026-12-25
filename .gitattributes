@@ -40,4 +40,13 @@ api.generated/**                                               linguist-generate
 
 # 2brain:start — regenerate with: 2brain <repo-path>
 .2brain/** linguist-generated=true
+.2brain/graphify-out/graph.json merge=ours -diff
+.2brain/graphify-out/manifest.json merge=ours -diff
+.2brain/graphify-out/.graphify_labels.json merge=ours -diff
+.2brain/graphify-out/.graphify_labels.json.sig merge=ours -diff
+.2brain/graphify-out/cache/semantic/** merge=ours -diff
+.2brain/.2brain-state.json merge=ours
 # 2brain:end
+
+# Each tier keeps its own module notes, or a tier merge conflicts on them.
+.2brain/modules/.modules-cache.json merge=ours -diff
