@@ -57,8 +57,8 @@ body first: the `install*` calls **are** the middleware stack, in the order a re
 it. Calling `createApp()` is the side effect, not importing the file — `src/serve.ts` is what
 actually starts one listening.
 
-**Take away:** security → static → request parsing → request context → telemetry → routes → error handling. That
-order is behaviour, not documentation.
+**Take away:** security → static → rate limit → request context → telemetry → request parsing → routes → error
+handling. That order is behaviour, not documentation.
 
 ### 2 · `src/modules.ts` — what this build serves
 

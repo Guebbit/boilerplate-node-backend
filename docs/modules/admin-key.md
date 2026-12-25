@@ -27,8 +27,9 @@ compared in constant time. There is no cookie, no refresh, no sign-out and no lo
 
 - **What it is for:** a person's own calls, by hand with `curl` or their own script. No shipped
   script uses an operator's production key: the dependency drill makes its own
-  (`docker/dependency-drill.sh`), and the demo profile sets its own (`scenarios/run-server.ts`). The
-  key screen ships only in dev and e2e builds, so in production the key is never in a browser.
+  (`docker/dependency-drill.sh`), and the demo profile makes a new one on each start
+  (`scenarios/run-server.ts`). The key screen ships only in dev and e2e builds, so in production the
+  key is never in a browser.
 - **ASVS 13.2.1 deviation:** one unchanging, shared, privileged key, accepted on a tier with no
   accounts.
 - **The secret:** at least 32 bytes (`openssl rand -hex 32`), bearer only, compared in constant time.
@@ -40,9 +41,10 @@ compared in constant time. There is no cookie, no refresh, no sign-out and no lo
 - **ASVS 6.3.3, no second factor:** a deployed website never takes the key in a browser. The points
   above and below are the mitigating controls.
 - **ASVS 6.3.2, no default credential:** the key has no default, and boot refuses the
-  `change-me-dev-admin-key` placeholder.
+  `change-me-dev-admin-key` placeholder. The demo profile's key is random on each start unless the
+  shell or `.env` sets one.
 - **Brute force:** bounded by the key's size and the global brake (`rateLimiter`, mounted in
-  `src/app/security.ts`). A wrong key answers 401 and locks nothing, so there is no lockout to abuse.
+  `src/app.ts`). A wrong key answers 401 and locks nothing, so there is no lockout to abuse.
 - **Accounts:** core replaces the key with accounts.
 
 ## One sign-in module only

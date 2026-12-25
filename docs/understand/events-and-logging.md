@@ -175,12 +175,13 @@ subscription lives (`AppModule.subscribe`), because those are the same question.
 
 ## Everything carries the same correlation ids
 
-Whatever the signal, two fields let you line them up afterwards:
+Whatever the signal, three fields let you line them up afterwards:
 
 | Field                                          | Set by                                   | Joins                                           |
 | ---------------------------------------------- | ---------------------------------------- | ----------------------------------------------- |
 | `requestId` (`app.request.id` on the log line) | the request-id middleware                | every log line and audit entry from one request |
 | `traceId` (`trace_id` on the log line)         | ambient OTel context, read by the tracer | logs and audit entries ↔ the Tempo trace        |
+| `actorUserId` (`user.id` on the log line)      | the auth guard                           | one account's access lines and audit entries    |
 
 This is what makes the split above workable: an audit entry that looks wrong and the application
 log lines explaining it are one `app.request.id` query apart.

@@ -166,8 +166,14 @@ export const outboundConfig = defineConfig({
         ).map((port) => `NODE_OUTBOUND_ALLOWED_PORTS has ${port}, which is not a port number`)
 });
 
-/** The shortest HMAC secret an ALTCHA challenge may be signed with, in characters. */
-export const ALTCHA_SECRET_MIN_LENGTH = 16;
+/**
+ * Whether the ALTCHA secret is not needed: any provider but `altcha`. Reads the raw selector the
+ * way its own field does (trimmed, lower-cased); an unset one is `none`.
+ *
+ * @param environment - the environment being judged at boot
+ */
+const usesNoAltcha = (environment: Environment): boolean =>
+    (environment.NODE_ANTIBOT_PROVIDER?.trim().toLowerCase() ?? 'none') !== 'altcha';
 
 /** The anti-abuse ladder: email policy, and the human-challenge provider with its credentials. */
 export const antibotConfig = defineConfig({
@@ -177,7 +183,12 @@ export const antibotConfig = defineConfig({
         NODE_ANTIBOT_EMAIL_POLICY: choice(['off', 'disposable', 'mx'], { default: 'off' }),
         NODE_ANTIBOT_EMAIL_ALLOWLIST: csv({ case: 'lower' }),
         NODE_ANTIBOT_EMAIL_DENYLIST_EXTRA: csv({ case: 'lower' }),
-        NODE_ANTIBOT_ALTCHA_SECRET: text({ sensitive: true }),
+        NODE_ANTIBOT_ALTCHA_SECRET: secret({
+            minLength: 16,
+            minBytes: 32,
+            placeholder: 'your-altcha-signing-secret-here',
+            skipWhen: usesNoAltcha
+        }),
         NODE_ANTIBOT_ALTCHA_COST: int({ default: 100_000, min: 1 }),
         NODE_ANTIBOT_TURNSTILE_SITE_KEY: text(),
         NODE_ANTIBOT_TURNSTILE_SECRET: text({ sensitive: true })
@@ -187,10 +198,6 @@ export const antibotConfig = defineConfig({
          * Selecting a provider is a choice; selecting one without its secret is not. It would
          * throw on the first guarded request — a signup outage that reads as a bug.
          */
-        if (config.NODE_ANTIBOT_PROVIDER === 'altcha')
-            return (config.NODE_ANTIBOT_ALTCHA_SECRET ?? '').length < ALTCHA_SECRET_MIN_LENGTH
-                ? ['NODE_ANTIBOT_ALTCHA_SECRET']
-                : [];
         if (config.NODE_ANTIBOT_PROVIDER === 'turnstile')
             return [
                 ...(config.NODE_ANTIBOT_TURNSTILE_SITE_KEY

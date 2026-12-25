@@ -36,14 +36,16 @@ import './support/development-doubles';
 import '@infrastructure/runtime/mongoose-boot';
 import { currentEnvironment, installEnvironment } from '@infrastructure/config/store';
 import { installDemoClock, registerDemoClock } from './support/demo-clock';
+import { demoSecret } from './support/demo-secret';
 import { startEphemeralMongo } from './support/ephemeral-mongo';
 import { startInProcessMongod } from './support/ephemeral-mongod';
 import { SCRIPTED_RATE_LIMITS } from './rate-limits';
 
 /**
  * `.env` read in isolation, once — never `import 'dotenv/config'` here: that would load every key,
- * and `.env`'s real rate limits and token secrets are exactly what `REQUIRED_DEFAULTS`/
- * `SCRIPTED_RATE_LIMITS` below exist to override for this throwaway profile. `parseEnv` only reads
+ * and `.env`'s real rate limits and encryption keys are exactly what `REQUIRED_DEFAULTS`/
+ * `SCRIPTED_RATE_LIMITS` below exist to override for this throwaway profile. A key read from here on
+ * purpose (`demoSecret`, `NODE_CORS_ORIGIN`) wins. `parseEnv` only reads
  * the text into a plain object, with no `process.env` write; a checkout with no `.env` gets an
  * empty one, and `REQUIRED_DEFAULTS`' own fallbacks cover it.
  * https://nodejs.org/api/util.html#utilparseenvcontent
@@ -70,26 +72,26 @@ const shellValue = (key: string): string | undefined => {
 
 /**
  * Environment values this profile sets when the shell and `.env` give none: enough for a bare
- * checkout (every CI runner) to boot. Throwaway secrets, loopback host, known demo keys.
+ * checkout (every CI runner) to boot. Throwaway secrets, loopback host.
  */
 const REQUIRED_DEFAULTS: Record<string, string> = {
     NODE_ENV: 'development',
     /**
-     * Loopback only: this profile's tokens are signed with a public, hard-coded secret, and its
-     * control surface wipes the database on request — every interface would hand both to anyone
-     * on the LAN. `NODE_HOST=0.0.0.0 npm run demo` overrides it, the same way as `NODE_PORT`
-     * above, for the rare case of reaching it from another device.
+     * Loopback only: this profile's control surface has no login: it publishes the sign-in and
+     * wipes the database on request, so every interface would hand both to anyone on the LAN.
+     * `NODE_HOST=0.0.0.0 npm run demo` overrides it, the same way as `NODE_PORT` above, for the
+     * rare case of reaching it from another device.
      */
     NODE_HOST: '127.0.0.1',
     /**
-     * The one shared key the empty tier signs in with (`admin-key`); the frontend's harness reads it
-     * from `GET /__test/scenario`. Public, throwaway, 32-byte hex: the boot check refuses anything
-     * shorter or not hex/base64.
+     * The one shared key the empty tier signs in with (`admin-key`): `.env`'s own, else a new one on
+     * every start. The frontend's harness reads the effective one from `GET /__test/scenario`.
      */
-    NODE_ADMIN_KEY: '644fdac9f3bfa73cb8631497e4db1ebded912c7145e4a3ac63d79a46009c7dc1',
+    NODE_ADMIN_KEY: demoSecret(DOTENV.NODE_ADMIN_KEY),
     /**
-     * Same for the at-rest encryption key: a key ring with no key cannot encrypt, and a checkout
-     * with no `.env` (every CI runner) died on it.
+     * Fixed, unlike the key above: it encrypts stored rows, and a demo database kept across restarts
+     * (`NODE_TEST_MONGO_URI`) must still decrypt. Without one a checkout with no `.env` (every CI
+     * runner) could not encrypt.
      */
     NODE_PII_ENCRYPTION_KEY: '0de7cfab8ea0f3676609c67a34b42cee6355e7e72c8a51e30d66633e60529dc9',
     /** The mail sender, and the support address `mailConfig` refuses to boot without. */
@@ -264,6 +266,14 @@ startEphemeralMongo({ startInProcess: startInProcessMongod })
             .then(() => waitUntilListening(port))
             .then(() => {
                 console.log(`[demo] API listening on :${port} — seeded, cache/queue disabled.`);
+                // Only a key this start made up: one from the shell or `.env` is the caller's own and is never echoed.
+                const { NODE_ADMIN_KEY: adminKey } = currentEnvironment();
+                if (
+                    adminKey &&
+                    adminKey === REQUIRED_DEFAULTS.NODE_ADMIN_KEY &&
+                    !DOTENV.NODE_ADMIN_KEY
+                )
+                    console.log(`[demo] admin key for this run: ${adminKey}`);
             });
     })
     .catch((error: unknown) => {

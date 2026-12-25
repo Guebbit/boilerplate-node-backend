@@ -14,7 +14,7 @@ import type { RungVerdict } from '../antibot-verdict';
 import { claim, isSpent } from './altcha-store';
 import { logger } from '@infrastructure/adapters/logger';
 import { isPlainObject } from '@infrastructure/object-guards';
-import { ALTCHA_SECRET_MIN_LENGTH, antibotConfig } from '@infrastructure/adapters/config';
+import { antibotConfig } from '@infrastructure/adapters/config';
 
 /**
  * PBKDF2 rather than Argon2id: it runs on WebCrypto everywhere, while Argon2 is native only on
@@ -30,13 +30,14 @@ const TTL_SECONDS = 300;
  * The HMAC secret challenge signatures are built on — its own secret, so rotating a login secret
  * never invalidates an in-flight challenge or the reverse.
  *
+ * Its length is the boot gate's rule (`antibotConfig`).
+ *
  * @throws {Error} when the provider is selected without one: an unsigned challenge would let a
  *   caller mint itself a trivial one.
  */
 const signatureSecret = (): string => {
-    const secret = antibotConfig().NODE_ANTIBOT_ALTCHA_SECRET ?? '';
-    if (secret.length < ALTCHA_SECRET_MIN_LENGTH)
-        throw new Error('NODE_ANTIBOT_PROVIDER is altcha but its secret is unset or too short.');
+    const secret = antibotConfig().NODE_ANTIBOT_ALTCHA_SECRET;
+    if (!secret) throw new Error('NODE_ANTIBOT_PROVIDER is altcha but its secret is unset.');
     return secret;
 };
 

@@ -94,8 +94,19 @@ describe('requestLogger', () => {
         });
         expect(meta.headers).toBeUndefined();
         expect(meta.user_id).toBeUndefined();
-        expect(meta.ip).toBeUndefined();
         expect(meta.userAgent).toBeUndefined();
+    });
+
+    it('names who made the request and from where', () => {
+        const request = buildRequest({ ip: '203.0.113.9' });
+        const res = buildResponse(200);
+        requestLogger(request, res, jest.fn());
+        // What happens between the two: the auth guard signs the caller in, and the client leaves.
+        Object.assign(request, { authContext: { id: 'user-1' }, ip: undefined });
+        res.emit('finish');
+
+        const callArgs = mockLog.mock.calls[0] as unknown[];
+        expect(callArgs[2]).toMatchObject({ actorUserId: 'user-1', ip: '203.0.113.9' });
     });
 
     it('does not log twice when finish fires more than once', () => {

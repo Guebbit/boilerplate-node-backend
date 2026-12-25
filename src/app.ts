@@ -49,6 +49,7 @@ import { installRequestContext, requestIdMiddleware } from '@app/request-context
 import { installTelemetry } from '@app/telemetry';
 import { installStatic } from '@app/static-assets';
 import { attachLocale } from '@infrastructure/http/middlewares/locale';
+import { rateLimiter } from '@infrastructure/http/middlewares/rate-limit';
 import { closeWhileDraining } from '@infrastructure/http/middlewares/connection-close';
 import { installRoutes } from '@app/routes';
 import { installErrorHandling } from '@app/error-handling';
@@ -153,9 +154,9 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
                     const { NODE_PORT: port, NODE_HOST: host } = serverConfig();
                     /**
                      * Unset by default, which binds every interface — the shape every profile but
-                     * the demo one wants. `run-server.ts` sets it to loopback: the demo profile's
-                     * tokens are signed with a public, hard-coded secret, so binding every interface
-                     * would let anyone on the LAN mint one.
+                     * the demo one wants. `run-server.ts` sets it to loopback: its control surface
+                     * has no login and publishes the sign-in, so binding every interface would hand
+                     * both to anyone on the LAN.
                      */
                     // Stryker disable next-line all
                     logger.info('------------- SERVER START -------------');
@@ -206,11 +207,14 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
      *   rate limiter keys its buckets on it;
      * - static files come before the rate limiter, so the images a page loads do not spend the
      *   caller's request budget — and before request context and telemetry, which they do not need;
-     * - the locale precedes request parsing, because the limiter's 429 and a parser's refusal are
-     *   answered by the middleware that runs before any route and must already speak the caller's language;
-     * - request context precedes the routes, because every controller reads the request id and the
-     *   observability handle it attaches;
-     * - telemetry precedes the routes so its timer wraps the handler rather than following it;
+     * - the locale precedes the rate limiter and request parsing, because the limiter's 429 and a
+     *   parser's refusal are answered by the middleware that runs before any route and must already
+     *   speak the caller's language;
+     * - request context precedes request parsing and the routes: a refused body leaves its access
+     *   line, and every controller reads the request id and the observability handle it attaches.
+     *   It follows the rate limiter, whose 429 logs itself;
+     * - telemetry precedes request parsing and the routes, so its timer wraps both rather than
+     *   following them;
      * - error handling comes last, because an express error handler only catches what was mounted
      *   before it.
      *
@@ -223,13 +227,16 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
     installSecurity(app);
     installStatic(app);
     /**
-     * Before parsing: the global limiter's 429 and a parser's 400 / 413 / 415 answer in the
-     * caller's language, with `Content-Language`.
+     * Before the limiter and parsing: the global limiter's 429 and a parser's 400 / 413 / 415 answer
+     * in the caller's language, with `Content-Language`.
      */
     app.use(attachLocale);
-    installRequestParsing(app);
+    // Before the access log: a refused request already writes its own warn line, so a flood costs one line each, not two.
+    app.use(rateLimiter);
     installRequestContext(app);
     installTelemetry(app);
+    // After both: a body a guard or the parser refuses still leaves its access line and its metric sample.
+    installRequestParsing(app);
     /**
      * The extension's routes (the demo's /__test/*), when a process passed one. Before
      * installRoutes, whose 404 catch-all would swallow anything mounted after it.

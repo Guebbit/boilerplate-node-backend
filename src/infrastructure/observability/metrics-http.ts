@@ -69,7 +69,8 @@ export const httpInflightRequests = new Gauge({
 });
 
 /**
- * The label for a request that matched no route — one value for every path the app does not serve.
+ * The label for a request that matched no route, or was refused before routing (a body guard) —
+ * one value for every path the app does not serve.
  * prom-client never evicts a series, and a public deployment is scanned against a near-infinite
  * path dictionary, so anything derived from the requested path grows the registry without bound.
  */

@@ -42,7 +42,7 @@ describe('trust proxy', () => {
      * Drives the REAL app, not a narrower header — the property under test is what
      * `src/app/security.ts` does with `NODE_TRUST_PROXY_HOPS`, and a synthetic app built with
      * Express's own default (`trust proxy` unset) would pass whether or not that code ran at
-     * all. `src/app/security.ts` mounts the global `rateLimiter` ahead of every route; it
+     * all. `src/app.ts` mounts the global `rateLimiter` ahead of every route; it
      * keys its bucket on `request.ip` with no override, so the `a` of its `"global"` `RateLimit`
      * item is a direct read on what Express resolved `request.ip` to.
      *
@@ -70,6 +70,8 @@ describe('static files', () => {
         await mkdir(path.join(publicRoot, 'favicon'), { recursive: true });
         await writeFile(path.join(publicRoot, 'images', 'digested.png'), 'png');
         await writeFile(path.join(publicRoot, 'favicon', 'icon.png'), 'png');
+        await writeFile(path.join(publicRoot, 'favicon', 'icon.svg'), '<svg/>');
+        await writeFile(path.join(publicRoot, 'favicon', 'tile.xml'), '<tile/>');
     });
 
     afterAll(() => rm(publicRoot, { recursive: true, force: true }));
@@ -93,6 +95,23 @@ describe('static files', () => {
         const response = await api().get('/favicon/icon.png');
 
         expect(response.headers['cache-control']).toBe('public, max-age=86400');
+    });
+
+    it.each([
+        ['icon.svg', 'image/svg+xml; charset=utf-8'],
+        ['tile.xml', 'application/xml; charset=utf-8']
+    ])('send %s with its charset', async (file, type) => {
+        const response = await api().get(`/favicon/${file}`);
+
+        expect(response.headers['content-type']).toBe(type);
+    });
+
+    it('answer a directory with the API 404, never a redirect page', async () => {
+        const response = await api().get('/favicon');
+
+        expect(response.status).toBe(404);
+        expect(response.headers['content-type']).toContain('application/problem+json');
+        expect(response.headers['content-security-policy']).toContain("frame-ancestors 'none'");
     });
 });
 

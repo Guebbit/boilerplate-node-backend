@@ -32,6 +32,8 @@ import { ADMIN_KEY, api } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { MISSING_ID } from '@tests/ids';
 import { asStub } from '@tests/stub';
+import { logger } from '@infrastructure/adapters/logger';
+import { httpRequestsTotal } from '@infrastructure/observability/metrics-http';
 
 setupTestDb();
 
@@ -346,5 +348,36 @@ describe('hostile content in a well-formed body', () => {
 
         expect(response.status).toBeLessThan(500);
         expect(asStub<{ polluted?: unknown }>({}).polluted).toBeUndefined();
+    });
+});
+
+/** The counter's value for the refused request's own series; no series yet is 0. */
+const refusedCount = (): Promise<number> =>
+    httpRequestsTotal
+        .get()
+        .then(
+            ({ values }) =>
+                values.find(
+                    ({ labels }) =>
+                        labels.method === 'POST' &&
+                        labels.route === 'unmatched' &&
+                        labels.status_code === '415'
+                )?.value ?? 0
+        );
+
+describe('what a refused body leaves behind', () => {
+    it('leaves one access line and one metric sample', async () => {
+        const before = await refusedCount();
+        const log = jest.spyOn(logger, 'log').mockImplementation(() => logger);
+
+        const response = await api().post('/notes').set('Content-Type', 'text/plain').send('x');
+        const accessLines = log.mock.calls.filter(([, message]) => message.startsWith('POST '));
+        log.mockRestore();
+
+        expect(response.status).toBe(415);
+        expect(accessLines).toHaveLength(1);
+        expect(accessLines[0][0]).toBe('warn');
+        expect(accessLines[0][1]).toMatch(/^POST unmatched 415 /);
+        expect(await refusedCount()).toBe(before + 1);
     });
 });

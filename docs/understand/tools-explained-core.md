@@ -75,7 +75,7 @@ The core stack and the data layer, tool by tool.
 
 **Problem it solves.** Without rate limiting, a single client can flood the API with requests, degrading it for everyone else or escalating a brute-force credential attack.
 
-**In this repo.** A global limiter is mounted in `src/app/security.ts`, with stricter per-route budgets declared by each module (the full table is generated in [Security](./security.md)). Window and max-requests of the global one come from `NODE_RATE_LIMIT_WINDOW_MS` and `NODE_RATE_LIMIT_MAX`.
+**In this repo.** A global limiter is mounted in `src/app.ts`, with stricter per-route budgets declared by each module (the full table is generated in [Security](./security.md)). Window and max-requests of the global one come from `NODE_RATE_LIMIT_WINDOW_MS` and `NODE_RATE_LIMIT_MAX`.
 
 → [Security](./security.md)
 

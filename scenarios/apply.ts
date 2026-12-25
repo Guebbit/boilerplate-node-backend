@@ -8,8 +8,8 @@
  *                            `start()` — a container boot runs this BEFORE the server it seeds
  *                            for. The seed writes through the repositories, so it needs the
  *                            connections `boot()` opens and no listener.
- * Refuses production:        a boot-time seeder that can drop or overwrite one is a footgun.
- * Refuses a public key:      outside development/test, where a fixed demo admin key is the point.
+ * Refuses a deployment:      runs only where `NODE_ENV` is `development` or `test`; a boot-time
+ *                            seeder that can drop or overwrite a database is a footgun.
  * Refuses a non-empty one:   unless `--reset`.
  * Seed note:                `running` before the first write, `done` as the last. A boot that finds
  *                            `running` knows its own seed died (one seeder per database, restarted
@@ -200,9 +200,9 @@ async function seed() {
  *          `src/app.ts`, never boots it, and so `run-script.ts` stays on `process.exitCode`.
  */
 /**
- * A boot-time seeder that can drop or overwrite a real database is a footgun, and the demo admin
- * key it publishes is public (anyone who reads this repo holds it). So it runs only where `NODE_ENV` says
- * `development` or `test`: an unset value, `staging` and `production` all refuse.
+ * A boot-time seeder that can drop or overwrite a real database is a footgun. So it runs only
+ * where `NODE_ENV` says `development` or `test`: an unset value, `staging` and `production` all
+ * refuse.
  *
  * Checked BEFORE `runScript`, whose own environment gate would otherwise answer a deployment's
  * missing variables and hide the reason this script refuses.

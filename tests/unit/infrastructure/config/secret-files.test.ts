@@ -235,7 +235,7 @@ describe('through the config store', () => {
             NODE_SMTP_SENDER: 'Shop <mailer@example.test>',
             NODE_SUPPORT_EMAIL: 'help@example.test',
             NODE_ANTIBOT_PROVIDER: 'altcha',
-            NODE_ANTIBOT_ALTCHA_SECRET_FILE: secretFile('altcha', `${'a'.repeat(32)}\n`)
+            NODE_ANTIBOT_ALTCHA_SECRET_FILE: secretFile('altcha', `${'a'.repeat(64)}\n`)
         };
         try {
             // Through the store, as boot does: `setEnvironment` resolves the files, `assertConfig` judges.

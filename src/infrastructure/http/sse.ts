@@ -111,8 +111,9 @@ export const openSseStream = (
 ): SseStream | undefined => {
     if (!admit(response, userId)) return undefined;
     response.status(200);
-    // The MIME type that makes this an SSE stream for the browser's `EventSource`.
-    response.setHeader('Content-Type', 'text/event-stream');
+    // The MIME type that makes this an SSE stream for the browser's `EventSource`. An event stream
+    // is always UTF-8 (HTML spec); the browser checks only the type.
+    response.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     /**
      * no-store:     one caller's live data, cookie-authenticated, which RFC 9111 §3.5 does not
      *               protect; the browser's own `EventSource` asks for `no-store` as well.
