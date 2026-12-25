@@ -189,9 +189,9 @@ export default defineConfig(
          */
         '.claude/**',
         /**
-         * Local tooling output that is gitignored and not this codebase: `.2brain/` holds the
-         * generated repo map (`.mjs` files outside the `tsconfig` project) and `.work/` the
-         * crew's plan files. Same failure and same fix as `.claude/**` above. An ignore list
+         * Local tooling output that is not this codebase: `.2brain/` holds the generated repo map
+         * (`.mjs` files outside the `tsconfig` project) and `.work/` the crew's plan files.
+         * Same failure and same fix as `.claude/**` above. An ignore list
          * is used rather than `includeIgnoreFile`, which would also stop linting the
          * gitignored `*.generated.ts` files under `src/` and `scenarios/`.
          */

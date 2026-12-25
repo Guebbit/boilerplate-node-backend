@@ -134,10 +134,11 @@ describe('Accept-Language negotiation', () => {
  * Refusals nobody wrote a message for: an unknown route, and a body the parser refused.
  *
  * The parser's 400 / 413 are answered BEFORE the routes, so they only speak the caller's language
- * if `attachLocale` is mounted ahead of request parsing in `createApp`. The global limiter's 429 sits
- * in that same group, so the order covers it too; a test cannot build a second app with a small
- * budget without re-loading the i18n module, which the reload leaves unbooted. These drive the real
- * app, in Italian, and expect the status's own `generic.*` text and the header.
+ * if `attachLocale` is mounted ahead of request parsing in `createApp`. The global limiter is mounted
+ * alone, after `attachLocale` and before the access log, so the order covers its 429 too; a test
+ * cannot build a second app with a small budget without re-loading the i18n module, which the reload
+ * leaves unbooted. These drive the real app, in Italian, and expect the status's own `generic.*` text
+ * and the header.
  */
 describe('a failure with no message of its own', () => {
     const italian = translator('it');
