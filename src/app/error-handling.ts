@@ -218,16 +218,10 @@ export const handleUnhandledRejection = (reason: unknown): void => {
 };
 
 /**
- * Mount the global error handler and register the process-level handlers.
- *
- * Must be called after {@link installRoutes}: an express error handler only catches what was
- * mounted before it.
- *
- * @param app - the express application to configure
+ * Registers what happens to a failure outside any request. The web process and the worker both
+ * call it, so a lost promise and an uncaught exception end the same way in either.
  */
-export const installErrorHandling = (app: Express): void => {
-    app.use(handleUncaughtError);
-
+export const installProcessErrorHandlers = (): void => {
     /**
      * No handler under a test runner, for either process-level event: registering one for
      * `unhandledRejection` swallows it into an audit line instead of letting Jest's own handler
@@ -256,4 +250,17 @@ export const installErrorHandling = (app: Express): void => {
          */
         process.exit(1);
     });
+};
+
+/**
+ * Mount the global error handler and register the process-level handlers.
+ *
+ * Must be called after {@link installRoutes}: an express error handler only catches what was
+ * mounted before it.
+ *
+ * @param app - the express application to configure
+ */
+export const installErrorHandling = (app: Express): void => {
+    app.use(handleUncaughtError);
+    installProcessErrorHandlers();
 };

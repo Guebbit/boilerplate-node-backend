@@ -75,8 +75,9 @@ document shape — that is what keeps `kernel` below `modules` in the tier order
 
 ::: warning Two failures that are not the same failure
 A **bad token** rejects. A **valid token whose user is gone** resolves `undefined`. The guard turns
-that distinction into the same `401` for both (the miss reason is what is counted and audited), so
-the answer never tells an attacker whether an account exists.
+that distinction into the same `401` for both, so the answer never tells an attacker whether an
+account exists. Only the trail tells them apart: a miss under its own reason, counted; a gone user
+as `nobody`, logged only (a stream opened by cookie logs `not_authenticated`).
 :::
 
 ## `jwt` mode: two tokens, two lifetimes, two homes {#jwt-mode-two-tokens-two-lifetimes-two-homes}

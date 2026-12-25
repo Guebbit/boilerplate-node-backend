@@ -14,13 +14,15 @@ hit a bug in libjpeg.
 
 ## The process staying up
 
-A crash is an availability bug, and a crash LOOP is an outage. Worse, the state after an unexpected
-throw is unknown — which is why the answer below is "stop", not "carry on".
+A crash is an availability bug, and a crash LOOP is an outage. Worse, the state after an uncaught
+exception is unknown — which is why the answer to one is "stop", not "carry on". A promise that fails
+with nobody listening is the other case: it does not prove the state is unknown, so the process logs it
+and carries on.
 
-| Attack                            | How it works                                       | This boilerplate                                                                                                                                                                                                                                                                     |
-| --------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Unhandled rejections / exceptions | one bad request kills a process; restart storms    | Both are registered: a rejection is audited, and an uncaught exception is audited AND THEN EXITS — the state after one is unknown, so the only safe move is to stop — `app/error-handling.ts#installErrorHandling`. The platform restarts the process; see [Scaling](../scaling.md). |
-| Event-loop blocking               | synchronous CPU work or sync I/O in a request path | See [Denial of service](denial-of-service.md#expensive-work-from-a-cheap-request).                                                                                                                                                                                                   |
+| Attack                            | How it works                                       | This boilerplate                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unhandled rejections / exceptions | one bad request kills a process; restart storms    | Both are registered, in the web process and in the worker: a rejection is audited and the process carries on; an uncaught exception is audited AND THEN EXITS — the state after one is unknown, so the only safe move is to stop — `app/error-handling.ts#installProcessErrorHandlers`. The platform restarts the process; see [Scaling](../scaling.md). |
+| Event-loop blocking               | synchronous CPU work or sync I/O in a request path | See [Denial of service](denial-of-service.md#expensive-work-from-a-cheap-request).                                                                                                                                                                                                                                                                       |
 
 ## The language's own sharp edges
 

@@ -45,7 +45,8 @@ broker nor a worker. The two services differ only in `NODE_WORKER_ROLE`: see [Jo
 The worker boots what a handler needs, as the web process does: every module (its event
 subscriptions and the configuration check), the database, the cache, the queue, then the
 translations, mail templates and the admin's copy. The consumers bind last, so a job taken in the
-first second renders a sentence, not a key. It serves nothing to clients. On its own port (`NODE_WORKER_PORT`, 3010, never the API's) it
+first second renders a sentence, not a key. A lost promise or an uncaught exception ends as it does in the
+web process ([Runtime](./defences/runtime.md#the-process-staying-up)). It serves nothing to clients. On its own port (`NODE_WORKER_PORT`, 3010, never the API's) it
 answers `GET /livez`, its container's health check.
 
 To see which process holds a queue's consumers:
@@ -117,9 +118,13 @@ See [Retries and parking](#retries-and-parking) for what happens after the "nack
 | `NODE_RABBITMQ_URL`      | Full AMQP URI (preferred). Example: `amqp://user:pass@queue:5672`             |
 | `NODE_RABBITMQ_HOST`     | Hostname fallback when URL is not set (default `127.0.0.1`).                  |
 | `NODE_RABBITMQ_PORT`     | Port fallback. Setting it is what switches the queue on when no URL is given. |
-| `NODE_RABBITMQ_USER`     | Username fallback (default `guest`).                                          |
-| `NODE_RABBITMQ_PASSWORD` | Password fallback (default `guest`).                                          |
+| `NODE_RABBITMQ_USER`     | Username fallback (default `guest`, refused in a deployment).                 |
+| `NODE_RABBITMQ_PASSWORD` | Password fallback (default `guest`, refused in a deployment).                 |
 | `NODE_RABBITMQ_ENABLED`  | Set to `0` to disable even if URL is configured.                              |
+
+A deployment (`NODE_ENV` neither `development` nor `test`) that builds its URL from the parts does not boot
+while the user or the password is unset or `guest`: RabbitMQ's shipped login is known to everyone. A login
+written inside `NODE_RABBITMQ_URL` is not checked.
 
 When neither the URL nor the port is set, all queue operations silently no-op — the rest of the app works normally.
 

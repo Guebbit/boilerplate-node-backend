@@ -54,7 +54,8 @@ import { DAY_MS } from '@domain-primitives/time';
  * Build the AMQP connection URL from env vars.
  *
  * Same two-mode pattern as Redis/Mongo: a ready-made URL wins, otherwise assemble one from
- * fragments. `guest`/`guest` are RabbitMQ's built-in defaults, which only work over localhost.
+ * fragments. `guest`/`guest` are RabbitMQ's built-in defaults, for a developer's own broker: a
+ * deployment that builds its URL from fragments refuses them at boot (`adapters/config.ts`).
  * Returns `undefined` when nothing is configured — the signal that the queue is off.
  */
 const getAmqpUrl = (): string | undefined => {

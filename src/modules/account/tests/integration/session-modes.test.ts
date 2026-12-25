@@ -28,6 +28,8 @@ import {
 } from '@modules/users/tests/factories';
 import { accountUserService } from '@modules/users/friends/account';
 import { hashToken } from '@infrastructure/security/hash-token';
+import { auditLogger } from '@infrastructure/adapters/logger';
+import { coreAuditActions } from '@infrastructure/observability/audit';
 import { SignJWT, decodeJwt } from 'jose';
 import type { Response } from 'express';
 import { plantToken, sessionRowFor, sessionRowsOf } from '../factories';
@@ -135,6 +137,28 @@ const statusOfCookie = (cookie: string): Promise<number> =>
         .get('/account')
         .set('Cookie', cookie)
         .then((response) => response.status);
+
+/** A live cookie session whose account may no longer act. */
+const deactivatedSession = async (): Promise<SignedIn> => {
+    const { user, session } = await account('cookie');
+    // The session row stays, so the cookie resolves to "nobody", not to a miss.
+    const loaded = await userRepository.findByIdWithCredentials(String(user._id));
+    loaded!.active = false;
+    await loaded!.save();
+    return session;
+};
+
+/** Runs a request and answers it with the metadata of each `security.unauthorized` line. */
+const withRefusalLines = async <T>(send: () => PromiseLike<T>) => {
+    const spy = jest.spyOn(auditLogger, 'log').mockImplementation(() => auditLogger);
+    const response = await send();
+    const lines = spy.mock.calls
+        .map((call: unknown[]) => call[2] as { action: string; metadata?: object })
+        .filter((entry) => entry.action === coreAuditActions.SECURITY_UNAUTHORIZED)
+        .map((entry) => entry.metadata);
+    spy.mockRestore();
+    return { response, lines };
+};
 
 /** Poll `read` until it answers something, for a write that lands after the response. */
 const eventually = async <T>(read: () => Promise<T | undefined>): Promise<T> => {
@@ -769,20 +793,35 @@ describe('cookie mode only', () => {
         expect(setCookie(response, '__Host-isAuth')).toBeUndefined();
     });
 
-    it('clears the session cookie of a deactivated account on an open route, and keeps the hint', async () => {
-        setEnvironment({ NODE_SESSION_MODE: 'cookie' });
-        const { user, session } = await account('cookie');
-        // The session row stays, so the cookie resolves to "nobody", not to a miss.
-        const loaded = await userRepository.findByIdWithCredentials(String(user._id));
-        loaded!.active = false;
-        await loaded!.save();
+    const NOBODY = expect.objectContaining({ kind: 'session', reason: 'nobody' });
 
-        const response = await api().get('/locales').set('Cookie', session.cookie);
+    it('clears the session cookie of a deactivated account on an open route, and keeps the hint', async () => {
+        const session = await deactivatedSession();
+
+        const { response, lines } = await withRefusalLines(() =>
+            api().get('/locales').set('Cookie', session.cookie)
+        );
 
         expect(response.status).toBe(200);
         expect(clears(setCookie(response, '__Host-session'))).toBe(true);
         expect(setCookie(response, '__Host-isAuth')).toBeUndefined();
+        expect(lines).toEqual([NOBODY]);
     });
+
+    // Both paths sit under two routers that each mount `getAuth`, so it resolves the cookie twice.
+    it.each(['/account/consultations', '/account/personal-tokens'])(
+        'logs one line, not two, when a deactivated account’s cookie reaches %s',
+        async (path) => {
+            const session = await deactivatedSession();
+
+            const { response, lines } = await withRefusalLines(() =>
+                api().get(path).set('Cookie', session.cookie)
+            );
+
+            expect(response.status).toBe(401);
+            expect(lines).toEqual([NOBODY]);
+        }
+    );
 
     it('names the device from the User-Agent at sign-in, and keeps it through a re-proof', async () => {
         const user = await createUser({ email: 'device@example.com', verifiedAt: new Date() });

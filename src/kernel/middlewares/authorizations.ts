@@ -5,9 +5,9 @@
  * `requirePermission` rejects when the caller's role does not hold a given rule,
  * `requirePermissionViaCookie` is the SSE-only variant that authenticates by session cookie
  * instead of an `Authorization` header (in `cookie` session mode `getAuth` takes the cookie too), and `requireFreshAuth`/`requireFreshAuthWhen` gate an
- * already-authenticated caller on HOW RECENTLY they proved it. Every rejection from the
- * identity guards is audited before the response is sent, so a denied request always leaves a
- * trail.
+ * already-authenticated caller on HOW RECENTLY they proved it. Every refusal by an identity guard
+ * leaves a trail before the response is sent: always a log line, and a stored row where it names
+ * an attack or refuses a known caller (a missing rule, a login that is not fresh).
  *
  * A guard takes an ACTION AND A SUBJECT, never a role name. What a role holds is data in the shared
  * YAML, the same for every deployment; a rule is code, declared beside the routes that check it,
@@ -255,6 +255,19 @@ const continueWithSession = (
                 noteMiss(request, 'session', resolved);
                 // The 401 that follows tells this person their session ended for inactivity.
                 if (resolved.miss === 'idle') request.sessionIdle = true;
+            } else if (!resolved.ok && !request.refusalLogged) {
+                /**
+                 * Verified, but its account may no longer act: a line, no row and no counter. The
+                 * resolver gives no id, so the line names no one. `refusalLogged`: a request can pass
+                 * `getAuth` twice (a cookie that names nobody goes on as a guest), for one line.
+                 */
+                request.refusalLogged = true;
+                logRefusal(request, callerContextOf(request), {
+                    action: coreAuditActions.SECURITY_UNAUTHORIZED,
+                    actorUserId: 'anonymous',
+                    actorRole: 'anonymous',
+                    metadata: { kind: 'session', reason: 'nobody' }
+                });
             }
             const user = 'ok' in resolved ? resolved.ok : undefined;
             if (user) applySession(request, user, via);
@@ -299,9 +312,9 @@ const refuseDeadBearer = (request: Request, response: Response): boolean => {
     if (takesNoSignIn(request)) return false;
     response.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
     /**
-     * Not `refuseUnauthenticated`: `noteMiss` already counted and logged this one (and, for a
-     * forged token, stored it), and a token that merely expired every few minutes must not flood
-     * the trail.
+     * Not `refuseUnauthenticated`: {@link continueWithSession} already logged this one (a miss is
+     * counted too, and a forged token stored), and a token that merely expired every few minutes
+     * must not flood the trail.
      */
     rejectResponse(
         response,
@@ -481,7 +494,7 @@ export const getAuth = (request: Request, response: Response, next: NextFunction
 /**
  * The 401 the identity guards answer with. Logged before rejecting, and not stored: the request
  * carried no usable credential, which is routine and costs the caller nothing to repeat. A request
- * whose credential {@link noteMiss} already logged (stale, forged) is not logged again.
+ * whose credential was already logged (stale, forged, naming nobody) is not logged again.
  */
 const refuseUnauthenticated = (
     request: Request,

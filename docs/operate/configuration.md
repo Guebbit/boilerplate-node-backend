@@ -111,7 +111,8 @@ flowchart TD
 ```
 
 - **Which keys.** Read off the enabled modules' config slices and the app tier, not a list kept
-  here. A new module's secret is covered the day it declares one.
+  here. A new module's secret is covered the day it declares one. Only keys an operator generates (a rule
+  with `minBytes`): RabbitMQ's `guest` login is refused in a deployment, but it is no key to fill.
 - **Exact match only.** A line is replaced when it reads exactly `KEY=<placeholder>`. A value
   already filled, or set to anything else, is never touched.
 - **Left to the operator.** A field with no placeholder (`NODE_URL`, `NODE_CORS_ORIGIN`) names no
@@ -122,8 +123,8 @@ flowchart TD
 - **Re-running.** Once nothing reads a placeholder, `.env` is left as it is; the token file is
   rewritten with the same value.
 
-`tests/unit/scripts/setup/first-run.test.ts` fills every placeholder a slice refuses at boot,
-straight from `.env-example`.
+`tests/unit/scripts/setup/first-run.test.ts` fills the same keys (placeholders with `minBytes`; the
+broker login is refused, never filled) straight from `.env-example`, and checks the app boots.
 
 ## Two kinds of rule
 

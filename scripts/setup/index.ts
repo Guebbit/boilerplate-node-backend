@@ -4,9 +4,9 @@
  *
  * 1. Copies `.env-example` to `.env` if `.env` does not exist yet — never overwrites one already
  *    there.
- * 2. Fills every still-placeholder secret the boot gate would refuse (`fillableKeys` reads that
- *    list off the enabled modules and the app-level checks, so a new module's secret is covered
- *    automatically), with a fresh `randomBytes(32)` value each.
+ * 2. Fills every still-placeholder secret the operator generates (`fillableKeys` reads that list
+ *    off the enabled modules and the app-level checks, so a new module's secret is covered
+ *    automatically when its rule has `minBytes`), with a fresh `randomBytes(32)` value each.
  * 3. Hands Prometheus its own copy of `NODE_METRICS_TOKEN`, since it has no access to `.env` and
  *    reads its scrape credential from a file instead (`credentials_file` in
  *    `docker/observability/prometheus.app-scrape.yaml`, mounted by `compose.override.yaml`). Written

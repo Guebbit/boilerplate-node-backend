@@ -24,8 +24,10 @@ import { listenOn } from '@infrastructure/runtime/server-lifecycle';
 import { registerModules } from '@kernel/registry';
 import { enabledModules } from '../modules';
 import { APP_CONFIG_SLICES } from './config';
+import { installProcessErrorHandlers } from './error-handling';
 import { bootProcess, createStop } from './process-boot';
 import { secureHeaders } from './secure-headers';
+import { applyServerTimeouts } from './security';
 import { registerWorkers } from './workers';
 
 /** What {@link createWorker} returns. */
@@ -87,6 +89,7 @@ export const createWorker = (): WorkerInstance => {
     let activeServer: Server | undefined;
 
     registerModules(enabledModules, APP_CONFIG_SLICES);
+    installProcessErrorHandlers();
 
     const start = (): Promise<Server> =>
         bootWorker()
@@ -96,6 +99,7 @@ export const createWorker = (): WorkerInstance => {
              */
             .then(() => listenOn(createWorkerApp(), serverConfig().NODE_WORKER_PORT))
             .then((server) => {
+                applyServerTimeouts(server);
                 activeServer = server;
                 logger.info(`Worker listening on port ${String(serverConfig().NODE_WORKER_PORT)}.`);
                 return server;

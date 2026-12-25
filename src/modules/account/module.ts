@@ -59,9 +59,9 @@ import { accountJobs } from './jobs';
  * The resolver is registered HERE rather than at import time, so importing this file (a type, a
  * test) does not install it — only a module `registerModules` actually runs `onRegistered` for
  * does. The resolver itself rejects a bad token and resolves `undefined` for a token whose user is
- * gone — the guard answers both with 401, and only the miss reason tells them apart. The resolution
- * logic lives in `./session/resolver.ts`, alongside the rest of the session machinery; this file
- * only installs it.
+ * gone: the guard answers both with 401, and only the trail tells them apart, a miss under its
+ * reason and a gone user as `nobody` (a cookie stream: `not_authenticated`). The resolution logic
+ * lives in `./session/resolver.ts`, alongside the session machinery; this file only installs it.
  *
  * @param modules - every enabled module, for `POST /account/export`'s section list and the
  *   members other modules add to the account answer

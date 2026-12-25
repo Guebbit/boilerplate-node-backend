@@ -153,6 +153,30 @@ describe('a refused bearer JWT', () => {
     });
 });
 
+describe('a bearer of an account that may no longer act', () => {
+    it('logs one line naming nobody, with no token in it, and stores no row', async () => {
+        const { bearer } = await authenticateAs('user');
+        await userRepository.updateMany({}, { active: false });
+        auditSpy.mockClear();
+
+        const response = await api().get('/account').set('Authorization', bearer);
+
+        expect(response.status).toBe(401);
+        const lines = audited(auditSpy).filter(
+            (entry) => entry.action === coreAuditActions.SECURITY_UNAUTHORIZED
+        );
+        expect(lines).toEqual([
+            expect.objectContaining({
+                metadata: expect.objectContaining({ kind: 'session', reason: 'nobody' })
+            })
+        ]);
+        expect(JSON.stringify(auditSpy.mock.calls)).not.toContain(bearer.replace('Bearer ', ''));
+        expect(await storedSecurityActionsAfterFlush()).not.toContain(
+            coreAuditActions.SECURITY_UNAUTHORIZED
+        );
+    });
+});
+
 describe('a refused sk_ credential', () => {
     it('audits a key presented with its real secret after revocation', async () => {
         const secret = await credentialHolding(['read:User']);

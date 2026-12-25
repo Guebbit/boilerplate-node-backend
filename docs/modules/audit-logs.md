@@ -271,6 +271,7 @@ cause it and how often:
 | A forged or malformed token, a revoked `sk_` key (an attack)                                                                    | yes  | yes              | `security_events_total`        |
 | A stale credential: expired, revoked or idle session, an expired key, a banned owner's key, a revoked or expired personal token | yes  | no               | `auth_stale_credentials_total` |
 | A request with no credential on a protected route                                                                               | yes  | no               | —                              |
+| A session whose account may no longer act                                                                                       | yes  | no               | —                              |
 | A permission refused, a step-up demanded (`security.forbidden`, …)                                                              | yes  | yes              | —                              |
 | A key over its own limit (`security.rate_limit_hit`, budget `api-key`)                                                          | yes  | first per window | `rate_limit_refusals_total`    |
 
@@ -280,7 +281,7 @@ The credential budgets (login, signup, reset, MFA) store every refusal. Under a 
 process counts alone, so a window can hold a row per process, or lines and no row if a reply is lost.
 
 The line-only ones are `security.unauthorized`, with `metadata.reason` saying which: `not_authenticated`,
-or the resolver's own (`expired`, `revoked`, `idle`, `suspended`) beside `metadata.kind`
+`nobody` (a session whose account may no longer act, no counter; a stream opened by cookie logs it as `not_authenticated`), or the resolver's own (`expired`, `revoked`, `idle`, `suspended`) beside `metadata.kind`
 (`session`, `api_key` or `personal_token`). Each carries the route, the method and the address (as every audit line
 carries it, under `NODE_LOG_PERSONAL_FIELDS`) and never the credential: `redactCredentials` scrubs the metadata (a key in the
 route keeps its public name, `sk_a1b2c3d4_[REDACTED]`), and the token is not put in it to begin with. A row for each would be a write the caller chooses to make

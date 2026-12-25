@@ -26,6 +26,13 @@ describe('fillableKeys', () => {
         expect(keys.map((entry) => entry.key)).not.toContain('NODE_URL');
     });
 
+    it('leaves RabbitMQ’s `guest` login alone: a refused default, not a key to generate', () => {
+        const names = keys.map((entry) => entry.key);
+
+        expect(names).not.toContain('NODE_RABBITMQ_USER');
+        expect(names).not.toContain('NODE_RABBITMQ_PASSWORD');
+    });
+
     it('carries no duplicate keys — one entry per variable, even across modules', () => {
         const names = keys.map((entry) => entry.key);
 

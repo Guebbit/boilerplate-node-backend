@@ -47,8 +47,8 @@ declare module 'express-serve-static-core' {
         /** Set by `getAuth` when the credential it refused was a staff session that idled out. */
         sessionIdle?: boolean;
         /**
-         * Set by `noteMiss` once a refused credential has been counted and logged, so the 401 that
-         * follows does not log the same request a second time.
+         * Set once a refused credential has been logged (a miss, or a session that names nobody), so
+         * the 401 that follows does not log the same request a second time.
          */
         refusalLogged?: boolean;
         /**
