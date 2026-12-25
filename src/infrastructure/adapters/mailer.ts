@@ -114,8 +114,8 @@ const renderMessage = (
  * message. Prefer `enqueueEmail` below on request paths, so a slow SMTP server can't stretch
  * out an HTTP response.
  *
- * @param request - nodemailer envelope (to, subject, ...). `from` and `html`
- *                  are filled in here, but anything passed in overrides them.
+ * @param request - the job's envelope (to, subject, ...). `from` is always the configured sender;
+ *                  an `html` passed in replaces the rendered template.
  * @param templateName - the outbox name, without extension — see {@link EmailContent.template}
  * @param data - variables interpolated into the EJS template
  * @throws {Error} (as a rejection) when `NODE_MAIL_TRANSPORT` names a transport this process

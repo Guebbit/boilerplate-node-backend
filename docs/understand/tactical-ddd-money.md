@@ -13,8 +13,9 @@ Money as a value object, from cents to the response.
 
 ### The boundary, which is the whole design
 
-`openapi.yaml` types every monetary field `number`/`double`, and nothing about that moved. What
-changed is the arithmetic _between_ the boundaries.
+The contract's type for an amount is a decimal string (`DecimalAmount` in `openapi.root.yaml`),
+padded to the currency's places; rates stay numbers. The arithmetic _between_ the boundaries runs in
+integers.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 40}}}%%
@@ -80,7 +81,7 @@ because that cannot vary by currency, so it is a refinement beside each schema.
 A class would give the domain layer an object identity to maintain, a `toJSON` every serialization
 path must know about, and a shape Mongoose would try to store. A branded number is **the same
 integer at runtime** and a distinct type at compile time — which is the whole benefit:
-`toDecimalString` is the only way back to a plain `number`, so an amount cannot be summed with a raw
+`toDecimalString` is the only way back out, as decimal text, so an amount cannot be summed with a raw
 price by accident or written to a document without passing the boundary that rounds it.
 
 ### Totality is checked at every step, not at the end

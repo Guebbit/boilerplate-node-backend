@@ -68,7 +68,7 @@ export const stringifyDecimals = (value: unknown): unknown => {
 };
 
 /**
- * `Decimal128`, typed the way Mongoose types a `number` field's `type`.
+ * `Decimal128`, typed the way Mongoose types a `String` field's `type`.
  *
  * The document interfaces say `price: string` (what every reader sees), while Mongoose's
  * definition types only accept `String` for such a field and know nothing of the getter that

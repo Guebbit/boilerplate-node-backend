@@ -81,9 +81,9 @@ const lazyRedisStore = (namespace: string, url: string): SyncInitStore => {
              * alone it surfaces as an unhandled rejection (counted and audit-logged in production,
              * a failed test under Jest) with no hint of which store failed.
              *
-             * The failed store is also dropped: `RedisStore` keeps the rejected script-load promise
-             * and awaits it on every later `increment`, so keeping it would leave this limiter
-             * open until a restart. The next request builds a fresh one.
+             * The failed store is also dropped, so the next request builds a fresh one.
+             * `RedisStore` would recover by itself too: it loads its script again on the next
+             * `increment`.
              */
             if (options) {
                 const failed = inner;

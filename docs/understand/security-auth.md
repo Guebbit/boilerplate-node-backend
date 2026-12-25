@@ -31,11 +31,11 @@ A deployment runs one of two session modes, picked by `NODE_SESSION_MODE` and ex
 [Two ways to stay signed in](sessions.md). The default, `jwt`, is a **split-token model**:
 
 - **Access token**: short-lived JWT returned by `POST /account/login` and sent on API calls in the `Authorization` header with the Bearer scheme.
-- **Refresh token**: longer-lived JWT stored in the HTTP-only `__Host-session` cookie and used only to mint a new access token (`POST /account/refresh`).
+- **Refresh token**: longer-lived JWT stored in the HTTP-only `__Host-session` cookie. It mints a new access token (`POST /account/refresh`); logout, the SSE stream and the provider-connect callback (`GET /account/oauth/:provider/callback`) read it too; every other route takes the access token.
 
 This keeps normal authenticated requests explicit (client-attached Bearer token), while keeping the refresh token out of JavaScript access (HTTP-only cookie).
 
-In `cookie` mode there is one credential, a random session id kept hashed in the database: an HttpOnly `__Host-session` cookie for a browser, or a `ses_…` Bearer for a client without a cookie jar. Because a cookie rides along on requests the user never meant to make, every state-changing request it authenticates is refused 403 unless its `Origin` is allowed (`getAuth`). A request that names no `Origin` at all passes: curl and a health check are not a browser's cross-origin call.
+In `cookie` mode there is one credential, a random session id kept hashed in the database: an HttpOnly `__Host-session` cookie for a browser, or a `ses_…` Bearer for a client without a cookie jar. Because a cookie rides along on requests the user never meant to make, every state-changing request it authenticates is refused 403 when it names a foreign `Origin` (`getAuth`). A request that names no `Origin` at all passes: curl and a health check are not a browser's cross-origin call.
 
 ## Where token verification happens
 
@@ -227,10 +227,10 @@ Full detail: [Signing-key rotation](../modules/account.md#signing-keys).
 
 - **JWT signing (HS256 + secret, key ring)**: prevents token tampering and enforces expiry
   validation; the ring above is what makes rotating the secret not a mass logout.
-- **Refresh cookie flags** (`httpOnly`, `sameSite=lax`, `secure` in production):
+- **Refresh cookie flags** (`httpOnly`, `sameSite=lax`, `secure`):
     - `httpOnly` blocks JavaScript reads of the refresh token.
     - `sameSite=lax` reduces cross-site cookie sending in common CSRF scenarios.
-    - `secure` (production) limits cookie transport to HTTPS.
+    - `secure`, in every environment (the `__Host-` prefix requires it), limits cookie transport to HTTPS.
 - **Server-side refresh-token check**: refresh is accepted only if the signed token still has a live `sessions` row, enabling revocation/logout-all behavior.
 - **Single-use token entropy**: every value stored in `sessions` or `verificationtokens` — refresh sessions, password reset, email verification, account restore — carries at least 128 bits, from `randomBytes(16)` or a signed JWT. Storage is a plain sha256 digest, never the raw value, so a database dump yields nothing usable. Deliberately **not** bcrypt: there is no low-entropy secret to stretch, and a KDF would tax the refresh path every authenticated client hits on a timer.
 - **Single-use tokens are spent atomically**: a token is consumed by one `deleteOne`, never by load-then-`save()`. The operation is idempotent — deleting an already-spent token matches nothing and reports `deletedCount: 0` — and that count is the _only_ thing that distinguishes the winner when the same reset link is followed twice at once. Both callers pass the earlier "does this token exist" read; exactly one sees a non-zero count and proceeds.

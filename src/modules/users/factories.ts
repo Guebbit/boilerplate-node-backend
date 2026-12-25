@@ -6,8 +6,8 @@
  * factory's guess. The password stays PLAINTEXT through the builder; `userSchema`'s pre-save hook
  * hashes it on the way into Mongo, and a hash written here would drift from that hook. No `role`
  * override: the document holds none, only a membership does — a fixture needing one
- * calls `assignRole`/`assignDefaultRole` (`@modules/access`) separately, against the id this
- * builder returns.
+ * calls `seedMembership` (`access`'s `tests/factories.ts`) separately, against the id this builder
+ * returns.
  */
 
 import { identityOf, toDate, type OverridesFor } from '@infrastructure/persistence/factories';

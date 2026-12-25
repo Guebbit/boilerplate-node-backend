@@ -63,10 +63,9 @@ export const setPassword = (
 
 /**
  * Prove an account's email: stamp `verifiedAt` and save — document-only, per this file's own
- * module docblock. The `unverified` → `customer` promotion that follows a self-service
- * verification is `account`'s own flow's job (`confirmEmailVerification`), not this operation's;
- * see `markVerified` in `account/services/verification.ts` for the same split on the
- * password-reset path. Takes the already-loaded holder of the link, not an id: the caller found
+ * module docblock. No role moves: `verifiedAt` is what turns the computed `unverified` audience
+ * into `customer` (`markVerified` in `account/services/verification.ts` is the password-reset
+ * path). Takes the already-loaded holder of the link, not an id: the caller found
  * it already, and a second fetch here would just be a redundant round trip.
  *
  * @param user - the holder of the link being spent
@@ -101,9 +100,8 @@ const saveAnnouncingEmail = (user: UserDocument, session: ClientSession): Promis
 
 /**
  * Swap a proven `pendingEmail` into `email`, and mark the account verified — the new address just
- * proved itself. Document-only, same split as {@link markEmailVerified}: the caller promotes a
- * still-`unverified` role, since an email change can be the first proof an `unverified` signup
- * ever completes. The sessions end in this same transaction (`bumpSessionEpoch`); purging the links and
+ * proved itself. Sets `verifiedAt` and moves no role: the `unverified` audience is computed, and an
+ * email change can be the first proof such a signup ever completes. The sessions end in this same transaction (`bumpSessionEpoch`); purging the links and
  * session rows that follow is the caller's job, not this operation's.
  *
  * @param user - the holder of the link being spent

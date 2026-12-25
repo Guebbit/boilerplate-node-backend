@@ -8,8 +8,10 @@
  * Failure:     rejects — Mongo/Redis unreachable, or anything nobody anticipated. Never a "your
  *               credentials are wrong": the guard hands it to the global error handler.
  *
- * The guard answers both the first two with 401, so a caller cannot tell a bad token from a deleted
- * account. The miss REASON is what the guard counts and audits.
+ * A session bearer gets 401 for both of the first two, except on a `security: []` operation, so a
+ * bad token and a deleted account look alike. An `sk_`/`pat_` miss is 401 everywhere. Where
+ * sessions live in a cookie, a dead one is cleared and the request goes on as a guest; a stream
+ * answers 401. The guard counts and audits the miss REASON.
  *
  * @see docs/understand/security.md#_401-or-403-and-why-the-guards-agree
  */
@@ -49,7 +51,7 @@ export interface AuthResolver {
     /** The session cookie of an SSE stream: who it names now, and a recheck that survives rotation. */
     watchCookie: (token: string) => Promise<Resolution<StreamWatch>>;
     /**
-     * Whether the session cookie authenticates EVERY route, or only the two SSE streams that cannot
+     * Whether the session cookie authenticates EVERY route, or only an SSE stream, which cannot
      * send a header. Answered per call: it follows the deployment's session mode.
      */
     cookieAuthenticates: () => boolean;
@@ -114,12 +116,12 @@ export const bearerCredentialKindOf = (token: string): BearerCredentialKind | un
  * sessions live in one.
  *
  * `credentialKind` is what says so, and `authContext` alone does not: `requirePermissionViaCookie`
- * writes `authContext` from the session cookie for the one route a browser cannot send a header
- * on, and a personal token carries its owner's `authContext` too. In `jwt` mode that cookie must
- * not become a second way to hold a session on every route that checks for one, including ones
+ * writes `authContext` from the session cookie for an SSE stream, where a browser cannot send a
+ * header, and a personal token carries its owner's `authContext` too. In `jwt` mode that cookie
+ * must not become a second way to hold a session on every route that checks for one, including ones
  * never built to accept it — so the kind is set only by `getAuth`, and only for a credential the
- * deployment accepts on ordinary routes. A request with no kind is never a session.
- * `getAuth` (`kernel/middlewares/authorizations.ts`) is what sets the kind.
+ * deployment accepts on ordinary routes. A request with no kind is never a session. `getAuth`
+ * (`kernel/middlewares/authorizations.ts`) is what sets the kind.
  *
  * @param request - read, never mutated
  * @returns whether this request carries a session `getAuth` accepted
@@ -191,12 +193,13 @@ export const registerCredentialResolver = (
     credentialResolvers[kind] = implementation;
 };
 
-/** What a session credential resolves to in a build with no sign-in module: nobody. */
+/** What a session credential resolves to in a build with no sign-in module: a `malformed` miss. */
 const NO_SESSION = { miss: 'malformed' as const };
 
 /**
  * Resolve a bearer credential — an access token, or a `ses_…` session id. With no resolver
- * registered (a build with no sign-in module) it is a `malformed` miss: a guest, never an error.
+ * registered (a build with no sign-in module) it is a `malformed` miss, refused like any other bad
+ * bearer.
  */
 export const resolveBearer = (
     token: string,
@@ -236,10 +239,9 @@ export const cookieAuthenticatesRequests = (): boolean => resolver?.cookieAuthen
 /**
  * Resolve an `sk_…` or `pat_…` credential, for the machine path.
  *
- * Unlike {@link resolveBearer}, an unregistered resolver is NOT an error: a sign-in module is
- * load-bearing for every build, but a credential module is deletable like any other module. A build without
- * it simply has nothing that can ever mint such a token, so one arriving anyway is a
- * `malformed` miss — the same "no caller" outcome — rather than a throw.
+ * With no resolver registered for the kind (a credential module is deletable like any other) it is
+ * a `malformed` miss, as in {@link resolveBearer}: nothing in such a build can mint the credential,
+ * and the guard answers it 401.
  *
  * @param kind - the kind the token's prefix names ({@link bearerCredentialKindOf})
  * @param token - the whole bearer value

@@ -231,8 +231,8 @@ security:
 - Do not write those codes by hand. A code a service makes (`ROLE_MANAGEMENT_REQUIRED` on a user
   write, say) stays a hand line.
 - `tests/cross-cutting/contract-error-declarations.test.ts` holds the names against the mounted
-  guards, both ways, and the generated lists against the guard's own questions. The SSE streams
-  that authenticate by cookie name no permission: their guard is not a `requirePermission`.
+  guards, both ways, and the generated lists against the guard's own questions. The SSE stream
+  that authenticates by cookie names no permission: its guard is not a `requirePermission`.
 
 ### Client hints a fragment can put on an operation
 

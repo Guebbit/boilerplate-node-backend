@@ -1,14 +1,12 @@
 /**
  * @module
  * AES-256-GCM at rest, versioned so a key rotation can decrypt an old row against the key it was
- * written under while signing new ones with the new key. Shared by a TOTP wrapper
- * (`NODE_TOTP_ENCRYPTION_KEY`) and a webhook secrets wrapper (`NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`) —
- * same format, different keys, so the crypto is written once.
+ * written under while encrypting new ones with the new key. Each caller brings its own ring and
+ * purpose label, so the crypto is written once and no derived key serves two purposes.
  *
- * Rotation is a RING, the same shape a session config's `parseKeyRing` gives the JWT
- * secrets: newest first, encrypt always with `ring[0]`, decrypt by looking up the ciphertext's own
- * stamped label among every entry the ring carries. The label is the key's own fingerprint (as the
- * login-token `keyId` is), so an operator cannot reuse or swap one.
+ * Rotation is a RING: newest first, encrypt always with `ring[0]`, decrypt by looking up the
+ * ciphertext's own stamped label among every entry the ring carries. The label is the key's own
+ * fingerprint, so an operator cannot reuse or swap one.
  *
  * @see docs/understand/security.md#database-credential-and-key-rotation
  */
@@ -33,9 +31,9 @@ const fingerprintOf = (key: string): string =>
     deriveSubkey(key, 'key-label').export().toString('hex').slice(0, 16);
 
 /**
- * `NODE_TOTP_ENCRYPTION_KEY`/`NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`'s wire format: keys,
- * comma-separated, newest first — `<new-secret>,<old-secret>` while a rotation is in flight, one
- * entry once it's done. The label of each entry is derived from the key, never written.
+ * The wire format of a ring variable (`NODE_PII_ENCRYPTION_KEY`, for one): keys, comma-separated,
+ * newest first — `<new-secret>,<old-secret>` while a rotation is in flight, one entry once it's
+ * done. The label of each entry is derived from the key, never written.
  *
  * A `name:` prefix on an entry is accepted and dropped. `:` is safe as that delimiter:
  * `randomBytes(...).toString('base64'|'hex')`, the two shapes an operator is expected to generate
@@ -76,7 +74,7 @@ const AUTH_TAG_BYTES = 16;
  * Encrypt a secret for storage, always under the ring's newest (first) key.
  *
  * Format: `<key-version>:<iv-hex>:<auth-tag-hex>:<ciphertext-hex>` — versioned so a future key
- * rotation can decrypt old rows against their own key while signing new ones with the new key,
+ * rotation can decrypt old rows against their own key while encrypting new ones with the new key,
  * rather than a migration that cannot tell which key a row used.
  *
  * @param ring - newest key first; see {@link parseVersionedKeyRing}

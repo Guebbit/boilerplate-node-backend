@@ -34,8 +34,7 @@ export interface RateLimitBudget {
 
     /**
      * The window, in ms. `'shared'` reads `NODE_RATE_LIMIT_WINDOW_MS` the way most budgets do; a
-     * literal number is a budget windowed to something other than ordinary browsing — the two MFA
-     * challenge budgets, sized to the challenge's own lifetime instead.
+     * literal number is a budget with its own window.
      */
     windowMs: number | 'shared';
 
@@ -54,28 +53,30 @@ export interface RateLimitBudget {
     /** What a request is actually bucketed by. Omitted means the caller's single address. */
     keyGenerator?: (request: Request) => string;
 
-    /** Only a FAILED request spends the budget — see `credentialLimiters`. */
+    /**
+     * Only a request that did not succeed spends the budget; {@link requestWasSuccessful} may say
+     * what success is.
+     */
     skipSuccessfulRequests?: boolean;
 
     /**
-     * Requests this budget never applies to at all — distinct from `skipSuccessfulRequests`,
-     * which still counts the request, just not against the budget. Only the global brake uses
-     * this, to exempt `GET /livez` and `GET /readyz`: an orchestrator's health probe must never see a 429, and a
+     * Requests this budget never applies to at all — distinct from `skipSuccessfulRequests`, which
+     * still counts the request, just not against the budget. The global brake uses it to exempt
+     * `GET /livez` and `GET /readyz`: an orchestrator's health probe must never see a 429, and a
      * probe interval is fixed and cheap, so there is no abuse case to bound.
      */
     skip?: (request: Request) => boolean;
 
     /**
-     * Reads a custom outcome instead of the response status — see the payments module's decline
-     * budget, which must count a genuine decline and not the confirm route's other 409. Gets the
-     * response too (express-rate-limit passes both), for a check that reads the status as well as a flag.
+     * Reads a custom outcome instead of the response status — the global brake counts "an `sk_` key
+     * resolved" as a success, whatever the status. Gets the response too (express-rate-limit passes
+     * both), for a check that reads the status as well as a flag.
      */
     requestWasSuccessful?: (request: Request, response: Response) => boolean;
 
     /**
-     * Where `express-rate-limit` stores this limiter's counter on `request`, for a downstream
-     * gate that reads it back — see `loginChallengeGate`/`paymentDeclineChallengeGate`. Omitted
-     * for a budget nothing reads back.
+     * Where `express-rate-limit` stores this limiter's counter on `request`, for a downstream gate
+     * that reads it back through `rateLimitInfoOf`. Omitted for a budget nothing reads back.
      */
     requestPropertyName?: string;
 
@@ -83,7 +84,7 @@ export interface RateLimitBudget {
      * After the cap, each repeated lockout of the same key lasts twice as long as the last, up to
      * `doublings` doublings (Entra's smart lockout and Okta's lockout both escalate the same way).
      * The first lockout lasts `windowMs`, the next `2 × windowMs`, and so on. Absent means a flat
-     * window. Only the per-account credential budget asks for it — see `escalatingStore`.
+     * window. Meant for a per-account credential budget — see `escalatingStore`.
      */
     escalation?: { doublings: number };
 }

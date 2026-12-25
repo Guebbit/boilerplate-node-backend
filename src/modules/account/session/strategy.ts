@@ -101,7 +101,7 @@ export interface ReissueOptions {
 export interface SessionStrategy {
     /** Which mode this is — what a row's `mode` is compared against. */
     readonly mode: SessionMode;
-    /** Whether the session cookie authenticates ordinary routes, not only the two SSE streams. */
+    /** Whether the session cookie authenticates ordinary routes, not only an SSE stream. */
     readonly cookieAuthenticates: boolean;
 
     /**

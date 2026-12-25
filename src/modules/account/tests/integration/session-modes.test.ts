@@ -505,7 +505,7 @@ describe.each(MODES)('sessions in %s mode', (mode) => {
         expect(await sessionRowsOf(user.id)).toHaveLength(1);
     });
 
-    it('opens the SSE streams by cookie: a signed-in non-admin is refused 403, a stranger 401', async () => {
+    it('opens the SSE stream by cookie: a signed-in non-admin is refused 403, a stranger 401', async () => {
         const { session } = await account(mode);
 
         const signedIn = await api().get('/observability/events').set('Cookie', session.cookie);

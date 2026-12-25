@@ -233,7 +233,7 @@ export const getRefreshTokenAudience = (): string =>
  *
  * Unlike the JWT secrets above, each entry is versioned: `two-factor/totp.ts` prefixes every
  * ciphertext with the version of the ring entry (`ring[0]` at encryption time) it was written
- * under, so a future key rotation can decrypt old rows against their own entry while signing new
+ * under, so a future key rotation can decrypt old rows against their own entry while encrypting new
  * ones with the new one, instead of a migration that cannot tell which key any given row used. See
  * {@link parseVersionedKeyRing} for the env var's wire format.
  */

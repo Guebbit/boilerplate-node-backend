@@ -16,7 +16,7 @@ import {
 } from '@kernel/authentication';
 
 describe('resolveBearer / resolveCookie / watchCookie with no resolver registered', () => {
-    it('answers a malformed miss — a guest, never an error and never an outage', async () => {
+    it('answers a malformed miss, never an error and never an outage', async () => {
         await expect(resolveBearer('any.token.here')).resolves.toEqual({ miss: 'malformed' });
         await expect(resolveCookie('any.token.here')).resolves.toEqual({ miss: 'malformed' });
         await expect(watchCookie('any.token.here')).resolves.toEqual({ miss: 'malformed' });

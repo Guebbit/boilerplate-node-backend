@@ -9,9 +9,10 @@
  * identity guards is audited before the response is sent, so a denied request always leaves a
  * trail.
  *
- * A guard takes an ACTION AND A SUBJECT, never a role name. A role is data a deployment may edit; a rule
- * is code, declared beside the routes that check it, and `assertDeclared` refuses one no module
- * owns — so a typo in a mount is a boot failure rather than a route nobody can reach.
+ * A guard takes an ACTION AND A SUBJECT, never a role name. What a role holds is data in the shared
+ * YAML, the same for every deployment; a rule is code, declared beside the routes that check it,
+ * and `assertDeclared` refuses one no module owns — so a typo in a mount is a boot failure rather
+ * than a route nobody can reach.
  *
  * @see docs/understand/security.md#where-token-verification-happens
  * @see docs/understand/authorization.md#the-model
@@ -317,7 +318,7 @@ const refuseDeadBearer = (request: Request, response: Response): boolean => {
  * lives in a cookie resolves the caller from it, on every route.
  *
  * A cookie rides along on a request the user never meant to make, so an UNSAFE method that a
- * cookie would authenticate must name an allowed `Origin` first (the CSRF check, on top of
+ * cookie would authenticate is refused when it names a foreign `Origin` (the CSRF check, on top of
  * `SameSite=Lax`). The check sits here, in the one place any route's caller is resolved, so no
  * route can be added that a cookie reaches and the check does not.
  *
@@ -385,7 +386,7 @@ const refuseInvalidCredential = (response: Response): void => {
  *             has no sessions, so every bearer is bad there.
  * Failure:    any failure resolving a credential or a session goes to `next(error)`; only a miss
  *             proceeds anonymous. The global handler answers 503 for an outage
- *             (RFC 9110 §15.5.4; see `infrastructure/http/errors.ts#isInfrastructureError`), 500
+ *             (RFC 9110 §15.6.4; see `infrastructure/http/errors.ts#isInfrastructureError`), 500
  *             for anything else, and logs it — never "your credentials are wrong" (§15.5.2).
  * Credential: `sk_...` or `pat_...` (resolved by a credential module when one is present) that does
  *             not resolve is refused here with a 401 and `WWW-Authenticate: Bearer error="invalid_token"`;
@@ -539,7 +540,8 @@ const isCredentialCaller = (request: Request): boolean =>
  *
  * @see docs/understand/security.md#machine-to-machine-credentials
  * @param request - must already carry `credentialKind`, set upstream by `getAuth`
- * @param response - answered 401 when no bearer-authenticated session was resolved
+ * @param response - answered 401 when `getAuth` accepted no session (a bearer, or the cookie where
+ *   sessions live in one)
  * @param next - called only once a session is confirmed present
  */
 export const isAuth = (request: Request, response: Response, next: NextFunction) => {
@@ -574,8 +576,7 @@ export const isAuthOrOwnerToken = (request: Request, response: Response, next: N
 
 /**
  * {@link isAuth} for a route any credential may also reach: rejects with 401 unless `getAuth`
- * resolved a human session (a genuine bearer one, same as {@link isAuth}), an `sk_...` key or a
- * `pat_...` token.
+ * resolved a human session (same as {@link isAuth}), an `sk_...` key or a `pat_...` token.
  *
  * Why more than one guard, where to mount each, and how both halves of that decision are kept honest
  * is the linked page's.
@@ -597,10 +598,9 @@ export const isAuthOrCredential = (request: Request, response: Response, next: N
 /**
  * Did this caller prove themselves recently enough for the tier?
  *
- * Reads `authTime`, which is carried from the token's own `auth_time` claim and never derived
- * here. `0` — a token minted before the claim existed — reads as infinitely old, which is the
- * fail-closed direction: a pre-existing session is asked to re-authenticate at its first
- * high-risk action rather than being treated as freshly authenticated.
+ * Reads `authTime`, which the sign-in module's resolver sets. `0` (a session with no proof time on
+ * record) reads as infinitely old, which is the fail-closed direction: such a session is asked to
+ * re-authenticate at its first high-risk action rather than being treated as freshly authenticated.
  */
 const provedRecentlyEnough = (request: Request, tier: StepUpTier): boolean =>
     Math.floor(Date.now() / 1000) - (request.authContext?.authTime ?? 0) <=
@@ -680,7 +680,7 @@ const wouldHoldOnceEnrolled = <TSubject extends PermissionSubject>(
 
 /**
  * Reject with 403 unless the resolved caller holds a rule for `action` on `subject`. MUST run
- * after `isAuth`.
+ * after an identity guard (`isAuth`, `isAuthOrOwnerToken` or `isAuthOrCredential`).
  *
  * The rule is checked against the declared set at MOUNT time, not at request time: a route
  * guarded by a rule no module owns would otherwise answer 403 to everyone and look like a
@@ -722,9 +722,10 @@ export const requirePermission = <TSubject extends PermissionSubject>(
     function requirePermissionGuard(request: Request, response: Response, next: NextFunction) {
         /**
          * No credentials at all — 401, not 403. Unreachable through the current routes, which all
-         * mount `isAuth` first; it guards a future mount that forgets. Two paths resolve a
-         * caller: `authContext` (a human session, or a personal token's owner) or `caller` alone (an
-         * api-key — see `getAuth`'s credential branch); neither present is genuinely unauthenticated.
+         * mount an identity guard first; it guards a future mount that forgets. Two paths resolve a
+         * caller: `authContext` (a human session, or a personal token's owner) or `caller` alone
+         * (an api-key — see `getAuth`'s credential branch); neither present is genuinely
+         * unauthenticated.
          *
          * @see docs/understand/security.md#_401-or-403-and-why-the-guards-agree
          */
@@ -1083,7 +1084,7 @@ export interface FreshAuthOptions {
 /**
  * Reject with a step-up challenge unless the caller proved themselves within the tier's window,
  * and (when `options.methods` is given) unless every one of those methods is in their `amr`.
- * MUST run after `isAuth`.
+ * MUST run after an identity guard (`isAuth`, `isAuthOrOwnerToken` or `isAuthOrCredential`).
  *
  * **401, not 403** — this repository's own rule as well as RFC 9470's (see the `@see` below):
  * the status names the client's next move, and 401 means "authenticate and try again", which is
@@ -1103,10 +1104,10 @@ export const requireFreshAuth =
         const { authContext } = request;
 
         /**
-         * No session to age. A key or a token can never step up, so it is refused as forbidden
-         * (see {@link refuseCredentialStepUp}); a request with no kind is no session either. With
-         * no caller at all a route mounted this guard without `isAuth` first, so it answers like
-         * any other unauthenticated request.
+         * No session to age. A key or a token can never step up, so it is refused as forbidden (see
+         * {@link refuseCredentialStepUp}); a request with no kind is no session either. With no
+         * caller at all a route mounted this guard without an identity guard first, so it answers
+         * like any other unauthenticated request.
          */
         if (!hasSession(request) || !authContext) {
             if (request.caller || authContext) {
@@ -1140,15 +1141,14 @@ export const requireFreshAuth =
 
 /**
  * `requireFreshAuth`, but only when `predicate` says this particular request needs it — for a
- * route where freshness depends on WHAT changed, not just who's asking. `PUT /account` is why
- * this exists: it only needs a fresh session when the email is changing, and an unconditional
- * gate would prompt for a password on every avatar upload — a prompt people learn to dismiss is a
- * prompt that protects nothing.
+ * route where freshness depends on WHAT changed, not just who's asking. An unconditional gate would
+ * ask for a password on every harmless edit, and a prompt people learn to dismiss is a prompt that
+ * protects nothing.
  *
- * **Mount order matters when `predicate` reads `request.body`.** `PUT /account` accepts
- * `multipart/form-data`, so `request.body` does not exist until `upload.image()` has run — a
- * predicate guard mounted before it reads an empty object and gates nothing. Mount this AFTER
- * whatever populates the body the predicate reads.
+ * **Mount order matters when `predicate` reads `request.body`.** On a route that accepts
+ * `multipart/form-data`, `request.body` does not exist until `upload.image()` has run — a predicate
+ * guard mounted before it reads an empty object and gates nothing. Mount this AFTER whatever
+ * populates the body the predicate reads.
  *
  * @param predicate - reads the request and decides whether THIS one needs a fresh session; it may
  *   answer later, and a rejection reaches the error handler

@@ -1,7 +1,7 @@
 /**
  * @module
  * Signup — `POST /account/signup`: validate, gate (breach corpus, anti-automation), then create the
- * account and its starting role in one transaction. Logging in is `./login`.
+ * account. It grants no role: a self-service account has none. Logging in is `./login`.
  */
 
 import { z } from 'zod';

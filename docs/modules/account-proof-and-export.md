@@ -96,8 +96,10 @@ unproved address gets no link and neither date.
   `409 EMAIL_ALREADY_USED`. A change asked for before the reservation answers `409` at its confirm
   and keeps its link.
 - **Past the date** all of it is open again, whether or not the nightly job has run.
-- A change that was already waiting when the two dates were introduced has neither: its undo
-  answers `204` and ends the sessions, but restores nothing.
+- A change that was already waiting when the two dates were introduced has neither. Once it is
+  confirmed, its undo answers `204` and restores nothing: the sessions end, the password and the
+  provider links go, an authenticator app stays, and the reset link is mailed to the address the
+  account holds then, the new one.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 50}}}%%

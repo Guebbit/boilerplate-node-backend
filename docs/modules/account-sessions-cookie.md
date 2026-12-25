@@ -52,7 +52,7 @@ flowchart TD
 
 The name is `__Host-session` in both modes: the prefix makes a browser refuse the cookie unless it is
 `Secure`, `Path=/` and Domain-less. In `jwt` mode refresh is a `POST`, and refresh, logout and the SSE
-streams answer 403 to a request naming an `Origin` that is not an allowed frontend origin (the same
+stream answer 403 to a request naming an `Origin` that is not an allowed frontend origin (the same
 list CORS uses), so a request from someone else's page cannot act on the cookie. In `cookie` mode the
 same check covers every state-changing request the cookie authenticates.
 

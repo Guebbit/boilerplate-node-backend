@@ -143,7 +143,7 @@ Full detail: [Cookie mode and where sessions live](./account-sessions-cookie.md#
 
 The name is `__Host-session` in both modes: the prefix makes a browser refuse the cookie unless it is
 `Secure`, `Path=/` and Domain-less. In `jwt` mode refresh is a `POST`, and refresh, logout and the SSE
-streams answer 403 to a request naming an `Origin` that is not an allowed frontend origin (the same
+stream answer 403 to a request naming an `Origin` that is not an allowed frontend origin (the same
 list CORS uses), so a request from someone else's page cannot act on the cookie. In `cookie` mode the
 same check covers every state-changing request the cookie authenticates.
 
@@ -325,14 +325,16 @@ A response that already carries a `Set-Cookie` (the dead-session clear `getAuth`
 ## Why the SSE endpoints authenticate by cookie
 
 `EventSource` — the only way a browser consumes SSE — **cannot set request headers**. That is a
-limitation of the browser API, not an oversight, so `isAuth`, which reads `Authorization: Bearer`,
-can never be satisfied by an SSE connection.
+limitation of the browser API, not an oversight, so in `jwt` mode, where a
+session is read only from `Authorization: Bearer`, `isAuth` can never be satisfied by an SSE
+connection.
 
 What `EventSource` does send, given `withCredentials: true`, is cookies, and this app already
-issues an `HttpOnly` refresh cookie at login. So `requirePermissionViaCookie` takes the same
-action and subject every other guard takes and verifies that cookie exactly as `POST /account/refresh`
-does — signature **and** presence on the user document — so a revoked or
-logged-out token is rejected, not merely an expired one.
+issues an `HttpOnly` session cookie at login (`__Host-session`: the refresh token in `jwt` mode, the
+session id in `cookie` mode). So `requirePermissionViaCookie` takes the same
+action and subject every other guard takes and checks that cookie against its stored
+`sessions` row (in `jwt` mode the token's signature too), so a revoked or logged-out session is
+rejected, not merely an expired one.
 
 A stream of the caller's own data (a per-user stream) asks no rule, only a signed-in
 account, so it mounts `requireSessionViaCookie`: the same cookie check, no rule. Its 30-second

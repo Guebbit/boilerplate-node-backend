@@ -104,12 +104,12 @@ const effectiveRules = (caller: Caller): DeclaredRule[] => {
  * impossible to express by accident rather than merely discouraged — no key can forget it,
  * because no key states it.
  *
- * The SYSTEM actor's rules carry no conditions at all. This is load-bearing, not an optimisation:
- * its id is the literal string `'system'`, not a real user's, and an own-rows rule's condition resolved
- * against it would bake that string into a Mongo filter as if it were an ObjectId — see
- * `access/query.ts`'s `userId` coercion. An administrator is NOT exempt: every signed-in account
- * holds the own-rows rules of its audience, and one with no condition would read everyone's
- * rows.
+ * The SYSTEM actor's rules carry no conditions beyond the tenant. This is load-bearing, not an
+ * optimisation: its id is the literal string `'system'`, not a real user's, and an own-rows rule's
+ * condition resolved against it would bake that string into a Mongo filter as if it were an
+ * ObjectId — see `access/query.ts`'s `userId` coercion. An administrator is NOT exempt: every
+ * signed-in account holds the own-rows rules of its audience, and one with no condition would read
+ * everyone's rows.
  */
 export const buildAbility = (caller: Caller): Ability => {
     const { can, build } = new AbilityBuilder(createMongoAbility);
@@ -136,9 +136,9 @@ export const buildAbility = (caller: Caller): Ability => {
     /**
      * No `can('manage', …)` rule is ever emitted, so asking the ability for one always answers no.
      * `manage` is never a declared rule's own action, so as a CASL ACTION it means "any action at
-     * all", which is precisely the unbounded grant this model does not have. An audit row is the
-     * case that proves it matters: `AuditLog` declares a read key and nothing else, so even
-     * `admin`, who holds every declared tenant key by name, cannot touch it.
+     * all", which is precisely the unbounded grant this model does not have. A subject that
+     * declares a read rule and nothing else is the case that proves it matters: even `admin`, who
+     * holds every declared tenant rule by name, cannot write it.
      */
     return build();
 };

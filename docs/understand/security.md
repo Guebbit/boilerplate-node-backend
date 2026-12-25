@@ -24,7 +24,7 @@ A build signs callers in through the sign-in modules it installs; each module's 
 
 ## Where token verification happens
 
-`getAuth` reads the bearer from `Authorization` and asks the sign-in module installed in the kernel's port (`resolveBearer`); with none installed the caller is a guest. A bearer that names no live session is told so with `401` and `WWW-Authenticate: Bearer error="invalid_token"`, never quietly served as a guest (RFC 6750 §3.1). A resolver that compares a secret does so in constant time.
+`getAuth` reads the bearer from `Authorization` and asks the sign-in module installed in the kernel's port (`resolveBearer`); with none installed no bearer names a live session. A bearer that names no live session gets `401` and `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750 §3.1), except on an operation whose contract says `security: []`, which answers it as a guest. Where sessions live in a cookie, a dead session cookie is cleared and the request goes on as a guest; an SSE stream answers `401`. A resolver that compares a secret does so in constant time.
 
 ## Machine-to-machine credentials
 

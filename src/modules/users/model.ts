@@ -160,7 +160,7 @@ export interface UserRecord extends Omit<
     oauthAccounts: OAuthAccount[];
 
     /**
-     * An address requested through `PUT /account` but not yet proven — `select: false`, same
+     * An address requested through `POST /account/email-change` but not yet proven — `select: false`, same
      * reasoning as `password`. The account keeps its current, verified `email` until this is
      * confirmed through the `'email-change'` token (`account/services/verification.ts`); absent
      * means no change is pending.

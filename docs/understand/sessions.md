@@ -89,14 +89,15 @@ session keeps its public id, its sign-in time and its expiry across the swap.
 ### The cookie asks for a check on every write
 
 A cookie travels with a request the user never meant to make. So in this mode a request that
-changes something (anything but `GET`, `HEAD`, `OPTIONS`) and is authenticated **by the cookie** must
-name an allowed `Origin`, or it is answered 403 before anything runs — a request naming no `Origin` at all (curl, a health check) is not a browser's cross-origin call and passes. This is on top of
+changes something (anything but `GET`, `HEAD`, `OPTIONS`) and is authenticated **by the cookie** is
+refused when it names a foreign `Origin`: a 403 before anything runs. A request naming no `Origin` at
+all (curl, a health check) is not a browser's cross-origin call and passes. This is on top of
 `SameSite=Lax`, which stops cross-site requests but not ones from a sibling subdomain.
 
 The check lives in the one place a caller is resolved (`getAuth`), so no route can be added that a
 cookie reaches and the check does not. A request authenticated by a `ses_…` **header** is not
 checked: nothing rides along with a header. In `jwt` mode the check stays where it was, on the routes the
-cookie alone authenticates (refresh, logout and the two SSE streams).
+cookie alone authenticates (refresh, logout and the SSE stream).
 
 ## Asking for the password again
 

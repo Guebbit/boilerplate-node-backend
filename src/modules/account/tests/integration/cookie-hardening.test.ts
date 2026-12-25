@@ -1,7 +1,7 @@
 /**
  * @module
  * The refresh cookie is `__Host-` prefixed, refresh is a POST, and the three endpoints a cookie
- * alone authenticates (refresh, logout, the SSE streams) refuse a foreign `Origin` outright.
+ * alone authenticates (refresh, logout, the SSE stream) refuse a foreign `Origin` outright.
  */
 
 import { api } from '@tests/http';
@@ -110,7 +110,7 @@ describe('POST /account/logout', () => {
     });
 });
 
-describe('the SSE streams a cookie alone authenticates', () => {
+describe('the SSE stream a cookie alone authenticates', () => {
     it.each(
         [['observability', '/observability/events']]
             .filter(([module]) => isDeployed(module))

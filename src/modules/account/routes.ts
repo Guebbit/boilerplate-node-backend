@@ -5,8 +5,9 @@
  * its own routes (`audit-logs` does). A personal token holding `read:Account` or `write:Account`
  * reaches the own-profile, own-sessions-list, export-status and email-door routes; every other
  * route here is a session's alone. Destructive and session-eviction routes
- * (`DELETE /`, `DELETE /sessions`, `DELETE /sessions/:sessionId`) and an email change on `PUT /`
- * additionally require a fresh session (`requireFreshAuth`/`requireFreshAuthWhen`).
+ * (`DELETE /`, `DELETE /sessions`, `DELETE /sessions/:sessionId`) and an email change
+ * (`POST /email-change`) additionally require a fresh session
+ * (`requireFreshAuth`/`requireFreshAuthWhen`).
  * Mount point: `./module.ts`.
  *
  * @see docs/modules/account.md#the-story

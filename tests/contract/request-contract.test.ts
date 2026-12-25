@@ -326,7 +326,7 @@ type FieldOverride = (world: World, payload: Record<string, unknown>) => unknown
  */
 const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
     ...ownedBy('users', {
-        // `role` is a plain string to the schema, because roles are data a deployment may add to.
+        // `role` is a plain string to the schema: roles are data in the shared YAML files, which a fork may change.
         createUser: { role: () => 'editor' },
         assignUserRole: { role: () => 'editor' },
         searchUsers: { id: () => [OBJECT_ID] }

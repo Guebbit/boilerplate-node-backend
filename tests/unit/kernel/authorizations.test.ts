@@ -908,7 +908,7 @@ describe('getAuth in cookie mode', () => {
         expect(response.vary).toHaveBeenCalledWith('Cookie');
     });
 
-    it('ignores the cookie in jwt mode, where it opens only the SSE streams', async () => {
+    it('ignores the cookie in jwt mode, where it opens only an SSE stream', async () => {
         cookieAuthenticates = false;
 
         const request = makeCookieModeRequest();
@@ -1243,12 +1243,13 @@ describe('requirePermission', () => {
 });
 
 /**
- * `requirePermissionViaCookie(ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT)` — admin elevation proved by the refresh COOKIE rather than a bearer header.
+ * `requirePermissionViaCookie(ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT)` — admin elevation proved by the session COOKIE rather than a bearer header.
  *
  * It exists for the requests a browser makes without JavaScript setting a header: a file
  * opened in a new tab, an `EventSource` stream. Those cannot carry `Authorization`, so the
- * `HttpOnly` refresh cookie is the credential — verified for signature *and* presence on the user
- * document, so a logged-out or revoked token is rejected rather than merely an expired one.
+ * `HttpOnly` session cookie is the credential — checked against its stored `sessions` row (in `jwt`
+ * mode the token's signature too), so a logged-out or revoked session is rejected rather than merely
+ * an expired one.
  *
  * It is worth more than its size suggests: it gates a key, it is agnostic boilerplate every
  * derived project inherits, and its failure mode is silent. A mutant that turns the ability's
@@ -1687,9 +1688,9 @@ describe('stillSignedInViaCookie', () => {
 });
 
 /**
- * `requireFreshAuth`/`requireFreshAuthWhen` — the step-up gate. MUST run
- * after `isAuth`, so every case here starts from an already-authenticated `authContext` carrying
- * `authTime`.
+ * `requireFreshAuth`/`requireFreshAuthWhen` — the step-up gate. MUST run after an identity guard
+ * (`isAuth`, `isAuthOrOwnerToken` or `isAuthOrCredential`), so every case here starts from an
+ * already-authenticated `authContext` carrying `authTime`.
  */
 describe('requireFreshAuth', () => {
     /** Undoes `freezeDate` from the boundary test, pass or fail. */
@@ -1831,8 +1832,8 @@ describe('requireFreshAuth', () => {
 describe('requireFreshAuthWhen', () => {
     it("skips the gate entirely when the predicate says this request doesn't need it", () => {
         /**
-         * PUT /account uploading a new avatar: the predicate reads the body and says "no email
-         * change", so a stale session must not be asked for a password it wasn't going to need.
+         * `POST /account/email-change` from an account with no second factor: the predicate says no
+         * `otp` proof is needed, so this guard must not challenge a stale session.
          */
         const next = jest.fn();
         const response = makeResponseStub();
