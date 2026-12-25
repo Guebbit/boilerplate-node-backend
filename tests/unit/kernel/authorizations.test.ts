@@ -402,11 +402,24 @@ describe('getAuth', () => {
         // A deleted account holding a still-valid JWT has no identity to grant, and is told so.
         mockedVerifyAccessToken.mockResolvedValue({ ok: undefined });
         const request = makeRequest({ authorization: 'Bearer valid.token' });
+        staleCredentialsTotal.reset();
 
         const { response } = await runUntilRefused(request);
 
         expect(response.status).toHaveBeenCalledWith(401);
         expect(request.authContext).toBeUndefined();
+        const counted = await staleCredentialsTotal.get();
+        expect(counted.values).toEqual([]);
+        expect(mockLoggedAuditLine).toHaveBeenCalledTimes(1);
+        expect(mockLoggedAuditLine).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: coreAuditActions.SECURITY_UNAUTHORIZED,
+                actorUserId: 'anonymous',
+                metadata: expect.objectContaining({ kind: 'session', reason: 'nobody' })
+            })
+        );
+        expect(JSON.stringify(mockLoggedAuditLine.mock.calls)).not.toContain('valid.token');
+        expect(mockedEmitAuditEvent).not.toHaveBeenCalled();
     });
 
     it('answers SESSION_IDLE, not a generic 401, for an idle staff session', async () => {
@@ -930,6 +943,25 @@ describe('getAuth in cookie mode', () => {
             expect(mockedEmitAuditEvent).not.toHaveBeenCalled();
         }
     );
+
+    it('logs a session cookie that names nobody once across two getAuth and isAuth', async () => {
+        fromRefreshToken.mockResolvedValue({ ok: undefined });
+        const request = makeCookieModeRequest();
+
+        // Twice: two routers can share a prefix, and a guest is resolved again by the second.
+        await runUntilNext(getAuth, request, makeResponseStub());
+        await runUntilNext(getAuth, request, makeResponseStub());
+        isAuth(request, makeResponseStub(), jest.fn());
+
+        expect(fromRefreshToken).toHaveBeenCalledTimes(2);
+        expect(mockLoggedAuditLine).toHaveBeenCalledTimes(1);
+        expect(mockLoggedAuditLine).toHaveBeenCalledWith(
+            expect.objectContaining({
+                metadata: expect.objectContaining({ kind: 'session', reason: 'nobody' })
+            })
+        );
+        expect(mockedEmitAuditEvent).not.toHaveBeenCalled();
+    });
 
     it('stores a forged session cookie as one row, and logs no second line for its 401', async () => {
         fromRefreshToken.mockResolvedValue({ miss: 'invalid_signature' });
@@ -1763,9 +1795,9 @@ describe('requireFreshAuth', () => {
     });
 
     /**
-     * The module docblock promises "every rejection from the identity guards is audited",
-     * but this direct mount challenged with no trail at all — unlike `requirePermission`'s own
-     * declared-stepUp path, which already emits the same action.
+     * The module docblock promises that every refusal by an identity guard leaves a trail, and a
+     * stored row where it refuses a known caller: a direct mount too, not only
+     * `requirePermission`'s own declared-stepUp path.
      */
     it('audits the refusal with SECURITY_REAUTH_REQUIRED, same as the declared-stepUp path', () => {
         requireFreshAuth('critical')(

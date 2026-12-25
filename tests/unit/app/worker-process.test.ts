@@ -34,7 +34,11 @@ jest.mock('../../../src/app/workers', () => ({
     }
 }));
 jest.mock('@kernel/registry', () => ({ registerModules }));
-jest.mock('../../../src/app/config', () => ({ APP_CONFIG_SLICES: ['stub-slice'] }));
+// Real but for the slice list: the listener's timeouts are read from `appConfig`.
+jest.mock('../../../src/app/config', () => ({
+    ...jest.requireActual<typeof import('../../../src/app/config')>('../../../src/app/config'),
+    APP_CONFIG_SLICES: ['stub-slice']
+}));
 // What a worker mounts is what the modules declare: one module with a worker route, one without.
 jest.mock('../../../src/modules', () => {
     const { Router: createRouter } = jest.requireActual<typeof import('express')>('express');
@@ -111,7 +115,39 @@ describe('createWorker', () => {
         expect(calls).toEqual(['boot-process', 'consumers']);
     });
 
+    it('handles a lost promise and an uncaught throw itself, as the web process does', () => {
+        const events = ['uncaughtException', 'unhandledRejection'] as const;
+        const before = events.map((event) => process.listeners(event));
+        setEnvironment({ NODE_ENV: 'production' });
+
+        createWorker();
+
+        // Process-global, and Jest must keep reporting its own: remove both before asserting.
+        const added = events.map((event, index) =>
+            process.listeners(event).filter((listener) => !before[index]?.includes(listener))
+        );
+        for (const [index, event] of events.entries())
+            for (const listener of added[index] ?? []) process.off(event, listener);
+        expect(added.map((listeners) => listeners.length)).toEqual([1, 1]);
+    });
+
     describe('its listener', () => {
+        it('bounds how long a client may take to send, with the web process’s settings', () => {
+            setEnvironment({
+                NODE_HTTP_HEADERS_TIMEOUT_MS: '3000',
+                NODE_HTTP_REQUEST_TIMEOUT_MS: '9000',
+                NODE_HTTP_KEEP_ALIVE_TIMEOUT_MS: '7000'
+            });
+            return withStartedWorker((server) => {
+                expect([
+                    server.headersTimeout,
+                    server.requestTimeout,
+                    server.keepAliveTimeout
+                ]).toEqual([3000, 9000, 7000]);
+                return Promise.resolve();
+            });
+        });
+
         it('opens only after the consumers are bound', () =>
             withStartedWorker((server) => {
                 expect(calls.at(-1)).toBe('consumers');

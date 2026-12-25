@@ -11,7 +11,7 @@
  * A session bearer gets 401 for both of the first two, except on a `security: []` operation, so a
  * bad token and a deleted account look alike. An `sk_`/`pat_` miss is 401 everywhere. Where
  * sessions live in a cookie, a dead one is cleared and the request goes on as a guest; a stream
- * answers 401. The guard counts and audits the miss REASON.
+ * answers 401. The guard records a miss by its REASON, and logs a nobody without counting it.
  *
  * @see docs/understand/security.md#_401-or-403-and-why-the-guards-agree
  */

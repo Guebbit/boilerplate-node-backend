@@ -66,7 +66,7 @@ const isRawBodyPath = (url: string): boolean => {
  * Both bound RECEIVING only, never the handler: a slow handler is unaffected by
  * `requestTimeout`, which is what makes tightening it safe.
  *
- * @param server - the listening server returned by `app.listen`
+ * @param server - the listening server: the API's, or the worker's
  */
 export const applyServerTimeouts = (server: Server): void => {
     /**

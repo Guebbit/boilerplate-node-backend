@@ -96,7 +96,7 @@ export const idempotencyConfig = defineConfig({
 export const sseConfig = defineConfig({
     name: 'sse',
     shape: {
-        // Two per tab at most for a staff member (bell + dashboard), so 12 is about six tabs.
+        // Each open tab that shows live data holds its own stream, so this bounds those tabs too.
         NODE_SSE_MAX_STREAMS_PER_USER: int({ default: 12, min: 1 }),
         NODE_SSE_MAX_STREAMS: int({ default: 2000, min: 1 })
     }

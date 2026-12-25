@@ -54,11 +54,11 @@ like `p`.
 
 What a lost rejection costs depends on where it happens:
 
-| Where                   | What an unhandled rejection does                                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Production request path | `handleUnhandledRejection` (`src/app/error-handling.ts`) counts it, audit-logs it and keeps running. The line carries no request id and no user. |
-| Tests                   | No handler is registered, so Jest pins the rejection on the test and fails it.                                                                   |
-| Scripts and early boot  | Node's default: the process crashes.                                                                                                             |
+| Where                          | What an unhandled rejection does                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The web process and the worker | `handleUnhandledRejection` (`src/app/error-handling.ts`) counts it, audit-logs it and keeps running. The line carries no request id and no user. |
+| Tests                          | No handler is registered, so Jest pins the rejection on the test and fails it.                                                                   |
+| Scripts and early boot         | Node's default: the process crashes.                                                                                                             |
 
 ```mermaid
 flowchart TD
