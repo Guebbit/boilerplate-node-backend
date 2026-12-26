@@ -56,6 +56,7 @@ const ACCOUNT_ROUTES_CLOSED_TO_TOKENS = [
 /** `[method, path, takes a JSON body]` of every token and key route: a credential never makes or revokes a credential. */
 const CREDENTIAL_ROUTES = [
     ['get', '/account/personal-tokens', true],
+    ['get', '/account/personal-tokens/options', true],
     ['get', '/account/personal-tokens/507f1f77bcf86cd799439011', true],
     ['post', '/account/personal-tokens', true],
     ['delete', '/account/personal-tokens/507f1f77bcf86cd799439011', false],

@@ -161,6 +161,7 @@ const CLOSED_SESSION_ONLY = [
     'POST /api-keys/',
     'DELETE /api-keys/:id',
     'GET /account/personal-tokens',
+    'GET /account/personal-tokens/options',
     'GET /account/personal-tokens/:id',
     'POST /account/personal-tokens',
     'DELETE /account/personal-tokens/:id',

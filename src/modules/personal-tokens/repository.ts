@@ -20,11 +20,12 @@ import type { PersonalToken } from '@types';
  */
 export type StoredPersonalToken = Omit<PersonalToken, 'status' | 'actions' | 'owner'>;
 
-/** The shared factory's CRUD, scoped to `personaltokens`. Lists have no free-text filter, only an order. */
+/** The shared factory's CRUD, scoped to `personaltokens`. No free-text filter: an order, and exact matches. */
 const base = createRepository<PersonalTokenDocument, StoredPersonalToken>(personalTokenModel, {
     transform: applyPersonalTokenTransform,
     searchable: {
-        sortable: { createdAt: 'createdAt', expiresAt: 'expiresAt', lastUsedAt: 'lastUsedAt' }
+        sortable: { createdAt: 'createdAt', expiresAt: 'expiresAt', lastUsedAt: 'lastUsedAt' },
+        exact: { credential: 'publicPrefix', owner: 'userId' }
     }
 });
 

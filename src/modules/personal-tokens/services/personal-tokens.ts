@@ -1,8 +1,8 @@
 /**
  * @module
- * Token CRUD: list and read (own, or every person's for staff), create (validates the rules,
- * makes, audits, mails), revoke (soft, audits, mails when staff did it), and what an owner's
- * erasure does to their tokens. Tenant-scoped throughout.
+ * Token CRUD: list and read (own, or every person's for staff), what a creation accepts, create
+ * (validates the rules, makes, audits, mails), revoke (soft, audits, mails when staff did it), and
+ * what an owner's erasure does to their tokens. Tenant-scoped throughout.
  *
  * The own reads and revokes filter on `userId = caller.id` in the query itself, never through
  * `accessibleFilterFor`: `readAll` and `deleteAll` also answer the plain verbs, so an
@@ -23,8 +23,10 @@ import { logger } from '@infrastructure/adapters/logger';
 import { enqueueEmail } from '@infrastructure/adapters/mailer';
 import { getDefaultLocale, longUtcDateTime } from '@infrastructure/i18n';
 import { readAll, MAX_CONFIGURED_PAGE_SIZE } from '@infrastructure/persistence/search';
+import { toStoredId } from '@infrastructure/persistence/create-repository';
 import { latestExpiry } from '@infrastructure/security/opaque-credential';
-import { permitsOnRows, mayHoldOnCredential } from '@kernel/ability';
+import { heldRules, permitsOnRows, mayHoldOnCredential } from '@kernel/ability';
+import { PERSONAL_TOKEN_PREFIX } from '@kernel/authentication';
 import { systemCallerContext } from '@kernel/permissions';
 import { userService, isAuthenticatable } from '@modules/users';
 import { sessionIsCurrent, madeByEndedSession } from '@modules/account/friends/personal-tokens';
@@ -34,6 +36,7 @@ import type {
     ExportPersonalToken,
     PersonalToken,
     PersonalTokenCreated,
+    PersonalTokenOptions,
     PersonalTokensResponse,
     TenantCallerContext
 } from '@types';
@@ -122,10 +125,15 @@ const withStatus = (
         })
     );
 
-/**
- * The caller's own tokens, newest first unless `sort` says otherwise. Never a secret.
- * `maxExpiresAt` is the latest expiry a creation accepts now.
- */
+/** What a creation accepts from this caller right now: the rules, sorted, and the latest expiry. */
+export const creationOptions = (context: TenantCallerContext): PersonalTokenOptions => ({
+    permissions: [...heldRules(context.caller)]
+        .filter((id) => mayHoldOnCredential(id, 'personal_token', context.caller))
+        .toSorted(),
+    maxExpiresAt: latestExpiry().toISOString()
+});
+
+/** The caller's own tokens, newest first unless `sort` says otherwise. Never a secret. */
 export const listOwn = (
     context: TenantCallerContext,
     filters: { page?: unknown; pageSize?: unknown; sort?: string[] }
@@ -133,27 +141,35 @@ export const listOwn = (
     personalTokenRepository
         .search(filters, { tenant: context.caller.tenantId, userId: context.caller.id })
         .then(({ items, meta }) =>
-            withStatus(items, context, false).then((rows) => ({
-                items: rows,
-                meta,
-                maxExpiresAt: latestExpiry().toISOString()
-            }))
+            withStatus(items, context, false).then((rows) => ({ items: rows, meta }))
         );
 
 /** Every person's tokens, with the owner's name: the staff list. */
 export const listAll = (
     context: TenantCallerContext,
-    filters: { page?: unknown; pageSize?: unknown; sort?: string[] }
-): Promise<PersonalTokensResponse> =>
-    personalTokenRepository
-        .search(filters, { tenant: context.caller.tenantId })
+    filters: {
+        page?: unknown;
+        pageSize?: unknown;
+        sort?: string[];
+        credential?: string;
+        owner?: string;
+    }
+): Promise<PersonalTokensResponse> => {
+    // Stored without `pat_`. A bare `pat_` stays: stripped it is blank, and blank means "no filter".
+    const typed = filters.credential?.trim();
+    const credential =
+        typed?.startsWith(PERSONAL_TOKEN_PREFIX) && typed !== PERSONAL_TOKEN_PREFIX
+            ? typed.slice(PERSONAL_TOKEN_PREFIX.length)
+            : typed;
+    // A stored id is lower case; one typed in upper case must still find it.
+    const owner = filters.owner === undefined ? undefined : toStoredId(filters.owner.trim());
+
+    return personalTokenRepository
+        .search({ ...filters, credential, owner }, { tenant: context.caller.tenantId })
         .then(({ items, meta }) =>
-            withStatus(items, context, true).then((rows) => ({
-                items: rows,
-                meta,
-                maxExpiresAt: latestExpiry().toISOString()
-            }))
+            withStatus(items, context, true).then((rows) => ({ items: rows, meta }))
         );
+};
 
 /**
  * The caller's own token, or `null`: another person's, an unknown id and another tenant's all

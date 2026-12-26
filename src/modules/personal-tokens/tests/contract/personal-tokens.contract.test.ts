@@ -40,6 +40,9 @@ describe('the personal-token routes', () => {
         const revoked = await api()
             .delete(`/account/personal-tokens/${created.body.id as string}`)
             .set('Authorization', bearer);
+        const options = await api()
+            .get('/account/personal-tokens/options')
+            .set('Authorization', bearer);
 
         expect([created.status, list.status, one.status, missing.status, revoked.status]).toEqual([
             201, 200, 200, 404, 204
@@ -49,6 +52,9 @@ describe('the personal-token routes', () => {
         );
         // The one-time secret is never kept by a cache.
         expect(created.headers['cache-control']).toBe('no-store');
+        expect(options.status).toBe(200);
+        // The latest expiry is on the options read, not on the lists.
+        expect(list.body).not.toHaveProperty('maxExpiresAt');
     });
 
     it('the staff list and revoke answer what the contract declares', async () => {
@@ -74,5 +80,6 @@ describe('the personal-token routes', () => {
             201, 200, 204, 404
         ]);
         expect(list.body.items[0].owner).toMatchObject({ id: admin.user.id });
+        expect(list.body).not.toHaveProperty('maxExpiresAt');
     });
 });

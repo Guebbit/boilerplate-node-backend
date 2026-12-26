@@ -5,14 +5,20 @@
  */
 
 import { pageSchema, pageSizeSchema } from '@infrastructure/http/schemas';
-import { ListPersonalTokensQueryParams } from '@api/schemas.zod';
+import { ListPersonalTokensQueryParams, ListAllPersonalTokensQueryParams } from '@api/schemas.zod';
 import { createListController } from '@infrastructure/surfaces/create-list-controller';
 import { tenantCallerContextOf } from '@infrastructure/http/request';
 import type { PersonalTokensResponse } from '@types';
 import { personalTokensService } from '../services';
 
-/** The query both lists accept: a page, a page size and `sort`, split on commas by `csvLists`. */
-const schema = ListPersonalTokensQueryParams.extend({
+/** The own list's query: a page, a page size and `sort`, split on commas by `csvLists`. */
+const ownSchema = ListPersonalTokensQueryParams.extend({
+    page: pageSchema,
+    pageSize: pageSizeSchema
+}).partial();
+
+/** The staff list's query: the own list's, plus `credential` and `owner`. */
+const staffSchema = ListAllPersonalTokensQueryParams.extend({
     page: pageSchema,
     pageSize: pageSizeSchema
 }).partial();
@@ -23,7 +29,7 @@ const schema = ListPersonalTokensQueryParams.extend({
  */
 export const listPersonalTokens = createListController({
     entity: 'personalTokens',
-    schema,
+    schema: ownSchema,
     input: { csvLists: ['sort'] },
     runList: (parsed, request): Promise<PersonalTokensResponse> =>
         personalTokensService.listOwn(tenantCallerContextOf(request), parsed)
@@ -35,7 +41,7 @@ export const listPersonalTokens = createListController({
  */
 export const listAllPersonalTokens = createListController({
     entity: 'personalTokens',
-    schema,
+    schema: staffSchema,
     input: { csvLists: ['sort'] },
     runList: (parsed, request): Promise<PersonalTokensResponse> =>
         personalTokensService.listAll(tenantCallerContextOf(request), parsed)

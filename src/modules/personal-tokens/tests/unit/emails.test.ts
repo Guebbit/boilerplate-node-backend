@@ -29,6 +29,27 @@ describe('the created notice', () => {
             'È stato creato un token personale sul tuo account'
         );
     });
+
+    it.each([
+        [
+            'en',
+            'reset your password with "Forgot password"',
+            'revokes your API keys and personal tokens'
+        ],
+        [
+            'it',
+            'reimposta la password con "Password dimenticata"',
+            'revoca le tue chiavi API e i tuoi token personali'
+        ]
+    ])(
+        'tells the reader to reset the password, and what that revokes (%s)',
+        (locale, step, effect) => {
+            const { advice } = personalTokenCreatedEmail(locale, 'x', 'pat_abc12345', 'soon').data;
+
+            expect(advice).toContain(step);
+            expect(advice).toContain(effect);
+        }
+    );
 });
 
 describe('the revoked notice', () => {

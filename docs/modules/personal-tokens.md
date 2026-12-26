@@ -108,14 +108,15 @@ flowchart LR
 
 ## Routes {#routes}
 
-| Route                                 | Rule                       | Who                                   |
-| ------------------------------------- | -------------------------- | ------------------------------------- |
-| `GET /account/personal-tokens`        | `read:PersonalToken`       | the caller's own list                 |
-| `GET /account/personal-tokens/:id`    | `read:PersonalToken`       | one of the caller's own               |
-| `POST /account/personal-tokens`       | `create:PersonalToken` ⚡c | a fresh session                       |
-| `DELETE /account/personal-tokens/:id` | `delete:PersonalToken`     | one of the caller's own               |
-| `GET /personal-tokens`                | `readAll:PersonalToken`    | staff: every person's, with the owner |
-| `DELETE /personal-tokens/:id`         | `deleteAll:PersonalToken`  | staff: any person's                   |
+| Route                                  | Rule                       | Who                                                                                                        |
+| -------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET /account/personal-tokens`         | `read:PersonalToken`       | the caller's own list                                                                                      |
+| `GET /account/personal-tokens/options` | `read:PersonalToken`       | what a creation accepts now: the permissions and the latest expiry                                         |
+| `GET /account/personal-tokens/:id`     | `read:PersonalToken`       | one of the caller's own                                                                                    |
+| `POST /account/personal-tokens`        | `create:PersonalToken` ⚡c | a fresh session                                                                                            |
+| `DELETE /account/personal-tokens/:id`  | `delete:PersonalToken`     | one of the caller's own                                                                                    |
+| `GET /personal-tokens`                 | `readAll:PersonalToken`    | staff: every person's, with the owner; `credential` (`pat_<publicPrefix>`) and `owner` (account id) filter |
+| `DELETE /personal-tokens/:id`          | `deleteAll:PersonalToken`  | staff: any person's                                                                                        |
 
 Every `/account/personal-tokens` read and revoke filters on `userId = caller.id` in the query
 itself, never through `accessibleFilterFor`: `readAll` and `deleteAll` also answer the plain verbs,
@@ -127,7 +128,7 @@ answers 404 there, an administrator's request included.
 - A person holds at most **50 live tokens** (409 `PERSONAL_TOKEN_LIMIT_REACHED`), counted again
   after the insert. A burst past the limit can be refused although places are free; trying again is
   enough.
-- Every token expires: a date in the future, at most one year out (`maxExpiresAt` in the list).
+- Every token expires: a date in the future, at most one year out (`maxExpiresAt` on `GET /account/personal-tokens/options`).
 - Each rule must be one the person holds when they create it and one a token can hold, or 422 names
   the refused rules.
 - **Ending every session also ends the tokens they made; a plain logout does not.** The row stores the account's session epoch
@@ -151,6 +152,8 @@ answers 404 there, an administrator's request included.
 | `personal-tokens.created`          | A token is created                                          | the owner                     |
 | `personal-tokens.revoked`          | Every token is revoked because the sessions ended wholesale | the owner, with the list      |
 | `personal-tokens.revoked-by-staff` | Staff revoke someone else's token                           | the owner, naming the revoker |
+
+The created mail tells the reader to reset their password, and that a reset revokes every token and API key.
 
 Revoking your own token sends none. The list is kept by hand, with the
 [mails page](../understand/email-and-rendering.md#mails-we-send).

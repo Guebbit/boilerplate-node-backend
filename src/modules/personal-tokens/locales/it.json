@@ -9,7 +9,7 @@
             "meta-title": "Token personale creato",
             "greeting": "Ciao!",
             "body": "Sul tuo account è stato creato un token personale chiamato \"{{name}}\" ({{credential}}). Smette di funzionare il {{expires}}.",
-            "advice": "Se non sei stato tu, revocalo dai tuoi token personali e cambia subito la password."
+            "advice": "Se non sei stato tu, esci dall'account, poi reimposta la password con \"Password dimenticata\" nella pagina di accesso. Una reimpostazione disconnette tutti i dispositivi e revoca le tue chiavi API e i tuoi token personali. Se accedi con Google o GitHub, metti al sicuro anche quell'account."
         },
         "email-revoked": {
             "subject": "I tuoi token personali sono stati revocati",

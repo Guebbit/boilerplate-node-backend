@@ -9,7 +9,7 @@
             "meta-title": "Personal token created",
             "greeting": "Hello!",
             "body": "A personal token named \"{{name}}\" ({{credential}}) was created on your account. It stops working on {{expires}}.",
-            "advice": "If this was not you, revoke it from your personal tokens and change your password now."
+            "advice": "If this was not you, sign out, then reset your password with \"Forgot password\" on the sign-in page. A reset signs every device out and revokes your API keys and personal tokens. If you sign in with Google or GitHub, secure that account too."
         },
         "email-revoked": {
             "subject": "Your personal tokens were revoked",
