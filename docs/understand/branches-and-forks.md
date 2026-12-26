@@ -65,6 +65,129 @@ A deletion in an earlier tier that a later tier still uses is settled once, in t
 3. **The later tier changed the file since the base:** that is a modify/delete conflict. Resolve it to the
    later tier's copy.
 
+## Keeping a fork up to date
+
+A fork shares core's history, so taking core's later work is an ordinary merge. That holds for a project made by
+clone or fork, not by a template copy: a template copy has no shared history, and the merge refuses. Every pull you skip makes the
+next one larger, and leaves the holes core has closed since open in yours.
+
+```mermaid
+flowchart LR
+    Look["1 · look<br/>what you lack"] --> Merge["2 · merge<br/>on a branch"] --> Settle["3 · settle<br/>deletions, then conflicts"] --> Rebuild["4 · rebuild<br/>generated files"] --> Test["5 · test<br/>the pair together"]
+
+    classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
+    class Look,Merge,Settle,Rebuild,Test step;
+```
+
+Do steps 1 to 4 on the backend, then on its paired frontend, which has its own core. The commands name
+`boilerplate/core`; a fork of empty reads `boilerplate/main`.
+
+### 1 · Look first
+
+```bash
+git remote add boilerplate <url of the boilerplate repository>   # once
+git config rerere.enabled true                                   # once: git repeats a conflict you solved before
+git fetch boilerplate
+git rev-list --count --no-merges main..boilerplate/core          # how many commits you lack
+git log --no-merges --format='%h %s%n%(trailers:key=Security,key=Fork)' main..boilerplate/core
+```
+
+The last command prints each commit with the two lines it may end with:
+
+| Line                          | It says                              | What you do                        |
+| ----------------------------- | ------------------------------------ | ---------------------------------- |
+| `Security: <what it closes>`  | This change closes a hole            | Take it soon, alone if you have to |
+| `Fork: <what a fork must do>` | A step the merge does not do for you | Do it once the merge is resolved   |
+
+Read the other subjects too: git shows conflicting text, never a changed behaviour, and older commits carry
+neither line.
+
+### 2 · Merge, never rebase
+
+```bash
+git status --short        # must print nothing: commit or stash first
+git switch -c pull-core
+git merge --no-ff --no-commit boilerplate/core
+```
+
+A rebase, a squash or a copied file loses the shared history, and the next pull starts from nothing.
+
+### 3 · Settle the deletions, then the conflicts
+
+Git stops at every file you deleted and core still edits. One line keeps them all deleted; read the list first.
+
+```bash
+git status --porcelain | grep '^DU'                                                            # deleted by you, edited by core
+git status --porcelain -z | sed -zn 's/^DU //p' | xargs -0r git rm -q --                       # keep them deleted (GNU sed)
+git diff --cached --name-only --no-renames --diff-filter=A | cut -d/ -f1-3 | sort | uniq -c    # what core added, by folder
+git rm -rqf <folder>                                                                           # one you had deleted, and that came back
+git diff --name-only --diff-filter=U                                                           # the conflicts left for you
+```
+
+Two gaps to check by hand:
+
+- **You moved the code before deleting its file.** Core's change to that file is dropped with it: bring it to
+  the new place, above all when its commit has a `Security:` line.
+- **Core moved code into a folder you deleted.** The type check finds the missing import, but not a missing page.
+
+### 4 · Rebuild what is generated
+
+Never merge a generated file by hand. For the lock file, take core's and let npm add your packages:
+
+```bash
+# the backend
+git checkout --theirs package-lock.json   # only when it conflicts
+npm install
+git add package-lock.json
+npm run regenerate -- --no-sync           # leaves the frontend alone
+
+# the frontend, once its own merge has started
+npm run sync:frontend                     # run in the merged backend: hands over the contract
+git checkout --theirs package-lock.json   # only when it conflicts
+npm install                               # rebuilds the client, also when the hand-over could not
+git add package-lock.json
+```
+
+Without `--no-sync` the backend writes into tracked files of the frontend, and git then refuses the frontend's
+merge.
+
+Then do what the `Fork:` lines ask, `git add` what you settled and rebuilt, and commit the merge.
+
+### 5 · Test the pair together
+
+A contract, a cookie or a header can change on both sides at once: call neither half done before the two have
+run together ([Keeping the pair in step](../build/pairing-and-ports.md#keeping-the-pair-in-step)).
+
+### Stray cheaply
+
+What you add almost never conflicts: only when core later adds a file at the same path. What you edit or delete in a shared file can conflict at every pull.
+
+| You want                       | Cheap                                                              | Costly                                          |
+| ------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------- |
+| A feature of your own          | A new module, new files                                            | Edits spread over shared files                  |
+| A part gone                    | [Remove the whole module](../build/module-removal.md)              | Deleting single shared files                    |
+| Shared code to act differently | Its configuration, or a module that extends it                     | Rewriting, renaming or reformatting it          |
+| A fix in shared code           | Fix it in the boilerplate, then pull ([above](#where-a-fix-lands)) | A private fix that core later makes its own way |
+
+### Three ways to live
+
+| Way                   | When                                                | How                                                                               |
+| --------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Follow every batch    | The project is alive                                | The five steps, each time core has moved                                          |
+| Catch up in steps     | Too many conflicts for one careful review           | `git merge --abort`, then merge core's own merge commits one by one, oldest first |
+| Take `Security:` only | You no longer want core's features, or cannot merge | Cherry-pick the marked commits, oldest first                                      |
+
+```bash
+# in steps: the list, then `git merge --no-ff <sha>` for each, and boilerplate/core itself last
+git log --merges --first-parent --reverse --format='%h %s' main..boilerplate/core
+# security only: the list, then `git cherry-pick -x <sha>` for each
+git log --no-merges --reverse --format='%h %s' --grep='^Security:' main..boilerplate/core
+```
+
+A picked fix may need an earlier commit you did not take, so run the tests after each one. The list keeps showing
+a commit you already picked, because your copy has another id: `git log --grep='cherry picked from'` shows which
+you have. A full merge stays possible later.
+
 ## No shop words in core modules
 
 Core modules carry no shop words: purchase holds and the own-order audit flag belong to `orders`.

@@ -11,6 +11,12 @@ import {
     newestReport
 } from '../../../../scripts/mutation/github-artifacts';
 
+/** The repository the runs belong to: this one. */
+const OWN_REPOSITORY = 1;
+
+/** A fork of it, whose pull request runs are listed among ours. */
+const FORK = 2;
+
 /**
  * A report artifact uploaded by a sweep of `main`, with whatever the case changes.
  *
@@ -22,12 +28,20 @@ import {
 const artifact = (
     runId: number,
     createdAt: string,
-    overrides: Partial<Omit<GitHubArtifact, 'workflow_run'>> & { branch?: string } = {}
+    overrides: Partial<Omit<GitHubArtifact, 'workflow_run'>> & {
+        branch?: string;
+        headRepository?: number;
+    } = {}
 ): GitHubArtifact => ({
     name: overrides.name ?? REPORT_ARTIFACT,
     expired: overrides.expired ?? false,
     created_at: createdAt,
-    workflow_run: { id: runId, head_branch: overrides.branch ?? 'main' }
+    workflow_run: {
+        id: runId,
+        head_branch: overrides.branch ?? 'main',
+        repository_id: OWN_REPOSITORY,
+        head_repository_id: overrides.headRepository ?? OWN_REPOSITORY
+    }
 });
 
 describe('newestReport', () => {
@@ -59,6 +73,27 @@ describe('newestReport', () => {
         expect(chosen).toHaveProperty('artifact.workflow_run.id', 1);
     });
 
+    it("skips a fork's newer run of its own main for our older one", () => {
+        const chosen = newestReport([
+            artifact(1, '2026-09-01T03:00:00Z'),
+            artifact(2, '2026-10-01T03:00:00Z', { headRepository: FORK })
+        ]);
+
+        expect(chosen).toHaveProperty('artifact.workflow_run.id', 1);
+    });
+
+    it('skips a newer run that does not say whose code it ran', () => {
+        const chosen = newestReport([
+            artifact(1, '2026-09-01T03:00:00Z'),
+            {
+                ...artifact(2, '2026-10-01T03:00:00Z'),
+                workflow_run: { id: 2, head_branch: 'main' }
+            }
+        ]);
+
+        expect(chosen).toHaveProperty('artifact.workflow_run.id', 1);
+    });
+
     it("skips another artifact, such as the diff job's partial report", () => {
         const chosen = newestReport([
             artifact(1, '2026-09-01T03:00:00Z'),
@@ -84,6 +119,12 @@ describe('newestReport', () => {
         expect(newestReport([artifact(1, '2026-09-01T03:00:00Z', { branch: 'feature' })])).toEqual({
             missing: 'none-from-main'
         });
+    });
+
+    it("names none-from-main when the only report is a fork's main", () => {
+        expect(
+            newestReport([artifact(1, '2026-09-01T03:00:00Z', { headRepository: FORK })])
+        ).toEqual({ missing: 'none-from-main' });
     });
 
     it('names all-expired when every report from main is past its retention', () => {

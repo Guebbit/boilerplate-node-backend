@@ -112,7 +112,7 @@ const missingMessage = (reason: MissingReason, artifacts: readonly GitHubArtifac
         );
     if (reason === 'none-from-main')
         return (
-            `${ARTIFACT} artifacts exist only for other branches: ` +
+            `${ARTIFACT} artifacts exist, but none from this repository's own main (a fork's main does not count). Their branches: ` +
             `${[...new Set(named.map((artifact) => artifact.workflow_run.head_branch))].join(', ')}.`
         );
     const newest =

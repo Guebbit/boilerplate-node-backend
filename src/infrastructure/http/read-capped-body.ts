@@ -4,7 +4,8 @@
  * buffer whatever arrives: a provider that is compromised, misconfigured or redirected to a
  * hostile host can answer gigabytes, and the process holds all of it before the first parse. These
  * stop at a cap. Used wherever this app calls out and reads the answer (OAuth providers, the
- * breached-password range lookup, the antibot siteverify), always beside `redirect: 'error'`.
+ * breached-password range lookup, the antibot siteverify, PostHog's person deletion), always beside
+ * `redirect: 'error'`.
  */
 
 /**

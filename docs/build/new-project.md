@@ -8,15 +8,18 @@ audience: [developer]
 What to do the day this boilerplate stops being a demo and starts being YOUR project.
 
 ::: warning The honest promise
-**Template or clone, pick a tier, no automatic upstream updates.** You clone the tier that holds what you
-want and build on it. This repo does not turn into a package you `npm update`, and it does not follow
-future fixes made upstream. A packaged, updatable version of the core is a later, bigger piece of work;
-today, cloning a tier is the whole story.
+**Clone or fork, pick a tier, pull later fixes yourself.** You take the tier that holds what you want
+and build on it. This repo does not turn into a package you `npm update`, and nothing updates your
+project by itself: later fixes reach it when you merge them,
+[Keeping a fork up to date](../understand/branches-and-forks.md#keeping-a-fork-up-to-date). That needs
+the shared history, which a clone or a fork has and a template copy has not. A packaged, updatable
+version of the core is a later, bigger piece of work.
 :::
 
 ## Before you start
 
-- A clone of this repository, or a copy made from the template.
+- A clone or a fork of this repository. A copy made from the template has no shared history, so it
+  cannot merge later fixes.
 - Admin rights on the new GitHub repository (for the settings in step 1).
 - A working local stack: [Getting Started](./run-locally.md).
 
