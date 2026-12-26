@@ -8,7 +8,7 @@
             "meta-title": "Chiave API creata",
             "greeting": "Ciao!",
             "body": "Sul tuo account è stata creata una chiave API chiamata \"{{name}}\" ({{credential}}). Smette di funzionare il {{expires}}.",
-            "advice": "Se non sei stato tu, revocala dalle tue chiavi API e cambia subito la password."
+            "advice": "Se non sei stato tu, esci dall'account, poi reimposta la password con \"Password dimenticata\" nella pagina di accesso. Una reimpostazione disconnette tutti i dispositivi e revoca le tue chiavi API e i tuoi token personali. Se accedi con Google o GitHub, metti al sicuro anche quell'account."
         },
         "email-revoked": {
             "subject": "Le tue chiavi API sono state revocate",

@@ -8,7 +8,7 @@
             "meta-title": "API key created",
             "greeting": "Hello!",
             "body": "An API key named \"{{name}}\" ({{credential}}) was created on your account. It stops working on {{expires}}.",
-            "advice": "If this was not you, revoke it from your API keys and change your password now."
+            "advice": "If this was not you, sign out, then reset your password with \"Forgot password\" on the sign-in page. A reset signs every device out and revokes your API keys and personal tokens. If you sign in with Google or GitHub, secure that account too."
         },
         "email-revoked": {
             "subject": "Your API keys were revoked",

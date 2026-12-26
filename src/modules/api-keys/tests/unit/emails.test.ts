@@ -24,10 +24,18 @@ describe('the minted notice', () => {
             pageMetaTitle: 'API key created',
             greeting: 'Hello!',
             body: 'An API key named "partner" (abc123) was created on your account. It stops working on 1 January 2031.',
-            advice: 'If this was not you, revoke it from your API keys and change your password now.'
+            advice: 'If this was not you, sign out, then reset your password with "Forgot password" on the sign-in page. A reset signs every device out and revokes your API keys and personal tokens. If you sign in with Google or GitHub, secure that account too.'
         });
         expect(mail.data.footer).toEqual(expect.any(String));
         expect(mail.data.footer).not.toBe('');
+    });
+
+    it('gives the same advice in Italian', () => {
+        const mail = apiKeyMintedEmail('it', 'partner', 'abc123', '1 gennaio 2031');
+
+        expect(mail.data.advice).toBe(
+            'Se non sei stato tu, esci dall\'account, poi reimposta la password con "Password dimenticata" nella pagina di accesso. Una reimpostazione disconnette tutti i dispositivi e revoca le tue chiavi API e i tuoi token personali. Se accedi con Google o GitHub, metti al sicuro anche quell\'account.'
+        );
     });
 });
 
