@@ -97,6 +97,11 @@ To poke at the cluster yourself: `kubectl --kubeconfig tmp/k8s-rig/kubeconfig --
 | `cron` × 1            | supercronic, `Recreate`, the crontab generated into `k8s/base/crontab` by `npm run regenerate`                                                                                                                                                                                           |
 | Envoy Gateway         | The pinned release, checked against a sha256 in `rig.sh`; its proxy Service is a NodePort mapped to the host                                                                                                                                                                             |
 
+The kind overlay also adds settings to `k8s/base/app.env` that only the rig may have: placeholder mail settings (the
+app does not start without a support address, and `smtp.invalid` sends nothing), an invented operator
+(`NODE_LEGAL_*`, so `GET /config` has one) and `NODE_RATE_LIMIT_MAX=1000000`, because the drill's steady load would
+spend the default per-address budget and read 429.
+
 The order is two `kubectl apply -k` calls split by the `boilerplate/stage` label, with a wait for `setup` between them.
 Applying everything at once starts `app` against a database that has no indexes yet.
 
