@@ -28,6 +28,7 @@ import '@infrastructure/config/dotenv';
 // Before any model loads: Mongoose defaults are read at schema build.
 import '@infrastructure/runtime/mongoose-boot';
 import { startJob, stopDatabase } from '@infrastructure/runtime/database';
+import { stopCache } from '@infrastructure/adapters/cache';
 import { stopQueue } from '@infrastructure/adapters/queue';
 import { logger } from '@infrastructure/adapters/logger';
 import { bootI18n } from '@infrastructure/i18n';
@@ -104,4 +105,4 @@ const main = (): Promise<void> => {
  * See `scripts/run-script.ts`.
  */
 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- runScript never rejects (failure is reported via process.exitCode)
-void runScript(undefined, main, () => Promise.all([stopDatabase(), stopQueue()]));
+void runScript(undefined, main, () => Promise.all([stopDatabase(), stopQueue(), stopCache()]));

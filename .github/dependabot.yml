@@ -1,22 +1,8 @@
 version: 2
 
-# One weekly PR for the infrastructure: Docker, compose, Kubernetes and GitHub Actions, on the same day as
-# npm (Tuesday, 07:05 UTC: after the Friday scan block, before any working hours). The entries below name
-# the group and take every dependency (`patterns`); their own `ignore` and `cooldown` stay. `commit-message`
-# is the group's alone: GitHub rejects the whole file when a grouped entry sets it, and so does `check:workflows`.
-# A mongo patch lands in this PR too: it stays red until `package.json` moves with it (see the compose entry).
-# https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#multi-ecosystem-groups
-multi-ecosystem-groups:
-    infrastructure:
-        schedule:
-            interval: weekly
-            day: tuesday
-            time: '07:05'
-            timezone: Etc/UTC
-        # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
-        commit-message:
-            prefix: build
-            include: scope
+# What merges by itself, and what waits for a person: docs/build/dependency-vetting.md#dependabot-policy
+# `.github/workflows/dependabot-automerge.yml` reads two group names of this file, `tested-images` and
+# `dev-minor-patch`. A pull request of any other group, or of none, waits for a person.
 
 updates:
     # Empty (`main`) and core (`core`) share this repository and the shop has its own. Dependabot reads the
@@ -30,8 +16,8 @@ updates:
           day: tuesday
           time: '07:05'
           timezone: Etc/UTC
-      # More than the default 5 would bury one maintainer; fewer stalls a repository with this many packages.
-      open-pull-requests-limit: 5
+      # One place for each group below, plus the majors and the packages that come alone.
+      open-pull-requests-limit: 8
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
       commit-message:
           prefix: build
@@ -44,8 +30,7 @@ updates:
       cooldown:
           default-days: 7
           semver-major-days: 30
-      # Three weekly PRs at most: the runtime minors and patches, the dev-tool minors and patches, the dev-tool
-      # majors. A runtime major stays OUT of every group on purpose: a breaking bump to what ships gets its own PR.
+      # A runtime major stays OUT of every group on purpose: a breaking bump to what ships gets its own PR.
       # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/grouping-pull-requests
       groups:
           runtime-minor-patch:
@@ -58,6 +43,29 @@ updates:
               update-types:
                   - minor
                   - patch
+          # The tools that write or build the code we ship: a hijacked one would ship, so a person looks.
+          # Before `dev-minor-patch`: a package joins the first group it matches.
+          build-tools:
+              applies-to: version-updates
+              patterns:
+                  - orval
+                  - '@asyncapi/modelina'
+                  - '@redocly/cli'
+                  - '@guebbit/openapi-runnable-collections'
+                  - openapi-types
+                  - prettier
+                  - typescript
+                  # Loaded by the ones above while they run.
+                  - '@asyncapi/parser'
+                  - globals
+                  - jiti
+                  # The docs site's image: it builds the pages, and mermaid runs in the reader's browser.
+                  - vitepress
+                  - mermaid
+              update-types:
+                  - minor
+                  - patch
+          # Merges by itself.
           dev-minor-patch:
               applies-to: version-updates
               dependency-type: development
@@ -90,24 +98,71 @@ updates:
       directories:
           - /
           - /.github/actions/*
-      multi-ecosystem-group: infrastructure
-      patterns: ['*']
+      schedule:
+          interval: weekly
+          day: tuesday
+          time: '07:05'
+          timezone: Etc/UTC
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
       cooldown:
           default-days: 7
+      groups:
+          # Every size together: GitHub lets no job of ours merge a change to `.github/workflows/`.
+          actions:
+              applies-to: version-updates
+              patterns:
+                  - '*'
 
     # Base images in the Dockerfiles (`tag@sha256:digest`): Dependabot moves the tag and digest together.
     - package-ecosystem: docker
       directory: /docker
-      multi-ecosystem-group: infrastructure
-      patterns: ['*']
+      schedule:
+          interval: weekly
+          day: tuesday
+          time: '07:05'
+          timezone: Etc/UTC
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
       cooldown:
           default-days: 7
+      groups:
+          # Merges by itself. The rule: an image is here only when a job in `ci`'s `needs` starts the version
+          # pinned in this repository. The job stands beside each one.
+          tested-images:
+              applies-to: version-updates
+              patterns:
+                  - '*library/node' # `boot`, `container-gate`
+                  - '*library/golang' # builds the scheduler `deploy-drill` runs
+                  - '*library/ubuntu' # `backup-drill`, the backup image
+              update-types:
+                  - minor
+                  - patch
+          # No job in `ci` starts these: a person merges.
+          other-images:
+              applies-to: version-updates
+              patterns:
+                  - '*'
+              update-types:
+                  - minor
+                  - patch
 
-    # Images in the compose files, in the infrastructure group.
+    # Images in the compose files.
     - package-ecosystem: docker-compose
       directory: /
-      multi-ecosystem-group: infrastructure
-      patterns: ['*']
+      schedule:
+          interval: weekly
+          day: tuesday
+          time: '07:05'
+          timezone: Etc/UTC
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
       cooldown:
           default-days: 7
           # On a tier that has the `zammad` module: Zammad fixes security bugs on its current stable line only,
@@ -117,7 +172,7 @@ updates:
           exclude:
               - '*zammad/zammad'
       # dependabot-core#15718: it reads this image's `-386` tag suffix as a version segment and
-      # proposes the i386-only build. Bump it by hand: when the infrastructure PR lands, move this
+      # proposes the i386-only build. Bump it by hand: when the `other-images` PR lands, move this
       # image to the latest otel tag and run the config validators (the `validate-configs.sh` scripts under `docker/`). Drop
       # the ignore when dependabot-core#15718 closes.
       ignore:
@@ -128,6 +183,30 @@ updates:
             update-types:
                 - version-update:semver-minor
                 - version-update:semver-major
+      groups:
+          # Merges by itself. The rule: an image is here only when a job in `ci`'s `needs` starts the version
+          # pinned in this repository. The job stands beside each one.
+          tested-images:
+              applies-to: version-updates
+              patterns:
+                  - '*library/redis' # `deploy-drill`
+                  - '*dxflrs/garage' # `deploy-drill`, `backup-drill`, `storage`
+                  - '*grafana/loki' # `alert-rules`
+                  - '*rclone/rclone' # `backup-drill`
+              update-types:
+                  - minor
+                  - patch
+          # No job in `ci` starts these: a person merges.
+          other-images:
+              applies-to: version-updates
+              patterns:
+                  - '*'
+              # Its own PR: a mongo patch stays red until `package.json` moves with it (above).
+              exclude-patterns:
+                  - '*mongo'
+              update-types:
+                  - minor
+                  - patch
 
     # Images in the Kubernetes manifests. Dependabot's docker ecosystem reads every `*.yaml` of each
     # listed directory (not its children) and takes every `image:` string it finds, so the base
@@ -138,8 +217,15 @@ updates:
       directories:
           - /k8s/base
           - /k8s/overlays/*
-      multi-ecosystem-group: infrastructure
-      patterns: ['*']
+      schedule:
+          interval: weekly
+          day: tuesday
+          time: '07:05'
+          timezone: Etc/UTC
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
       cooldown:
           default-days: 7
       ignore:
@@ -152,3 +238,12 @@ updates:
             update-types:
                 - version-update:semver-minor
                 - version-update:semver-major
+      groups:
+          # A person merges: only `k8s-rig.yml` starts these, and it is outside `ci`.
+          k8s-images:
+              applies-to: version-updates
+              patterns:
+                  - '*'
+              update-types:
+                  - minor
+                  - patch

@@ -26,6 +26,7 @@ This page is only what CI does in each repository.
 | `fuzz` first cron (Tuesday and Friday)                           | `main` of the repository the schedule runs in.                                                                                                                      |
 | `fuzz` second cron (the same days)                               | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                                       |
 | Dependabot version updates                                       | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                                         |
+| `dependabot-automerge`                                           | Pull requests of Dependabot, where `vars.DEPENDABOT_AUTOMERGE` is `true`.                                                                                           |
 
 The shop's days are its own files', not the empty tier's, and the shop has no core cron. Every day and hour is on [the CI calendar](./ci-calendar.md).
 
@@ -36,12 +37,13 @@ have no `core` branch, so the core cron runs only where `vars.SCHEDULE_CORE` is 
 
 ## Repository settings
 
-| Setting                  | Where it is set              | What it does                                                                                                                                                      |
-| ------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vars.SPEC_SIBLING_REPO` | every repository             | The paired repository, as `owner/repo` (this repository's frontend, or its backend). Each repository pairs with its own.                                          |
-| `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the weekly re-scan read what it pushed. `boilerplate-*` (empty and core) publishes nothing.                                  |
-| `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets core's second crons run (`audit`, `codeql`, `dependency-drill`, `fuzz`, `image-scan`, `k8s-rig`, `mutation`, `pending-updates`); elsewhere they skip. |
-| `vars.IMAGE_REGISTRY`    | where an image is published  | The registry `publish-image` pushes to, as in [deploy and rollback](../operate/deploy-and-rollback.md#with-a-registry).                                           |
+| Setting                     | Where it is set                | What it does                                                                                                                                                      |
+| --------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vars.SPEC_SIBLING_REPO`    | every repository               | The paired repository, as `owner/repo` (this repository's frontend, or its backend). Each repository pairs with its own.                                          |
+| `vars.PUBLISH_IMAGE`        | the shop's repositories only   | `true` lets `publish-image` push and the weekly re-scan read what it pushed. `boilerplate-*` (empty and core) publishes nothing.                                  |
+| `vars.SCHEDULE_CORE`        | `boilerplate-*` only           | `true` lets core's second crons run (`audit`, `codeql`, `dependency-drill`, `fuzz`, `image-scan`, `k8s-rig`, `mutation`, `pending-updates`); elsewhere they skip. |
+| `vars.IMAGE_REGISTRY`       | where an image is published    | The registry `publish-image` pushes to, as in [deploy and rollback](../operate/deploy-and-rollback.md#with-a-registry).                                           |
+| `vars.DEPENDABOT_AUTOMERGE` | every repository that wants it | `true` lets small Dependabot updates [merge by themselves](./dependency-vetting.md#dependabot-policy). Set last, after the ruleset on `main`.                     |
 
 The workflows still fall back to `boilerplate-*`'s frontend, `Guebbit/boilerplate-vue-frontend`, when
 `SPEC_SIBLING_REPO` is unset. That fallback is right for one repository only, so each repository sets the

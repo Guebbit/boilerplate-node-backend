@@ -143,6 +143,19 @@ production:
 - **AMQP port**: `5672`
 - **Management UI**: `http://localhost:15672` (guest / guest)
 
+### The production broker {#the-production-broker}
+
+- **One user**, the app's: `RABBITMQ_USER`, `api` by default, with no administrator tag
+  ([why](./security-decisions.md#one-broker-user-with-no-administrator-tag)).
+- **A fixed host name**, `hostname: queue`, in development too. RabbitMQ
+  [names its data folder after its host](https://www.rabbitmq.com/docs/clustering#issues-hostname), so without
+  it a replaced container starts on a new, empty folder and the waiting jobs are lost.
+- **User, password and tag are read once**, when the broker starts on an empty data folder. A later change of
+  `RABBITMQ_USER` or of the password file does not reach it, and the app's login is refused:
+  [change the password](../operate/key-rotation.md#the-broker-password).
+- **A new image runs on the old data**, and needs
+  [one command after the deploy](../operate/deployment-hardening.md#after-a-rabbitmq-update).
+
 ### Run broker tools as `rabbitmq`, never root
 
 The broker keeps an Erlang cookie at `/var/lib/rabbitmq/.erlang.cookie`, and its CLI tools

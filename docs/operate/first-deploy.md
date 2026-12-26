@@ -64,8 +64,8 @@ which goes stale the moment a new setting is added — boot itself tells you wha
 stack with the shipped placeholders still in place and it refuses, naming the first one it hit.
 
 `.env-example`'s own `MUST SET` markers (Part A) and its production-only block (Part D6) are the
-complete list; `MONGO_ROOT_USER` defaults to `root`, `MONGO_APP_USER` and `MONGO_DB` default to
-`api`, `RABBITMQ_USER` defaults to `guest`. The root account is maintenance-only — the app itself
+complete list; `MONGO_ROOT_USER` defaults to `root`; `MONGO_APP_USER`, `MONGO_DB` and `RABBITMQ_USER`
+default to `api`. The root account is maintenance-only — the app itself
 authenticates as `MONGO_APP_USER`, a `readWrite` user scoped to `MONGO_DB` and created by
 `docker/mongo-init.js` the first time the volume is empty.
 
@@ -181,8 +181,8 @@ done
 - **Public values stay in `.env`:** the OAuth client IDs, the Turnstile site key and the public `NODE_POSTHOG_API_KEY` ingestion key.
 - **RabbitMQ:** the 4.x image refuses `RABBITMQ_DEFAULT_PASS_FILE`, so the password goes into a
   config file the broker reads; **Redis** gets it the same way, never on a command line.
-- **Rotating** a Mongo or broker password: [security.md](../understand/security.md#database-credential-and-key-rotation);
-  then rewrite the file and recreate the services that mount it.
+- **Rotating** a Mongo or broker password: change it inside the store first, then in the file. A rewritten
+  file alone changes nothing in the store and locks the app out: [Rotate keys and credentials](key-rotation.md).
 
 **Bundled or managed backing services.** `COMPOSE_PROFILES=bundled` (`.env-example`'s default)
 starts the `database`/`cache`/`queue` containers below. Pointing at a managed MongoDB, Redis or

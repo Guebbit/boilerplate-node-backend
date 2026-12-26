@@ -24,7 +24,7 @@ Part of [Mutation Testing](./mutation-testing.md): every file and command behind
 | `scripts/mutation/baseline.ts`         | Ratchet logic — scoring, comparison, the "never lower" rule, and the merge variant of both                                                      |
 | `scripts/mutation/check-baseline.ts`   | CLI for the commands below                                                                                                                      |
 | `scripts/mutation/pull-report.ts`      | `npm run mutation:pull` — the newest sweep's report into `tmp/reports/mutation/`, the baseline folded from it                                   |
-| `scripts/mutation/github-artifacts.ts` | Which uploaded report that is: the newest unexpired one from a sweep of `main`                                                                  |
+| `scripts/mutation/github-artifacts.ts` | Which uploaded report that is: the newest unexpired one from a sweep of our own `main`, never a fork's                                          |
 | `.github/workflows/mutation.yml`       | Monthly schedule + dispatch, eight waves and the merge job, the PR diff job, the failure issue                                                  |
 | `.github/workflows/mutation-wave.yml`  | One wave: plan it, then run its shards as a matrix                                                                                              |
 | `tmp/reports/mutation/index.html`      | Human-readable report, drawn from `mutation.json`                                                                                               |

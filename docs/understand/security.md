@@ -36,8 +36,8 @@ A person's sign-in proves a PERSON; a partner integration calling back into the 
 
 ## Database credential and key rotation
 
-Three separate secrets, three separate rotation procedures — none of them automated, all of them
-either a `mongosh` command or an env-var edit plus a deploy.
+Separate secrets, separate rotation procedures, the broker's password included. None of them is automated:
+each is a `mongosh` or `rabbitmqctl` command, or an env-var edit plus a deploy.
 
 Full detail: [Database credential and key rotation](../operate/key-rotation.md#database-and-backup-credentials).
 
@@ -228,6 +228,12 @@ Redis, RabbitMQ and the media store are plaintext on the single host's compose n
 to the operator's own endpoint, plaintext unless they set `https://`. Each has its own reason.
 
 Full detail: [Redis, RabbitMQ, media and telemetry stay plaintext](./security-decisions.md).
+
+## One broker user, with no administrator tag
+
+The production broker has one user, the app's: not `guest`, and not an administrator.
+
+Full detail: [One broker user, with no administrator tag](./security-decisions.md#one-broker-user-with-no-administrator-tag).
 
 ## One environment switch
 

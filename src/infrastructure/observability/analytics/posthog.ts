@@ -16,6 +16,7 @@ import { PostHog } from 'posthog-node';
 import { logger } from '@infrastructure/adapters/logger';
 import type { AnalyticsEvent, AnalyticsProvider } from './index';
 import { analyticsConfig } from '@infrastructure/observability/config';
+import { DEFAULT_BODY_CAP_BYTES, readCappedJson } from '@infrastructure/http/read-capped-body';
 
 /** Upper bound on the final flush — see `shutdown` below. */
 const SHUTDOWN_TIMEOUT_MS = 3000;
@@ -127,7 +128,8 @@ export const posthogAnalyticsProvider: AnalyticsProvider = {
      * `persons_found: 0` resolves, so a replayed erasure is harmless.
      * https://posthog.com/docs/api/persons#post-api-projects-project_id-persons-bulk_delete
      *
-     * @throws {Error} on a non-2xx answer or a non-empty `deletion_errors`
+     * @throws {Error} on a non-2xx answer, a redirect, a body over the cap or a non-empty
+     *   `deletion_errors`
      */
     forget(distinctId: string): Promise<void> {
         const config = readErasureConfig();
@@ -147,17 +149,19 @@ export const posthogAnalyticsProvider: AnalyticsProvider = {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${config.apiKey}`
                 },
-                body: JSON.stringify({ distinct_ids: [distinctId], delete_events: true })
+                body: JSON.stringify({ distinct_ids: [distinctId], delete_events: true }),
+                // fetch: a redirect is an error, or a 307 would send the user id to a host nobody chose.
+                redirect: 'error'
             }
         ).then((response) => {
             if (!response.ok)
                 throw new Error(`PostHog person deletion refused with status ${response.status}`);
-            /**
-             * `response.json()` answers `Promise<any>`; only PostHog's documented `deletion_errors`
-             * field is read, optionally.
-             */
-            return (response.json() as Promise<BulkDeleteResponse>).then((body) => {
-                if (body.deletion_errors?.length)
+            return readCappedJson(response, DEFAULT_BODY_CAP_BYTES).then((body) => {
+                /**
+                 * `readCappedJson` answers `unknown`; only PostHog's documented `deletion_errors`
+                 * field is read, optionally.
+                 */
+                if ((body as BulkDeleteResponse).deletion_errors?.length)
                     throw new Error('PostHog reported errors deleting the person');
             });
         });

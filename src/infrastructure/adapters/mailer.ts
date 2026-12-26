@@ -83,7 +83,7 @@ const renderMessage = (
     ejs
         .renderFile(templateFile(templateName), { ...data }, { root: process.cwd() })
         .then((html) => ({
-            // Always the configured sender: the job's own `from` is never read.
+            // Always the configured sender: a job cannot name another.
             from: mailConfig().NODE_SMTP_SENDER,
             to: request.to,
             subject: request.subject,
