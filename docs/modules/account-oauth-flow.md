@@ -55,7 +55,7 @@ sequenceDiagram
     participant B as browser
     participant C as callback controller
     participant L as openid-client
-    P->>B: 302 to the callback, with code, state and (Google) iss
+    P->>B: 302 to the callback, with code, state and iss
     B->>C: GET /account/oauth/:provider/callback?code=…&state=…&iss=…
     C->>C: NODE_URL + route + raw query (never Host or scheme)
     C->>L: authorizationCodeGrant(that URL, expected state, PKCE verifier)

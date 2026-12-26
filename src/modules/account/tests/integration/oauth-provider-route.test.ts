@@ -27,6 +27,9 @@ const GOOGLE_CLIENT_ID = 'route-test-google-client';
 /** What Google adds to a redirect (RFC 9207), url-encoded as it arrives. */
 const GOOGLE_ISS = 'iss=https%3A%2F%2Faccounts.google.com';
 
+/** What GitHub adds to a redirect (RFC 9207), url-encoded as it arrives. */
+const GITHUB_ISS = 'iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth';
+
 /** A key pair to give the ID tokens a well-formed RS256 signature. */
 let signing: Awaited<ReturnType<typeof generateKeyPair>>;
 
@@ -87,8 +90,8 @@ const mockProviders = (idToken: string) =>
         return Promise.reject(new Error(`unexpected fetch: ${url}`));
     });
 
-/** What the provider's redirect carries besides `code` and `state`: Google sends an issuer. */
-const extraQuery = (provider: string) => (provider === 'google' ? `&${GOOGLE_ISS}` : '');
+/** What the provider's redirect carries besides `code` and `state`: its issuer. */
+const extraQuery = (provider: string) => `&${provider === 'google' ? GOOGLE_ISS : GITHUB_ISS}`;
 
 /** Starts a login: the CSRF `state`, and the two cookies the callback must present. */
 const start = async (provider: string) => {
@@ -140,16 +143,20 @@ describe.each(['google', 'github'])('GET /account/oauth/%s/callback', (provider)
     });
 });
 
-describe('GET /account/oauth/google/callback issuer check (RFC 9207)', () => {
+describe('the callback issuer check (RFC 9207)', () => {
     it.each([
-        ['names another issuer', '&iss=https%3A%2F%2Fevil.example'],
-        ['names no issuer at all', '']
-    ])('fails the login when the redirect %s', async (_label, issuer) => {
+        ['google', 'names another issuer', '&iss=https%3A%2F%2Fevil.example'],
+        ['google', 'names no issuer at all', ''],
+        ['github', 'names another issuer', '&iss=https%3A%2F%2Fevil.example'],
+        // GitHub's host without the path: close to its issuer, and not it.
+        ['github', "names GitHub's host alone", '&iss=https%3A%2F%2Fgithub.com'],
+        ['github', 'names no issuer at all', '']
+    ])('fails the %s login when the redirect %s', async (provider, _label, issuer) => {
         const spy = mockProviders(await googleIdToken());
-        const { state, cookies } = await start('google');
+        const { state, cookies } = await start(provider);
 
         const response = await api()
-            .get(`/account/oauth/google/callback?code=a-code&state=${state}${issuer}`)
+            .get(`/account/oauth/${provider}/callback?code=a-code&state=${state}${issuer}`)
             .set('Cookie', cookies);
 
         expect(response.status).toBe(302);
@@ -189,7 +196,7 @@ const addressCost = async (callback: string, cookies: string): Promise<number> =
 /** Fires the GitHub callback for a login `start` began. */
 const githubCallback = (login: { state: string; cookies: string }) =>
     api()
-        .get(`/account/oauth/github/callback?code=a-code&state=${login.state}`)
+        .get(`/account/oauth/github/callback?code=a-code&state=${login.state}&${GITHUB_ISS}`)
         .set('Cookie', login.cookies);
 
 describe('the callback and the credential budgets', () => {
@@ -203,7 +210,7 @@ describe('the callback and the credential budgets', () => {
     });
 
     it.each([
-        ['github', ''],
+        ['github', `&${GITHUB_ISS}`],
         ['google', `&${GOOGLE_ISS}`]
     ])('counts a garbage code that reaches the %s exchange', async (provider, issuer) => {
         const spy = jest

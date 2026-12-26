@@ -16,15 +16,18 @@ import { authorizationUrlFor, configurationFor, redeemCode } from './client';
 const PROVIDER_NAME = 'github';
 
 /**
- * GitHub's OAuth endpoints, written down rather than discovered. GitHub is plain OAuth 2.0 and
- * publishes no issuer or key set, so `issuer` is only a label the library requires; no ID token is
- * ever expected.
+ * GitHub's OAuth endpoints, written down rather than discovered. GitHub is plain OAuth 2.0: no
+ * key set, and no ID token is ever expected.
+ * `issuer` and `authorization_response_iss_parameter_supported` are what GitHub publishes: the
+ * library REQUIRES that `iss` on the callback and compares it exactly (RFC 9207).
+ * https://github.com/.well-known/oauth-authorization-server/login/oauth
  * https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
  */
 const SERVER: client.ServerMetadata = {
-    issuer: 'https://github.com',
+    issuer: 'https://github.com/login/oauth',
     authorization_endpoint: 'https://github.com/login/oauth/authorize',
-    token_endpoint: 'https://github.com/login/oauth/access_token'
+    token_endpoint: 'https://github.com/login/oauth/access_token',
+    authorization_response_iss_parameter_supported: true
 };
 
 /**

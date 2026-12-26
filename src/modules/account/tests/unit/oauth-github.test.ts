@@ -19,8 +19,11 @@ const jsonResponse = (body: unknown, ok = true): Response =>
     // A real `Response`: the provider reads the body through a stream with a byte cap.
     Response.json(body, { status: ok ? 200 : 400 });
 
+/** The `iss` GitHub adds to its redirect (RFC 9207), url-encoded as it arrives. */
+const ISS = 'iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth';
+
 /** What GitHub's redirect back carried. */
-const CALLBACK = new URL(`${REDIRECT_URI}?code=a-code&state=the-state`);
+const CALLBACK = new URL(`${REDIRECT_URI}?code=a-code&state=the-state&${ISS}`);
 
 /** What the attempt kept at the start. */
 const EXPECTED = { state: 'the-state', codeVerifier: 'the-verifier' };
@@ -122,7 +125,7 @@ describe('githubOAuthProvider.exchangeCode', () => {
 
         await expect(
             githubOAuthProvider.exchangeCode(
-                new URL(`${REDIRECT_URI}?code=a-code&state=forged`),
+                new URL(`${REDIRECT_URI}?code=a-code&state=forged&${ISS}`),
                 EXPECTED
             )
         ).rejects.toThrow();

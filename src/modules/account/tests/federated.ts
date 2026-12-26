@@ -79,9 +79,12 @@ export const federatedSignIn = async (
     await mockProviders(email);
     const started = await api().get(`/account/oauth/${provider}`);
     const state = new URL(started.headers.location).searchParams.get('state') ?? '';
-    const issuer = provider === 'google' ? '&iss=https%3A%2F%2Faccounts.google.com' : '';
+    const issuer =
+        provider === 'google' ? 'https://accounts.google.com' : 'https://github.com/login/oauth';
     const response = await api()
-        .get(`/account/oauth/${provider}/callback?code=a-code&state=${state}${issuer}`)
+        .get(
+            `/account/oauth/${provider}/callback?code=a-code&state=${state}&iss=${encodeURIComponent(issuer)}`
+        )
         .set('Cookie', cookieHeader(started, '__Host-oauth_state', '__Host-oauth_verifier'));
     return response.headers.location;
 };
