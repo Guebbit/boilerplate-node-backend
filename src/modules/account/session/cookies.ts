@@ -12,31 +12,51 @@
 import type { Response } from 'express';
 import { SESSION_COOKIE } from '@kernel/cookies';
 import { cookieData } from '@infrastructure/http/cookies.generated';
-import { isRelaxedEnvironment } from '@infrastructure/runtime/config';
 
 /**
- * Flags shared by every cookie this module treats as a credential — `createSessionCookie`,
- * `destroySessionCookie`: unreadable from script (`httpOnly`), HTTPS-only
- * outside development and test (`secure`), confined to same-site navigation (`sameSite: 'lax'`), and sent
- * on every path this app serves (`path: '/'`) since the endpoint that sets one is rarely the
- * endpoint that reads or clears it. A function, not a constant, so each call reads `NODE_ENV`
- * fresh rather than freezing it at import time.
+ * Flags of every host-bound cookie of this module: unreadable from script (`httpOnly`), HTTPS-only
+ * (`secure`), confined to same-site navigation (`sameSite: 'lax'`), and sent on every path
+ * (`path: '/'`). The `__Host-` prefix requires the second and the last. Exported for clearing one:
+ * a browser matches a clear by these. To SET one, use {@link setHostCookie}.
+ *
+ * `Secure` holds in every environment. Browsers accept it from `http://localhost`; a LAN-IP dev over
+ * plain HTTP needs HTTPS or a hostname that is not an address.
  */
-const secureCookieOptions = () => ({
+export const hostCookieOptions = () => ({
     httpOnly: true,
-    secure: !isRelaxedEnvironment(),
+    secure: true,
     sameSite: 'lax' as const,
     path: '/'
 });
 
 /**
- * The session cookie's flags: {@link secureCookieOptions} with `Secure` forced on in every
- * environment, which the `__Host-` prefix requires. Browsers accept `Secure` cookies from
- * `http://localhost`, so a developer machine is unaffected; a LAN-IP dev over plain HTTP is not,
- * and would need HTTPS or a hostname that is not an address. Every browser-held cookie of this
- * module that is host-bound uses it: the session, the device cookie and the OAuth ones.
+ * Set one host-bound cookie: the only place this module sets a cookie a script must not read (the
+ * session, the device cookie, the OAuth ones).
+ *
+ * @param response - where the cookie is set
+ * @param secretName - the cookie's `__Host-` name. It says "secret" because CodeQL tells by that word that
+ *   this call sets a cookie to protect, and reports it the day one of the two flags is gone
+ * @param value - what it carries
+ * @param maxAgeMs - its lifetime in milliseconds; `undefined` sets a browser-session cookie
  */
-export const hostCookieOptions = () => ({ ...secureCookieOptions(), secure: true });
+export const setHostCookie = (
+    response: Response,
+    secretName: string,
+    value: string,
+    maxAgeMs?: number
+): void => {
+    response.cookie(secretName, value, {
+        ...hostCookieOptions(),
+        // Written out again: CodeQL looks for both flags on this call and does not follow a spread.
+        httpOnly: true,
+        secure: true,
+        /**
+         * Express: `maxAge` undefined emits no `Max-Age`/`Expires`, i.e. a session cookie.
+         * https://expressjs.com/en/api.html#res.cookie
+         */
+        maxAge: maxAgeMs
+    });
+};
 
 /**
  * Set the secure httpOnly session cookie.
@@ -48,14 +68,7 @@ export const hostCookieOptions = () => ({ ...secureCookieOptions(), secure: true
  *   lifetime, copied forward from the token it replaced rather than any configured tier.
  */
 export const createSessionCookie = (response: Response, credential: string, maxAgeMs?: number) => {
-    response.cookie(SESSION_COOKIE, credential, {
-        ...hostCookieOptions(),
-        /**
-         * Express: `maxAge` undefined emits no `Max-Age`/`Expires`, i.e. a session cookie.
-         * https://expressjs.com/en/api.html#res.cookie
-         */
-        maxAge: maxAgeMs
-    });
+    setHostCookie(response, SESSION_COOKIE, credential, maxAgeMs);
     /**
      * Set beside the credential, with the same lifetime, so a client can tell whether to try
      * restoring a session. A dead credential is cleared alone (`destroyCredentialCookie`): the hint

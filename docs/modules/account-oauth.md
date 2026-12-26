@@ -80,6 +80,12 @@ A double-submit cookie, not server-side state: the value is minted and handed to
 `state` in the **same response** that sets it as `__Host-oauth_state`, and the callback trusts a request
 only when the two agree. No new server secret, unlike a signed token would need.
 
+The value names the provider it was made for (`google.<random>`), and another provider's callback
+refuses it with the same 400, even when cookie and query agree. With several providers, each request
+must remember which one it was sent to
+([RFC 9700 §4.4.2](https://www.rfc-editor.org/rfc/rfc9700#section-4.4.2)). So a provider name must
+hold no dot.
+
 - 128 bits, from `randomBytes(16)` — the same entropy every one-time token carries.
 - 5 minutes: long enough to pick a Google account, short enough to bound reuse.
 - `httpOnly` / `sameSite: 'lax'`, `secure` always, no `Domain`, path `/` — the `__Host-` prefix's rules,

@@ -65,6 +65,9 @@ same check covers every state-changing request the cookie authenticates.
 | `domain`   | none            | Host-locked: a sibling subdomain cannot set or overwrite the cookie.                 |
 | `maxAge`   | the chosen tier | The cookie expires when the token does, rather than outliving it.                    |
 
+`setHostCookie` (`session/cookies.ts`) is the one function that writes these flags: for this cookie,
+the device one and the seven of a provider sign-in.
+
 There is a second cookie, `__Host-isAuth`, carrying nothing but a logged-in hint, so the client
 shell can render the right chrome before its first request answers. It holds no credential and is
 deliberately not `httpOnly` — reading it from script is its entire job. It is `Secure`, as the

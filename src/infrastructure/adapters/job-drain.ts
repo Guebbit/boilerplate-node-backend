@@ -75,11 +75,18 @@ const turnsInFlight = new Set<Promise<unknown>>();
  *
  * @param job - the claimed row
  * @param reason - why, kept on the row
+ * @param error - what the handler threw, if it did: logged in place of `reason`, which is its text,
+ *   so the log's own filter cleans it. The row keeps the raw text, beside the job's own data.
  */
-const park = (job: JobDocument, reason: string): Promise<void> => {
+const park = (job: JobDocument, reason: string, error?: unknown): Promise<void> => {
     queueJobsDeadLetteredTotal.inc({ queue: job.channel });
-    // Stryker disable next-line all
-    logger.warn({ message: 'A held job was parked.', queue: job.channel, reason });
+    // Stryker disable all
+    logger.warn({
+        message: 'A held job was parked.',
+        queue: job.channel,
+        ...(error === undefined ? { reason } : { error })
+    });
+    // Stryker restore all
     return parkJob(job, reason);
 };
 
@@ -127,7 +134,7 @@ const runJob = (job: JobDocument, consumer: DrainConsumer): Promise<void> => {
         (error: unknown) => {
             const message = extractErrorMessage(error, String(error));
             const { NODE_QUEUE_MAX_ATTEMPTS, NODE_QUEUE_RETRY_DELAY_SECONDS } = queueConfig();
-            if (job.attempts + 1 >= NODE_QUEUE_MAX_ATTEMPTS) return park(job, message);
+            if (job.attempts + 1 >= NODE_QUEUE_MAX_ATTEMPTS) return park(job, message, error);
             return retryJobLater(job, message, NODE_QUEUE_RETRY_DELAY_SECONDS * 1000);
         }
     );

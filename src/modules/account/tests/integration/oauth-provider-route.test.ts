@@ -165,6 +165,23 @@ describe('the callback issuer check (RFC 9207)', () => {
     });
 });
 
+describe('a sign-in begun with one provider and answered by another (RFC 9700 §4.4.2)', () => {
+    it.each([
+        ['google', 'github'],
+        ['github', 'google']
+    ])('refuses a %s attempt at the %s callback, before any request leaves', async (from, to) => {
+        const spy = mockProviders(await googleIdToken());
+        const { state, cookies } = await start(from);
+
+        const response = await api()
+            .get(`/account/oauth/${to}/callback?code=a-code&state=${state}${extraQuery(to)}`)
+            .set('Cookie', cookies);
+
+        expect(response.status).toBe(400);
+        expect(spy).not.toHaveBeenCalled();
+    });
+});
+
 /**
  * The `a=` (available) of the address budget, read off a response's `RateLimit` header.
  * @throws {Error} when the header carries no address budget
@@ -176,8 +193,9 @@ const addressRemaining = (response: { headers: Record<string, unknown> }): numbe
     return Number(match[1]);
 };
 
-/** A forged state/verifier cookie pair: both checks only compare the cookie to the query. */
-const FORGED_COOKIES = '__Host-oauth_state=x; __Host-oauth_verifier=y';
+/** A forged state/verifier cookie pair for `provider`: both checks only compare the cookie to the query. */
+const forgedCookies = (provider: string): string =>
+    `__Host-oauth_state=${provider}.x; __Host-oauth_verifier=y`;
 
 /**
  * How many units of the address budget `callback` cost: the remaining count a probe request sees
@@ -202,8 +220,8 @@ const githubCallback = (login: { state: string; cookies: string }) =>
 describe('the callback and the credential budgets', () => {
     it('counts a redirected failure: a forged pair with ?error= spends the address budget', async () => {
         const cost = await addressCost(
-            '/account/oauth/github/callback?error=access_denied&state=x',
-            FORGED_COOKIES
+            '/account/oauth/github/callback?error=access_denied&state=github.x',
+            forgedCookies('github')
         );
 
         expect(cost).toBe(1);
@@ -220,8 +238,8 @@ describe('the callback and the credential budgets', () => {
             );
 
         const cost = await addressCost(
-            `/account/oauth/${provider}/callback?code=garbage&state=x${issuer}`,
-            FORGED_COOKIES
+            `/account/oauth/${provider}/callback?code=garbage&state=${provider}.x${issuer}`,
+            forgedCookies(provider)
         );
 
         expect(spy).toHaveBeenCalled();

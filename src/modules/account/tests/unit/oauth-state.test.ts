@@ -15,38 +15,43 @@ import {
 } from '../../oauth/state';
 
 describe('generateOAuthState', () => {
-    it('mints a hex string with 128 bits of entropy', () => {
-        const state = generateOAuthState();
-
-        expect(state).toMatch(/^[\da-f]{32}$/);
+    it("mints 128 bits of entropy behind the provider's name", () => {
+        expect(generateOAuthState('google')).toMatch(/^google\.[\da-f]{32}$/);
     });
 
     it('never repeats across calls', () => {
-        expect(generateOAuthState()).not.toBe(generateOAuthState());
+        expect(generateOAuthState('google')).not.toBe(generateOAuthState('google'));
     });
 });
 
 describe('stateMatches', () => {
     it('matches an identical, non-empty pair', () => {
-        expect(stateMatches('abc123', 'abc123')).toBe(true);
+        expect(stateMatches('google', 'google.abc', 'google.abc')).toBe(true);
     });
 
     it('rejects a mismatch', () => {
-        expect(stateMatches('abc123', 'different')).toBe(false);
+        expect(stateMatches('google', 'google.abc', 'google.different')).toBe(false);
     });
 
+    it.each(['github.abc', 'google-two.abc', 'abc'])(
+        'rejects a matching pair (%s) that was not made for the provider answering',
+        (state) => {
+            expect(stateMatches('google', state, state)).toBe(false);
+        }
+    );
+
     it('rejects when either side is missing', () => {
-        expect(stateMatches(undefined, 'abc123')).toBe(false);
-        expect(stateMatches('abc123', undefined)).toBe(false);
-        expect(stateMatches(undefined, undefined)).toBe(false);
+        expect(stateMatches('google', undefined, 'google.abc')).toBe(false);
+        expect(stateMatches('google', 'google.abc', undefined)).toBe(false);
+        expect(stateMatches('google', undefined, undefined)).toBe(false);
     });
 
     it('rejects a repeated query param — express hands that back as an array', () => {
-        expect(stateMatches('abc123', ['abc123'])).toBe(false);
+        expect(stateMatches('google', 'google.abc', ['google.abc'])).toBe(false);
     });
 
     it('rejects two empty cookies rather than treating them as matching', () => {
-        expect(stateMatches('', '')).toBe(false);
+        expect(stateMatches('google', '', '')).toBe(false);
     });
 });
 

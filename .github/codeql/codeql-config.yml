@@ -6,7 +6,7 @@ query-filters:
     # every route (`app.use(rateLimiter)` in `src/app.ts`), but CodeQL does not recognise it: we wrap it
     # (`rate-limit.ts`) and mount the routers in a loop (`src/app/routes.ts`). So the rule flags every route, and a
     # real gap would look like all the false alerts around it. Two tests of ours watch instead:
-    #   tests/integration/every-route-is-rate-limited.test.ts   every API route but the two health probes answers 429 past the budget
+    #   tests/integration/every-route-is-rate-limited.test.ts   every API route but the two health probes answers 429 past the budget, and nothing with an address stands before the limiter
     #   tests/cross-cutting/worker-routes.test.ts               the worker, which has no limiter, serves only approved routes
     - exclude:
           id: js/missing-rate-limiting

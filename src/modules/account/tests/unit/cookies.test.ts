@@ -16,6 +16,17 @@ import {
     destroySessionCookie
 } from '@modules/account/session/cookies';
 import { setEnvironment } from '@tests/environment';
+import type { Request } from 'express';
+import { rememberDevice } from '@modules/account/session/device-cookie';
+import {
+    createContinueCookie,
+    createLinkCookie,
+    createLocaleCookie,
+    createStateCookie,
+    createVerifierCookie
+} from '@modules/account/oauth/state';
+import { createMfaChallengeCookie } from '@modules/account/oauth/mfa-redirect';
+import { createDeletionChallengeCookie } from '@modules/account/oauth/deletion-redirect';
 
 /** Captures the (name, value, options) triples the module hands to Express. */
 const makeResponse = () =>
@@ -103,6 +114,73 @@ describe('createSessionCookie', () => {
         const options = response.cookie.mock.calls[0][2];
         expect(options.maxAge).toBeUndefined();
         expect(options.expires).toBeUndefined();
+    });
+});
+
+/** An expiry a minute ahead, for the two cookies that last as long as the challenge they carry. */
+const inAMinute = () => new Date(Date.now() + 60_000).toISOString();
+
+/** Every setter of a cookie that a script must not read, by the cookie's name. */
+const HOST_COOKIE_SETTERS: [string, (response: Response) => void][] = [
+    ['__Host-session', (response) => createSessionCookie(response, 'v')],
+    ['__Host-device', (response) => rememberDevice(asStub<Request>({}), response, 'a@b.example')],
+    ['__Host-oauth_state', (response) => createStateCookie(response, 'v')],
+    ['__Host-oauth_verifier', (response) => createVerifierCookie(response, 'v')],
+    ['__Host-oauth_link', (response) => createLinkCookie(response, 'v')],
+    ['__Host-oauth_continue', (response) => createContinueCookie(response, '/v')],
+    ['__Host-oauth_locale', (response) => createLocaleCookie(response, 'it')],
+    [
+        '__Host-oauth_mfa_challenge',
+        (response) => createMfaChallengeCookie(response, 'v', inAMinute())
+    ],
+    [
+        '__Host-oauth_deletion_challenge',
+        (response) => createDeletionChallengeCookie(response, 'v', inAMinute())
+    ]
+];
+
+describe('every cookie a script must not read', () => {
+    it.each(HOST_COOKIE_SETTERS)(
+        '%s is httpOnly, Secure in development too, lax, site-wide and Domain-less',
+        (name, set) => {
+            setEnvironment({
+                NODE_ENV: 'development',
+                NODE_DEVICE_COOKIE_SECRET: 'a-device-cookie-secret-for-tests'
+            });
+            const response = makeResponse();
+
+            set(response);
+
+            const [setName, , options] = response.cookie.mock.calls[0];
+            expect(setName).toBe(name);
+            expect(options).toMatchObject({
+                httpOnly: true,
+                secure: true,
+                sameSite: 'lax',
+                path: '/'
+            });
+            expect(options).not.toHaveProperty('domain');
+        }
+    );
+});
+
+describe('the two cookies that last as long as the challenge they carry', () => {
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it.each<[string, typeof createMfaChallengeCookie]>([
+        ['__Host-oauth_mfa_challenge', createMfaChallengeCookie],
+        ['__Host-oauth_deletion_challenge', createDeletionChallengeCookie]
+    ])('%s ends with the challenge, and at once when that is already over', (_name, set) => {
+        jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') });
+        const response = makeResponse();
+
+        set(response, 'v', '2026-01-01T00:01:30Z');
+        set(response, 'v', '2025-12-31T23:59:00Z');
+
+        const maxAges = response.cookie.mock.calls.map((call) => call[2].maxAge);
+        expect(maxAges).toEqual([90_000, 0]);
     });
 });
 

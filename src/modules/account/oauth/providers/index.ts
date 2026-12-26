@@ -40,5 +40,8 @@ export const enabledProviders = (): string[] =>
  * pair makes `google` behave as if the route did not exist, same as an unset
  * `NODE_ANTIBOT_PROVIDER` does for antibot: loud (404 from the controller), never silently wrong.
  */
-export const resolveOAuthProvider = (name: string): OAuthProvider | undefined =>
-    registry.resolve(name)?.();
+export const resolveOAuthProvider = (name: string): OAuthProvider | undefined => {
+    const factory = registry.resolve(name);
+    // `typeof`, not `?.()`: the visitor types the name, and this is the check CodeQL recognises.
+    return typeof factory === 'function' ? factory() : undefined;
+};

@@ -2,9 +2,10 @@
  * @module
  * `GET /account/oauth/:provider/callback` controller — the redirect a provider's consent screen
  * lands the browser back on. Three outcomes only ever reach the caller: a 404 for a provider this
- * deployment never configured, a 400 for a state that doesn't match its cookie, or a 302 back to
- * the paired frontend — with `?error=<code>` on the frontend redirect for everything else that can
- * go wrong, since by then the browser is mid-navigation and a JSON body has nowhere to be read.
+ * deployment never configured, a 400 for a state that doesn't match its cookie or was made for
+ * another provider, or a 302 back to the paired frontend — with `?error=<code>` on the frontend
+ * redirect for everything else that can go wrong, since by then the browser is mid-navigation and a
+ * JSON body has nowhere to be read.
  */
 
 import type { Request, Response } from 'express';
@@ -142,7 +143,7 @@ export const getOAuthCallback = (request: Request, response: Response) => {
         response.redirect(302, oauthFrontendCallbackUrl(reason, undefined, savedLocale()));
     };
 
-    if (!stateMatches(cookieOf(request, OAUTH_STATE_COOKIE), query.state)) {
+    if (!stateMatches(provider.name, cookieOf(request, OAUTH_STATE_COOKIE), query.state)) {
         recordFailureAndClear('invalid_state');
         rejectResponse(response, 400, [t('account.oauth.invalid-state')]);
         return;

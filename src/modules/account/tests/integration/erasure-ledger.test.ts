@@ -6,6 +6,7 @@
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
+import { logger } from '@infrastructure/adapters/logger';
 import { registerModules } from '@kernel/registry';
 import accountModule from '@modules/account/module';
 import usersModule from '@modules/users/module';
@@ -212,10 +213,15 @@ describe('reapplyErasures', () => {
         await eraseAsScheduled(user);
         await restoreFromSnapshot(user.id, 'stubborn@example.com');
         const since = new Date(Date.now() - DAY);
-        jest.spyOn(accountUserService, 'eraseAgain').mockRejectedValueOnce(new Error('simulated'));
+        const failure = new Error('simulated');
+        jest.spyOn(accountUserService, 'eraseAgain').mockRejectedValueOnce(failure);
+        const errors = jest.spyOn(logger, 'error').mockImplementation(() => logger);
 
         const failed = await reapplyErasures({ since });
         expect(failed.failed).toEqual([user.id]);
+        // The error itself, never its text: only then can the logger clean what it quotes.
+        expect(errors).toHaveBeenCalledWith(expect.objectContaining({ error: failure }));
+        errors.mockRestore();
         expect(await userRepository.findById(user.id)).not.toBeNull();
 
         const retried = await reapplyErasures({ since });
@@ -549,14 +555,16 @@ describe('the final pass over held jobs', () => {
         const user = await createUser({ email: 'sweep-fails@example.com' });
         await eraseAsScheduled(user);
         await restoreFromSnapshot(user.id, 'sweep-fails@example.com');
-        jest.spyOn(accountUserService, 'purgeHeldJobsOf').mockRejectedValueOnce(
-            new Error('simulated')
-        );
+        const failure = new Error('simulated');
+        jest.spyOn(accountUserService, 'purgeHeldJobsOf').mockRejectedValueOnce(failure);
+        const errors = jest.spyOn(logger, 'error').mockImplementation(() => logger);
         auditSpy.mockClear();
 
         const report = await reapplyErasures({ since: new Date(Date.now() - DAY) });
 
         expect(report.failed).toEqual([user.id]);
+        expect(errors).toHaveBeenCalledWith(expect.objectContaining({ error: failure }));
+        errors.mockRestore();
         expect(auditSpy).toHaveBeenCalledWith(
             expect.objectContaining({
                 action: accountAuditActions.AUTH_ERASURES_REAPPLIED,

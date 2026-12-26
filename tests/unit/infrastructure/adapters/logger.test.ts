@@ -16,6 +16,7 @@ import { cookieData } from '@infrastructure/http/cookies.generated';
 import winston from 'winston';
 import { Writable } from 'node:stream';
 import {
+    errorSummary,
     redactCredentials,
     redactSensitiveFields,
     serializeError,
@@ -248,6 +249,104 @@ describe('serializeError — what a message may quote', () => {
 
         expect(serializeError(new Error(`provider refused ${EMAIL}`)).message).toBe(
             'provider refused [REDACTED]'
+        );
+    });
+
+    it.each([
+        ['a text', `no mailbox ${EMAIL}`],
+        ['a plain object', { detail: [`no mailbox ${EMAIL}`] }],
+        ['an error of its own kind', new Error('inner', { cause: `no mailbox ${EMAIL}` })]
+    ])('masks an address in a cause that is %s', (_label, cause) => {
+        setEnvironment({ NODE_ENV: 'production' });
+
+        const logged = JSON.stringify(
+            redactSensitiveFields({ error: new Error('save failed', { cause }) })
+        );
+
+        expect(logged).not.toContain(EMAIL);
+        expect(logged).toContain(`no mailbox ${correlationDigest(EMAIL)}`);
+    });
+
+    it.each([
+        ['a text', `no mailbox ${EMAIL}`],
+        ['a plain object', { detail: [`no mailbox ${EMAIL}`] }]
+    ])('masks an address in a thrown value that is %s, not an Error', (_label, error) => {
+        setEnvironment({ NODE_ENV: 'production' });
+
+        const logged = JSON.stringify(redactSensitiveFields({ error }));
+
+        expect(logged).not.toContain(EMAIL);
+        expect(logged).toContain(`no mailbox ${correlationDigest(EMAIL)}`);
+    });
+
+    it('shows [REDACTED] for an address when the pseudonym key is unset, instead of throwing', () => {
+        setEnvironment({ NODE_PSEUDONYM_KEY: undefined });
+
+        expect(redactSensitiveFields({ error: new Error(`no mailbox ${EMAIL}`) })).toMatchObject({
+            error: { message: 'no mailbox [REDACTED]' }
+        });
+    });
+
+    it('leaves the address in a cause for the stored row, which keeps personal data on purpose', () => {
+        const error = new Error('save failed', { cause: `no mailbox ${EMAIL}` });
+
+        expect(redactCredentials({ error })).toMatchObject({
+            error: { cause: `no mailbox ${EMAIL}` }
+        });
+    });
+
+    it('leaves the address in a thrown text for the stored row too', () => {
+        expect(redactCredentials({ error: `no mailbox ${EMAIL}` })).toEqual({
+            error: `no mailbox ${EMAIL}`
+        });
+    });
+
+    it('marks a cause that leads back to its own error instead of recursing until the stack overflows', () => {
+        const outer = new Error('outer');
+        outer.cause = new Error('inner', { cause: outer });
+
+        expect(redactSensitiveFields({ error: outer })).toMatchObject({
+            error: { message: 'outer', cause: { message: 'inner', cause: '[Circular]' } }
+        });
+    });
+
+    it('sums up a database error as its name, code and our own line, with no value it quotes', () => {
+        const stack = `MongoServerError: ${EMAIL}\n    at insert (${process.cwd()}/src/modules/notes/service.ts:42:11)`;
+
+        expect(errorSummary(Object.assign(duplicateKey(), { stack }))).toBe(
+            'MongoServerError (11000) at src/modules/notes/service.ts:42'
+        );
+    });
+
+    it.each(['ValidationError', 'CastError'])(
+        'sums up a %s, which has no code, as its name and our own line',
+        (name) => {
+            const stack = `${name}: ${EMAIL}\n    at save (${process.cwd()}/src/modules/notes/service.ts:7:3)`;
+            const error = Object.assign(new Error(`"${EMAIL}" is invalid`), { name, stack });
+
+            expect(errorSummary(error)).toBe(`${name} at src/modules/notes/service.ts:7`);
+        }
+    );
+
+    it('sums up any other failure as its message, addresses masked, an `Error` or not', () => {
+        const masked = `provider refused ${correlationDigest(EMAIL)}`;
+
+        expect(errorSummary(new Error(`provider refused ${EMAIL}`))).toBe(masked);
+        expect(errorSummary(`provider refused ${EMAIL}`)).toBe(masked);
+        expect(errorSummary({ message: `provider refused ${EMAIL}` })).toBe(masked);
+    });
+
+    it('sums up an error with no message of its own as its name, and its code when it has one', () => {
+        // What Node throws when every address of a host refuses the connection.
+        const refused = Object.assign(new Error('x'), {
+            name: 'AggregateError',
+            message: '',
+            stack: 'AggregateError\n    at internalConnectMultiple (node:net:1134:18)'
+        });
+
+        expect(errorSummary(refused)).toBe('AggregateError');
+        expect(errorSummary(Object.assign(refused, { code: 'ECONNREFUSED' }))).toBe(
+            'AggregateError (ECONNREFUSED)'
         );
     });
 });

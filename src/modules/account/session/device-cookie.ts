@@ -17,7 +17,7 @@ import type { Request, Response } from 'express';
 import { constantTimeEqual } from '@infrastructure/security/constant-time';
 import { normalizeEmail } from '@infrastructure/persistence/normalize-email';
 import { readBodyField } from '@infrastructure/http/middlewares/rate-limit';
-import { hostCookieOptions } from './cookies';
+import { setHostCookie } from './cookies';
 import { sessionConfig } from './config';
 import { cookieData } from '@infrastructure/http/cookies.generated';
 
@@ -114,9 +114,5 @@ export const rememberDevice = (request: Request, response: Response, email: stri
         0,
         MAX_TOKENS
     );
-    // Express: a persistent, httpOnly cookie. https://expressjs.com/en/api.html#res.cookie
-    response.cookie(DEVICE_COOKIE, tokens.join(SEPARATOR), {
-        ...hostCookieOptions(),
-        maxAge: DEVICE_COOKIE_MAX_AGE_MS
-    });
+    setHostCookie(response, DEVICE_COOKIE, tokens.join(SEPARATOR), DEVICE_COOKIE_MAX_AGE_MS);
 };

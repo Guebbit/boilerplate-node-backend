@@ -42,7 +42,7 @@ export const getOAuthStart = (request: Request, response: Response) => {
         return;
     }
 
-    const state = generateOAuthState();
+    const state = generateOAuthState(provider.name);
     createStateCookie(response, state);
 
     const verifier = generateCodeVerifier();

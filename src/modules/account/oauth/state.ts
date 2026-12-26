@@ -16,9 +16,16 @@
 import { randomBytes, createHash } from 'node:crypto';
 import type { Response } from 'express';
 import { cookieData } from '@infrastructure/http/cookies.generated';
-import { hostCookieOptions } from '../session/cookies';
+import { hostCookieOptions, setHostCookie } from '../session/cookies';
 
-/** The CSRF cookie — cleared by both a successful and a failed callback. */
+/**
+ * The CSRF cookie — cleared by both a successful and a failed callback.
+ *
+ * The `__Host-` prefix, on every cookie here, is what keeps a sibling subdomain from planting one: a
+ * browser refuses to let a script or a response from another host overwrite a `__Host-` cookie, so
+ * the double-submit `state` check cannot be won by injecting both halves.
+ * https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#cookie_prefixes
+ */
 export const OAUTH_STATE_COOKIE = cookieData.oauthState.name;
 
 /** The PKCE verifier cookie — same lifetime and clearing points as {@link OAUTH_STATE_COOKIE}. */
@@ -36,8 +43,16 @@ export const OAUTH_LINK_COOKIE = cookieData.oauthLink.name;
 /** Minutes-scale on purpose: long enough to pick a Google account, short enough to bound reuse. */
 const OAUTH_COOKIE_TTL_MS = cookieData.oauthState.maxAgeMs;
 
-/** A fresh CSRF token for one login attempt — 128 bits, same entropy `hashToken`'s callers rely on. */
-export const generateOAuthState = (): string => randomBytes(16).toString('hex');
+/**
+ * A fresh CSRF token for one attempt: 128 random bits behind the name of the provider it was made for
+ * (`google.<hex>`), so {@link stateMatches} can refuse the answer of any other provider.
+ * RFC 9700 §4.4.2: with several providers, each request must remember which one it was sent to.
+ * https://www.rfc-editor.org/rfc/rfc9700#section-4.4.2
+ *
+ * @param provider - the provider this attempt is sent to
+ */
+export const generateOAuthState = (provider: string): string =>
+    `${provider}.${randomBytes(16).toString('hex')}`;
 
 /**
  * A fresh PKCE verifier for one login attempt — RFC 7636 §4.1 asks for 43-128 characters from an
@@ -54,80 +69,74 @@ export const generateCodeVerifier = (): string => randomBytes(32).toString('base
 export const codeChallengeOf = (verifier: string): string =>
     createHash('sha256').update(verifier).digest('base64url');
 
-/**
- * Flags shared by the OAuth cookies — `hostCookieOptions()` plus this attempt's own TTL.
- *
- * The `__Host-` prefix is what keeps a sibling subdomain from planting them: a browser refuses to
- * let a script or a response from another host overwrite a `__Host-` cookie, so the double-submit
- * `state` check cannot be won by injecting both halves.
- * https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#cookie_prefixes
- */
-const oauthCookieOptions = () => ({
-    ...hostCookieOptions(),
-    maxAge: OAUTH_COOKIE_TTL_MS
-});
-
 /** Set the state cookie for one login attempt. */
 export const createStateCookie = (response: Response, state: string): void => {
-    response.cookie(OAUTH_STATE_COOKIE, state, oauthCookieOptions());
+    setHostCookie(response, OAUTH_STATE_COOKIE, state, OAUTH_COOKIE_TTL_MS);
 };
 
 /** Clear the state cookie — called once a callback has used it, success or failure. */
 export const destroyStateCookie = (response: Response): void => {
-    response.clearCookie(OAUTH_STATE_COOKIE, oauthCookieOptions());
+    response.clearCookie(OAUTH_STATE_COOKIE, hostCookieOptions());
 };
 
 /** Set the PKCE verifier cookie for one login attempt. */
 export const createVerifierCookie = (response: Response, verifier: string): void => {
-    response.cookie(OAUTH_VERIFIER_COOKIE, verifier, oauthCookieOptions());
+    setHostCookie(response, OAUTH_VERIFIER_COOKIE, verifier, OAUTH_COOKIE_TTL_MS);
 };
 
 /** Clear the verifier cookie — called at every point {@link destroyStateCookie} is. */
 export const destroyVerifierCookie = (response: Response): void => {
-    response.clearCookie(OAUTH_VERIFIER_COOKIE, oauthCookieOptions());
+    response.clearCookie(OAUTH_VERIFIER_COOKIE, hostCookieOptions());
 };
 
 /** Set the connect-attempt cookie: the `oauth-link` token that names the account connecting. */
 export const createLinkCookie = (response: Response, token: string): void => {
-    response.cookie(OAUTH_LINK_COOKIE, token, oauthCookieOptions());
+    setHostCookie(response, OAUTH_LINK_COOKIE, token, OAUTH_COOKIE_TTL_MS);
 };
 
 /** Clear the connect-attempt cookie — called at every point {@link destroyStateCookie} is. */
 export const destroyLinkCookie = (response: Response): void => {
-    response.clearCookie(OAUTH_LINK_COOKIE, oauthCookieOptions());
+    response.clearCookie(OAUTH_LINK_COOKIE, hostCookieOptions());
 };
 
 /** Set the `continue` cookie for one login attempt — only ever called with an already-validated path. */
 export const createContinueCookie = (response: Response, continueTo: string): void => {
-    response.cookie(OAUTH_CONTINUE_COOKIE, continueTo, oauthCookieOptions());
+    setHostCookie(response, OAUTH_CONTINUE_COOKIE, continueTo, OAUTH_COOKIE_TTL_MS);
 };
 
 /** Clear the `continue` cookie — called at every point {@link destroyStateCookie} is. */
 export const destroyContinueCookie = (response: Response): void => {
-    response.clearCookie(OAUTH_CONTINUE_COOKIE, oauthCookieOptions());
+    response.clearCookie(OAUTH_CONTINUE_COOKIE, hostCookieOptions());
 };
 
 /** Set the `locale` cookie for one login attempt — only ever called with an already-validated tag. */
 export const createLocaleCookie = (response: Response, locale: string): void => {
-    response.cookie(OAUTH_LOCALE_COOKIE, locale, oauthCookieOptions());
+    setHostCookie(response, OAUTH_LOCALE_COOKIE, locale, OAUTH_COOKIE_TTL_MS);
 };
 
 /** Clear the `locale` cookie — called at every point {@link destroyStateCookie} is. */
 export const destroyLocaleCookie = (response: Response): void => {
-    response.clearCookie(OAUTH_LOCALE_COOKIE, oauthCookieOptions());
+    response.clearCookie(OAUTH_LOCALE_COOKIE, hostCookieOptions());
 };
 
 /**
- * Whether the callback's `state` query param matches the cookie set at the start of this attempt.
- * Neither side is secret — this defeats a forged callback, not a guessed one — so a plain
- * comparison is enough; nothing here compares a token against a stored secret the way a password
- * check does.
+ * Whether the callback's `state` query param matches the cookie set at the start of this attempt, and
+ * that attempt was sent to the provider now answering. Neither side is secret — this defeats a
+ * forged callback, not a guessed one — so a plain comparison is enough; nothing here compares a
+ * token against a stored secret the way a password check does.
+ *
+ * @param provider - the provider whose callback this is
+ * @param cookieValue - what the browser kept since the start of this attempt
+ * @param queryValue - what the provider sent back
  */
-export const stateMatches = (cookieValue: unknown, queryValue: unknown): boolean =>
+export const stateMatches = (
+    provider: string,
+    cookieValue: unknown,
+    queryValue: unknown
+): boolean =>
     typeof cookieValue === 'string' &&
-    typeof queryValue === 'string' &&
-    cookieValue.length > 0 &&
-    cookieValue === queryValue;
+    cookieValue === queryValue &&
+    cookieValue.startsWith(`${provider}.`);
 
 /**
  * A stand-in origin to resolve a relative value against; any path that resolves elsewhere left it.
