@@ -194,7 +194,7 @@ x-app-env: &app-env
     # A SECOND Redis, on purpose: rate-limit counters and single-use claims must never be evicted,
     # and eviction is per instance. There is no fallback from this to `NODE_REDIS_URL`.
     NODE_RATE_LIMIT_REDIS_URL: '${NODE_RATE_LIMIT_REDIS_URL:-redis://limits:6379}'
-    NODE_RABBITMQ_URL: '${NODE_RABBITMQ_URL:-amqp://${RABBITMQ_USER:-guest}@queue:5672}'
+    NODE_RABBITMQ_URL: '${NODE_RABBITMQ_URL:-amqp://${RABBITMQ_USER:-api}@queue:5672}'
     # Every service that runs this image dials Mongo, so every one gets this password.
     NODE_DB_PASSWORD_FILE: '/run/secrets/mongo_app_password'
     # Images live in the `media` bucket, not on a volume: every replica and every worker reads and writes
@@ -900,6 +900,9 @@ services:
         logging: *logging
         networks: [default]
         image: docker.io/library/rabbitmq:4-alpine@sha256:3dbd31cb9e4d45dac44de7b73cc45b848028494e98bcab71477386cbd4dc7f56
+        # RabbitMQ names its data folder after its host. With no fixed name each replaced container starts on
+        # a new, empty folder and the waiting jobs are lost. https://www.rabbitmq.com/docs/clustering#issues-hostname
+        hostname: queue
         restart: unless-stopped
         # Started only when `COMPOSE_PROFILES` includes `bundled` — see the note above `x-app-env`.
         profiles: [bundled]
@@ -910,6 +913,8 @@ services:
         # the Erlang cookie it creates. Then the file is handed to `rabbitmq` and the image's own
         # entrypoint takes over (it drops root with `su-exec`). `$$` is compose's escape for `$`.
         # https://www.rabbitmq.com/docs/configure#config-file
+        # The same file takes the `administrator` tag off that user. RabbitMQ reads both only when it creates
+        # the user, on an empty data folder (docs/understand/rabbitmq.md#the-production-broker).
         secrets:
             - rabbitmq_password
         entrypoint:
@@ -917,11 +922,11 @@ services:
             - '-c'
             - >-
                 (umask 077 &&
-                printf 'default_pass = %s\n' "$$(cat /run/secrets/rabbitmq_password)" > /etc/rabbitmq/conf.d/20-secret.conf) &&
+                printf 'default_pass = %s\ndefault_user_tags.administrator = false\n' "$$(cat /run/secrets/rabbitmq_password)" > /etc/rabbitmq/conf.d/20-secret.conf) &&
                 chown rabbitmq:rabbitmq /etc/rabbitmq/conf.d/20-secret.conf &&
                 exec docker-entrypoint.sh rabbitmq-server
         environment:
-            RABBITMQ_DEFAULT_USER: '${RABBITMQ_USER:-guest}'
+            RABBITMQ_DEFAULT_USER: '${RABBITMQ_USER:-api}'
         volumes:
             - rabbitmq-data:/var/lib/rabbitmq
         # Runs as `rabbitmq`, never root. The CLI creates `/var/lib/rabbitmq/.erlang.cookie` when it

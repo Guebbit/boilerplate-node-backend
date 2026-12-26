@@ -196,6 +196,24 @@ the compose entry and moves `k8s/base/mongo.yaml` and `package.json` with it
 minor or major, which must match the kind CLI `k8s/rig.sh` runs. A pin the compose files and
 `k8s/base` share otherwise lands as one PR per entry: move the other by hand.
 
+### After a RabbitMQ update {#after-a-rabbitmq-update}
+
+The broker keeps its data across an update, so the new version runs on the old one's. Once the deploy of a new
+`rabbitmq` image is healthy, switch its new features on, with `COMPOSE_PROJECT_NAME` exported:
+
+```bash
+docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
+  exec -u rabbitmq queue rabbitmqctl enable_feature_flag all
+```
+
+- **Every time.** A later version may refuse to start on data whose features were never switched on
+  ([feature flags](https://www.rabbitmq.com/docs/feature-flags#how-to-enable-feature-flags)).
+- **Not every jump is allowed.** 4.0 and 4.1 must first go to 4.2, and only then to 4.3 or later
+  ([upgrade paths](https://www.rabbitmq.com/docs/upgrade#rabbitmq-version-upgradability)).
+- **There is no way back.** RabbitMQ does
+  [not support downgrades](https://www.rabbitmq.com/docs/upgrade#downgrades), and `docker/deploy.sh --rollback`
+  changes the app's image only.
+
 ## Edge rate limiting and WAF
 
 The app has a per-address burst brake plus credential budgets

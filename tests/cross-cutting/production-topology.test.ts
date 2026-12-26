@@ -55,6 +55,8 @@ interface ComposeFile {
             /** The services started first, in compose's list spelling. */
             depends_on?: string[];
             user?: string;
+            /** The container's own host name; the engine makes one up when it is absent. */
+            hostname?: string;
         }
     >;
     /** Top-level secrets, each backed by a file. */
@@ -87,6 +89,12 @@ if (!isComposeFile(parsedCompose))
 
 /** The production compose file, parsed. */
 const compose = parsedCompose;
+
+/** The development overlay, for the few settings both stacks must share. */
+const developmentCompose = parse(
+    readFileSync(path.join(REPO_ROOT, 'compose.override.yaml'), 'utf8'),
+    { merge: true, maxAliasCount: 1000 }
+) as ComposeFile;
 
 /** The whole multi-stage Dockerfile; the dev stage runs lifecycle scripts on purpose, so only slices of it are asserted on. */
 const wholeDockerfile = readFileSync(path.join(REPO_ROOT, 'docker', 'Dockerfile'), 'utf8');
@@ -547,13 +555,9 @@ describe('the logs profile', () => {
      */
     it('mounts the backend error rule where the ruler reads it, in both stacks', () => {
         const rule = './docker/observability/loki.app.rules.yaml:/var/loki/rules/fake/app.yaml';
-        const dev = parse(readFileSync(path.join(REPO_ROOT, 'compose.override.yaml'), 'utf8'), {
-            merge: true,
-            maxAliasCount: 1000
-        }) as ComposeFile;
 
         expect(compose.services.loki.volumes).toContain(`${rule}:ro`);
-        expect(dev.services.loki.volumes).toContain(`${rule}:ro,Z`);
+        expect(developmentCompose.services.loki.volumes).toContain(`${rule}:ro,Z`);
     });
 
     /**
@@ -709,6 +713,29 @@ const commandLineOf = (name: string): string => {
     const { entrypoint, command } = compose.services[name] ?? {};
     return [entrypoint, command].flat().filter(Boolean).join(' ');
 };
+
+describe('the bundled broker keeps its data, and the app is not its administrator', () => {
+    /**
+     * RabbitMQ names its data folder after its host, so a container with a made-up name starts empty:
+     * the waiting jobs are gone and nothing reports it.
+     * https://www.rabbitmq.com/docs/clustering#issues-hostname
+     */
+    it('has a fixed host name in both stacks', () => {
+        expect(compose.services.queue.hostname).toBe('queue');
+        expect(developmentCompose.services.queue.hostname).toBe('queue');
+    });
+
+    it('defaults to one user, not `guest`, in the broker and in the app URL', () => {
+        const user = environmentOf('queue').RABBITMQ_DEFAULT_USER;
+
+        expect(user).toMatch(/^\$\{RABBITMQ_USER:-(?!guest\})[a-z]+\}$/);
+        expect(environmentOf('app').NODE_RABBITMQ_URL).toContain(`amqp://${user}@queue:5672`);
+    });
+
+    it('takes the administrator tag off that user', () => {
+        expect(commandLineOf('queue')).toContain('default_user_tags.administrator = false');
+    });
+});
 
 describe('the cache and the limits are two Redis instances', () => {
     /**

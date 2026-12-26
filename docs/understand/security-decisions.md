@@ -11,6 +11,7 @@ Why a handful of narrow security choices were made as they were.
 | ------------------------------------------------------------------------------------------------------------ |
 | [Why search text is escaped before it reaches `$regex`](#why-search-text-is-escaped-before-it-reaches-regex) |
 | [Redis, RabbitMQ, media and telemetry stay plaintext](#redis-rabbitmq-media-and-telemetry-stay-plaintext)    |
+| [One broker user, with no administrator tag](#one-broker-user-with-no-administrator-tag)                     |
 | [One environment switch](#one-environment-switch)                                                            |
 | [`trust proxy`, and the two ways to get it wrong](#trust-proxy-and-the-two-ways-to-get-it-wrong)             |
 | [401 or 403, and why the guards agree](#_401-or-403-and-why-the-guards-agree)                                |
@@ -56,6 +57,15 @@ but 465 (encrypted from the first byte) the transport refuses to continue withou
 (`requireTLS`, `NODE_SMTP_REQUIRE_TLS`, on by default; off only for a plain-SMTP sink such as Mailpit). A parked (dead-letter) job is
 kept seven days and then dropped by the broker; the TTL is declared in code, so it holds on an
 operator's own broker too.
+
+## One broker user, with no administrator tag
+
+The production broker has one user, the app's: named `api`, not `guest`: RabbitMQ's
+[production checklist](https://www.rabbitmq.com/docs/production-checklist#users) asks for no `guest` and one
+user per application. It has no administrator tag, for least privilege (ASVS 13.2.2): the app never uses the
+management API. It keeps configure, write and read on every queue, because the app declares its own. There is
+no separate administrator: `rabbitmqctl` inside the container needs no login, so a second one would be a
+secret nobody uses.
 
 ## One environment switch
 
