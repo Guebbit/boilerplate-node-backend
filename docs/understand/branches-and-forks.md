@@ -89,7 +89,7 @@ git remote add boilerplate <url of the boilerplate repository>   # once
 git config rerere.enabled true                                   # once: git repeats a conflict you solved before
 git fetch boilerplate
 git rev-list --count --no-merges main..boilerplate/core          # how many commits you lack
-git log --no-merges --format='%h %s%n%(trailers:key=Security,key=Fork)' main..boilerplate/core
+git log --no-merges --format='commit %h %s%n%b' main..boilerplate/core | sed -nE '/^commit /p; /^(Security|Fork):/,/^$/p'
 ```
 
 The last command prints each commit with the two lines it may end with:
