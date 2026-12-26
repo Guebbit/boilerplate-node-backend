@@ -24,8 +24,8 @@
 #   docker compose --env-file "clients/acme/.env" -f compose.yaml -f compose.production.yaml logs -f app
 #   docker compose --env-file "clients/acme/.env" -f compose.yaml -f compose.production.yaml down  # -v: data too
 #
-# `APP_IMAGE` names the image `app`, `cron` and `setup` run and has no default: a `latest` tag was
-# overwritten by every build, so there was nothing to go back to. `docker/deploy.sh` sets it.
+# `APP_IMAGE` names the image `app`, `worker`, `worker-heavy`, `cron` and `setup` run and has no default:
+# a `latest` tag was overwritten by every build, so there was nothing to go back to. `docker/deploy.sh` sets it.
 #
 # One stack serves ONE client: many clients means many stacks, each with its own database and domain.
 # `COMPOSE_PROJECT_NAME` is the client's name; it namespaces every container, network and volume and
@@ -217,8 +217,8 @@ x-app-env: &app-env
     NODE_MEDIA_S3_ENDPOINT: '${NODE_MEDIA_S3_ENDPOINT:-http://media:3900}'
     NODE_MEDIA_S3_ACCESS_KEY_ID: '${MEDIA_ACCESS_KEY_ID:-GK6d6564696100000000000000}'
 
-# The app's own keys and integration secrets, as `_FILE` variables — merged into `app`, `cron` and
-# `setup`, which all hold the same set of secret files (see the header). Each file is named in
+# The app's own keys and integration secrets, as `_FILE` variables — merged into `app`, `worker`,
+# `worker-heavy`, `cron` and `setup`, which all hold these secret files. Each file is named in
 # `secrets:` below. An integration file may be empty: empty means unset (`secret-files.ts`).
 x-app-key-env: &app-key-env
     NODE_TOKEN_ACCESS_FILE: '/run/secrets/token_access'
@@ -237,14 +237,16 @@ x-app-key-env: &app-key-env
     NODE_POSTHOG_PERSONAL_API_KEY_FILE: '/run/secrets/posthog_personal_api_key'
     NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE: '/run/secrets/media_secret_key'
 
-# The queue, cache and limits clients: `app` and `cron` reach both Redis instances and RabbitMQ,
-# `setup` (the one-shot that prepares the database and the bucket) does not, and so is given no password.
+# The queue, cache and limits clients: `app`, `worker`, `worker-heavy` and `cron` reach both Redis
+# instances and RabbitMQ, `setup` (the one-shot that prepares the database and the bucket) does not,
+# and so is given no password.
 x-backing-env: &backing-env
     NODE_REDIS_PASSWORD_FILE: '/run/secrets/redis_password'
     NODE_RATE_LIMIT_REDIS_PASSWORD_FILE: '/run/secrets/limits_password'
     NODE_RABBITMQ_PASSWORD_FILE: '/run/secrets/rabbitmq_password'
 
-# The secret files `app` and `cron` hold. A YAML anchor on a list, since compose cannot merge two.
+# The secret files `app`, `worker`, `worker-heavy` and `cron` hold. A YAML anchor on a list, since
+# compose cannot merge two.
 x-service-secrets: &service-secrets
     - mongo_app_password
     - redis_password

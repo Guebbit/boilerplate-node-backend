@@ -153,6 +153,9 @@ merge.
 
 Then do what the `Fork:` lines ask, `git add` what you settled and rebuilt, and commit the merge.
 
+Compare `.github/dependabot.yml` with your own after every pull: with a schedule of your own, git can merge half of
+core's file in without a conflict, and `check:workflows` passes on the mix.
+
 ### 5 · Test the pair together
 
 A contract, a cookie or a header can change on both sides at once: call neither half done before the two have

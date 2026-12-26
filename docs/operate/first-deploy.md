@@ -35,7 +35,7 @@ flowchart TD
     Name --> Secrets["fill in every MUST SET value —\nboot refuses and names the first missing one"]
     Secrets --> Up["docker/deploy.sh acme\n(build, start, check, undo on failure)"]
     Up --> Setup["setup runs once:\nindexes + the media bucket"]
-    Setup --> Running(["app, cron, database, cache, limits, queue\npublished to 127.0.0.1 only"])
+    Setup --> Running(["app, worker, worker-heavy, cron, database, cache, limits, queue\npublished to 127.0.0.1 only"])
     Running --> Proxy["reverse proxy terminates TLS\nin front — the app does not"]
 
     classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
@@ -84,34 +84,54 @@ flowchart LR
         redis["redis_password"]
         limits_file["limits_password"]
         rabbit["rabbitmq_password"]
-        keys["token_access, token_refresh,<br/>totp / pii / webhook keys,<br/>pseudonym_key, metrics_token,<br/>device_cookie_secret, media_secret_key"]
+        keys["token_access, token_refresh,<br/>totp / pii / webhook keys,<br/>pseudonym_key,<br/>device_cookie_secret"]
+        metrics["metrics_token"]
+        media_key["media_secret_key"]
         integrations["integration secrets:<br/>oauth_*,<br/>antibot_*, posthog_personal_api_key"]
         smtp["smtp_password"]
         alerts["alert_webhook_url, alert_heartbeat_token,<br/>alert_ntfy_*, alert_telegram_bot_token,<br/>alert_pushover_*"]
         beat["backup_heartbeat_token"]
     end
+    workers["worker, worker-heavy"]
     root --> database
     root --> rsinit["mongo-rs-init"]
     appdb --> database
     appdb --> app
+    appdb --> workers
     appdb --> cron
     appdb --> setup
     redis --> cache
     redis --> app
+    redis --> workers
     redis --> cron
     limits_file --> limits
     limits_file --> app
+    limits_file --> workers
     limits_file --> cron
     rabbit --> queue
     rabbit --> app
+    rabbit --> workers
     rabbit --> cron
     keys --> app
+    keys --> workers
     keys --> cron
     keys --> setup
+    metrics --> app
+    metrics --> workers
+    metrics --> cron
+    metrics --> setup
+    metrics --> prometheus
+    media_key --> app
+    media_key --> workers
+    media_key --> cron
+    media_key --> setup
+    media_key --> backup
     integrations --> app
+    integrations --> workers
     integrations --> cron
     integrations --> setup
     smtp --> app
+    smtp --> workers
     smtp --> cron
     smtp --> setup
     smtp --> alertmanager
@@ -151,8 +171,8 @@ done
   a copy off the host. The same goes for the key files: they are not in the backups, so
   [keep their own copy](backups.md). The `backup` profile also mounts `restic_repository_env` (the repository's own
   login as `NAME=value` lines; create it empty with `: > clients/acme/secrets/restic_repository_env`).
-- **Media:** `media_secret_key` is the secret key of the image bucket's one key: the app, the workers and the
-  backup read it as a file. Garage reads its own copy from the environment only, so put the same content in the
+- **Media:** `media_secret_key` is the secret key of the image bucket's one key: the app, the workers, `cron`,
+  `setup` and the backup read it as a file. Garage reads its own copy from the environment only, so put the same content in the
   client's `.env` as `MEDIA_SECRET_KEY=` (`.env-example`); a missing value stops compose before anything starts.
   `media_rpc_secret` is Garage's cluster-internal handshake key, any random string ([Garage](garage.md)).
 - **Modes:** the files are `0644` inside a `0700` directory. Compose ignores `uid`/`mode` for a file

@@ -208,6 +208,8 @@ A key follows the 401/403 rule from a third direction: it IS a credential, so a 
 
 The list is kept by hand, with the [mails page](../understand/email-and-rendering.md#mails-we-send).
 
+The `api-keys.minted` mail tells a creator who did not make the key to sign out, then reset the password with "Forgot password": a reset signs every device out and revokes their API keys and personal tokens. With a Google or GitHub sign-in, to secure that account too.
+
 ## Who is told {#who-is-told}
 
 The key managers are the members holding `ApiKeyManagement` (administrators) with an authenticator app armed, since without one their role is withheld (`userService.staffContacts`). A mail names the key and its public id, never the person; each reader gets it in their own language. When nobody is left to tell, a warning in the log names the key and why: nobody else would notice it needs replacing. A redelivered event costs a second mail, which is accepted ([outbox](../understand/outbox.md)).
