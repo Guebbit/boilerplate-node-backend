@@ -16,13 +16,13 @@ editing.
 
 This stack is **container-first**: the shipped `.env` uses compose service hostnames. Host mode is supported and has its own scripts; it is the secondary path.
 
-| Profile (compose) | Containers                                                                   |
-| ----------------- | ---------------------------------------------------------------------------- |
-| default (lean)    | `app`, `worker`, `cron`, `database`, `cache`, `limits`, `queue`              |
-| `observability`   | tempo, otel-collector, prometheus, alertmanager, gatus, loki, grafana, alloy |
-| `analytics`       | umami, umami-db, umami-init                                                  |
-| `docs`            | this site                                                                    |
-| `integrations`    | webhook-tester, webhook-tester-tls, mailpit                                  |
+| Profile (compose) | Containers                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| default (lean)    | `app`, `worker`, `worker-heavy`, `cron`, `edge`, `database`, `cache`, `limits`, `queue`, `media` |
+| `observability`   | tempo, otel-collector, prometheus, alertmanager, ntfy, gatus, loki, grafana, alloy               |
+| `analytics`       | umami, umami-db, umami-init                                                                      |
+| `docs`            | this site                                                                                        |
+| `integrations`    | webhook-tester, webhook-tester-tls, mailpit                                                      |
 
 `npm run compose:up:full` starts `observability`, `analytics` and `docs`; set `COMPOSE_PROFILES` in `.env` to keep any of them across every restart. The `bundled` value `.env-example` ships belongs to the production compose file.
 
@@ -82,7 +82,7 @@ owns `8080–8099`, which is what lets both stacks be up at once.
 
 ### The `app` stopped with `Exited (1)`
 
-`app`, `worker` and `cron` restart on failure at most five times, so a boot refusal (a bad variable, a
+`app`, `worker`, `worker-heavy` and `cron` restart on failure at most five times, so a boot refusal (a bad variable, a
 development setting in the wrong place) ends as `Exited (1)` in `podman ps -a` instead of looping.
 `npm run compose -- logs app`: the first lines name the refusal.
 

@@ -11,9 +11,12 @@ Part of [Docker & Podman](./docker-and-podman.md): every container, grouped, and
 
 ### App runtime
 
-| Container | Image                                                           | Port(s)                      | Role                                                                                                                                | Read next                           |
-| --------- | --------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `app`     | `docker/Dockerfile` (node:26.15.1-trixie-slim + baked `mongod`) | `NODE_PORT` (default `3000`) | Runs the Express API. In dev: bind-mounted source, hot-reload. Depends on `database`, `cache`, `limits`, `queue`, `otel-collector`. | [Runtime](../understand/runtime.md) |
+| Container      | Image                                                           | Port(s)                                                  | Role                                                                                                                       | Read next                                       |
+| -------------- | --------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `app`          | `docker/Dockerfile` (node:26.15.1-trixie-slim + baked `mongod`) | `NODE_PORT` (default `3000`); in dev `edge` publishes it | Runs the Express API. In dev: bind-mounted source, hot-reload. Depends on `database`, `media`, `cache`, `limits`, `queue`. | [Runtime](../understand/runtime.md)             |
+| `worker`       | `docker/Dockerfile`                                             | none published                                           | Takes the light and external queue jobs (`src/worker.ts`).                                                                 | [RabbitMQ](../understand/rabbitmq.md)           |
+| `worker-heavy` | `docker/Dockerfile`                                             | none published                                           | The same image, takes the heavy jobs, such as image digests.                                                               | [RabbitMQ](../understand/rabbitmq.md#job-kinds) |
+| `edge`         | `caddy:2.11.9-alpine` (digest-pinned)                           | `NODE_PORT` (loopback)                                   | Development only: sends `/images/*` to `media` and everything else to `app`.                                               | [Run locally](run-locally.md)                   |
 
 In production `app` also carries ceilings (`mem_limit: 1g`, `memswap_limit: 1g`, `pids_limit: 256`, a 256 MB `noexec` tmpfs at `/tmp`), set in `compose.production.yaml`. Under podman-compose `memswap_limit` is ignored; see [the compose provider](./docker-and-podman-podman.md#the-compose-provider-behind-podman-compose).
 
@@ -30,7 +33,8 @@ In production `app` also carries ceilings (`mem_limit: 1g`, `memswap_limit: 1g`,
 | `database` | `mongo:9.0.8` (digest-pinned)                  | `27017`                                | Primary datastore. Persists in the named volume `boilerplate_mongodb_volume`; seeded by the `app` container's own startup command, never by a host `npm run dev` — see [Which database am I looking at?](run-locally.md#which-database-am-i-looking-at). | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
 | `cache`    | `redis:8.10.3-alpine` (digest-pinned)          | `6379`                                 | Server-side response cache. Cache is intentionally ephemeral — data is lost on restart.                                                                                                                                                                  | [Redis Cache](../understand/redis-cache.md)             |
 | `limits`   | `redis:8.10.3-alpine` (digest-pinned)          | `6380` (loopback)                      | Second Redis for rate-limit counters and single-use claims. `noeviction`, so a counter is never dropped under memory pressure. The `cache` evicts freely.                                                                                                | [Redis Cache](../understand/redis-cache.md)             |
-| `queue`    | `rabbitmq:4-management-alpine` (digest-pinned) | `5672` (AMQP), `15672` (management UI) | Message broker for async jobs (email and the other background jobs). Management UI available in browser.                                                                                                                                                 | [RabbitMQ](../understand/rabbitmq.md)                   |
+| `queue`    | `rabbitmq:4-management-alpine` (digest-pinned) | `5672` (AMQP), `15672` (management UI) | Message broker for async jobs (email, image digests and the other background jobs). Management UI available in browser.                                                                                                                                  | [RabbitMQ](../understand/rabbitmq.md)                   |
+| `media`    | `garage:v2.5.0` (digest-pinned)                | none in dev                            | The image bucket, S3-compatible.                                                                                                                                                                                                                         | [Garage](../operate/garage.md)                          |
 
 ### Backups (production, opt-in)
 
@@ -81,6 +85,7 @@ Versions are in `compose.override.yaml`, not here; `docker/observability/validat
 | `tempo`          | Stores distributed traces received from the OTel Collector. Queried by Grafana.                                                                                                                                      |
 | `prometheus`     | Scrapes `/observability/metrics` from the app every 15 s. Evaluates alert rules. 7-day retention.                                                                                                                    |
 | `alertmanager`   | Receives firing alerts from Prometheus. Routes/groups notifications by the `ALERT_*` knobs; email goes to mailpit by default in local dev.                                                                           |
+| `ntfy`           | A local push server, the stand-in for the operator's own, so the critical-alert path can be proven without a phone.                                                                                                  |
 | `gatus`          | Stand-in for the off-host heartbeat service: mails mailpit when Alertmanager's `Watchdog` pings stop.                                                                                                                |
 | `loki`           | Stores log lines shipped by Alloy. Queried by Grafana via LogQL. 7-day retention, 180 days for the audit lines.                                                                                                      |
 | `alloy`          | Tails container log files and pushes entries to Loki, and receives browser telemetry (Grafana Faro) from the frontend, fanning it into Loki and the OTel Collector. Needs `CONTAINER_LOGS_PATH` in `.env` on Podman. |
@@ -114,12 +119,12 @@ rather than always-on.
 
 ## Service groups
 
-| Group         | Services                                                                                     | Why they are here                                                     |
-| ------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| App runtime   | `app`, `worker`, `cron`                                                                      | runs the backend, its queue consumers and its scheduled jobs          |
-| Core data     | `database`, `cache`, `limits`, `queue`                                                       | persistence, cache, rate-limit counters, and async jobs               |
-| Observability | `otel-collector`, `tempo`, `prometheus`, `alertmanager`, `gatus`, `loki`, `alloy`, `grafana` | traces, metrics, logs, and dashboards                                 |
-| Integrations  | `webhook-tester`, `webhook-tester-tls`, `mailpit`                                            | opt-in sinks for outbound webhooks and mail; `--profile integrations` |
+| Group         | Services                                                                                             | Why they are here                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| App runtime   | `app`, `worker`, `worker-heavy`, `cron`, `edge`                                                      | runs the backend, its queue consumers and its scheduled jobs          |
+| Core data     | `database`, `cache`, `limits`, `queue`, `media`                                                      | persistence, cache, rate-limit counters, and async jobs               |
+| Observability | `otel-collector`, `tempo`, `prometheus`, `alertmanager`, `ntfy`, `gatus`, `loki`, `alloy`, `grafana` | traces, metrics, logs, and dashboards; `--profile observability`      |
+| Integrations  | `webhook-tester`, `webhook-tester-tls`, `mailpit`                                                    | opt-in sinks for outbound webhooks and mail; `--profile integrations` |
 
 ## Read next
 

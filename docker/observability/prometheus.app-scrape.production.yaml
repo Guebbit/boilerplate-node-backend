@@ -1,4 +1,4 @@
-# The app's scrape jobs for the production `monitoring` profile, loaded through `scrape_config_files` (prometheus.production.config.yaml): the API and the queue worker behind the `metrics_token` secret.
+# The app's scrape jobs for the production `monitoring` profile, loaded through `scrape_config_files` (prometheus.production.config.yaml): the API and both queue workers behind the `metrics_token` secret.
 
 scrape_configs:
     - job_name: api

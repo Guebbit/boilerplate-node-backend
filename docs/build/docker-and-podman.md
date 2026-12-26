@@ -17,13 +17,18 @@ flowchart LR
 
     subgraph Compose["compose.yaml + compose.override.yaml"]
         subgraph AppRuntime["App runtime"]
-            App["app\nExpress API :3000"]
+            Edge["edge\nCaddy :3000"]
+            App["app\nExpress API"]
+            Workers["worker, worker-heavy\nqueue consumers"]
+            Cron["cron\nscheduled jobs"]
         end
 
         subgraph CoreData["Core data"]
             MongoDB[("database\nMongoDB :27017")]
             Redis[("cache\nRedis cache :6379")]
+            Limits[("limits\nRedis counters")]
             RabbitMQ["queue\nRabbitMQ AMQP :5672\nUI :15672"]
+            Media[("media\nGarage, the image bucket")]
         end
 
         subgraph ObsStack["Observability stack"]
@@ -34,17 +39,35 @@ flowchart LR
             Alloy["alloy\nLog collection + Faro"]
             Loki["loki\nLog storage :3100"]
             Grafana["grafana\nUI dashboard :3001"]
+            Gatus["gatus\nheartbeat watcher"]
+            Ntfy["ntfy\nlocal push server"]
         end
     end
 
-    Host --> App
+    Host --> Edge
+    Edge --> App
+    Edge --> Media
     App --> MongoDB
     App --> Redis
+    App --> Limits
     App --> RabbitMQ
+    App --> Media
+    Workers --> MongoDB
+    Workers --> Redis
+    Workers --> Limits
+    Workers --> RabbitMQ
+    Workers --> Media
+    Cron --> MongoDB
+    Cron --> Redis
+    Cron --> Limits
+    Cron --> RabbitMQ
+    Cron --> Media
     App -->|"OTLP/HTTP traces"| OTelCol
     OTelCol --> Tempo
     Prometheus -->|"scrape /observability/metrics"| App
     Prometheus -->|"firing alerts"| Alertmanager
+    Alertmanager -->|"Watchdog ping"| Gatus
+    Alertmanager -->|"critical alerts"| Ntfy
     Alloy --> Loki
     Tempo --> Grafana
     Prometheus --> Grafana
@@ -57,9 +80,9 @@ flowchart LR
     classDef ui fill:#fce7f3,stroke:#db2777,color:#111827;
 
     class Host host;
-    class App app;
-    class MongoDB,Redis,RabbitMQ data;
-    class OTelCol,Tempo,Prometheus,Alertmanager,Alloy,Loki obs;
+    class App,Edge,Workers,Cron app;
+    class MongoDB,Redis,Limits,RabbitMQ,Media data;
+    class OTelCol,Tempo,Prometheus,Alertmanager,Alloy,Loki,Gatus,Ntfy obs;
     class Grafana ui;
 ```
 
@@ -68,7 +91,7 @@ flowchart LR
 | Area                | Current implementation                                                                                                                                                                                                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App image           | `docker/Dockerfile` two app targets (plus the internal `build` and the `docs` site): `dev` (Debian, glibc, a baked `mongod`; the gate runs here — see [Running the gate in a container](#running-the-gate-in-a-container)) and `runtime` (`node:26.15.1-alpine`, the only one that ships) |
-| Local orchestration | `compose.yaml` and `compose.override.yaml` (loaded together) define app, cron, MongoDB, two Redis instances, RabbitMQ, and opt-in profiles: observability, analytics, docs, integrations                                                                                                  |
+| Local orchestration | `compose.yaml` and `compose.override.yaml` (loaded together) define app, worker, worker-heavy, cron, the edge proxy, MongoDB, two Redis instances, RabbitMQ, Garage, and opt-in profiles: observability, analytics, docs, integrations                                                    |
 | Dev workflow        | bind mount source code into `/app`, keep `node_modules` inside the container, hot-reload the one-process dev command                                                                                                                                                                      |
 | Podman support      | `compose:restart` and `compose:rebuild` run `${CONTAINER_ENGINE:-podman} compose`; export `CONTAINER_ENGINE=docker` to switch                                                                                                                                                             |
 
@@ -78,7 +101,7 @@ flowchart LR
 source never shadows the container's own install. Under podman-compose that volume keeps a stable
 name and is reused on every `up`, so it holds whatever was installed the day it was created.
 
-`app`, `worker` and `cron` therefore start with `docker/ensure-deps.sh`: it hashes `package-lock.json`,
+`app`, `worker`, `worker-heavy` and `cron` therefore start with `docker/ensure-deps.sh`: it hashes `package-lock.json`,
 compares it with a stamp inside the volume, and runs `npm ci` on a mismatch. A dependency added
 to the lockfile needs only `podman compose up -d` (or `compose:restart`). The dev image writes the
 same stamp at build time, so a fresh volume is not reinstalled.

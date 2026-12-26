@@ -60,7 +60,7 @@ podman-compose, on every machine that runs this repo: your laptop, staging, prod
 | podman-compose 1.6 (latest), run whole on the production file                   | Docker Compose behind `podman compose` |
 | ------------------------------------------------------------------------------- | -------------------------------------- |
 | managed mode (`COMPOSE_PROFILES=`) crashes: `required: false` is ignored        | starts                                 |
-| a failed `setup` still starts `app` and `cron`                                  | `up` fails, `app` and `cron` stay down |
+| a failed `setup` still starts the services that wait on it                      | `up` fails, they stay down             |
 | `memswap_limit` on `app` is ignored (fix merged upstream, PR #1574, unreleased) | honoured: no swap beyond `mem_limit`   |
 | `setup` and `mongo-rs-init` re-run on every dependent start                     | run once                               |
 

@@ -237,7 +237,7 @@ USER node
 EXPOSE 3000
 
 # No HEALTHCHECK here on purpose: Podman builds OCI images by default and OCI drops it, so the one
-# definition lives in `compose.production.yaml` (`app` and `cron`), which both engines read.
+# definition lives in `compose.production.yaml` (`app`, `worker`, `worker-heavy` and `cron`), which both engines read.
 # Outside compose, give the platform the same probe: `GET /livez`. docs/operate/health-checks.md
 
 ENTRYPOINT ["dumb-init", "--"]

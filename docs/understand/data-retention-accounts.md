@@ -132,7 +132,7 @@ flowchart LR
     Erase["erasure<br/><i>one transaction</i>"] --> Cascade["every module's<br/>erase hook"]
     Erase --> Ledger[("erasure ledger<br/>userId, at, kind")]
     Cascade --> Gone["account gone"]
-    Restore["restore an old snapshot<br/><i>app and cron stopped</i>"] --> Quarantine["quarantine:<br/>nothing reads it yet"]
+    Restore["restore an old snapshot<br/><i>app, workers and cron stopped</i>"] --> Quarantine["quarantine:<br/>nothing reads it yet"]
     Ledger -. "newest copy: live DB<br/>or newest snapshot" .-> Quarantine
     Quarantine --> Reapply["ops:reapply-erasures<br/>--since snapshot"]
     Reapply --> Log["restoration log<br/><i>who, which snapshot, how many</i>"]

@@ -176,7 +176,7 @@ share an instance with a cache that evicts on purpose.
 
 ```mermaid
 flowchart LR
-    App["app / cron"]
+    App["app / worker, worker-heavy / cron"]
     Cache[("cache<br/>allkeys-lru<br/>response bodies, tag indexes,<br/>refresh claims")]
     Limits[("limits<br/>noeviction<br/>rate-limit counters,<br/>single-use claims")]
     App -->|NODE_REDIS_URL| Cache

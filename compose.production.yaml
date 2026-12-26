@@ -12,11 +12,12 @@
 # A bare `docker compose up` on a server would load it, which is why `docker/deploy.sh` always names both.
 #
 # This file is the deployment. It runs the image built by the `runtime` stage of `docker/Dockerfile`, mounts
-# no source, exposes no database port to the host, and stops at the four services the application
-# cannot run without. Its `setup` service runs `deploy:setup` (the indexes, the access bootstrap and the media bucket) and
-# NEVER the demo seeder — `scenarios/apply.ts` refuses NODE_ENV=production outright, so a
-# production database starts empty and fills with real rows. Telemetry is exported over OTLP to a collector that is deliberately NOT
-# defined here — see the note at the bottom.
+# no source, exposes no database port to the host, and starts only the app's services and, with the
+# `bundled` profile, their stores; the rest is opt-in. Its `setup` service runs `deploy:setup` (the
+# indexes, the access bootstrap and the media bucket) and NEVER the demo seeder — `scenarios/apply.ts` refuses
+# NODE_ENV=production outright, so a production database starts empty and fills with real rows.
+# Telemetry is exported over OTLP to a collector that is deliberately NOT defined here — see the note
+# at the bottom.
 #
 #   docker/deploy.sh acme                 # build, start, check it is healthy, undo it when it is not
 #   docker/deploy.sh acme --rollback      # run the previous good image again
@@ -82,8 +83,8 @@ x-hardening: &hardening
         - /tmp:mode=1777,size=64m,noexec,nosuid
 
 # ── DATA-SERVICE HARDENING, ONCE ────────────────────────────────────────────────────────────────
-# Merged into `database`, `mongo-rs-init`, `cache` and `queue` with `<<: *data-hardening`. A
-# SEPARATE block from `x-hardening`: those three run our own code and can afford `read_only`, but
+# Merged into `database`, `mongo-rs-init`, `cache`, `limits` and `queue` with `<<: *data-hardening`.
+# A SEPARATE block from `x-hardening`: the app containers run our own code and can afford `read_only`, but
 # the official data images start as root, `chown` their data directory and then drop to their own
 # user, so their entrypoints need a few capabilities and a writable root.
 #
@@ -271,10 +272,11 @@ x-service-secrets: &service-secrets
 services:
     app:
         logging: *logging
-        # `image:` alongside `build:`: the image this build produces is tagged once, and `cron`/
-        # `setup` reference that same tag by `image:` alone — one build, three containers running
-        # it, never three separate builds of the same Dockerfile drifting apart. `build:` is the
-        # no-registry path (`docker/deploy.sh`); with a registry, `APP_IMAGE` names a pushed digest.
+        # `image:` alongside `build:`: the image this build produces is tagged once, and `worker`,
+        # `worker-heavy`, `cron` and `setup` reference that same tag by `image:` alone — one build,
+        # five containers running it, never five separate builds of the same Dockerfile drifting
+        # apart. `build:` is the no-registry path (`docker/deploy.sh`); with a registry, `APP_IMAGE`
+        # names a pushed digest.
         image: '${APP_IMAGE:?set APP_IMAGE, or deploy with docker/deploy.sh <client>}'
         # `context` and `dockerfile` are in compose.yaml.
         build:
@@ -606,9 +608,10 @@ services:
 
     # Runs once, then exits: `db:sync` reconciles the index set, `access:bootstrap` upserts the one
     # tenant, `db:sync-media` switches the media bucket's website on and carries the
-    # fixture images into it. `app`/`cron` both wait on this finishing successfully before they
-    # start — the Compose-native form of an orchestrator's initContainer/one-off Job, a shape that
-    # carries over unchanged to a Kubernetes deployment of the same image.
+    # fixture images into it. `app`, `cron` and the workers all wait on this finishing
+    # successfully before they start — the Compose-native form of an orchestrator's
+    # initContainer/one-off Job, a shape that carries over unchanged to a Kubernetes deployment of
+    # the same image.
     #
     # `image:`, not `build:` — same image `app` built, never a separate build of the same
     # Dockerfile. `docker/deploy.sh` builds `app` first, so the image exists before this runs.
@@ -671,7 +674,8 @@ services:
 
     # The media bucket: Garage (AGPL-3.0, docs/operate/garage.md), a single-node S3-compatible store,
     # holding every promoted image. Started with `bundled`, like `database`; a deployment on a managed
-    # bucket leaves the profile off, sets `NODE_MEDIA_S3_*` and drops this service.
+    # bucket leaves the profile off, sets `NODE_MEDIA_S3_ENDPOINT`/`_BUCKET`/`_REGION` (key id in
+    # `MEDIA_ACCESS_KEY_ID`) and drops this service.
     # `--single-node --default-bucket` lays the cluster out and creates the `media` bucket and its one
     # key on first start; `setup` then switches the bucket's website on and carries the fixture images in.
     #
@@ -786,7 +790,7 @@ services:
             - mongo-data:/data/db
             - mongo-keyfile-dir:/keyfile-dir
             # Read-write here — `mongo-entrypoint.sh` is what copies the CA's public cert out to
-            # this volume; every OTHER mount of it (`app`/`cron`/`setup`/`mongo-rs-init`) is `:ro`.
+            # this volume; every OTHER mount of it (the app containers, `mongo-rs-init` and `backup`) is `:ro`.
             - mongo-ca-dir:/ca-dir
             - ./docker/mongo-entrypoint.sh:/mongo-entrypoint.sh:ro
             # First-run only, same as the Umami init script: creates MONGO_APP_USER against an

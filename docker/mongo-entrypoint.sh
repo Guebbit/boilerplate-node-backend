@@ -65,7 +65,7 @@ if [ ! -s "$SERVER_PEM" ]; then
     chown 999:999 "$SERVER_PEM" "$CA_KEY"
 fi
 
-# The CA cert (not the key) is the only half `app`/`cron`/`setup`/`mongo-rs-init` need, to verify
+# The CA cert (not the key) is the only half the app containers, `mongo-rs-init` and `backup` need, to verify
 # mongod's certificate — copied out to the volume shared with them rather than handing any of
 # those containers the whole `/keyfile-dir` the keyFile and private keys also live in. Re-copied
 # every boot: idempotent, and covers a `/ca-dir` volume recreated on its own without `/keyfile-dir`.

@@ -1,4 +1,4 @@
-# The app's scrape jobs for the dev `observability` profile, loaded through `scrape_config_files` (prometheus.config.yaml): the API and the queue worker behind the metrics token, and the OTel collector.
+# The app's scrape jobs for the dev `observability` profile, loaded through `scrape_config_files` (prometheus.config.yaml): the API and both queue workers behind the metrics token, and the OTel collector.
 
 scrape_configs:
     # Scrape app business + runtime metrics exposed on /observability/metrics.
