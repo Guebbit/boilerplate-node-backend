@@ -48,3 +48,4 @@ Production with test data, to check what the test suite cannot: [A staging copy]
 - [ ] CI pairing with a frontend, or delete that job: [The paired-frontend job](docs/build/new-project.md#ci-pairing)
 - [ ] Start from the tier you want (empty, core or shop): [Choose the tier](docs/build/new-project.md#choose-the-tier)
 - [ ] The licence holder and the AGPL section 13 source offer: [License](README.md#license)
+- [ ] The accepted licences include copyleft ones (GPL, AGPL, LGPL, MPL), so a project that ships them may have to offer its own code under compatible terms: check before choosing the project's licence.

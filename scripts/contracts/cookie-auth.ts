@@ -4,8 +4,8 @@
  * `403` such a request can earn.
  *
  * In `cookie` mode the `__Host-session` cookie authenticates every route a bearer does, and an
- * UNSAFE request it authenticates is refused with 403 unless its `Origin` is an allowed frontend
- * origin (`kernel/middlewares/authorizations.ts#continueWithCookie`). Declaring that on each
+ * UNSAFE request it authenticates is refused with 403 when its `Origin` is a foreign one; a request
+ * naming none passes (`kernel/middlewares/authorizations.ts#continueWithCookie`). Declaring that on each
  * operation by hand would be a published claim with no guard behind it, so this step derives it
  * from `bearerAuth`, the one thing every such operation already says.
  *
