@@ -5,8 +5,9 @@ audience: [operator]
 
 # Free an account locked out of its second factor
 
-A person lost their authenticator app AND their backup codes, or the running total stopped their
-factors and no backup code is left. The app has no path for this on purpose: no self-service reset,
+A person lost their authenticator app AND their backup codes. Or the running total switched their
+factors off until a backup code works or an email undo leaves no app on, and neither will happen.
+The app has no path for this on purpose: no self-service reset,
 no staff route. This page is the hand procedure: **prove who they are, wait, then edit the
 database**. It is a technician's page; there is no command to run for it
 ([why](../understand/security-two-factor.md#the-controls-and-which-attack-each-one-answers)).
@@ -32,14 +33,14 @@ flowchart LR
     class E warn;
 ```
 
-| Step | What you do                                                                                                                                                                                                                                                                                           |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | **Prove who.** A customer: they read a code you mail to the address on the account, AND know the old password. A staff account: in person or on a call, and they enrol again during the call. The mailbox is lost: **refuse**. A helpdesk reset is the known attack route, so this step is the guard. |
-| 2    | **Read the account's audit events** (`auth.two_factor.*`, `auth.email_change.*`, `auth.oauth.*`). A recent email change, a new provider link or a removed factor means someone else may already hold the account: stop and treat it as a takeover.                                                    |
-| 3    | **Mail the person** at the account's address that a recovery was asked for. NIST SP 800-63B says recovery shall notify. The app sends no mail for this: you write it by hand.                                                                                                                         |
-| 4    | **Wait 24 hours.** Our own rule, no standard sets it: the real owner has a day to answer the notice.                                                                                                                                                                                                  |
-| 5    | **Password reset.** The person uses "forgot password" like anyone; a reset never clears a factor.                                                                                                                                                                                                     |
-| 6    | **The edit**, at once, below.                                                                                                                                                                                                                                                                         |
+| Step | What you do                                                                                                                                                                                                                                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | **Prove who**, [below](#prove-who). In doubt: refuse.                                                                                                                                                                                              |
+| 2    | **Read the account's audit events** (`auth.two_factor.*`, `auth.email_change.*`, `auth.oauth.*`). A recent email change, a new provider link or a removed factor means someone else may already hold the account: stop and treat it as a takeover. |
+| 3    | **Mail the person** at the account's address that a recovery was asked for. NIST SP 800-63B says recovery shall notify. The app sends no mail for this: you write it by hand.                                                                      |
+| 4    | **Wait 24 hours.** Our own rule, no standard sets it: the real owner has a day to answer the notice.                                                                                                                                               |
+| 5    | **Password reset.** The person uses "forgot password" like anyone; a reset never clears a factor.                                                                                                                                                  |
+| 6    | **The edit**, at once, below.                                                                                                                                                                                                                      |
 
 **A takeover by an email change** (step 2 found one). Try these before any edit:
 
@@ -48,7 +49,72 @@ flowchart LR
    stop here unless the next point applies.
 2. Still asked for a code they never set up: find when the app came, `auth.two_factor.enrolled`
    beside `auth.email_change.requested` in the audit trail. An app armed before the request stays
-   after an undo, and so does any app on a staff account.
+   after an undo, and so does any app on a staff account. After an undo a customer asked for an
+   app's code has no old password, so [step 1](#prove-who) refuses them for 180 days; only a staff
+   member goes on. Emailed codes stopped at 100 wrong tries need no technician after an undo that
+   leaves no app on: it clears the count.
+
+## Prove who {#prove-who}
+
+Do all of this BEFORE step 5: the reset in that step would itself count against the person. Paste
+the whole block of each query, in the same shell: its first line sets the account's id. Typed line by
+line, the second one fails at `.find`, and that error is not "no fresh row".
+
+**A customer needs both** of these:
+
+1. They read back a code you mail to the account's address.
+2. The old password. It counts only when this finds nothing:
+
+```js
+const id = ObjectId('<the account id>');
+db.auditlogs.find(
+    {
+        actorUserId: '<the account id>', // a string here
+        outcome: 'success',
+        action: { $in: ['auth.password_reset.completed', 'auth.email_change.undone'] },
+        timestamp: { $gte: new Date(Date.now() - 180 * 86400000) }
+    },
+    { action: 1, timestamp: 1 }
+);
+```
+
+One row, a finished "Forgot password" or a "this wasn't me" click: **refuse**. The FIRST password of
+an account staff made is written by the same link and leaves the same row, so for 180 days after
+choosing it that person is refused too.
+
+**Never ask for the password.** They type it on the sign-in page, then you run at once:
+
+```js
+const id = ObjectId('<the account id>');
+db.verificationtokens
+    .find({ userId: id, type: 'mfa-challenge' }, { amr: 1, sentAt: 1 })
+    .sort({ sentAt: -1 })
+    .limit(1);
+```
+
+`amr: ["pwd"]` with a `sentAt` of this moment: it was right. No fresh row: **refuse**.
+`amr: ["google"]` or `["github"]` is a provider sign-in and does not count. The row lives 5 minutes,
+10 with emailed codes on.
+
+Then run the first query **again**: a row now means the password was reset while you waited:
+**refuse**.
+
+Rehearsed on 2026-12-26: both queries as written here, in `mongosh` on `mongo:9.0.8` (the stack's own
+image), against the demo server's seeded two-factor account. The right password left one
+`mfa-challenge` row with `amr: ['pwd']` and a wrong one left none. The audit query found nothing until
+a "Forgot password" was finished, then that row. Also run in a thief's order: the audit query empty, a
+reset, a sign-in with the new password (a fresh `amr: ['pwd']` row), the audit query again with the
+reset's row. The email undo and a provider sign-in were not run.
+
+- **These never count:** a second mail, a Google or GitHub sign-in, a device still signed in, a
+  personal token, a photo of a document, answers about orders or addresses, "I never set up that
+  app".
+- **Everyone else is refused**, also a Google-only customer: they open a new account with another
+  address; the old one keeps its address. A lost mailbox stays a refusal.
+- **Staff:** in person or on a call, and they enrol again during the call. On a call, somebody here
+  must recognise them.
+- **Limits:** the trail reaches back `NODE_AUDIT_RETENTION_DAYS` (180 by default; a lower value sees
+  less), and a reset's row can, rarely, be missing.
 
 ## The edit
 
@@ -98,7 +164,7 @@ Then, by hand. In these commands `id` is the `const id = ObjectId("<the account 
 ## The light branch
 
 Only the running total stopped the factors and the person still has their app (the status read
-carries `factorsOff: true`): after the same proof, clear the total alone, nothing else:
+carries `factorsOff: true`): after [the same proof](#prove-who), clear the total alone, nothing else:
 
 ```js
 db.users.updateOne({ _id: id }, { $set: { mfaTotalFailures: 0 } });

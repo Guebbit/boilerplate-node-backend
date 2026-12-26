@@ -68,8 +68,8 @@ delivered method armed, because a mailed code has an SMTP queue and an app switc
   armed authenticator app arms nothing new either: the new secret waits in `pendingAuthenticator`
   beside the working app and swaps in only once confirmed (within ten minutes).
 - **A run of wrong codes is bounded twice.** Ten in a window lock the checks (15 minutes, doubling
-  to 2 hours); 100 in a row switch the app and emailed codes off until a backup code works (NIST SP
-  800-63B 3.2.2).
+  to 2 hours); 100 in a row switch the app and emailed codes off until a backup code works or an email
+  undo leaves no app on (NIST SP 800-63B 3.2.2).
 - **Backup codes are returned when the account held none when the method was armed** — they recover the
   account, not the method. Losing the last factor discards them. A code is spent by one
   conditional pull, so the same code sent twice in parallel works once.
@@ -90,7 +90,7 @@ delivered method armed, because a mailed code has an SMTP queue and an app switc
 - **There is no app path to recover a lost factor.** No self-service reset (a mailbox-based one
   would make 2FA only as strong as the inbox it defends against), and no staff reset either: a
   credential is its owner's alone, so no `/users` route can clear a second factor. A lost device
-  and lost backup codes are fixed by a technician, by hand, in the database ([the procedure](../operate/locked-out-account.md)). One exception: the
+  and lost backup codes are fixed by a technician, by hand, in the database ([the procedure](../operate/locked-out-account.md)). The technician asks for [two proofs](../operate/locked-out-account.md#prove-who), never the mailbox alone. One exception: the
   [email undo](../modules/account-proof-and-export.md#undo-reclaims) removes an app armed since the
   change was first asked for, never on a staff account: that one is likely the thief's.
 

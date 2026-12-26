@@ -423,7 +423,7 @@ export const signInMethodChangedEmail = (
  *
  * @param minutes - how long the lock lasts, so the copy and the server never disagree
  * @param stopped - whether the running total just reached its ceiling, so the app and emailed codes
- *   are off until a backup code is used
+ *   are off until a backup code works or an email undo leaves no app on
  */
 export const twoFactorLockedEmail = (
     locale: string,

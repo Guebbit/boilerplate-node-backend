@@ -23,7 +23,10 @@ export const rulesSchema = z.strictObject({
             lockMs: count,
             /** The longest a lock may last, in milliseconds. */
             lockMaxMs: count,
-            /** Wrong codes in a row after which only a backup code works. */
+            /**
+             * Wrong codes in a row that stop the app and emailed codes until a backup code works or
+             * an email undo leaves no app on.
+             */
             maxTotalFailures: count
         }),
         deliveredCodes: z.strictObject({

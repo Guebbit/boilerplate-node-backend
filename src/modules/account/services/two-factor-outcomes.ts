@@ -156,7 +156,8 @@ export const rejectWrongCode = (user: UserDocument): Promise<ResponseReject> =>
 
 /**
  * The rejection a code earns once the running total stopped the app and emailed codes: 422, never
- * a 429, because waiting does not help. Only a backup code works again.
+ * a 429, because waiting does not help: the factors stay off until a backup code works or an email
+ * undo leaves no app on.
  */
 export const rejectFactorsOff = (): ResponseReject =>
     generateReject(422, [

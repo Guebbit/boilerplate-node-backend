@@ -20,8 +20,9 @@ export const MFA_LOCK_MS: number = twoFactorRules.lockout.lockMs;
 export const MFA_LOCK_MAX_MS: number = twoFactorRules.lockout.lockMaxMs;
 
 /**
- * Wrong codes in a row, over every window, after which the app and emailed codes stop and only a
- * backup code works. NIST SP 800-63B 3.2.2 allows at most 100. From `rules.yaml`.
+ * Wrong codes in a row, over every window, after which the app and emailed codes stop until a
+ * backup code works or an email undo leaves no app on. NIST SP 800-63B 3.2.2 allows at most 100.
+ * From `rules.yaml`.
  */
 export const MFA_MAX_TOTAL_FAILURES: number = twoFactorRules.lockout.maxTotalFailures;
 

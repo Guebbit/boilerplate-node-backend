@@ -13,8 +13,9 @@ twoFactor:
         lockMs: 900000
         # The longest a lock may last: 2 hours.
         lockMaxMs: 7200000
-        # Wrong codes in a row, over every window, after which the app and emailed codes stop and
-        # only a backup code works. A right code starts the count again; a password reset does not.
+        # Wrong codes in a row, over every window, after which the app and emailed codes stop until
+        # a backup code works or an email undo leaves no app on. A right code starts the count again;
+        # a password reset does not.
         maxTotalFailures: 100
     # The short numeric codes a delivered method (email, SMS) sends.
     deliveredCodes:

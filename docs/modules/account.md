@@ -546,7 +546,7 @@ One early choice in a client's `.env`: `NODE_SESSION_MODE`, how people stay sign
 
 ## What it adds to the shared reference {#reference-notes}
 
-- **Errors:** the 2FA wrong-code lock answers `RATE_LIMITED` on the tenth wrong code of a window. The stop at 100 wrong codes in a row is a `422` `TWO_FACTOR_FACTORS_OFF` with its own sentence, not a 429: waiting does not help, only a backup code does.
+- **Errors:** the 2FA wrong-code lock answers `RATE_LIMITED` on the tenth wrong code of a window. The stop at 100 wrong codes in a row is a `422` `TWO_FACTOR_FACTORS_OFF` with its own sentence, not a 429: waiting does not help. The app and emailed codes stay off until a backup code works or an email undo leaves no app on.
 - **Responses:** the session list is an unpaged `{ sessions }`, and logout answers `204` with no body.
 
 ## Where it departs from the template

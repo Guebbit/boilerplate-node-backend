@@ -16,8 +16,9 @@ proves the address a `POST /account/email-change` request has **asked for**. The
 token that could swap in a `pendingEmail` would be an account takeover with an extra step.
 
 A **proved** old address (`verifiedAt` set) gets a one-time **undo link** in its notice, valid for
-7 days from the request and kept through a password change (a password change purges every other
-pending one-time token, not this one). Only the newest request's link lives. While the change is
+7 days from the request and kept through a password change (which purges the pending reset,
+verification and email-change links and the open sign-in challenges, not this one). Only the newest
+request's link lives. While the change is
 pending the undo cancels it; once the new address was confirmed it restores `previousEmail`, a field
 written at the swap. While that link lives, [nobody can take it away](#undo-window). Either
 way every session ends, and `api-keys` and `personal-tokens` revoke the keys and tokens the person

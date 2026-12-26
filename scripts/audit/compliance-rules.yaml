@@ -406,7 +406,7 @@ rules:
           (`NODE_ANTIBOT_EMAIL_ALLOWLIST`). The two-factor lockout sets a timed lock on the person
           after too many wrong codes and mails them (no code is checked during the lock, backup
           codes included); the lock ends on its own. After 100 wrong codes in a row, the app and
-          emailed codes stop and only a backup code works
+          emailed codes stop until a backup code works or an email undo leaves no app on
           (account/services/two-factor-lockout.ts, account/two-factor/lockout.ts). The inactivity
           reaper warns by mail; any sign-in before the deletion resets it; after the soft delete
           only staff can restore the account within the grace (account/services/reap-inactive.ts).
