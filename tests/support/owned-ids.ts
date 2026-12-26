@@ -82,15 +82,21 @@ export interface NotAList extends OwnedId {
  * Customer reads with no path id whose answer is not a list of rows owned by someone: each says
  * why. Everything else, a new list included, has to be in {@link OWNED_LIST} with a case.
  */
-export const NOT_A_LIST: readonly NotAList[] = of('account', [
-    'GET /account',
-    'GET /account/reauth',
-    'GET /account/2fa',
-    'GET /account/export'
-]).map((entry) => ({
-    ...entry,
-    reason: 'one document, the caller’s own account; the id comes from the session, not the request'
-}));
+export const NOT_A_LIST: readonly NotAList[] = [
+    ...of('account', [
+        'GET /account',
+        'GET /account/reauth',
+        'GET /account/2fa',
+        'GET /account/export'
+    ]).map((entry) => ({
+        ...entry,
+        reason: 'one document, the caller’s own account; the id comes from the session, not the request'
+    })),
+    ...of('personal-tokens', ['GET /account/personal-tokens/options']).map((entry) => ({
+        ...entry,
+        reason: 'what the caller may put on a token, worked out from the session; it reads no stored row'
+    }))
+];
 
 /**
  * Lists of the caller's rows: seed A twice and B once, read as A, and none of B's markers may

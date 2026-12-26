@@ -4,8 +4,8 @@
  * `requirePermission`: a token never manages tokens, so `isAuth` (a session) and not
  * `isAuthOrOwnerToken`, and none of the rules but `create` can be held by a token anyway.
  *
- * - `accountRouter`, at `/account`: the caller's own list, read, create and revoke. Beside
- *   `account`'s own router, as `audit-logs`' is.
+ * - `accountRouter`, at `/account`: the caller's own list, read, what a creation accepts, create
+ *   and revoke. Beside `account`'s own router, as `audit-logs`' is.
  * - `staffRouter`, at `/personal-tokens`: every person's list and a revoke of any.
  *
  * @see docs/modules/personal-tokens.md#routes
@@ -16,6 +16,7 @@ import { getAuth, isAuth, requirePermission } from '@kernel/middlewares/authoriz
 import { noStore } from '@infrastructure/http/middlewares/cache';
 import { listPersonalTokens, listAllPersonalTokens } from './controllers/get-personal-tokens';
 import { getPersonalToken } from './controllers/get-personal-token';
+import { getPersonalTokenOptions } from './controllers/get-personal-token-options';
 import { createPersonalToken } from './controllers/post-personal-token';
 import {
     revokePersonalToken,
@@ -32,6 +33,15 @@ accountRouter.get(
     noStore,
     requirePermission('read', 'PersonalToken'),
     listPersonalTokens
+);
+// Before `/:id`, or `options` is read as an id. Not `create`: that asks a fresh login.
+accountRouter.get(
+    '/personal-tokens/options',
+    getAuth,
+    isAuth,
+    noStore,
+    requirePermission('read', 'PersonalToken'),
+    getPersonalTokenOptions
 );
 accountRouter.get(
     '/personal-tokens/:id',

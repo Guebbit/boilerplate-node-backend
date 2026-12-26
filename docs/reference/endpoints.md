@@ -86,7 +86,7 @@ Mint, list, read one and revoke machine credentials (`/api-keys`), each behind `
 
 > The domain behind these routes: [`personal-tokens`](../modules/personal-tokens.md) · routes and middleware: `src/modules/personal-tokens/routes.ts`
 
-A person's own tokens (`/account/personal-tokens`: list, read one, create, revoke) and the staff door (`GET /personal-tokens`, `DELETE /personal-tokens/{id}`). A session only: a token never manages tokens. Only a digest of the token is stored.
+A person's own tokens (`/account/personal-tokens`: list, read one, what a creation accepts, create, revoke) and the staff door (`GET /personal-tokens`, filtered by `credential` and `owner`, and `DELETE /personal-tokens/{id}`). A session only: a token never manages tokens. Only a digest of the token is stored.
 
 ## Audit
 

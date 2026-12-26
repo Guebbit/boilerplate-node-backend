@@ -12,7 +12,9 @@ import { freezeDate, advanceDate } from '@tests/clock';
 import { reauthWindowSeconds } from '@kernel/config';
 import { accessService, DEPLOYMENT_TENANT_SLUG } from '@modules/access';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
+import { PERMISSION_RULES } from '@kernel/permissions';
 import { DAY_MS } from '@domain-primitives/time';
+import { userRepository } from '@modules/users/tests/factories';
 import { personalTokenRepository } from '../../repository';
 import { personalTokenModel } from '../../model';
 import { personalTokenFor, personalTokensModule } from '../factories';
@@ -174,6 +176,90 @@ describe('POST /account/personal-tokens', () => {
         expect(stale.status).toBe(401);
         expect(stale.body.errors[0].code).toBe('REAUTH_REQUIRED');
         expect(await personalTokenModel.countDocuments()).toBe(1);
+    });
+});
+
+/** What a creation accepts from this session. */
+const optionsFor = (bearer: string) =>
+    api().get('/account/personal-tokens/options').set('Authorization', bearer);
+
+describe('GET /account/personal-tokens/options', () => {
+    it.each(['customer', 'manager', 'admin'])(
+        'offers the %s role exactly the rules the creation accepts',
+        async (role) => {
+            const { bearer } = await authenticateAsRole(role);
+            const everyRule = PERMISSION_RULES.map((rule) => rule.id);
+
+            const options = await optionsFor(bearer);
+            const refused = await api()
+                .post('/account/personal-tokens')
+                .set('Authorization', bearer)
+                .send(body({ permissions: everyRule }));
+
+            expect(options.status).toBe(200);
+            expect(refused.status).toBe(422);
+            const offered = new Set(options.body.permissions as string[]);
+            expect((refused.body.errors[0].details.permissions as string[]).toSorted()).toEqual(
+                everyRule.filter((id) => !offered.has(id)).toSorted()
+            );
+        }
+    );
+
+    it('offers an administrator a list and a date the creation takes whole', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+        const options = await optionsFor(bearer);
+        expect(options.status).toBe(200);
+
+        const created = await api()
+            .post('/account/personal-tokens')
+            .set('Authorization', bearer)
+            .send({
+                name: 'everything',
+                permissions: options.body.permissions,
+                expiresAt: options.body.maxExpiresAt
+            });
+
+        expect(created.status).toBe(201);
+    });
+
+    it('offers a customer their own account, sorted, and nothing they may not put on a token', async () => {
+        const { bearer } = await authenticateAsRole('customer');
+
+        const options = await optionsFor(bearer);
+
+        expect(options.status).toBe(200);
+        const offered = options.body.permissions as string[];
+        expect(offered).toEqual(expect.arrayContaining(['read:Account', 'write:Account']));
+        expect(offered).not.toContain('create:PersonalToken');
+        expect(offered).not.toContain('readAll:Note');
+        expect(offered).toEqual(offered.toSorted());
+    });
+
+    it('offers a manager without an authenticator app exactly what a customer gets', async () => {
+        const customer = await authenticateAsRole('customer');
+        const manager = await authenticateAsRole('manager');
+        const armed = await optionsFor(manager.bearer);
+        await userRepository.updateMany(
+            { _id: manager.user.id },
+            { $unset: { authenticatorEnabledAt: 1 } }
+        );
+
+        const unarmed = await optionsFor(manager.bearer);
+        const theirs = await optionsFor(customer.bearer);
+
+        expect([armed.status, unarmed.status, theirs.status]).toEqual([200, 200, 200]);
+        expect(armed.body.permissions).not.toEqual(theirs.body.permissions);
+        expect(unarmed.body.permissions).toEqual(theirs.body.permissions);
+    });
+
+    it('answers a session that has not proved itself lately', async () => {
+        freezeDate();
+        const { bearer } = await authenticateAsRole('manager');
+        advanceDate((reauthWindowSeconds('critical') + 1) * 1000);
+
+        const options = await optionsFor(bearer);
+
+        expect(options.status).toBe(200);
     });
 });
 

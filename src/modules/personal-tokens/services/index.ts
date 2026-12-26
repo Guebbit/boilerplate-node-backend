@@ -12,6 +12,7 @@ export const personalTokensService = {
     listOwn: personalTokens.listOwn,
     listAll: personalTokens.listAll,
     getOwn: personalTokens.getOwn,
+    creationOptions: personalTokens.creationOptions,
     create: personalTokens.create,
     revokeOwn: personalTokens.revokeOwn,
     revokeAny: personalTokens.revokeAny,
