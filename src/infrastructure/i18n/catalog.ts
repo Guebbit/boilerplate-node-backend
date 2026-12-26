@@ -188,6 +188,9 @@ const deepMerge = (
  *
  * Read from disk once per locale and cached; every caller gets its own copy, so mutating the
  * result (the overrides layer does) never leaks into the next read.
+ *
+ * @param tag - a language tag; only a tag that names one of our files opens anything
+ * @throws {Error} when no shared dictionary file carries that language
  */
 export const readLocaleDictionary = (tag: string): Record<string, unknown> => {
     // Files are named by the canonical tag, so `pt-br` reads `pt-BR.json`.
@@ -200,13 +203,8 @@ export const readLocaleDictionary = (tag: string): Record<string, unknown> => {
     if (cached) return structuredClone(cached);
 
     // Shared file first, module contributions layered on top — hence a module CAN shadow a key.
-    const merged = JSON.parse(
-        readFileSync(
-            dictionaryPathIn(LOCALES_DIRECTORY, locale) ??
-                path.join(LOCALES_DIRECTORY, `${locale}.json`),
-            'utf8'
-        )
-    ) as Record<string, unknown>;
+    const merged = readDictionaryFile(LOCALES_DIRECTORY, locale);
+    if (!merged) throw new Error(`No dictionary file for the language "${locale}".`);
 
     // Registration order decides who wins a collision, which is why nothing is allowed to collide.
     for (const directory of localeDirectories) {

@@ -12,6 +12,8 @@ import { logger } from '@infrastructure/adapters/logger';
 import { recordJobOutcome } from '@infrastructure/persistence/lease';
 import { assertProcessConfig } from '@app/config';
 import { loadDevelopmentDoubles } from '@app/development-doubles';
+import type * as LoggerModule from '@infrastructure/adapters/logger';
+import { setEnvironment } from '@tests/environment';
 
 /**
  * Inline `jest.fn()`s rather than outer consts: `jest.mock` is hoisted above the imports, so a
@@ -76,8 +78,37 @@ describe('runScript on an invalid environment', () => {
         expect(main).not.toHaveBeenCalled();
         expect(process.exitCode).toBe(1);
         expect(mockError).toHaveBeenCalledWith(
-            expect.objectContaining({ error: expect.stringContaining('NODE_PORT') as string })
+            expect.objectContaining({
+                error: new Error(
+                    'Refusing to boot: invalid values — NODE_PORT: expected whole number'
+                )
+            })
         );
+    });
+
+    // The gate quotes what was typed, so its message can hold an address the log has to mask.
+    it('still says why and cleans up when the pseudonym key is one of the bad variables', async () => {
+        setEnvironment({ NODE_PSEUDONYM_KEY: undefined });
+        const { redactFormat } = jest.requireActual<typeof LoggerModule>(
+            '@infrastructure/adapters/logger'
+        );
+        mockAssertProcessConfig.mockImplementation(() => {
+            throw new Error('Refusing to boot: NODE_PORT: got "10.0.0.5:3000"');
+        });
+        const printed: string[] = [];
+        // The real format on the record runScript hands over: it is what throws, or does not.
+        mockError.mockImplementationOnce((record) => {
+            // `as object`: runScript only ever hands the logger a record, never a bare string.
+            const info = { level: 'error', message: '', ...(record as object) };
+            printed.push(JSON.stringify(redactFormat().transform(info)));
+            return logger;
+        });
+        const cleanup = jest.fn().mockResolvedValue(undefined);
+
+        await runScript(undefined, () => Promise.resolve(), cleanup);
+
+        expect(printed.join('')).toContain('NODE_PORT: got \\"[REDACTED]:3000');
+        expect(cleanup).toHaveBeenCalledTimes(1);
     });
 
     it('still closes what the caller opened', async () => {
@@ -138,9 +169,8 @@ describe('runScript and the development doubles', () => {
     });
 
     it('refuses to run when they cannot load: says why, exits non-zero, still cleans up, no outcome', async () => {
-        mockLoadDevelopmentDoubles.mockRejectedValue(
-            new Error('NODE_ENV=development, but this image has no `scenarios/`')
-        );
+        const failure = new Error('NODE_ENV=development, but this image has no `scenarios/`');
+        mockLoadDevelopmentDoubles.mockRejectedValue(failure);
         const main = jest.fn().mockResolvedValue(undefined);
         const cleanup = jest.fn().mockResolvedValue(undefined);
 
@@ -149,9 +179,7 @@ describe('runScript and the development doubles', () => {
         expect(main).not.toHaveBeenCalled();
         expect(mockAssertProcessConfig).not.toHaveBeenCalled();
         expect(process.exitCode).toBe(1);
-        expect(mockError).toHaveBeenCalledWith(
-            expect.objectContaining({ error: expect.stringContaining('no `scenarios/`') as string })
-        );
+        expect(mockError).toHaveBeenCalledWith(expect.objectContaining({ error: failure }));
         expect(cleanup).toHaveBeenCalledTimes(1);
         expect(mockRecordJobOutcome).not.toHaveBeenCalled();
     });
@@ -178,17 +206,18 @@ describe('runScript', () => {
         expect(mockError).not.toHaveBeenCalled();
     });
 
-    it('sets exit code 1 and logs the reason when the body throws', async () => {
+    // The logger can only clean an error it is given whole: its text, or its stack, may quote an address.
+    it('sets exit code 1 and hands the logger the error itself when the body throws', async () => {
+        const failure = new Error('Redis is unreachable');
+
         await runScript(
             undefined,
-            () => Promise.reject(new Error('Redis is unreachable')),
+            () => Promise.reject(failure),
             () => Promise.resolve()
         );
 
         expect(process.exitCode).toBe(1);
-        expect(mockError).toHaveBeenCalledWith(
-            expect.objectContaining({ error: 'Redis is unreachable' })
-        );
+        expect(mockError).toHaveBeenLastCalledWith({ message: 'Script failed.', error: failure });
     });
 
     /* The hang: cleanup as the last statement of the happy path is cleanup a throw skips. */
@@ -210,7 +239,7 @@ describe('runScript', () => {
 
         expect(process.exitCode).toBe(ORIGINAL_EXIT_CODE);
         expect(mockWarn).toHaveBeenCalledWith(
-            expect.objectContaining({ error: 'quit on a dead socket' })
+            expect.objectContaining({ error: new Error('quit on a dead socket') })
         );
     });
 
@@ -223,9 +252,11 @@ describe('runScript', () => {
 
         expect(process.exitCode).toBe(1);
         // Each failure reported as what it was: the body's as the error, cleanup's as a warning.
-        expect(mockError).toHaveBeenCalledWith(expect.objectContaining({ error: 'boom' }));
+        expect(mockError).toHaveBeenCalledWith(
+            expect.objectContaining({ error: new Error('boom') })
+        );
         expect(mockWarn).toHaveBeenCalledWith(
-            expect.objectContaining({ error: 'and cleanup too' })
+            expect.objectContaining({ error: new Error('and cleanup too') })
         );
     });
 
@@ -238,9 +269,10 @@ describe('runScript', () => {
         );
 
         expect(process.exitCode).toBe(1);
-        expect(mockError).toHaveBeenCalledWith(
-            expect.objectContaining({ error: 'a bare string', stack: undefined })
-        );
+        expect(mockError).toHaveBeenLastCalledWith({
+            message: 'Script failed.',
+            error: 'a bare string'
+        });
     });
 });
 
@@ -289,6 +321,8 @@ describe('runScript on an invalid environment with a failing cleanup', () => {
             () => Promise.reject(new Error('quit failed'))
         );
 
-        expect(mockWarn).toHaveBeenCalledWith(expect.objectContaining({ error: 'quit failed' }));
+        expect(mockWarn).toHaveBeenCalledWith(
+            expect.objectContaining({ error: new Error('quit failed') })
+        );
     });
 });

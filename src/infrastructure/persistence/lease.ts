@@ -17,14 +17,8 @@
 import { randomUUID } from 'node:crypto';
 import { model, Schema } from 'mongoose';
 import type { Document, Model } from 'mongoose';
-import { logger } from '@infrastructure/adapters/logger';
+import { errorSummary, logger } from '@infrastructure/adapters/logger';
 import { isDuplicateKey } from '@infrastructure/persistence/mongo-errors';
-/**
- * js-toolkit: consults a bare string, an `Error`, then a `message` on the value itself, so a
- * rejection that is not an `Error` still yields its message. `String(error)` is the fallback
- * rather than the toolkit's default empty string. https://github.com/Guebbit/js-toolkit
- */
-import { extractErrorMessage } from '@guebbit/js-toolkit';
 
 /**
  * A stored lease, one document per job name.
@@ -42,7 +36,7 @@ export interface LeaseDocument extends Document<string> {
     expiresAt: Date;
     /** When the job last finished successfully. */
     lastSuccessAt?: Date;
-    /** The last failure's message, kept until a success clears it. */
+    /** The last failure as `errorSummary` words it, kept until a success clears it. */
     lastError?: string;
     /** Mongoose timestamp: first acquisition. */
     createdAt?: Date;
@@ -179,7 +173,7 @@ const releaseLease = (
                 ? {
                       $set: {
                           expiresAt: RELEASED,
-                          lastError: extractErrorMessage(outcome.error, String(outcome.error))
+                          lastError: errorSummary(outcome.error)
                       }
                   }
                 : {
@@ -227,7 +221,7 @@ export const recordJobOutcome = (
                 ...(outcome.failed
                     ? {
                           $set: {
-                              lastError: extractErrorMessage(outcome.error, String(outcome.error))
+                              lastError: errorSummary(outcome.error)
                           }
                       }
                     : { $set: { lastSuccessAt: new Date() }, $unset: { lastError: '' } })

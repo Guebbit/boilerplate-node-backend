@@ -23,6 +23,17 @@ setupTestDb();
 /** A minute — long enough that nothing in these cases expires by accident. */
 const MINUTE_MS = 60_000;
 
+/** What is stored of {@link duplicateKey}: its kind and the line of ours that threw it. */
+const QUOTES_NOTHING =
+    /^MongoServerError \(11000\) at tests\/integration\/persistence\/lease\.test\.ts:\d+$/;
+
+/** A duplicate-key error as the driver builds it: its message names a person's address. */
+const duplicateKey = () =>
+    Object.assign(new Error('E11000 duplicate key dup key: { email: "ada@example.com" }'), {
+        name: 'MongoServerError',
+        code: 11_000
+    });
+
 describe('withLease', () => {
     it('runs the body for only one of two callers contending for the same held lease', async () => {
         const started: number[] = [];
@@ -167,6 +178,17 @@ describe('withLease', () => {
         expect(afterSuccess?.lastError).toBeUndefined();
     });
 
+    it('stores what kind of failure it was and where, never the address a database error quotes', async () => {
+        await expect(
+            withLease('scheduled-jobs-test.quoting', MINUTE_MS, () =>
+                Promise.reject(duplicateKey())
+            )
+        ).rejects.toThrow();
+
+        const stored = await leaseModel.findById('scheduled-jobs-test.quoting').lean().exec();
+        expect(stored?.lastError).toMatch(QUOTES_NOTHING);
+    });
+
     it('resolves the duplicate-key race against an already-held, unexpired lease as "someone else has it"', async () => {
         const now = new Date();
         await leaseModel.create({
@@ -231,6 +253,19 @@ describe('recordJobOutcome', () => {
             .exec();
         expect(afterSuccess?.lastSuccessAt).toBeInstanceOf(Date);
         expect(afterSuccess?.lastError).toBeUndefined();
+    });
+
+    it('stores what kind of failure it was and where, never the address a database error quotes', async () => {
+        await recordJobOutcome('scheduled-jobs-test.outcome-quoting', {
+            failed: true,
+            error: duplicateKey()
+        });
+
+        const stored = await leaseModel
+            .findById('scheduled-jobs-test.outcome-quoting')
+            .lean()
+            .exec();
+        expect(stored?.lastError).toMatch(QUOTES_NOTHING);
     });
 
     it('does not overwrite an existing owner — $setOnInsert only applies to a brand-new row', async () => {

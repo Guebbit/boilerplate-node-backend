@@ -46,12 +46,16 @@ const attemptCookies = (start: { headers: Record<string, unknown> }): string =>
     cookieHeader(start, '__Host-oauth_state', '__Host-oauth_verifier');
 
 describe('GET /account/oauth/:provider', () => {
-    it('answers 404 for a provider this deployment never configured', async () => {
-        const response = await api().get('/account/oauth/not-a-real-provider');
+    // `constructor` is a name every plain object answers to: a lookup in one would find, and run, it.
+    it.each(['not-a-real-provider', 'constructor'])(
+        'answers 404 for a provider this deployment never configured (%s)',
+        async (name) => {
+            const response = await api().get(`/account/oauth/${name}`);
 
-        expect(response.status).toBe(404);
-        expect(response.type).toBe('application/problem+json');
-    });
+            expect(response.status).toBe(404);
+            expect(response.type).toBe('application/problem+json');
+        }
+    );
 
     it('redirects to the consent step and sets the CSRF state and PKCE verifier cookies', async () => {
         const response = await api().get('/account/oauth/fake');
@@ -63,12 +67,13 @@ describe('GET /account/oauth/:provider', () => {
     });
 
     it.each(['__Host-oauth_state', '__Host-oauth_verifier'])(
-        'sets %s for five minutes, httpOnly and SameSite=Lax',
+        'sets %s for five minutes, Secure, httpOnly and SameSite=Lax',
         async (name) => {
             const response = await api().get('/account/oauth/fake');
 
             const cookie = setCookie(response, name)!;
             expect(cookie).toMatch(/Max-Age=300(;|$)/i);
+            expect(cookie).toMatch(/;\s*Secure/i);
             expect(cookie).toMatch(/HttpOnly/i);
             expect(cookie).toMatch(/SameSite=Lax/i);
         }
@@ -150,8 +155,8 @@ describe('GET /account/oauth/:provider/callback', () => {
 
     it('ignores planted unprefixed state and verifier cookies: a sibling host cannot win the handshake', async () => {
         const response = await api()
-            .get('/account/oauth/fake/callback?code=fake-oauth-code&state=planted')
-            .set('Cookie', 'oauth_state=planted; oauth_verifier=planted');
+            .get('/account/oauth/fake/callback?code=fake-oauth-code&state=fake.planted')
+            .set('Cookie', 'oauth_state=fake.planted; oauth_verifier=planted');
 
         expect(response.status).toBe(400);
         expect(setCookie(response, '__Host-session')).toBeUndefined();

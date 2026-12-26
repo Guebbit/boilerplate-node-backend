@@ -20,7 +20,6 @@ import { systemCallerContext } from '@kernel/permissions';
 import { accountUserService } from '@modules/users/friends/account';
 import { logger } from '@infrastructure/adapters/logger';
 import { recordAudit } from '@infrastructure/observability/audit';
-import { extractErrorMessage } from '@guebbit/js-toolkit';
 import { accountAuditActions } from '../audit';
 import { erasureLedgerRetentionMs } from '../config';
 import { erasureLedgerRepository, type ErasureLedgerRow } from '../repository';
@@ -225,7 +224,7 @@ export const reapplyErasures = async (options: ReapplyOptions): Promise<ReapplyR
                 logger.error({
                     message: 'Reapplying the ledger failed.',
                     userId,
-                    error: extractErrorMessage(error, String(error))
+                    error
                 });
                 return { bucket: 'failed' as const, addresses: [] };
             }
@@ -243,7 +242,7 @@ export const reapplyErasures = async (options: ReapplyOptions): Promise<ReapplyR
                 logger.error({
                     message: 'Sweeping the held jobs of an erased account failed.',
                     userId,
-                    error: extractErrorMessage(error, String(error))
+                    error
                 });
                 report.failed.push(userId);
                 return [];

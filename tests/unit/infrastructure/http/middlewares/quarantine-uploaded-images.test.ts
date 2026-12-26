@@ -11,6 +11,7 @@ import { EventEmitter } from 'node:events';
 import type { NextFunction, Request, Response } from 'express';
 import { quarantineUploadedImages } from '@infrastructure/http/middlewares/upload';
 import { asStub } from '@tests/stub';
+import { setEnvironment } from '@tests/environment';
 
 jest.mock('@infrastructure/adapters/image-store', () => ({
     imageStore: { quarantine: jest.fn(), removeQuarantined: jest.fn(), remove: jest.fn() }
@@ -63,6 +64,11 @@ const run = (request: Partial<Request>, response: Response = fakeResponse()) =>
     new Promise<unknown>((resolve) => {
         quarantineUploadedImages(request as Request, response, resolve as NextFunction);
     });
+
+// The folder every case's file sits in: the middleware builds the path from it.
+beforeEach(() => {
+    setEnvironment({ NODE_UPLOAD_STAGING_PATH: '/staging' });
+});
 
 describe('quarantineUploadedImages — broker ready', () => {
     beforeEach(() => {

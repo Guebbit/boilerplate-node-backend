@@ -126,7 +126,8 @@ atomic claim). Any future scheduled job that would NOT be safe to run twice conc
 work in `withLease` too.
 
 **Observability.** `scripts/run-script.ts` records every crontab job's outcome — `lastSuccessAt` on
-success, `lastError` on a throw — onto the same `leases` document `withLease` itself writes when a
+success, `lastError` on a throw (a database error as its name, code and our own line, any other message with its
+addresses masked as in the log) — onto the same `leases` document `withLease` itself writes when a
 job also takes one; `GET /observability/health`'s `jobs` array reports the whole set, so any
 crontab job silently failing or silently not running at all is visible on the probe an operator
 already looks at. `job_last_success_timestamp_seconds{task="…"}` (`infrastructure/observability/metrics-registry.ts`)

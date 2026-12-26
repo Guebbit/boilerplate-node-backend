@@ -9,7 +9,7 @@
 import type { Request, Response } from 'express';
 import { cookieOf } from '@infrastructure/http/cookies';
 import { cookieData } from '@infrastructure/http/cookies.generated';
-import { hostCookieOptions } from '../session/cookies';
+import { hostCookieOptions, setHostCookie } from '../session/cookies';
 
 /** The deletion-restore claim-check cookie — cleared once the check is spent. */
 const DELETION_CHALLENGE_COOKIE = cookieData.oauthDeletionChallenge.name;
@@ -27,7 +27,7 @@ export const createDeletionChallengeCookie = (
     expiresAt: string
 ): void => {
     const maxAge = Math.max(0, new Date(expiresAt).getTime() - Date.now());
-    response.cookie(DELETION_CHALLENGE_COOKIE, challenge, { ...hostCookieOptions(), maxAge });
+    setHostCookie(response, DELETION_CHALLENGE_COOKIE, challenge, maxAge);
 };
 
 /** Clear the claim-check cookie — called once it has been spent. */

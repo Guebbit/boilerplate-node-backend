@@ -15,7 +15,7 @@
 import type { Request, Response } from 'express';
 import { cookieOf } from '@infrastructure/http/cookies';
 import { cookieData } from '@infrastructure/http/cookies.generated';
-import { hostCookieOptions } from '../session/cookies';
+import { hostCookieOptions, setHostCookie } from '../session/cookies';
 
 /** The MFA challenge cookie — single-attempt, cleared once the challenge is spent. */
 const MFA_CHALLENGE_COOKIE = cookieData.oauthMfaChallenge.name;
@@ -36,7 +36,7 @@ export const createMfaChallengeCookie = (
     expiresAt: string
 ): void => {
     const maxAge = Math.max(0, new Date(expiresAt).getTime() - Date.now());
-    response.cookie(MFA_CHALLENGE_COOKIE, challenge, { ...hostCookieOptions(), maxAge });
+    setHostCookie(response, MFA_CHALLENGE_COOKIE, challenge, maxAge);
 };
 
 /** Clear the challenge cookie — called once it has been spent, success or failure. */

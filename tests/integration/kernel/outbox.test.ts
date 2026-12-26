@@ -3,6 +3,7 @@ import type { ClientSession } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
 import { withEnvironmentOverrides } from '@tests/environment';
 import { asStub } from '@tests/stub';
+import { logger } from '@infrastructure/adapters/logger';
 import { withTransaction } from '@infrastructure/runtime/database';
 import { outboxEventsDeadTotal } from '@infrastructure/observability/metrics-outbox';
 import {
@@ -568,6 +569,22 @@ describe('nudgeOutbox', () => {
         await settleOutboxNudges();
 
         expect(seen).toHaveLength(1);
+    });
+
+    it('hands the logger the error of a failed pass, never its text', async () => {
+        subscribe();
+        const failure = new Error('no primary');
+        // Stubbed: the real logger rewrites the record it is given, in place.
+        const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+        jest.spyOn(outboxEventModel, 'aggregate').mockImplementationOnce(() => {
+            throw failure;
+        });
+
+        nudgeOutbox();
+        await settleOutboxNudges();
+
+        expect(warn).toHaveBeenCalledWith(expect.objectContaining({ error: failure }));
+        warn.mockRestore();
     });
 
     it('waits for a pass its own listener starts while it waits', async () => {

@@ -44,7 +44,7 @@ export const postOAuthLinkStart = (request: Request<{ provider: string }>, respo
     return accountService
         .startOAuthLink(request.authContext!.id)
         .then((linkToken) => {
-            const state = generateOAuthState();
+            const state = generateOAuthState(provider.name);
             createStateCookie(response, state);
             const verifier = generateCodeVerifier();
             createVerifierCookie(response, verifier);

@@ -1697,7 +1697,10 @@ describe('an authenticator-app secret the server cannot read', () => {
         expect(emailed.status).toBe(200);
         expect(backedUp.status).toBe(200);
         expect((await unreadableCount()) - before).toBe(2);
-        expect(errors).toHaveBeenCalledWith(expect.objectContaining({ userId: user.id }));
+        // The error itself, never its text: only then can the logger clean what it quotes.
+        expect(errors).toHaveBeenCalledWith(
+            expect.objectContaining({ userId: user.id, error: expect.any(Error) as Error })
+        );
         errors.mockRestore();
     });
 

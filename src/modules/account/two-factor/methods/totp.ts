@@ -6,7 +6,6 @@
  */
 
 import type { UserDocument } from '@modules/users';
-import { extractErrorMessage } from '@guebbit/js-toolkit';
 import { logger } from '@infrastructure/adapters/logger';
 import { recordErrorOnActiveSpan } from '@infrastructure/observability/tracer';
 import { authTwoFactorSecretUnreadableTotal } from '../../metrics';
@@ -23,7 +22,7 @@ const reportUnreadable = (user: UserDocument, error: unknown): Promise<'unread'>
     logger.error({
         message: 'An authenticator-app secret could not be decrypted; its code was not compared.',
         userId: user.id,
-        error: extractErrorMessage(error, String(error))
+        error
     });
     recordErrorOnActiveSpan(error);
     authTwoFactorSecretUnreadableTotal.inc();

@@ -439,7 +439,7 @@ export const nudgeOutbox = (): void => {
         // Stryker disable next-line all
         logger.warn({
             message: 'Outbox: nudge failed, the sweep will publish it',
-            error: extractErrorMessage(error, String(error))
+            error
         });
     });
     nudges.add(pass);

@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { setupTestDb } from '@tests/setup-test-db';
 import { setEnvironment } from '@tests/environment';
+import { logger } from '@infrastructure/adapters/logger';
 import {
     startJobDrain,
     stopJobDrain,
@@ -232,6 +233,9 @@ describe('a job that outlasts its lease', () => {
 describe('parking', () => {
     it('counts a job parked after its last attempt in the dead-letter metric, by channel', async () => {
         const before = await deadLettered('worker.email.send');
+        // Stubbed: the real logger rewrites the record it is given, in place.
+        const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+        const failure = new Error('smtp timeout');
         // One attempt already failed: the next failure is the last one `NODE_QUEUE_MAX_ATTEMPTS` allows.
         await jobModel.create({
             channel: 'worker.email.send',
@@ -240,12 +244,19 @@ describe('parking', () => {
             nextAttemptAt: new Date()
         });
 
-        startJobDrain([consumer('worker.email.send', new Error('smtp timeout'))], 'standard');
+        startJobDrain([consumer('worker.email.send', failure)], 'standard');
 
         await until(async () => (await jobModel.countDocuments({ status: 'dead' })) === 1);
         expect(await deadLettered('worker.email.send')).toBe(before + 1);
         const row = await jobModel.findOne().lean().exec();
+        // The row keeps the raw text; the log gets the error itself, which its filter cleans.
         expect(row?.lastError).toBe('smtp timeout');
+        expect(warn).toHaveBeenCalledWith({
+            message: 'A held job was parked.',
+            queue: 'worker.email.send',
+            error: failure
+        });
+        warn.mockRestore();
         // A parked row is kept for a week, then Mongo removes it.
         expect(row?.expiresAt).toBeInstanceOf(Date);
     });
