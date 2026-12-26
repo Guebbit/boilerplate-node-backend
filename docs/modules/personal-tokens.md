@@ -124,7 +124,9 @@ answers 404 there, an administrator's request included.
 
 ## Limits {#limits}
 
-- A person holds at most **50 live tokens** (409 `PERSONAL_TOKEN_LIMIT_REACHED`).
+- A person holds at most **50 live tokens** (409 `PERSONAL_TOKEN_LIMIT_REACHED`). The count is read
+  before the insert, so requests sent at the same instant can pass 50; the extra tokens expire and
+  can be revoked like any other.
 - Every token expires: a date in the future, at most one year out (`maxExpiresAt` in the list).
 - Each rule must be one the person holds when they create it and one a token can hold, or 422 names
   the refused rules.
@@ -140,7 +142,7 @@ answers 404 there, an administrator's request included.
 - **Rate limit:** a token has its own bucket (`NODE_API_KEY_RATE_LIMIT_MAX` per window), is never
   refunded by the per-address budget (the refund belongs to `api_key`), and spends its owner's
   upload and note budgets. A person with N tokens used from many addresses still has N buckets: the
-  cap of 50 bounds that, and the owner's shared budgets bound writes.
+  cap of 50 ([not strict](#limits)) bounds that, and the owner's shared budgets bound writes.
 
 ## Mails it sends {#mails}
 

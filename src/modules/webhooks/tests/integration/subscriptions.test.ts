@@ -1,8 +1,8 @@
 /**
- * The subscription cap's race guard: `services/subscriptions.ts`'s `create` checks the tenant's
- * count once before inserting, then re-checks by insertion rank after — this suite is the second
- * check's own reason to exist, since a mocked repository can't reproduce two writers actually
- * landing at the same instant.
+ * The subscription cap's second check: `services/subscriptions.ts`'s `create` counts the tenant's
+ * rows before inserting, then re-checks by insertion rank after. Claims the late arrival only (a
+ * create that passed the count and inserts after another took the last place), not that the cap
+ * holds under every interleaving.
  */
 
 import type { CreateWebhookSubscriptionRequest } from '@types';
@@ -12,6 +12,7 @@ import { webhookSubscriptionRepository } from '@modules/webhooks/repository';
 import { callerAs, TEST_TENANT_ID } from '@tests/callers';
 import { createUser } from '@modules/users/tests/factories';
 import { setEnvironment } from '@tests/environment';
+import { gated } from '@tests/gate';
 
 setupTestDb();
 
@@ -29,26 +30,24 @@ describe('create — the subscription cap boundary', () => {
         setEnvironment({ NODE_WEBHOOK_SUBSCRIPTION_CAP: '1' });
     });
 
-    it('two truly concurrent creates at the cap cannot both succeed', async () => {
-        const [first, second] = await Promise.all([
-            create(subscriptionBody('https://example.com/hook-a'), context),
-            create(subscriptionBody('https://example.com/hook-b'), context)
-        ]);
+    it('refuses a create that lands after another took the last place', async () => {
+        const hold = gated();
+        const insert = webhookSubscriptionRepository.create.bind(webhookSubscriptionRepository);
+        jest.spyOn(webhookSubscriptionRepository, 'create').mockImplementationOnce(
+            hold.before(insert)
+        );
 
-        const outcomes = [first, second];
-        const succeeded = outcomes.filter((outcome) => outcome.success);
-        const rejected = outcomes.filter((outcome) => !outcome.success);
+        // Held before its insert, so its `_id` is minted after the winner's.
+        const arriving = create(subscriptionBody('https://example.com/hook-late'), context);
+        await hold.reached;
+        const winner = await create(subscriptionBody('https://example.com/hook-first'), context);
+        hold.release();
+        const late = await arriving;
 
-        /**
-         * Exactly one of the two racing calls gets the single slot the cap of 1 allows — the
-         * count-then-insert pre-check alone would let both through, since both read the same `0`.
-         */
-        expect(succeeded).toHaveLength(1);
-        expect(rejected).toHaveLength(1);
-        expect(rejected[0]?.success).toBe(false);
-        if (rejected[0]?.success) throw new Error('unreachable — asserted above');
-        expect(rejected[0].status).toBe(409);
-        expect(rejected[0].errors[0]).toMatchObject({
+        expect(winner).toMatchObject({ success: true, status: 201 });
+        if (late.success) throw new Error('the late create must be refused');
+        expect(late.status).toBe(409);
+        expect(late.errors[0]).toMatchObject({
             code: 'WEBHOOK_SUBSCRIPTION_LIMIT_REACHED',
             message: 'This organisation has reached its webhook subscription limit.'
         });

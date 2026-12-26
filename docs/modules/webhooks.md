@@ -398,7 +398,7 @@ The webhook path through the broker is covered by the live e2e and `tests/integr
 
 ## Its 409
 
-A subscription write past the cap answers 409 `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED`: deleting a record would let the same request through. See [Write methods: errors](../understand/write-methods-errors.md).
+A subscription write past the cap answers 409 `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED`: deleting a record would let the same request through. Creates sent at the same instant can rarely leave one subscription more than the cap. See [Write methods: errors](../understand/write-methods-errors.md).
 
 ## Read next
 

@@ -180,11 +180,10 @@ const rejectLimitReached = (): ResponseReject =>
     ]);
 
 /**
- * This subscription's position among its tenant's rows, oldest first. `_id` is total-ordered
- * across the collection (Mongo's ObjectId embeds an insertion-time-ish counter), so counting this
- * tenant's rows at-or-before this one's `_id` gives a rank that is stable even for two creates that
- * raced past the same pre-check below — whichever insert lands with the higher rank is the one over
- * cap, regardless of which caller's request reached this line first.
+ * This subscription's position among its tenant's rows by `_id`. That is not the order of saving
+ * (https://www.mongodb.com/docs/manual/reference/bson-types/): a create with the lower `_id` that
+ * lands last also ranks within the cap. The rare extra subscription is accepted: one more delivery
+ * per event until someone deletes it.
  */
 const insertionRank = (
     subscriptionId: WebhookSubscriptionDocument['_id'],
@@ -231,12 +230,9 @@ const finalizeCreate = async (
  * Create a subscription. Mints the ring's first secret and hands the plaintext back once — the
  * only response that ever carries it (see `openapi.yaml`'s `WebhookSubscriptionCreated`).
  *
- * The cap is enforced twice: a `count` before the insert rejects the common case (already over
- * cap, nothing racing) without writing a row at all, and {@link insertionRank} after the insert
- * closes the actual race — two callers both reading a `count` just under the cap can both pass
- * this first check and both insert, but only `getWebhookSubscriptionCap()` of the resulting rows
- * can ever rank within it, so exactly one guard's-worth of rows survives regardless of how many
- * creates land in the same instant.
+ * The cap is checked twice: a `count` before the insert rejects the common case (already at cap,
+ * nothing racing) without writing a row, and {@link insertionRank} after the insert catches nearly
+ * every race between callers that both passed the count. A rare extra subscription can stay.
  *
  * @returns a 403 `WEBHOOK_EVENT_READ_REQUIRED` when the filter names an event the caller may not
  *   read; a 409 `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED` once this tenant is at
