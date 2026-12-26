@@ -426,7 +426,7 @@ services:
         #
         # The member host is spelled out as this service's own compose name (`database:27017`),
         # never left to `rs.initiate()`'s own default: run from `mongosh` inside the container, it
-        # would advertise `localhost:27017`, which resolves nowhere for the `app`/cron containers
+        # would advertise `localhost:27017`, which resolves nowhere for the `app`, worker and `cron` containers
         # that reach this one over the compose network by service name.
         healthcheck:
             test:

@@ -87,8 +87,11 @@ flowchart TB
     subgraph Stack["one client's compose.production.yaml"]
         Setup["setup\none-shot: db:sync + db:sync-media"] -.->|"must finish first"| App["app"]
         Setup -.-> Cron["cron"]
+        Setup -.-> Workers["worker, worker-heavy"]
         App --> DB[("database\nreplica set rs0")]
         Cron --> DB
+        Workers --> DB
+        Workers --> Queue
         App --> Cache[("cache — Redis, optional")]
         App --> Limits[("limits — Redis, optional")]
         App --> Queue["queue — RabbitMQ, optional"]
@@ -99,13 +102,13 @@ flowchart TB
     classDef app fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef data fill:#dcfce7,stroke:#16a34a,color:#111827;
     class Setup oneshot;
-    class App,Cron app;
-    class DB,Cache,Limits,Queue,Uploads data;
+    class App,Cron,Workers app;
+    class DB,Cache,Limits,Queue,Media data;
 ```
 
-The app, a one-shot `setup` and a `cron` container, plus the stores behind the `bundled` profile
-(database, cache, rate-limit Redis, queue) and the optional `monitoring` and `logs` profiles. Named volumes hold
-the stores and the uploads; one published port, on loopback.
+The app, `worker`, `worker-heavy`, a one-shot `setup` and a `cron` container, plus the stores behind the
+`bundled` profile (database, cache, rate-limit Redis, queue, media) and the optional `monitoring` and `logs` profiles. Named volumes hold
+the stores and the uploads; two published ports (`app`, `media`), both on loopback.
 `COMPOSE_PROJECT_NAME` is the only thing that changes between
 clients: it namespaces every container, network and volume, and selects that client's `.env`.
 

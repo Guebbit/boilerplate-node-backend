@@ -8,7 +8,7 @@ audience: [operator]
 The deployment shape of this stack, not the development one. `compose.override.yaml` (loaded with `compose.yaml` when you run no `-f`) bind-mounts the
 working tree and brings up the dev services (the optional ones sit behind profiles) because seeing everything is the point
 of a dev box. `compose.production.yaml` is the other half, always run as `-f compose.yaml -f compose.production.yaml`: it runs the **built** image, binds
-the API port to loopback only, and keeps to what a host needs: `app`, `worker`, `worker-heavy`, `cron`, the one-shot `setup`, the datastores (`database`, `cache`, `limits`, `queue`), with `database`, `cache`, `limits` and `queue` in the `bundled` profile, on by default (`COMPOSE_PROFILES=bundled` in `.env-example`), and four opt-in profiles: `backup` (the backup job), `restore-drill` (the restore drill), `monitoring` (`prometheus`, `alertmanager`, `node-exporter`) and `logs` (`loki`, `alloy`, which needs `monitoring`) — see [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts).
+the API port to loopback only, and keeps to what a host needs: `app`, `worker`, `worker-heavy`, `cron`, the one-shot `setup`, the stores (`database`, `cache`, `limits`, `queue`, `media`), with those five in the `bundled` profile, on by default (`COMPOSE_PROFILES=bundled` in `.env-example`), and four opt-in profiles: `backup` (the backup job), `restore-drill` (the restore drill), `monitoring` (`prometheus`, `alertmanager`, `node-exporter`) and `logs` (`loki`, `alloy`, which needs `monitoring`) — see [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts).
 
 ## Before you start
 
@@ -35,7 +35,7 @@ flowchart TD
     Name --> Secrets["fill in every MUST SET value —\nboot refuses and names the first missing one"]
     Secrets --> Up["docker/deploy.sh acme\n(build, start, check, undo on failure)"]
     Up --> Setup["setup runs once:\nindexes + the media bucket"]
-    Setup --> Running(["app, worker, worker-heavy, cron, database, cache, limits, queue\npublished to 127.0.0.1 only"])
+    Setup --> Running(["app, worker, worker-heavy, cron\nbundled profile: database, cache, limits, queue, media\npublished to 127.0.0.1 only"])
     Running --> Proxy["reverse proxy terminates TLS\nin front — the app does not"]
 
     classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
@@ -187,10 +187,11 @@ done
   file alone changes nothing in the store and locks the app out: [Rotate keys and credentials](key-rotation.md).
 
 **Bundled or managed backing services.** `COMPOSE_PROFILES=bundled` (`.env-example`'s default)
-starts the `database`/`cache`/`queue` containers below. Pointing at a managed MongoDB, Redis or
-RabbitMQ instead is two edits, not a compose-file change: set `NODE_DB_URI`/`NODE_REDIS_URL`/
-`NODE_RABBITMQ_URL` to the managed connection string, and clear `COMPOSE_PROFILES` so the bundled
-containers never start. The bundled `database` requires TLS and its default `NODE_DB_URI` already
+starts the `database`/`cache`/`limits`/`queue`/`media` containers. Pointing at managed MongoDB, Redis and
+RabbitMQ and a hosted bucket instead is two edits, not a compose-file change: set
+`NODE_DB_URI`/`NODE_REDIS_URL`/`NODE_RATE_LIMIT_REDIS_URL`/`NODE_RABBITMQ_URL` and
+`NODE_MEDIA_S3_ENDPOINT`/`_BUCKET`/`_REGION` (key id in `MEDIA_ACCESS_KEY_ID`, secret in
+`secrets/media_secret_key`), and clear `COMPOSE_PROFILES` so the bundled containers never start. The bundled `database` requires TLS and its default `NODE_DB_URI` already
 carries `tls=true&tlsCAFile=/ca-dir/...` against the self-signed CA `mongo-entrypoint.sh` mints
 ([Reaching the store](../understand/defences/data-layer.md#reaching-the-store)) — a managed provider's own
 connection string supplies its own TLS, so this is a bundled-default concern only.
@@ -218,8 +219,8 @@ one of them silently gives every client the same application config.
 
 That builds the `runtime` stage of `docker/Dockerfile` (multi-stage: type-checks in a build stage, ships only
 production dependencies in the runtime stage), runs `setup` once — indexes and the media bucket, see
-[the first admin](./first-deploy-after-launch.md#the-first-admin) — then starts the API, `cron`, and (bundled profile) `database`, `cache`,
-`limits` and `queue` — the production names for Mongo, the cache Redis, the rate-limit Redis and RabbitMQ. No bind mount, no hot reload:
+[the first admin](./first-deploy-after-launch.md#the-first-admin) — then starts the API, `worker`, `worker-heavy`, `cron`, and (bundled profile) `database`, `cache`,
+`limits`, `queue` and `media` — the production names for Mongo, the cache Redis, the rate-limit Redis, RabbitMQ and Garage. No bind mount, no hot reload:
 what's running is exactly what was built.
 
 ### 3 · Check it worked {#check-it-worked}

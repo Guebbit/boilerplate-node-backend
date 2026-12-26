@@ -11,9 +11,12 @@ Part of [Docker & Podman](./docker-and-podman.md): every container, grouped, and
 
 ### App runtime
 
-| Container | Image                                                           | Port(s)                      | Role                                                                                                              | Read next                           |
-| --------- | --------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `app`     | `docker/Dockerfile` (node:26.15.1-trixie-slim + baked `mongod`) | `NODE_PORT` (default `3000`) | Runs the Express API. In dev: bind-mounted source, hot-reload. Depends on `database`, `cache`, `limits`, `queue`. | [Runtime](../understand/runtime.md) |
+| Container      | Image                                                           | Port(s)                                                  | Role                                                                                                                       | Read next                                       |
+| -------------- | --------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `app`          | `docker/Dockerfile` (node:26.15.1-trixie-slim + baked `mongod`) | `NODE_PORT` (default `3000`); in dev `edge` publishes it | Runs the Express API. In dev: bind-mounted source, hot-reload. Depends on `database`, `media`, `cache`, `limits`, `queue`. | [Runtime](../understand/runtime.md)             |
+| `worker`       | `docker/Dockerfile`                                             | none published                                           | Takes the light and external queue jobs (`src/worker.ts`).                                                                 | [RabbitMQ](../understand/rabbitmq.md)           |
+| `worker-heavy` | `docker/Dockerfile`                                             | none published                                           | The same image, takes the heavy jobs, such as image digests.                                                               | [RabbitMQ](../understand/rabbitmq.md#job-kinds) |
+| `edge`         | `caddy:2.11.9-alpine` (digest-pinned)                           | `NODE_PORT` (loopback)                                   | Development only: sends `/images/*` to `media` and everything else to `app`.                                               | [Run locally](run-locally.md)                   |
 
 In production `app` also carries ceilings (`mem_limit: 1g`, `memswap_limit: 1g`, `pids_limit: 256`, a 256 MB `noexec` tmpfs at `/tmp`), set in `compose.production.yaml`. Under podman-compose `memswap_limit` is ignored; see [the compose provider](./docker-and-podman-podman.md#the-compose-provider-behind-podman-compose).
 
@@ -31,6 +34,7 @@ In production `app` also carries ceilings (`mem_limit: 1g`, `memswap_limit: 1g`,
 | `cache`    | `redis:8.10.3-alpine` (digest-pinned)          | `6379`                                 | Server-side response cache. Cache is intentionally ephemeral — data is lost on restart.                                                                                                                                                                              | [Redis Cache](../understand/redis-cache.md)             |
 | `limits`   | `redis:8.10.3-alpine` (digest-pinned)          | `6380` (loopback)                      | Second Redis for rate-limit counters and single-use claims. `noeviction`, so a counter is never dropped under memory pressure. The `cache` evicts freely.                                                                                                            | [Redis Cache](../understand/redis-cache.md)             |
 | `queue`    | `rabbitmq:4-management-alpine` (digest-pinned) | `5672` (AMQP), `15672` (management UI) | Message broker for async jobs (email, image digests). Management UI available in browser.                                                                                                                                                                            | [RabbitMQ](../understand/rabbitmq.md)                   |
+| `media`    | `garage:v2.5.0` (digest-pinned)                | none in dev                            | The image bucket, S3-compatible.                                                                                                                                                                                                                                     | [Garage](../operate/garage.md)                          |
 
 ### Backups (production, opt-in)
 
@@ -105,8 +109,8 @@ all. It is development furniture, which is why it is gated rather than always-on
 
 | Group         | Services                                                       | Why they are here                                            |
 | ------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
-| App runtime   | `app`, `worker`, `cron`                                        | runs the backend, its queue consumers and its scheduled jobs |
-| Core data     | `database`, `cache`, `limits`, `queue`                         | persistence, cache, rate-limit counters, and async jobs      |
+| App runtime   | `app`, `worker`, `worker-heavy`, `cron`, `edge`                | runs the backend, its queue consumers and its scheduled jobs |
+| Core data     | `database`, `cache`, `limits`, `queue`, `media`                | persistence, cache, rate-limit counters, and async jobs      |
 | Observability | `prometheus`, `alertmanager`, `ntfy`, `gatus`, `loki`, `alloy` | host metrics, alerts and logs; `--profile observability`     |
 | Integrations  | `mailpit`                                                      | an opt-in mail sink; `--profile integrations`                |
 

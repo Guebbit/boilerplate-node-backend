@@ -119,7 +119,7 @@ The generator (`scripts/contracts/generate-asyncapi-types.ts`) reads `asyncapi.y
 
 It also writes a Zod validator per schema (`scripts/contracts/asyncapi-zod-emitter.ts`), which checks every validation
 keyword the contracts use: `pattern`, `format` (`email`, `date-time`, `date`), `minLength`, `maxLength`, `minimum`,
-`minItems`, `enum`, `required`. Any other keyword or format makes `npm run regenerate` fail and names the schema:
+`minItems`, `maxItems`, `enum`, `required`. Any other keyword or format makes `npm run regenerate` fail and names the schema:
 teach the emitter, or drop the keyword.
 
 The check runs where the message is read, after the producer has answered: a value that breaks a bound is parked
