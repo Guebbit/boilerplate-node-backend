@@ -16,6 +16,21 @@ resources:
 components:
     - ../../components/gateway
 
+# Settings only the rig may have, merged over the base's `app-env`. Never copy them to a real cluster.
+# https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/
+configMapGenerator:
+    - name: app-env
+      behavior: merge
+      literals:
+          # The app does not start without a support address, and a named SMTP host needs its user
+          # and sender. Placeholders: `smtp.invalid` never resolves, so no mail leaves the rig.
+          - NODE_SUPPORT_EMAIL=support@example.com
+          - NODE_SMTP_HOST=smtp.invalid
+          - NODE_SMTP_USER=rig@example.com
+          - NODE_SMTP_SENDER=Rig <rig@example.com>
+          # The drill's steady load would spend the default per-address budget and read 429.
+          - NODE_RATE_LIMIT_MAX=1000000
+
 # The component's Gateway names no class; this overlay's controller is Envoy Gateway's `eg`.
 patches:
     - target:
