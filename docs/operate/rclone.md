@@ -17,14 +17,13 @@ compares a restored mirror with a throwaway bucket in the restore drill. Both ru
 | Fact        | Value                                                                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Licence     | MIT                                                                                                                                                                       |
-| Pinned      | 1.76.0 (released 2026-11-06): the `docker.io/rclone/rclone` image, by digest, on the server; `docker/Dockerfile.backup`, by SHA-256 per architecture, in the backup image |
+| Pinned      | 1.76.1 (released 2026-12-09): the `docker.io/rclone/rclone` image, by digest, on the server; `docker/Dockerfile.backup`, by SHA-256 per architecture, in the backup image |
 | Maintenance | very active: frequent releases, a large contributor base                                                                                                                  |
 
 ## Why it was chosen
 
-- **restic's own server is stale.** `rest-server`, restic's reference implementation, was last released
-  2025-05, past the 12-month maintenance rule in [Dependency Vetting](../build/dependency-vetting.md).
-  `rclone serve restic` serves the same protocol.
+- **No program more.** The backup image needs rclone anyway, for the media bucket, and `rclone serve restic`
+  serves the same protocol as `rest-server`, restic's own server (0.15.0, released 2026-11-23).
 - **Append-only built in.** `--append-only` accepts new files and refuses deletes; `--private-repos`
   confines each user to the folder named like them; `--htpasswd` takes bcrypt; `--cert` and `--key`
   add TLS.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Keeps ONE "Pending updates" issue current: the open Dependabot pull requests of both repos, plus
-# the version-pinned binaries that have a newer upstream release. Dependabot cannot see the binaries
-# (a version in an `ARG`, an `env:` entry or a shell variable is not a package manifest), and it
-# never reads the `container:` images of a workflow.
+# Keeps ONE "Pending updates" issue current: the critical holes in other people's images, the open Dependabot
+# pull requests of both repos, and the version-pinned binaries that have a newer upstream release. Dependabot
+# cannot see the binaries (a version in an `ARG`, an `env:` entry or a shell variable is not a package
+# manifest), and it never reads the `container:` images of a workflow.
 #
 #   bash scripts/security/pending-updates.sh           # rewrites the issue (needs `issues: write`)
 #   bash scripts/security/pending-updates.sh --print   # prints the body, writes nothing
@@ -131,6 +131,88 @@ for file in lighthouse.yml visual.yml; do
     done <<< "$pins"
 done
 
+# ---- the critical holes in the images other people make ----
+
+# `image-scan.yml` never fails for these images, so nothing else says it: this issue does. Each one left a
+# `grype-report.md` (`scripts/ci/image-scan-report.mts`): a heading with the image, then one row per hole. A
+# folder with no such heading (the scan broke, or is older than these reports) has its image named, never
+# counted as free of holes.
+# https://cli.github.com/manual/gh_run_list  https://cli.github.com/manual/gh_run_download
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+critical=""
+# How many images the scan left a folder for, and those among them with no report.
+read_reports=0
+no_report=""
+
+# The newest recent Friday scan that left third-party reports, `main`'s or core's: both read the same pins. The newest
+# run alone is not enough: in a repository without `SCHEDULE_CORE`, core's cron leaves a run with every scan skipped.
+runs="$(gh run list --repo "$backend_repo" --workflow image-scan.yml --event schedule --status completed --limit 5 \
+    --json databaseId,url,createdAt --jq '.[] | "\(.databaseId) \(.url) \(.createdAt | split("T")[0])"')"
+scan_id=""
+while read -r id url date; do
+    [ -n "$id" ] || continue
+    # `name expired`, one artifact per line. https://docs.github.com/en/rest/actions/artifacts#list-workflow-run-artifacts
+    artifacts="$(gh api "repos/$backend_repo/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[] | "\(.name) \(.expired)"')"
+    if grep '^image-scan-third-party-.* false$' <<< "$artifacts" >/dev/null; then
+        scan_id="$id" scan_url="$url" scan_date="$date"
+        break
+    fi
+done <<< "$runs"
+
+if [ -n "$scan_id" ]; then
+    mkdir "$work/scan"
+    # A failure leaves the folder empty, and the issue says so below; the other sections still get written.
+    gh run download "$scan_id" --repo "$backend_repo" --pattern 'image-scan-third-party-*' --dir "$work/scan" || true
+
+    # Every image an open Dependabot pull request moves, as `library/redis 8.12.2-alpine 273 <url>`, from the sentence
+    # "Updates `library/redis` from 8.10.3-alpine to 8.12.2-alpine" (or "Bumps [library/redis](…) from …") in its body.
+    # The pattern is applied here and not inside `--jq`, so that the test runs it on a real body. A pull request
+    # with no such sentence is remembered: Dependabot may have reworded it, and then nobody knows what it moves.
+    sentence='^(Updates|Bumps) \[?`?([A-Za-z0-9_./-]+)`?(\]\([^)]*\))? from `?[^ `]+`? to `?([^ `]+)'
+    gh pr list --repo "$backend_repo" --author 'app/dependabot' --state open --limit 100 --json number,url,body \
+        --jq '.[] | "@@PR \(.number) \(.url)", .body' > "$work/pulls"
+    updates="" unread_pulls="" pull="" found=true
+    while IFS= read -r line; do
+        line="${line%$'\r'}"
+        # Only our own pull request's address: a release note quoted in a body could look like a marker.
+        if [[ $line =~ ^@@PR\ ([0-9]+)\ (.+)$ && ${BASH_REMATCH[2]} == "https://github.com/$backend_repo/pull/${BASH_REMATCH[1]}" ]]; then
+            $found || unread_pulls+="${unread_pulls:+, }$pull"
+            number="${BASH_REMATCH[1]}" url="${BASH_REMATCH[2]}" found=false
+            pull="[#$number]($url)"
+        elif [[ $line =~ $sentence ]]; then
+            updates+="${BASH_REMATCH[2]} ${BASH_REMATCH[4]%.} $number $url"$'\n'
+            found=true
+        fi
+    done < "$work/pulls"
+    $found || unread_pulls+="${unread_pulls:+, }$pull"
+
+    for folder in "$work"/scan/image-scan-third-party-*/; do
+        [ -d "$folder" ] || continue
+        read_reports=$((read_reports + 1))
+        report="${folder}grype-report.md"
+        if ! grep '^### ' "$report" >/dev/null 2>&1; then
+            slug="${folder%/}"
+            no_report+="- ${slug##*/image-scan-third-party-}"$'\n'
+            continue
+        fi
+        holes="$(grep '^| Critical |' "$report" || true)"
+        [ -n "$holes" ] || continue
+        image="$(sed -n 's/^### //p' "$report")"
+        name="${image#docker.io/}"
+        if update="$(grep -m 1 "^${name%:*} " <<< "$updates")"; then
+            read -r _ version number url <<< "$update"
+            waiting="An update is waiting: [#$number]($url), to $version."
+        elif [ -n "$unread_pulls" ]; then
+            waiting="Not known if an update is waiting: the text of $unread_pulls could not be read."
+        else
+            waiting="No update is waiting."
+        fi
+        critical+="**$image** · $waiting"$'\n\n| Severity | Program | Hole | Repaired in |\n| --- | --- | --- | --- |\n'"$holes"$'\n\n'
+    done
+fi
+
 # ---- the open Dependabot pull requests of both repositories ----
 
 # One bullet per PR, under up to three headings: the groups that merge by themselves (still open means their checks are
@@ -156,10 +238,33 @@ frontend_prs="$(GH_TOKEN="$frontend_token" dependabot_prs "$frontend_repo")"
 # ---- the issue body ----
 
 body="$(
-    if [ -z "$behind" ] && [ -z "$backend_prs" ] && [ -z "$frontend_prs" ]; then
+    if [ "$read_reports" -gt 0 ] && [ -z "$no_report$critical$behind$backend_prs$frontend_prs" ]; then
         echo "Nothing pending (checked $today)."
     else
         echo "Checked $today. Rewritten every week by \`.github/workflows/pending-updates.yml\`; nothing here is a failure."
+        echo
+        echo "## Critical holes in other people's images"
+        echo
+        if [ -z "$runs" ]; then
+            echo "No Friday image scan has finished yet."
+        elif [ -z "$scan_id" ]; then
+            echo "⚠ Not known: none of the last scheduled image scans left reports."
+        elif [ "$read_reports" -eq 0 ]; then
+            echo "⚠ Not known: the reports of the [scan of $scan_date]($scan_url) could not be read."
+        else
+            if [ -n "$critical" ]; then
+                echo "From the [scan of $scan_date]($scan_url). Only a newer image repairs these: merge the waiting update."
+                echo
+                printf '%s' "$critical"
+            elif [ -z "$no_report" ]; then
+                echo "None in the [scan of $scan_date]($scan_url)."
+            fi
+            if [ -n "$no_report" ]; then
+                echo "⚠ Not known: these images left no report in the [scan of $scan_date]($scan_url):"
+                echo
+                printf '%s' "$no_report"
+            fi
+        fi
         echo
         echo "## Open Dependabot pull requests"
         echo
@@ -199,8 +304,7 @@ if $print_only; then
     exit 0
 fi
 
-body_file="$(mktemp)"
-trap 'rm -f "$body_file"' EXIT
+body_file="$work/body.md"
 printf '%s\n' "$body" > "$body_file"
 
 # The issue is found by label, never by title, and is never closed: an empty week rewrites it to "Nothing pending".

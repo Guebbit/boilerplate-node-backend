@@ -1,21 +1,77 @@
-# Known findings of the `backup` image, ignored by the weekly gate until `known-until` below.
+# The accepted holes of the `backup` image: the Friday gate of `image-scan.yml` ignores them until `known-until`.
+# Only for this image, never for the app.
 #
-# Every rule is scoped to one binary and listed by id, so a NEW finding, or a known id in another
-# binary, still turns the `backup` cell red.
-# mongo-tools 100.20.1 pins x/net v0.61.0 but does not link x/net/html (vendor/modules.txt); bump when a
-# release pins >= 0.62.0.
+# One rule = one hole in one program, by its id and the program's path. A NEW hole, or a listed one in another
+# program, still turns the `backup` cell red. A rule covers the hole both in Go's own library and in `golang.org/x/net`.
+# Each hole can slow or stop a run; none reads or changes data (https://pkg.go.dev/vuln/GO-2026-7051 and the others).
 #
-# `npm run check:expiry` (in the commit check) warns 14 days before `known-until` and fails once it has
-# passed: bump the tool and drop its rules, or renew the date on purpose. grype has no expiry field of its own.
+# When a line goes: its program has a release built with Go 1.27.5 or newer and golang.org/x/net 0.64.0 or newer
+# (`go version -m <binary>` prints both). Bump the program and delete its lines in the same change. Nothing notices a
+# line left over after a bump, or a listed hole raised to critical: whoever bumps a program takes its lines out by hand.
+#   restic 0.20.0                          Go 1.27.4   x/net 0.62.0
+#   mongodump, mongorestore 100.20.1       Go 1.27.3   x/net 0.61.0
+#   rclone 1.76.1                          Go 1.27.5   x/net 0.62.0
+#
+# A new line, or a later date, needs the owner's yes. Once the date has passed the Friday scan fails, and so does
+# `npm run check:expiry` in the commit check, which warns 14 days ahead. grype has no expiry field of its own.
+# The same exceptions, for people: docs/build/dependency-vetting.md#exceptions-with-no-fix-yet
 # https://github.com/anchore/grype#specifying-matches-to-ignore
-# known-until: 2027-01-31
+# known-until: 2027-02-14
 
 ignore:
-    - vulnerability: GO-2026-6860
+    # restic: packs and encrypts the backup.
+    - vulnerability: GO-2026-7051
+      package:
+          location: /usr/local/bin/restic
+      reason: 'Present. Only the backup server or storage we chose could send the long host name, in a redirect. Worst case: a slow or failed run.'
+    - vulnerability: GO-2026-7052
+      package:
+          location: /usr/local/bin/restic
+      reason: 'Not affected: the hole needs a reverse proxy (net/http/httputil.ReverseProxy), and the program does not contain one.'
+    - vulnerability: GO-2026-7037
+      package:
+          location: /usr/local/bin/restic
+      reason: 'Present, no path found in our commands: the hole is in reading web forms, and restic reads none.'
+    - vulnerability: GO-2026-7038
+      package:
+          location: /usr/local/bin/restic
+      reason: 'Present and reachable: somebody with the repository login of one client (an installation that backs up to the second machine), and no restic password, can add a bad key file. The weekly clean-up of that machine and a restore read it. Worst case either is slow or stops, the clean-up for every client there. No data is read or changed.'
+    # mongodump: copies the database.
+    - vulnerability: GO-2026-7051
       package:
           location: /usr/local/bin/mongodump
-      reason: 'GO-2026-6860 (golang.org/x/net/html) is not linked into mongodump/mongorestore: mongo-tools 100.20.1 vendor/modules.txt lists only x/net http2, hpack, httpguts, idna, httpcommon, httpsfv. Bump MONGO_TOOLS_VERSION when a release pins x/net >= 0.62.0.'
-    - vulnerability: GO-2026-6860
+      reason: 'Present, no path found in our commands: the only host name is our own database, from our settings.'
+    - vulnerability: GO-2026-7052
+      package:
+          location: /usr/local/bin/mongodump
+      reason: 'Not affected: the hole needs a reverse proxy (net/http/httputil.ReverseProxy), and the program does not contain one.'
+    - vulnerability: GO-2026-7037
+      package:
+          location: /usr/local/bin/mongodump
+      reason: 'Present, no path found in our commands: the hole is in reading web forms, and mongodump reads none.'
+    - vulnerability: GO-2026-7038
+      package:
+          location: /usr/local/bin/mongodump
+      reason: 'Present, no path found in our commands: the hole is in reading JSON, and mongodump gets none from outside.'
+    # mongorestore: puts the database back.
+    - vulnerability: GO-2026-7051
       package:
           location: /usr/local/bin/mongorestore
-      reason: 'GO-2026-6860 (golang.org/x/net/html) is not linked into mongodump/mongorestore: mongo-tools 100.20.1 vendor/modules.txt lists only x/net http2, hpack, httpguts, idna, httpcommon, httpsfv. Bump MONGO_TOOLS_VERSION when a release pins x/net >= 0.62.0.'
+      reason: 'Present, no path found in our commands: the only host name is our own database, from our settings.'
+    - vulnerability: GO-2026-7052
+      package:
+          location: /usr/local/bin/mongorestore
+      reason: 'Not affected: the hole needs a reverse proxy (net/http/httputil.ReverseProxy), and the program does not contain one.'
+    - vulnerability: GO-2026-7037
+      package:
+          location: /usr/local/bin/mongorestore
+      reason: 'Present, no path found in our commands: the hole is in reading web forms, and mongorestore reads none.'
+    - vulnerability: GO-2026-7038
+      package:
+          location: /usr/local/bin/mongorestore
+      reason: 'Present, no path found in our commands: the collection metadata is read by the MongoDB parser, not by the affected one (encoding/json). That one reads only prelude.json, which --archive skips.'
+    # rclone: copies the images.
+    - vulnerability: GO-2026-7051
+      package:
+          location: /usr/local/bin/rclone
+      reason: 'Present, no path found in our commands: the only host name is our own image storage, from our settings.'

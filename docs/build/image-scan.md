@@ -17,19 +17,39 @@ A known vulnerability in a package of a base image or of the production dependen
 
 ```mermaid
 flowchart LR
-    Build["docker build<br/>one image per matrix cell"] --> Syft["Syft: SBOM"]
-    Syft --> Grype["Grype: vulnerabilities"]
+    Build["docker build<br/>one image per matrix cell"] --> Syft["Syft: SBOM,<br/>kept in the artifact"]
+    Build --> Grype["Grype: vulnerabilities"]
     Grype --> Sarif["SARIF to the Security tab<br/>+ report artifact"]
     Grype --> Gate{"scheduled run and a<br/>fixed high finding?"}
-    Gate -- yes --> Red["run fails, tracking issue opens"]
+    Gate -- yes --> Red["run fails, the issue names<br/>program, hole, repair"]
     Gate -- no --> Green["report only"]
 ```
 
 ## Tools
 
-[Syft](https://github.com/anchore/syft) writes the SBOM and [Grype](https://github.com/anchore/grype) matches it
-against vulnerability data. Not Trivy (see the file's header). A finding that cannot be fixed yet is ignored with a
-`known-until` date: [Remediation time frames](./dependency-vetting.md#remediation-time-frames).
+[Grype](https://github.com/anchore/grype) reads the image itself and matches what it finds against vulnerability
+data. [Syft](https://github.com/anchore/syft) writes the SBOM, kept to answer "are we affected?" later. Grype does not
+read that SBOM: it has no function names, and with them Grype leaves out a hole whose function is not in the Go program.
+Not Trivy (see the file's header).
+
+A hole that cannot be repaired yet is one line of `.github/grype/backup-known.yaml`: one hole, one program, one
+reason, for the backup image only. The whole list ends on its `known-until` date
+([Remediation time frames](./dependency-vetting.md#remediation-time-frames)). The Friday run fails once the date has
+passed, and a new line or a later date needs the owner's yes.
+
+## The report {#the-report}
+
+`scripts/ci/image-scan-report.mts` turns Grype's file into one table per image: the severity, the program, the hole,
+and the version that repairs it. High or worse with a repair, critical first. The table is in the run's page, in the
+artifact, and:
+
+| Image       | Where a person reads it                                                                                                                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Our own     | The "image scan red" issue, which the red Friday run opens or comments. `main` and `core` have one each                                |
+| Third-party | The top of the weekly [pending-updates issue](./dependency-vetting.md#pending-updates): the critical ones, and if an update is waiting |
+
+The issue keeps three things apart: holes to repair, the accepted list past its date, and an image that failed to build
+or scan. One image can stand under more than one. A green Friday run closes it; a push does not.
 
 ## Example
 
@@ -63,7 +83,8 @@ request only reports; the Friday run is the gate.
 
 ## Commands
 
-| Command                                 | Effect                                                          |
-| --------------------------------------- | --------------------------------------------------------------- |
-| `npm run check:expiry`                  | Fails once a `known-until` date in `.github/grype/` has passed. |
-| Actions, "Run workflow" on `image-scan` | A run on demand.                                                |
+| Command                                                      | Effect                                                          |
+| ------------------------------------------------------------ | --------------------------------------------------------------- |
+| `npm run check:expiry`                                       | Fails once a `known-until` date in `.github/grype/` has passed. |
+| `node scripts/ci/image-scan-report.mts <title> <grype.json>` | The table of a Grype file made with `-o json`.                  |
+| Actions, "Run workflow" on `image-scan`                      | A run on demand.                                                |

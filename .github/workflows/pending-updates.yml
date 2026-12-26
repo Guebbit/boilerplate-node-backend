@@ -1,8 +1,8 @@
 name: Pending updates (weekly)
 
-# Keeps ONE issue, labelled `pending-updates`, current: the open Dependabot pull requests of this
-# repository and the paired frontend, plus the version-pinned binaries that have a newer upstream
-# release (restic, supercronic, mongo-tools, kind, kubectl, Envoy Gateway, hadolint, kube-linter, the frontend's
+# Keeps ONE issue, labelled `pending-updates`, current: the critical holes the last Friday scan found in other
+# people's images, the open Dependabot pull requests of this repository and the paired frontend, plus the
+# version-pinned binaries that have a newer upstream release (restic, supercronic, mongo-tools, kind, kubectl, Envoy Gateway, hadolint, kube-linter, the frontend's
 # `cypress/included`). Dependabot cannot see those binaries. The issue lands in GitHub notifications,
 # not in mail, and is never closed: a quiet week rewrites it to "Nothing pending".
 #
@@ -73,6 +73,7 @@ jobs:
         timeout-minutes: 10
         permissions:
             contents: read
+            actions: read # lists the image scans and downloads the reports of the newest one
             issues: write # finds, creates or rewrites the one issue, and makes its label
             pull-requests: read # lists the open Dependabot PRs
         steps:
