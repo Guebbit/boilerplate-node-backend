@@ -1,5 +1,7 @@
 ---
 source: k8s/base/networkpolicy.yaml
+source_sha256: a2d1415dcf77247835feaa0d4fdef2a2c2dfdd9a8718f9425ac1ad0e7ff705fa
+context_sha256: c4501624f6acbb4fc0e770d868b680d2cbc3cb0188d631a2d3fb3cd2fa219259
 generated_at: 2026-12-24T23:16:58.132870+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: tests/support/spec-world.ts
+source_sha256: 4deb0f028de63b13b7fef68e6fb85055c09c2543089cd580f321f3385e5b0efb
+context_sha256: 840237580aab00fc3bcda28e9d26fa40b5c8904a43b0ef1c6ed522b8a1941d7c
 generated_at: 2026-12-24T23:39:18.606189+00:00
 model: claude-code:claude-sonnet-5-5
 ---

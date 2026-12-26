@@ -1,5 +1,7 @@
 ---
 source: scripts/contracts/frontend-links-assembly.ts
+source_sha256: 50f1c9f3a0a94c5d6ef601703117fd99b6f2ef7f23c9df8f5ff3b528cf84f4cf
+context_sha256: e2e308a7c1026049d3129687535d18dc38a8ed661edcf18fb142ba4bcff6409b
 generated_at: 2026-12-24T23:20:10.711575+00:00
 model: claude-code:claude-sonnet-5-5
 ---

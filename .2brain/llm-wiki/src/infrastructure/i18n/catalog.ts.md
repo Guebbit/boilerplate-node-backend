@@ -1,5 +1,7 @@
 ---
 source: src/infrastructure/i18n/catalog.ts
+source_sha256: cf3d839cdaffd0034d3a7829aa9dbdba3c988a1efc04e6a2f4a1d16c91bda95a
+context_sha256: 05269d1d25eeae55e2804d1347f2dc20057ad12feff4358cb3c7703c77b53585
 generated_at: 2026-12-24T23:30:25.482864+00:00
 model: claude-code:claude-sonnet-5-5
 ---

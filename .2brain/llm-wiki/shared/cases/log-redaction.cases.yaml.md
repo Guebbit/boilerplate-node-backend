@@ -1,5 +1,7 @@
 ---
 source: shared/cases/log-redaction.cases.yaml
+source_sha256: 8da6cfad93878fcbb3b8287dec917b737a5a27c57952975b2139c7b938770993
+context_sha256: 4482691cabbb4c6016ae9f3cbea7e94da6ccfdf0a6e0bcbd83e9fd65248b488d
 generated_at: 2026-12-24T23:24:35.885940+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: scripts/contracts/generate-request-content-types.ts
+source_sha256: 36e18853ba3c28becf4d14453060c83ec5ee70638538d3b50a332514bf4ff7ae
+context_sha256: 527e4c7591cbd5374ba0ea846a989dbd80aa0837865354c4e64025322e1a7b67
 generated_at: 2026-12-24T23:20:26.385351+00:00
 model: claude-code:claude-sonnet-5-5
 ---

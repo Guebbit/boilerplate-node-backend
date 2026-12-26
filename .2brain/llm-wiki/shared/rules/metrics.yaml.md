@@ -1,5 +1,7 @@
 ---
 source: shared/rules/metrics.yaml
+source_sha256: 31a2714df9896913ae0b8cf951c0c13fa2f65b5f4c41140e7b6e669150a87a18
+context_sha256: 5dd41d9926ebb3af1f6b46929117aaf0dedb6d5fb4428f8e16fc5a8a12e459c6
 generated_at: 2026-12-24T23:28:30.429365+00:00
 model: claude-code:claude-sonnet-5-5
 ---

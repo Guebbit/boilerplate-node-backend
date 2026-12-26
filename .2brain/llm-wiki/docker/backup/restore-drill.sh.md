@@ -1,5 +1,7 @@
 ---
 source: docker/backup/restore-drill.sh
+source_sha256: b7a8ea74036488fba5b51cbd101e05af7a5cbf257f5df528cc9c4278550db327
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:13:07.162119+00:00
 model: claude-code:claude-sonnet-5-5
 ---

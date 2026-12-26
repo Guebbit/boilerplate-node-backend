@@ -1,5 +1,7 @@
 ---
 source: scripts/mutation/mutate-scope.ts
+source_sha256: 41a44419d635b3d418c3cc1407b98d3385edfef5975bea4a417104dfc1fe5c1a
+context_sha256: e385ffef065e33daba29a0fe1a9e4dac43d1313a440a9951c67f3f8be078376f
 generated_at: 2026-12-24T23:22:40.717460+00:00
 model: claude-code:claude-sonnet-5-5
 ---

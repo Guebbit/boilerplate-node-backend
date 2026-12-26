@@ -1,5 +1,7 @@
 ---
 source: src/infrastructure/adapters/antibot-verdict.ts
+source_sha256: c984811e271c86bce512f3de6029e94349e3dbfe4c59942c58abebba4db64e29
+context_sha256: 8a44446250586c59a89745e1e784aaa8883e74f9486e64ca658b32b51cd1c534
 generated_at: 2026-12-24T23:29:51.399346+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: src/infrastructure/adapters/ssrf-guard.ts
+source_sha256: 88fcc777041b245212e78d587756e460468a8fff16dc146ef25ab9ba5f383050
+context_sha256: 127b94c8d9500bde7908279c342b2104358274dd11468807026427ebe5b07ded
 generated_at: 2026-12-24T23:30:09.098495+00:00
 model: claude-code:claude-sonnet-5-5
 ---

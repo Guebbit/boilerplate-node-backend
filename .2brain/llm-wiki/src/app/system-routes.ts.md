@@ -1,5 +1,7 @@
 ---
 source: src/app/system-routes.ts
+source_sha256: de1472a0594d6f1774f5bff1db6ec53bf81a0a9eed48640d8c14a26713c8db0d
+context_sha256: 12f1c3027962644305383bf046ed4180d323b95a7f6f107d649fb84a94c856a7
 generated_at: 2026-12-24T23:29:25.955142+00:00
 model: claude-code:claude-sonnet-5-5
 ---

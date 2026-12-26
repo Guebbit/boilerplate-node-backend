@@ -1,5 +1,7 @@
 ---
 source: docker/observability/alertmanager-routes-test.sh
+source_sha256: 433198e299ae455ef69daec2fc91194e1290508f1fd25eaeabaf1664299ed9e1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:13:50.809726+00:00
 model: claude-code:claude-sonnet-5-5
 ---

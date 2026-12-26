@@ -1,5 +1,7 @@
 ---
 source: scripts/docs/generate-module-registry.ts
+source_sha256: a7c25b26090c4e041eb74add187ab654d44edf123edc1d646d4925c2ead9a455
+context_sha256: 874fd645cb897f1bf849b05ec37d4426515be94b7779190d600628e076e70594
 generated_at: 2026-12-24T23:21:17.792522+00:00
 model: claude-code:claude-sonnet-5-5
 ---

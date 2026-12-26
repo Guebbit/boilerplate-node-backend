@@ -1,5 +1,7 @@
 ---
 source: tests/unit/scripts/prune-stray-generated.test.ts
+source_sha256: c5dff5f21bad4bf6a92895187569a25b13a360daa8166e9553aeab0e1b322499
+context_sha256: 082f2f6feb8b6ac1be65c0fc9c0c50c5ba9bd06d449bcf923a2300580cd3d50b
 generated_at: 2026-12-24T23:44:15.132667+00:00
 model: claude-code:claude-sonnet-5-5
 ---

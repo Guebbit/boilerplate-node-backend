@@ -1,5 +1,7 @@
 ---
 source: docker/ensure-deps.sh
+source_sha256: 16da9caef7dd677205e715c24a9a25faa43251277eb3caf6ffe45aca1730eee3
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:13:19.951368+00:00
 model: claude-code:claude-sonnet-5-5
 ---

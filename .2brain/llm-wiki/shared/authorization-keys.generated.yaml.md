@@ -1,5 +1,7 @@
 ---
 source: shared/authorization-keys.generated.yaml
+source_sha256: 43f8c5364f425173b5dbf30624b7c6163d0e2b06a543db0354febd9b2a5fbf5f
+context_sha256: 438b013d3e3299a8486cc870e69c243ca70e61dd4bf415c72fcbffb210cb5610
 generated_at: 2026-12-24T23:23:51.313759+00:00
 model: claude-code:claude-sonnet-5-5
 ---

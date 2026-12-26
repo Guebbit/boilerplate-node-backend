@@ -1,5 +1,7 @@
 ---
 source: scripts/docs/module-descriptor.ts
+source_sha256: d74df48661ddd6bf62810a0b99712fd44098baa4bae25862d1cb5a5417260b58
+context_sha256: 1e96938d60edd9fdd662973bb30ed48eb2b6094a70c50f8b999705419d81d255
 generated_at: 2026-12-24T23:21:31.468237+00:00
 model: claude-code:claude-sonnet-5-5
 ---

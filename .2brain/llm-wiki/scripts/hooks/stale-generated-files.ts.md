@@ -1,5 +1,7 @@
 ---
 source: scripts/hooks/stale-generated-files.ts
+source_sha256: b37a82355bb465fbd6774430ad2ee504c46eecc6451ff58e677b42cf0b376f0f
+context_sha256: c8e84a444940727db7b9135c0e78cf199708411baad05552db96e053a87023d0
 generated_at: 2026-12-24T23:22:10.463940+00:00
 model: claude-code:claude-sonnet-5-5
 ---

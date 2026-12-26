@@ -1,5 +1,7 @@
 ---
 source: tests/integration/scripts/db/index-sync.test.ts
+source_sha256: a171f01ffde86077eb5566120de7d5840cbfc6bb179c4c89fe03def736b05c5f
+context_sha256: d03938ff04d1f0d505e99ade723eb2ea1544898651d55637676bf1fb6bb01e4b
 generated_at: 2026-12-24T23:38:02.959769+00:00
 model: claude-code:claude-sonnet-5-5
 ---

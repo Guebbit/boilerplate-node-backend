@@ -1,5 +1,7 @@
 ---
 source: tests/storage/support/garage.ts
+source_sha256: c999e5b57b4d4d6c536a53d8783e458915630b30e148ab67f4229efcb185f22c
+context_sha256: 3c39bceff6ce5ade3ad9c66ce378569142b42815ca9e71bfaa13f9c10ad3481c
 generated_at: 2026-12-24T23:38:16.756240+00:00
 model: claude-code:claude-sonnet-5-5
 ---

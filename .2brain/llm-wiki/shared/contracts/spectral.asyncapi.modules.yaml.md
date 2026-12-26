@@ -1,5 +1,7 @@
 ---
 source: shared/contracts/spectral.asyncapi.modules.yaml
+source_sha256: d90302af6f473e85d71b2671c1605f410b8a2d586e0fa5e564b7428aef04a48b
+context_sha256: f93f5535c36f5c4bc5f4fce00c9319f8356381d762f7a8281183d555d18fe29a
 generated_at: 2026-12-24T23:26:03.164689+00:00
 model: claude-code:claude-sonnet-5-5
 ---

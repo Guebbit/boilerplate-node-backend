@@ -1,5 +1,7 @@
 ---
 source: scripts/docs/repo-references.ts
+source_sha256: dd3be2f5d84117a39ae6738b12b3e2dba99ffec5ceed08fcc346f665547e6db6
+context_sha256: 53fbf9a5fda27286049c65cba00d951d23979f6d15651f60c62475644fd80329
 generated_at: 2026-12-24T23:21:50.516632+00:00
 model: claude-code:claude-sonnet-5-5
 ---

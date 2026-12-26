@@ -1,5 +1,7 @@
 ---
 source: tests/cross-cutting/translatable-targets.test.ts
+source_sha256: 06feee418ab60a9c9e0fcdcdddf9955a026b3a8264186c716d7472d9bc9c0e3a
+context_sha256: 2c8db1c9fd8a62a0dff4cab9d8cdacb676dc474883dc6b6e58ddbbdf27c0d2e8
 generated_at: 2026-12-24T23:36:23.146185+00:00
 model: claude-code:claude-sonnet-5-5
 ---

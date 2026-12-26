@@ -1,5 +1,7 @@
 ---
 source: scripts/testing/suites.ts
+source_sha256: d1172269c587338c962585def5d909e4a0a7bd9e806afacd7dc4267f3abf4f32
+context_sha256: 92e4dd8fd6ffc4ba0884556c116b9230a79357b493813957d5711c022288379a
 generated_at: 2026-12-24T23:23:33.667096+00:00
 model: claude-code:claude-sonnet-5-5
 ---

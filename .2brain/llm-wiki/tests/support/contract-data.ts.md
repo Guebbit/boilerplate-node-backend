@@ -1,5 +1,7 @@
 ---
 source: tests/support/contract-data.ts
+source_sha256: 98ab20f9d19cfeca77f10c738218270b2b13ecc748643ee0ead7942a948a38cc
+context_sha256: a69913d746b086fd661771128b47c2233c4f403f63d42afa4d859f566a05af69
 generated_at: 2026-12-24T23:38:35.185316+00:00
 model: claude-code:claude-sonnet-5-5
 ---

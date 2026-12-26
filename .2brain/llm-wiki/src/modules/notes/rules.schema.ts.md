@@ -1,5 +1,7 @@
 ---
 source: src/modules/notes/rules.schema.ts
+source_sha256: 0fc418e98ce9ee486e40d1c575085b920c179216d4f5db6fda59703f866b7275
+context_sha256: 6277b53e7bc3f1afb11644d8caa61e5b9910f601b0be8f9824a0038ad1c62f4c
 generated_at: 2026-12-24T23:34:43.718580+00:00
 model: claude-code:claude-sonnet-5-5
 ---

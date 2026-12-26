@@ -1,5 +1,7 @@
 ---
 source: shared/cases/money.cases.yaml
+source_sha256: 7b7eeb2464979a97506f002ac7ef13387e6c4831efc56634cd66b6578b714fc1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:24:49.635231+00:00
 model: claude-code:claude-sonnet-5-5
 ---

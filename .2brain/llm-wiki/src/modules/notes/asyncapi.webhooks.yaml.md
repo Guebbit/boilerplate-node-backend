@@ -1,5 +1,7 @@
 ---
 source: src/modules/notes/asyncapi.webhooks.yaml
+source_sha256: e8b7a2dd22faafdfbe2cfdb4d106369ca80b3bd2a050636aa695739742c4d47d
+context_sha256: 660e0069d130d3502eeefe4577c41adf895ffefc5f244703020c922de24a68e2
 generated_at: 2026-12-24T23:33:42.807876+00:00
 model: claude-code:claude-sonnet-5-5
 ---

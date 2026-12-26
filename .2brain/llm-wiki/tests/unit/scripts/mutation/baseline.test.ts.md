@@ -1,5 +1,7 @@
 ---
 source: tests/unit/scripts/mutation/baseline.test.ts
+source_sha256: ac57cd9f2af6689da132cdf17eb28614c207b4f091d2d522a34081dc2a782769
+context_sha256: 6ea5b75deeef46604c4d2b84e94f0f9a0892de240be9672964aabe5f084f46ee
 generated_at: 2026-12-24T23:43:48.536147+00:00
 model: claude-code:claude-sonnet-5-5
 ---

@@ -1,5 +1,7 @@
 ---
 source: shared/rules/frontend-links.root.yaml
+source_sha256: 51d8ed397b44f9a5d596920bf2010dfcef42d23ebbc4e656641138d76884782e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
 generated_at: 2026-12-24T23:28:07.296108+00:00
 model: claude-code:claude-sonnet-5-5
 ---

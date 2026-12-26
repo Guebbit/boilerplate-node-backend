@@ -1,5 +1,7 @@
 ---
 source: tests/support/environment.ts
+source_sha256: 392dc73a71ab76bc2b109ac361384dde1cf653c5fb75e771576ce371c7469e01
+context_sha256: 48229217a981e70b97987f648f9b381f4505a822349fc8dfe397b7e86d155fb6
 generated_at: 2026-12-24T23:38:46.885355+00:00
 model: claude-code:claude-sonnet-5-5
 ---

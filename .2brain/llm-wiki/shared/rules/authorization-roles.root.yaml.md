@@ -1,5 +1,7 @@
 ---
 source: shared/rules/authorization-roles.root.yaml
+source_sha256: 07ecec51c3b66bcc1a9c3b75ea059356418eb64c2b77627e39b3820b4e0c13f2
+context_sha256: d02df711f5460b398885d7272ba1e16895c58a02d9b3d3c61b3fd0b26b86c7c5
 generated_at: 2026-12-24T23:27:17.343370+00:00
 model: claude-code:claude-sonnet-5-5
 ---

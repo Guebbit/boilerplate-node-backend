@@ -1,5 +1,7 @@
 ---
 source: scripts/contracts/personal-data-assembly.ts
+source_sha256: 04e476c20353a2441aa83459041ad3e45d8d71092bc78205a770dae32fe3a8c0
+context_sha256: 9c32fecb653b3830560d907166136c15c501f28ff8515af1f250f15436583bfe
 generated_at: 2026-12-24T23:20:57.016332+00:00
 model: claude-code:claude-sonnet-5-5
 ---
