@@ -4,7 +4,7 @@
  * `@modules/account/emails`: language is an argument, the output is finished text, a template
  * only interpolates. Three mails, all to the token's owner: a token was created; their tokens were
  * revoked wholesale (with the list and the reason); and staff revoked one (naming who).
- * Revoking your own token sends none.
+ * Revoking your own token sends none. Each links to the owner's tokens page.
  *
  * @see docs/modules/personal-tokens.md#mails
  */
@@ -12,13 +12,15 @@
 import type { EmailContent } from '@infrastructure/adapters/mailer';
 import { translator } from '@infrastructure/i18n';
 import type { SessionsRevokedReason } from '@modules/account';
+import { personalTokensLink } from './config';
 
 /** Why a person's tokens were revoked wholesale: their sessions were ended. */
 export type TokensRevokedReason = SessionsRevokedReason;
 
 /**
  * Sent to the owner the moment a token is created: a stolen session that makes one is otherwise
- * silent, and the token outlives the session. Carries no secret and no link that acts.
+ * silent, and the token outlives the session. Carries no secret; its link opens a page and does
+ * nothing by itself.
  *
  * @param locale - the recipient's own locale
  * @param tokenName - the caller-chosen label
@@ -45,6 +47,8 @@ export const personalTokenCreatedEmail = (
                 expires
             }),
             advice: t('personal-tokens.email-created.advice'),
+            linkUrl: personalTokensLink(locale),
+            linkLabel: t('personal-tokens.email-link-label'),
             footer: t('email.footer')
         }
     };
@@ -73,6 +77,8 @@ export const personalTokensRevokedEmail = (
             body: t(`personal-tokens.email-revoked.body-${reason}`),
             list: tokens.join(', '),
             advice: t('personal-tokens.email-revoked.advice'),
+            linkUrl: personalTokensLink(locale),
+            linkLabel: t('personal-tokens.email-link-label'),
             footer: t('email.footer')
         }
     };
@@ -100,6 +106,8 @@ export const personalTokenRevokedByStaffEmail = (
             greeting: t('personal-tokens.email-revoked-by-staff.greeting'),
             body: t('personal-tokens.email-revoked-by-staff.body', { token, revoker }),
             advice: t('personal-tokens.email-revoked-by-staff.advice'),
+            linkUrl: personalTokensLink(locale),
+            linkLabel: t('personal-tokens.email-link-label'),
             footer: t('email.footer')
         }
     };

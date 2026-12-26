@@ -155,6 +155,10 @@ answers 404 there, an administrator's request included.
 
 The created mail tells the reader to reset their password, and that a reset revokes every token and API key.
 
+All three end with a link to the reader's own tokens page in the paired frontend
+(`NODE_FRONTEND_LINK_PERSONAL_TOKENS`, default `account/personal-tokens`). It opens the page and does nothing by
+itself: no token id, no secret, no one-click revoke.
+
 Revoking your own token sends none. The list is kept by hand, with the
 [mails page](../understand/email-and-rendering.md#mails-we-send).
 

@@ -4,6 +4,7 @@
         "expiry-past": "La data di fine deve essere nel futuro.",
         "expiry-too-far": "Un token personale può scadere al massimo tra un anno.",
         "limit-reached": "Hai già il numero massimo di token personali consentito. Revocane uno prima.",
+        "email-link-label": "Apri i tuoi token personali",
         "email-created": {
             "subject": "È stato creato un token personale sul tuo account",
             "meta-title": "Token personale creato",

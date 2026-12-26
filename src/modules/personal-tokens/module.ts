@@ -20,6 +20,7 @@ import type { AppModule } from '@kernel/registry';
 import { registerCredentialResolver } from '@kernel/authentication';
 import { onDomainEvent } from '@kernel/events';
 import { ACCOUNT_SESSIONS_REVOKED } from '@modules/account';
+import { personalTokensConfig } from './config';
 import { accountRouter, staffRouter } from './routes';
 import { fromBearerToken } from './services/resolver';
 import {
@@ -64,5 +65,6 @@ export default {
             /** The person's tokens are deleted with them, inside the same transaction. */
             erase: (subject, session) => eraseOwnedTokens(subject.userId, session)
         }
-    ]
+    ],
+    config: [personalTokensConfig.slice]
 } satisfies AppModule;

@@ -1,0 +1,3 @@
+links:
+    # The person's own tokens page; the three mails about tokens link to it.
+    personalTokens: account/personal-tokens

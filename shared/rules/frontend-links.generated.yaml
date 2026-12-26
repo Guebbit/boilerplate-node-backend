@@ -24,6 +24,8 @@ links:
         terms: terms,
         # A published note's public page: anyone may open it, signed in or not.
         notePublished: "notes/published/{id}",
+        # The person's own tokens page; the three mails about tokens link to it.
+        personalTokens: account/personal-tokens,
         # The privacy notice, `site`'s page; `users`' mails link to it.
         privacy: privacy
     }

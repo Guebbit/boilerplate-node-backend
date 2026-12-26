@@ -10,6 +10,22 @@ import {
     personalTokensRevokedEmail
 } from '../../emails';
 
+describe.each([
+    ['en', 'Open your personal tokens'],
+    ['it', 'Apri i tuoi token personali']
+])('the link of the three notices (%s)', (locale, label) => {
+    it.each([
+        ['created', personalTokenCreatedEmail(locale, 'x', 'pat_abc12345', 'soon')],
+        ['revoked', personalTokensRevokedEmail(locale, 'logout-all', ['x (pat_abc12345)'])],
+        ['revoked-by-staff', personalTokenRevokedByStaffEmail(locale, 'x', 'carla')]
+    ])('the %s mail opens the reader’s own tokens page', (_mail, { data }) => {
+        expect(data).toMatchObject({
+            linkLabel: label,
+            linkUrl: `http://localhost:8080/${locale}/account/personal-tokens`
+        });
+    });
+});
+
 describe('the created notice', () => {
     it('says which token, its public id and when it stops working', () => {
         const mail = personalTokenCreatedEmail('en', 'my script', 'pat_abc12345', '1 January 2031');

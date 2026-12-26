@@ -4,6 +4,7 @@
         "expiry-past": "The end date must be in the future.",
         "expiry-too-far": "A personal token may expire at most one year from now.",
         "limit-reached": "You already hold the most personal tokens allowed. Revoke one first.",
+        "email-link-label": "Open your personal tokens",
         "email-created": {
             "subject": "A personal token was created on your account",
             "meta-title": "Personal token created",
