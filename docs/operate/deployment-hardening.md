@@ -174,9 +174,9 @@ the repository's first push.
 
 Each Friday the scan reports. A finding in a third-party image shows in the Security tab, the job summary and the
 `image-scan-third-party-<slug>` artifact, and never fails the run: we do not build those images, so the fix is a
-newer pin. When Dependabot opens an image PR and CI is green, merge it. Our own images (`runtime`, `backup`,
-`docs`, the published one) still gate: a fixable `high` finding turns the run red and opens the issue. The
-Auto-merging the image PRs comes later, once `main` is protected.
+newer pin. Dependabot opens the image PR; the images our checks start
+[merge by themselves](../build/dependency-vetting.md#dependabot-policy), the others when you merge them. Our own images (`runtime`, `backup`,
+`docs`, the published one) still gate: a fixable `high` finding turns the run red and opens the issue.
 
 ```mermaid
 flowchart LR
@@ -184,17 +184,17 @@ flowchart LR
     Own -->|"yes"| Fix["fix it, the issue lists the cell"]
     Own -->|"no"| Rep["third-party findings: Security tab only"]
     Dep["Dependabot image PR"] --> CI{"CI green?"}
-    CI -->|"yes"| Merge["merge it"]
+    CI -->|"yes"| Merge["tested-images: merges itself<br/>others: merge it"]
 ```
 
-The bump PRs come from Dependabot, in three entries per tier: `docker-compose` for the compose files,
+The bump PRs come from Dependabot, in three entries, on `main` only: `docker-compose` for the compose files,
 `docker` for the Dockerfiles, and `docker` for `/k8s/base` and `/k8s/overlays/*`. The last one reads
 every `*.yaml` of those folders and takes every `image:` string, so the kind rig's node image
 (`kind-cluster.yaml`) is covered too. Two things are left to hand: mongo, whose patch PR comes from
 the compose entry and moves `k8s/base/mongo.yaml` and `package.json` with it
 (`tests/cross-cutting/mongo-version-pin.test.ts` keeps the three in step), and a `kindest/node`
 minor or major, which must match the kind CLI `k8s/rig.sh` runs. A pin the compose files and
-`k8s/base` share otherwise lands as one PR per entry: move the other by hand.
+`k8s/base` share lands as one PR per entry, and only the compose one may merge by itself: merge the Kubernetes one too.
 
 ### After a RabbitMQ update {#after-a-rabbitmq-update}
 

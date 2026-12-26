@@ -1,0 +1,94 @@
+name: Dependabot auto-merge
+
+# Merges a Dependabot pull request by itself once `ci` and `pr-title` are green, when it holds only small updates of
+# dev tools, or of images a job in `ci` starts: the two groups named in `automerge` below (`.github/dependabot.yml`).
+# Everything else waits for a person: the app's own packages, build tools, majors, Actions, security updates.
+#
+# Asleep until the repository variable `DEPENDABOT_AUTOMERGE` is `true`, set last, after the ruleset on `main`: with no
+# required check GitHub would merge at once, tests still running. Delete the variable to switch it off.
+# The third-party action runs in a job of its own, which can write nothing. No step checks out or runs the pull request's code.
+#
+# The whole policy, the switch and its order: https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/build/dependency-vetting.md#dependabot-policy
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions
+
+on: pull_request
+
+permissions:
+    contents: read
+
+jobs:
+    metadata:
+        if: vars.DEPENDABOT_AUTOMERGE == 'true' && github.event.pull_request.user.login == 'dependabot[bot]'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            pull-requests: read # reads the pull request's commits
+        outputs:
+            group: ${{ steps.metadata.outputs.dependency-group }}
+            update-type: ${{ steps.metadata.outputs.update-type }}
+            # `update-type` skips an update whose size cannot be told, so that is asked apart.
+            unknown: ${{ contains(steps.metadata.outputs.updated-dependencies-json, '"updateType":""') }}
+        steps:
+            # The group and the largest version step, read from the first commit; fails when Dependabot did not sign it.
+            # https://github.com/dependabot/fetch-metadata
+            - name: Read what Dependabot updates
+              id: metadata
+              uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+    automerge:
+        needs: [metadata]
+        # Exact names: a security update, a major and a rebuilt image carry no group, or another one.
+        # One commit: only the first is read above, so anything pushed on top of it waits for a person.
+        if: >-
+            github.event.pull_request.commits == 1 &&
+            contains(fromJSON('["tested-images","dev-minor-patch"]'), needs.metadata.outputs.group) &&
+            contains(fromJSON('["version-update:semver-minor","version-update:semver-patch"]'), needs.metadata.outputs.update-type) &&
+            needs.metadata.outputs.unknown == 'false'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: write # the merge
+            pull-requests: write # turns auto-merge on
+        env:
+            GH_TOKEN: ${{ github.token }}
+        steps:
+            # https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch
+            - name: Stop unless the branch requires both checks
+              env:
+                  BASE: ${{ github.event.pull_request.base.ref }}
+              run: |
+                  required="$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/$BASE" \
+                      --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context')"
+                  for check in ci pr-title; do
+                      grep -qx "$check" <<<"$required" || { echo "::error::'$check' is not required on $BASE, so nothing would hold the merge back"; exit 1; }
+                  done
+
+            # `--auto`: GitHub merges once every required check is green. `--match-head-commit`: refused when the branch
+            # moved since this run began. https://cli.github.com/manual/gh_pr_merge
+            - name: Merge once the required checks are green
+              env:
+                  PR_URL: ${{ github.event.pull_request.html_url }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+
+    # GitHub keeps auto-merge on when the branch changes, so a pull request that no longer passes the tests above is
+    # taken back here. Only what `automerge` turned on: a person's own auto-merge stays. Works with the variable off too.
+    disarm:
+        needs: [metadata, automerge]
+        if: >-
+            !cancelled() &&
+            github.event.action == 'synchronize' &&
+            github.event.pull_request.user.login == 'dependabot[bot]' &&
+            github.event.pull_request.auto_merge.enabled_by.login == 'github-actions[bot]' &&
+            needs.automerge.result != 'success'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: write # auto-merge asks for the right to merge
+            pull-requests: write # turns auto-merge off
+        steps:
+            - name: Turn auto-merge off
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR_URL: ${{ github.event.pull_request.html_url }}
+              run: gh pr merge --disable-auto "$PR_URL"
