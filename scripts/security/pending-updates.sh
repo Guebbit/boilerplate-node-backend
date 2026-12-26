@@ -133,12 +133,21 @@ done
 
 # ---- the open Dependabot pull requests of both repositories ----
 
-# One bullet per PR; the title is Dependabot's, so it goes in as text, never as a command.
+# One bullet per PR, under up to three headings: the groups that merge by themselves (still open means their checks are
+# red or still running), the security updates, the rest. The title is Dependabot's, so it goes in as text, never as a command.
+# A security update is known by a sentence Dependabot writes in its body; nothing else in the list tells it apart.
 # https://cli.github.com/manual/gh_pr_list
 dependabot_prs() {
     gh pr list --repo "$1" --author 'app/dependabot' --state open --limit 100 \
-        --json title,url,baseRefName \
-        --jq '.[] | "- [\(.title)](\(.url)) · `\(.baseRefName)`"'
+        --json title,url,baseRefName,body \
+        --jq '
+            def self_merging: .title | test("\\b(tested-images|dev-minor-patch) group\\b");
+            def security: .body | contains("disable automated security fix PRs");
+            def list($heading): if length == 0 then empty
+                else "", "**\($heading)**", "", (.[] | "- [\(.title)](\(.url)) · `\(.baseRefName)`") end;
+            (map(select(self_merging)) | list("Merge by themselves once `ci` and `pr-title` are green: still here, so look why")),
+            (map(select(self_merging | not) | select(security)) | list("Security updates: they wait for you, with no delay of their own")),
+            (map(select((self_merging or security) | not)) | list("Wait for you"))'
 }
 
 backend_prs="$(dependabot_prs "$backend_repo")"

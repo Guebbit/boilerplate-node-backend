@@ -126,6 +126,8 @@ export const umamiAnalyticsProvider: AnalyticsProvider = {
              * event, for as long as it stays hung.
              */
             signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+            // fetch: a redirect is an error, or the visitor's address would follow it to a host nobody chose.
+            redirect: 'error',
             headers: {
                 'Content-Type': 'application/json',
                 'User-Agent': event.userAgent ?? SERVER_USER_AGENT,

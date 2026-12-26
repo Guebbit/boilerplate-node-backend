@@ -105,7 +105,8 @@ first script.
 
 What still guards a version change:
 
-- the lockfile integrity hash, and the human merge of the bump PR;
+- the lockfile integrity hash, and the human merge of the bump PR, except for the small dev-tool updates that
+  [merge by themselves](#dependabot-policy): there it is CI and the cooldown;
 - the 7-day dependabot `cooldown`, plus `.npmrc` `min-release-age=7` for local installs (it does not reach the
   binaries listed under [Pending updates](#pending-updates));
 - production installs with `--ignore-scripts` (the `runtime` stage of `docker/Dockerfile`), so no script runs
@@ -235,18 +236,69 @@ The prism chain's exception, with its own review date, is [above](#the-one-excep
 
 `.github/dependabot.yml` is the one place the update cadence lives. Every ecosystem runs on the pair's Tuesday
 (07:05 UTC, [the calendar](./fork-tiers.md)), so a week's pull requests arrive together, after the Friday scans.
+Small updates of what our checks really test merge by themselves; the rest waits for a person.
 
-| Ecosystem                                   | Pull requests                                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| npm                                         | At most 5 open. Groups: runtime minor and patch, dev minor and patch, dev majors; a runtime major comes alone |
-| Docker, compose, Kubernetes images, Actions | One weekly `infrastructure` pull request (`multi-ecosystem-groups`), whatever the ecosystem                   |
+```mermaid
+flowchart LR
+    PR["Dependabot pull request"] --> G{"group tested-images<br/>or dev-minor-patch?"}
+    G -->|"no"| You["a person merges"]
+    G -->|"yes"| S{"every update<br/>minor or patch?"}
+    S -->|"no"| You
+    S -->|"yes"| R{"main requires<br/>ci and pr-title?"}
+    R -->|"no"| Stop["the job fails,<br/>nothing merges"]
+    R -->|"yes"| M["GitHub merges it<br/>once both are green"]
 
+    classDef ok fill:#dcfce7,stroke:#16a34a,color:#111827;
+    classDef wait fill:#fef3c7,stroke:#d97706,color:#111827;
+    class M ok;
+    class You,Stop wait;
+```
+
+| Group                                          | Holds                                                                                                                                                                    | Merges itself |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `tested-images`                                | Backend: Redis, Garage, Loki, rclone, Node, Go, Ubuntu. Frontend: Node, `nginx-unprivileged`                                                                             | yes           |
+| `dev-minor-patch`                              | Every dev tool not named below                                                                                                                                           | yes           |
+| `other-images`, `k8s-images`                   | Every other image, and all Kubernetes ones                                                                                                                               | no            |
+| `build-tools`                                  | What writes or builds the code we ship: the generators, `vite` and its plugins, the docs site's `vitepress` and `mermaid`, and what they load. A hijacked one would ship | no            |
+| `browser-tools` (frontend)                     | Lighthouse and `puppeteer-core`: moved apart, the type check fails                                                                                                       | no            |
+| `runtime-minor-patch`, `dev-majors`, `actions` | The app's own packages; dev-tool majors; the Actions, which GitHub lets no job of ours merge                                                                             | no            |
+| none: it comes alone                           | A security update, a runtime or image major, an image rebuilt under the same version, mongo, `sharp`, the frontend's `cypress` (it moves with its pinned image)          | no            |
+
+- **The rule for an image.** It is in `tested-images` only when a job in `ci`'s `needs:` starts the version pinned
+  here; `dependabot.yml` names the job beside it. A new image lands in `other-images` until somebody moves it. A job
+  that stops starting an image takes it off the list in the same change.
+- **How it merges.** `dependabot-automerge.yml`: one job reads the group and the size
+  ([`fetch-metadata`](https://github.com/dependabot/fetch-metadata), GitHub's own, MIT, pinned by SHA) and can write
+  nothing; a second one holds the key and turns on GitHub's auto-merge. A push on top of Dependabot's commit turns
+  it off again.
+- **What it does not promise.** "Started" is not "fully tested": Redis's deeper tests (`replicas`) run only where the
+  `account` module is. A hijacked release that passes the tests enters after its 7 days. The merge starts no run on
+  `main`: the next push does.
+- **Before a push**, `git fetch` and merge `origin/main`: GitHub's `main` may have moved by itself.
 - **Cooldown.** Every ecosystem waits 7 days after a release; npm majors wait 30 (`semver-major-days` works for npm
-  only). Security updates ignore both.
+  only). Security updates ignore both, but GitHub makes none for images: an image's fix is an ordinary update. An
+  image outside Docker Hub gets no wait, because Dependabot has no date for it.
 - **Held on purpose**, each with its reason in the file: `mongodb` (follows mongoose), `@stoplight/spectral-rulesets`
   1.23, and `typescript` 7 ([why](./pending-major-upgrades.md#typescript-7)).
-- **A mongo patch** shares the infrastructure pull request and keeps it red until `config.mongodbMemoryServer.version`
-  in `package.json` moves with it (`tests/cross-cutting/mongo-version-pin.test.ts`).
+- **A mongo patch** comes alone and stays red until `config.mongodbMemoryServer.version` in `package.json` moves with
+  it (`tests/cross-cutting/mongo-version-pin.test.ts`).
+
+### Switching it on, and off {#dependabot-automerge-switch}
+
+Once per repository, in this order, after the workflow is on GitHub's `main`:
+
+1. Settings, General, "Pull Requests": tick **Allow auto-merge**.
+2. Settings, Rules, Rulesets, **New branch ruleset**. Name `main`; enforcement **Active**; bypass list: add
+   **Repository admin**, "Always allow" (without it GitHub refuses your own pushes to `main`); target: **Include
+   default branch**. Tick **Require status checks to pass**, add `ci` and `pr-title`, and pick **GitHub Actions** as the
+   source of each, so no other app can report them. Leave "Require branches to be up to date before merging"
+   unticked: each merge would hold back the other pull requests. Create.
+3. Settings, Secrets and variables, Actions, Variables: add `DEPENDABOT_AUTOMERGE` = `true`. Always last: it wakes the
+   workflow, and with no required check GitHub would merge at once.
+4. Pull requests opened before that were skipped: comment `@dependabot rebase` on each one that should merge by itself.
+
+Off, in this order: delete the variable; press "Disable auto-merge" on each pull request already waiting; the ruleset
+last, if at all, because without it a waiting pull request would merge at once.
 
 ## Pending updates
 
@@ -262,7 +314,8 @@ tool beyond Dependabot and `gh`:
 | The frontend's `cypress/included` image                                                       | The same workflow (`boilerplate-vue-frontend/.github/workflows/lighthouse.yml` and `boilerplate-vue-frontend/.github/workflows/visual.yml`).                                                                                                                                                 |
 
 The workflow keeps **one** issue, labelled `pending-updates`, in this repository. It lists the open Dependabot
-pull requests of both repositories and the binaries that are behind, with the release date. It is rewritten
+pull requests of both repositories, first the ones that merge by themselves (still open means a check is red), then the
+security updates that wait for a person, then the rest; and the binaries that are behind, with the release date. It is rewritten
 every Friday (02:52 UTC; core's run follows at 02:57) and never closed: a quiet week reads `Nothing pending (checked YYYY-MM-DD)`. It lands in GitHub
 notifications, not in mail.
 

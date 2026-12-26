@@ -515,6 +515,8 @@ services:
         logging: *container-logging
         # The `-management` flavour, in dev only: the UI on :15672 needs it. Production runs plain `4-alpine`.
         image: docker.io/library/rabbitmq:4-management-alpine@sha256:fa8746831e6096fc9111365960e1e56871dd5d0d362af67fd48bd8d156aba818
+        # As in production: the data folder is named after the host, so a random name starts empty.
+        hostname: queue
         restart: unless-stopped
         environment:
             RABBITMQ_DEFAULT_USER: guest

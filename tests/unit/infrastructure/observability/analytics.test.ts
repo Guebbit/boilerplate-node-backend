@@ -27,6 +27,10 @@ import { accountAnalyticsEvents } from '@modules/account/analytics';
 import { notesAnalyticsEvents } from '@modules/notes/analytics';
 import { callerAs, strangerCaller } from '../../../support/callers';
 import { setEnvironment } from '@tests/environment';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { DEFAULT_BODY_CAP_BYTES } from '@infrastructure/http/read-capped-body';
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -64,6 +68,9 @@ const { PostHog: mockedPostHog } = require('posthog-node') as {
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** The runtime's own `fetch`, taken before the file's `beforeEach` replaces it. */
+const realFetch = fetch;
 
 /** Umami settings that make the provider send rather than warn. */
 const configureUmami = () => {
@@ -545,11 +552,9 @@ describe('forget', () => {
 
     it('posts a bulk_delete for the id, with events, as the personal key', async () => {
         configurePostHogErasure();
-        (fetch as jest.Mock).mockResolvedValue({
-            ok: true,
-            status: 202,
-            json: () => Promise.resolve({ persons_found: 1, deletion_errors: [] })
-        });
+        (fetch as jest.Mock).mockResolvedValue(
+            Response.json({ persons_found: 1, deletion_errors: [] }, { status: 202 })
+        );
 
         await resolveAnalyticsProvider().forget('user-1');
 
@@ -565,24 +570,29 @@ describe('forget', () => {
 
     it('resolves when PostHog knows no such person, so a replay is harmless', async () => {
         configurePostHogErasure();
-        (fetch as jest.Mock).mockResolvedValue({
-            ok: true,
-            status: 202,
-            json: () => Promise.resolve({ persons_found: 0, deletion_errors: [] })
-        });
+        (fetch as jest.Mock).mockResolvedValue(
+            Response.json({ persons_found: 0, deletion_errors: [] }, { status: 202 })
+        );
 
         await expect(resolveAnalyticsProvider().forget('gone')).resolves.toBeUndefined();
     });
 
     it('rejects on deletion_errors, so the outbox retries', async () => {
         configurePostHogErasure();
-        (fetch as jest.Mock).mockResolvedValue({
-            ok: true,
-            status: 202,
-            json: () => Promise.resolve({ persons_found: 1, deletion_errors: [{ id: 'x' }] })
-        });
+        (fetch as jest.Mock).mockResolvedValue(
+            Response.json({ persons_found: 1, deletion_errors: [{ id: 'x' }] }, { status: 202 })
+        );
 
         await expect(resolveAnalyticsProvider().forget('user-1')).rejects.toThrow(/errors/);
+    });
+
+    it('rejects an answer longer than the cap', async () => {
+        configurePostHogErasure();
+        (fetch as jest.Mock).mockResolvedValue(
+            new Response(' '.repeat(DEFAULT_BODY_CAP_BYTES + 1), { status: 202 })
+        );
+
+        await expect(resolveAnalyticsProvider().forget('user-1')).rejects.toThrow(/longer than/);
     });
 
     it.each([429, 500])('rejects on a %i answer', async (status) => {
@@ -612,6 +622,82 @@ describe('forget', () => {
         await expect(resolveAnalyticsProvider().forget('user-1')).resolves.toBeUndefined();
 
         expect(fetch).not.toHaveBeenCalled();
+    });
+});
+
+// ─── Redirects ────────────────────────────────────────────────────────────────
+
+/**
+ * A real server, not a stand-in: following a redirect is the runtime's doing, so only a real 307
+ * shows whether the request reaches the second address.
+ */
+describe('a host that answers 307', () => {
+    /** Every path the server was asked for, in order. */
+    const paths: string[] = [];
+
+    /** `/elsewhere` accepts anything; every other path redirects there. */
+    const server = createServer((request, response) => {
+        paths.push(request.url ?? '');
+        if (request.url === '/elsewhere') response.writeHead(202).end('{}');
+        else response.writeHead(307, { Location: '/elsewhere' }).end();
+    });
+
+    /** The server's base URL, known once it listens. */
+    let host = '';
+
+    beforeAll(() => {
+        server.listen(0, '127.0.0.1');
+        return once(server, 'listening').then(() => {
+            // A TCP server's address is always the object form; the string form is for pipes.
+            host = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+        });
+    });
+
+    beforeEach(() => {
+        paths.length = 0;
+        globalThis.fetch = jest.fn(realFetch);
+    });
+
+    afterEach(() => {
+        setEnvironment({ NODE_POSTHOG_PERSONAL_API_KEY: undefined });
+        setEnvironment({ NODE_POSTHOG_PROJECT_ID: undefined });
+        setEnvironment({ NODE_POSTHOG_API_HOST: undefined });
+    });
+
+    // `close` alone would wait on the sockets fetch keeps open.
+    afterAll(() => {
+        const closed = once(server, 'close');
+        server.close();
+        server.closeAllConnections();
+        return closed;
+    });
+
+    it("fails PostHog's deletion, so the user id never reaches the second address", async () => {
+        configurePostHogErasure();
+        setEnvironment({ NODE_POSTHOG_API_HOST: host });
+
+        await expect(resolveAnalyticsProvider().forget('user-1')).rejects.toThrow();
+
+        expect(paths).toEqual(['/api/projects/1234/persons/bulk_delete/']);
+    });
+
+    it("drops an Umami event, so the visitor's address never reaches the second address", async () => {
+        configureUmami();
+        setEnvironment({ NODE_UMAMI_INGEST_HOST: host });
+        emitAnalyticsEvent({
+            analyticsConsent: true,
+            distinctId: 'u1',
+            event: notesAnalyticsEvents.NOTE_PUBLISHED,
+            clientIp: '203.0.113.9'
+        });
+
+        await Promise.allSettled([(fetch as jest.Mock).mock.results[0]?.value]);
+        await settle();
+
+        expect(paths).toEqual(['/api/send']);
+        expect(mockLoggerDebug).toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'Umami event delivery failed' })
+        );
     });
 });
 

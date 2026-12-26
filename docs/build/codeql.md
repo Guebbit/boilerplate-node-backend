@@ -18,7 +18,7 @@ question: whether the dependencies have known advisories.
 ## Tools
 
 [CodeQL](https://codeql.github.com/docs/codeql-overview/about-codeql/), one matrix cell per language
-(`javascript-typescript`, `actions`).
+(`javascript-typescript`, `actions`), with the settings of [`codeql-config.yml`](#what-we-switch-off).
 
 ## Example
 
@@ -38,6 +38,18 @@ jobs:
                 language: [javascript-typescript, actions]
         permissions:
 ```
+
+## What we switch off
+
+`.github/codeql/codeql-config.yml` leaves out one rule and the test folders. Everything else stays on.
+
+| Left out                      | Why                                                                                                                                                                                                   | What watches instead                                                                                                                                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `js/missing-rate-limiting`    | One limiter runs before every route, but we wrap it and mount the routers in a loop, so CodeQL does not recognise it and flags every route. A real gap would look like all the false alerts around it | `tests/integration/every-route-is-rate-limited.test.ts`: every route of the API but the two health probes answers 429 past the budget. `tests/cross-cutting/worker-routes.test.ts`: the worker, with no limiter, serves only approved routes |
+| `tests/**`, `src/**/tests/**` | Nothing there runs for a user, and a test writes fake secrets and small unsafe apps on purpose                                                                                                        | Nothing: a real mistake inside a test is not reported                                                                                                                                                                                        |
+
+A false alert of any other rule is closed one by one, on GitHub: Security, Code scanning, the alert, "Dismiss alert",
+the reason, and one line that names the file and says why. Never add a rule to the file to save that work.
 
 ## When it runs
 

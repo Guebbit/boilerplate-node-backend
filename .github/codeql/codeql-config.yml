@@ -1,0 +1,18 @@
+# What CodeQL leaves out here, and why. Read by `.github/workflows/codeql.yml` (`config-file:`).
+# Every other rule stays on: close a false alert of theirs one by one. docs/build/codeql.md#what-we-switch-off
+
+query-filters:
+    # "Missing rate limiting" is off because it cannot tell a good route from a bad one here. One limiter runs before
+    # every route (`app.use(rateLimiter)` in `src/app.ts`), but CodeQL does not recognise it: we wrap it
+    # (`rate-limit.ts`) and mount the routers in a loop (`src/app/routes.ts`). So the rule flags every route, and a
+    # real gap would look like all the false alerts around it. Two tests of ours watch instead:
+    #   tests/integration/every-route-is-rate-limited.test.ts   every API route but the two health probes answers 429 past the budget
+    #   tests/cross-cutting/worker-routes.test.ts               the worker, which has no limiter, serves only approved routes
+    - exclude:
+          id: js/missing-rate-limiting
+
+# Test folders are out because nothing in them runs for a user: a test writes fake secrets and small unsafe apps on
+# purpose, and each one was a false alert. The price: a real mistake inside a test is not reported either.
+paths-ignore:
+    - tests/**
+    - src/**/tests/**

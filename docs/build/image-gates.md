@@ -25,7 +25,7 @@ flowchart LR
 
 A missing tool or file in the image (the baked `mongod` included), a production image that does not start with
 the fail-closed environment, a template that drifted from the `notes` module. `container-gate` is what makes CI
-run the whole gate even after a `--no-verify` commit. `boot` and `scaffold-measure` are not in the `ci` job's
+run the whole gate even after a `--no-verify` commit. `scaffold-measure` is not in the `ci` job's
 `needs:` yet.
 
 ## Tools

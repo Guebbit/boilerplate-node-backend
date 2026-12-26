@@ -198,9 +198,6 @@ components:
                                 The `Message-ID` of the mail this one answers, set as `In-Reply-To`
                                 and `References` so a mail client files it in the same thread.
                     additionalProperties: false
-                from:
-                    type: string
-                    description: Optional sender override.
                 templateName:
                     type: string
                     description: >-

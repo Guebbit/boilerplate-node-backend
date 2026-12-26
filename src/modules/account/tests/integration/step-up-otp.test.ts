@@ -297,7 +297,7 @@ describe('undoing an email change', () => {
         expect(await statusOf(undo(undoToken))).toBe(422);
     });
 
-    it('survives a completed password reset, which purges every other pending token', async () => {
+    it('survives a completed password reset, which purges the pending links and sign-in challenges', async () => {
         const { user, undoToken } = await requested();
         await plantToken(user.id, 'password', 'reset-after-the-change', { ttlMs: 3_600_000 });
 

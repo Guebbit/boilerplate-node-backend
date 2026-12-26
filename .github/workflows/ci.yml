@@ -1,8 +1,8 @@
 name: CI
 
 # The merge gate. Everything here runs on every PR and on every push to `main` and `core`, and the aggregate
-# `ci` job at the bottom is the single check to require in branch protection. That rule is a GitHub
-# setting, not a file: nothing here enforces it until the repository owner creates it.
+# `ci` job at the bottom is, with `pr-title` (`pr-title.yml`), one of the two checks to require in branch
+# protection. That rule is a GitHub setting, not a file: nothing enforces it until the repository owner creates it.
 #
 # Deliberately many small jobs rather than one `npm run complete`: they run in parallel, and
 # a red square names the thing that broke (formatting? contract? integration?) without anyone
@@ -971,7 +971,6 @@ jobs:
         # Not in `image-scan.yml`: that workflow is path-filtered (push to main and core, plus the weekly re-scan), and a boot
         # check that skips most pushes proves little. The same script runs on a laptop:
         # `docker build -f docker/Dockerfile --target runtime -t boot-check . && docker/boot-check.sh boot-check`.
-        # Not in the `ci` job's `needs:` until its first real run on GitHub has passed.
         runs-on: ubuntu-latest
         timeout-minutes: 20
         permissions:
@@ -996,7 +995,6 @@ jobs:
         # and the second machine's append-only server (a delete is refused, its upkeep prunes).
         # The same script runs on a laptop: `npm run backup:drill`. Plain `docker run` on one
         # private network, no published port.
-        # Not in the `ci` job's `needs:` until its first real run on GitHub has passed.
         runs-on: ubuntu-latest
         timeout-minutes: 20
         permissions:
@@ -1016,7 +1014,6 @@ jobs:
         # with a CMD that exits) is refused and the first image runs again, and `--rollback` returns
         # to the first image after a second good one. The same script runs on a laptop:
         # `npm run deploy:drill` (Podman by default; this runner has Docker).
-        # Not in the `ci` job's `needs:` until its first real run on GitHub has passed.
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
@@ -1529,7 +1526,7 @@ jobs:
                   kube-linter lint --config k8s/.kube-linter.yaml k8s/overlays/kind
 
     ci:
-        # Single status check to require in branch protection, so adding/renaming
+        # The one check of this file to require in branch protection (`pr-title` is the other), so adding/renaming
         # jobs above doesn't require updating the required-checks list every time.
         if: always()
         needs:
@@ -1556,14 +1553,18 @@ jobs:
             - test-contract
             - test-contract-cookie
             - container-gate
+            # Start the images Dependabot may merge by itself: the pattern list in `dependabot.yml` names them.
+            - boot
+            - backup-drill
+            - deploy-drill
             - hadolint
             - kube-linter
             - dependency-review
             - resolve-frontend
             - detect-modules
             - frontend-e2e
-            # `boot`, `backup-drill`, `deploy-drill`, `zammad`, `publish-image`, `audit`, `licences` and (until its
-            # first green run) `scaffold-measure` are deliberately excluded — see their own comments above.
+            # `zammad`, `publish-image`, `audit`, `licences` and (until its first green run) `scaffold-measure` are
+            # deliberately excluded — see their own comments above.
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:

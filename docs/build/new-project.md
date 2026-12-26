@@ -8,15 +8,18 @@ audience: [developer]
 What to do the day this boilerplate stops being a demo and starts being YOUR project.
 
 ::: warning The honest promise
-**Template or clone, pick a tier, no automatic upstream updates.** You clone the tier that holds what you
-want and build on it. This repo does not turn into a package you `npm update`, and it does not follow
-future fixes made upstream. A packaged, updatable version of the core is a later, bigger piece of work;
-today, cloning a tier is the whole story.
+**Clone or fork, pick a tier, pull later fixes yourself.** You take the tier that holds what you want
+and build on it. This repo does not turn into a package you `npm update`, and nothing updates your
+project by itself: later fixes reach it when you merge them,
+[Keeping a fork up to date](../understand/branches-and-forks.md#keeping-a-fork-up-to-date). That needs
+the shared history, which a clone or a fork has and a template copy has not. A packaged, updatable
+version of the core is a later, bigger piece of work.
 :::
 
 ## Before you start
 
-- A clone of this repository, or a copy made from the template.
+- A clone or a fork of this repository. A copy made from the template has no shared history, so it
+  cannot merge later fixes.
 - Admin rights on the new GitHub repository (for the settings in step 1).
 - A working local stack: [Getting Started](./run-locally.md).
 
@@ -41,13 +44,14 @@ flowchart LR
     class Settings off;
 ```
 
-| Setting                                                  | What it gives you                                                                                               | Why the files cannot do it for you                                                                                                                                                            |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Secret scanning **and push protection**                  | A pushed key or token is flagged, and a push carrying one is refused before it lands                            | A toggle, not a file. Push protection is the half that stops the leak rather than reporting it                                                                                                |
-| Dependabot alerts and **security updates**               | A vulnerable dependency raises an alert and a fix PR. `.github/dependabot.yml` only schedules _version_ updates | Alerts and security updates are separate switches from the version-update file                                                                                                                |
-| Private vulnerability reporting                          | The "Report a vulnerability" button that `SECURITY.md` tells finders to use                                     | Without it the policy points at a form that does not exist ([Security](../understand/security.md#reporting-a-vulnerability))                                                                  |
-| Require actions to be pinned to a full-length commit SHA | A workflow that names an action by tag or branch fails. Every `uses:` here is already pinned to a SHA           | A setting, so it only protects the workflows you add later; the ones shipped already comply                                                                                                   |
-| A branch rule on `main` requiring the `ci` check         | The single `ci` job in `.github/workflows/ci.yml` becomes a real merge gate                                     | `ci.yml` only _defines_ the check; nothing makes a merge wait for it until the rule exists. A red push to `main` opens or updates one `CI red since <date>` issue, and a green push closes it |
+| Setting                                                    | What it gives you                                                                                                                              | Why the files cannot do it for you                                                                                                                                                            |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Secret scanning **and push protection**                    | A pushed key or token is flagged, and a push carrying one is refused before it lands                                                           | A toggle, not a file. Push protection is the half that stops the leak rather than reporting it                                                                                                |
+| Dependabot alerts and **security updates**                 | A vulnerable dependency raises an alert and a fix PR. `.github/dependabot.yml` only schedules _version_ updates                                | Alerts and security updates are separate switches from the version-update file                                                                                                                |
+| Private vulnerability reporting                            | The "Report a vulnerability" button that `SECURITY.md` tells finders to use                                                                    | Without it the policy points at a form that does not exist ([Security](../understand/security.md#reporting-a-vulnerability))                                                                  |
+| Require actions to be pinned to a full-length commit SHA   | A workflow that names an action by tag or branch fails. Every `uses:` here is already pinned to a SHA                                          | A setting, so it only protects the workflows you add later; the ones shipped already comply                                                                                                   |
+| A ruleset on `main` requiring `ci` and `pr-title`          | The single `ci` job in `.github/workflows/ci.yml` becomes a real merge gate                                                                    | `ci.yml` only _defines_ the check; nothing makes a merge wait for it until the rule exists. A red push to `main` opens or updates one `CI red since <date>` issue, and a green push closes it |
+| Allow auto-merge, then the variable `DEPENDABOT_AUTOMERGE` | Small updates of tested images and dev tools merge by themselves ([the clicks, in order](./dependency-vetting.md#dependabot-automerge-switch)) | The workflow sleeps until the variable is `true`; set it last, after the ruleset                                                                                                              |
 
 None of this needs a line of code, and nothing here calls GitHub for you: a boilerplate that flipped
 settings on your behalf would need a token with admin rights on your repository.

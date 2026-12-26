@@ -8,8 +8,8 @@
 # module deletes its entries on the next regeneration. See docs/reference/ops.md#scheduled-jobs
 # for what each job does and why it is safe to repeat.
 #
-# `scripts/ops/run-job.ts` gives every entry a non-zero exit on failure, closes its Mongo
-# connection on both paths, and records each run's outcome for /observability/health.
+# `scripts/ops/run-job.ts` gives every entry a non-zero exit on failure, closes its
+# connections on both paths, and records each run's outcome for /observability/health.
 #
 # No output redirects: supercronic hands each job's stdout/stderr straight to its own
 # (`-passthrough-logs`), which is the container's log stream.
