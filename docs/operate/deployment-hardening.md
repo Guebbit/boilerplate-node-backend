@@ -118,7 +118,7 @@ is actually running.
 
 **Where it stands in this repo:** the "produce" side is closed.
 
-- `.github/workflows/image-scan.yml` runs Syft into Grype over every image this repo builds (a report
+- `.github/workflows/image-scan.yml` runs Syft and Grype over every image this repo builds (a report
   on a push or a pull request, a gate on the Friday schedule, 01:52 UTC; core's own run is at 02:22).
 - The `publish-image` job in `.github/workflows/ci.yml` pushes the image with an SBOM and signs the
   pushed **digest** with `actions/attest-build-provenance` (`push-to-registry`, keyless through
@@ -146,19 +146,19 @@ registry, not yet against a real one.
 | `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it |
 
 A "gate" gates the Friday schedule only. A push to `main` or `core`, and a pull request, that changes the Dockerfiles,
-the compose files, `k8s/`, `.github/grype/` or `package-lock.json` runs the same scan as a report: its table is in the job log
-and the artifact, and its findings go to the Security tab like any other run's.
+the compose files, `k8s/`, `.github/grype/` or `package-lock.json` runs the same scan as a report: its table is in the job
+summary and the artifact, and its findings go to the Security tab like any other run's.
 
-A red weekly run opens an issue and comments on it every Friday, listing the failed cells (the
-image); the next green run closes it ([the alarm](../reference/ops.md#the-red-run-alarm)). A cell that
-failed to build or scan is listed under a different heading from one that found a vulnerability, so a
+A red weekly run opens an issue and comments on it every Friday, naming each program, its hole and the version
+that repairs it ([the report](../build/image-scan.md#the-report)); the next green run closes it
+([the alarm](../reference/ops.md#the-red-run-alarm)). An image that failed to build or scan is listed apart, so a
 broken build is not read as a CVE to patch.
 
-The `backup` cell carries a short, dated list of known findings, `.github/grype/backup-known.yaml`:
-the x/net inside mongo-tools, scoped to its binary and listed by id. The cell is green while only
-those remain and any new finding turns it red. The `known-until` date in that file is read by
-`npm run check:expiry`, which warns 14 days ahead and fails the commit check once it has passed. The
-Security tab still shows every finding.
+The `backup` cell carries a short, dated list of accepted holes, `.github/grype/backup-known.yaml`: those of
+restic, the MongoDB tools and rclone that wait for their makers' next release, one line per hole and program. The
+cell is green while only those remain, and any new hole turns it red. Once the `known-until` date of that file has
+passed, the Friday run fails, and so does `npm run check:expiry` in the commit check, which warns 14 days ahead. A new
+line or a later date needs the owner's yes. The Security tab still shows every finding.
 
 CI scans a rebuild from the same sources, not the bytes a deploy host builds itself (the no-registry
 path of `docker/deploy.sh`); only a registry-pushed digest is the very image that runs.
@@ -173,7 +173,8 @@ the repository's first push.
 ### Reviewing the weekly scan
 
 Each Friday the scan reports. A finding in a third-party image shows in the Security tab, the job summary and the
-`image-scan-third-party-<slug>` artifact, and never fails the run: we do not build those images, so the fix is a
+`image-scan-third-party-<slug>` artifact; a critical one also at the top of the weekly
+[pending-updates issue](../build/dependency-vetting.md#pending-updates). It never fails the run: we do not build those images, so the fix is a
 newer pin. Dependabot opens the image PR; the images our checks start
 [merge by themselves](../build/dependency-vetting.md#dependabot-policy), the others when you merge them. Our own images (`runtime`, `backup`,
 `docs`, the published one) still gate: a fixable `high` finding turns the run red and opens the issue.
@@ -181,8 +182,8 @@ newer pin. Dependabot opens the image PR; the images our checks start
 ```mermaid
 flowchart LR
     Fri["Friday scan"] --> Own{"own image red?"}
-    Own -->|"yes"| Fix["fix it, the issue lists the cell"]
-    Own -->|"no"| Rep["third-party findings: Security tab only"]
+    Own -->|"yes"| Fix["fix it, the issue names program, hole and repair"]
+    Own -->|"no"| Rep["third-party: Security tab,<br/>critical ones in the pending-updates issue"]
     Dep["Dependabot image PR"] --> CI{"CI green?"}
     CI -->|"yes"| Merge["tested-images: merges itself<br/>others: merge it"]
 ```

@@ -15,7 +15,7 @@ name: Image scan (SBOM + vulnerabilities)
 # Not scanned: the `dev` target, and `compose.override.yaml` (the dev stack, not shipped). `dev` is
 # what `container-gate` tests and what the dev stack runs; no production file uses it.
 #
-# Syft (SBOM) piped into Grype (vulnerabilities) — see docs/operate/deployment-hardening.md,
+# Grype finds the vulnerabilities, Syft writes the SBOM that is kept beside them — see docs/operate/deployment-hardening.md,
 # "Supply-chain provenance: SBOM and signing". Not Trivy: ruled out after
 # the March 2026 `trivy-action` supply-chain compromise (CVE-2026-33634, every tag force-pushed
 # to a credential stealer).
@@ -23,8 +23,8 @@ name: Image scan (SBOM + vulnerabilities)
 # A REPORT on a push or a pull request, a GATE only on the Friday schedule: those runs never fail the build, so a
 # new CVE in a base-image package cannot block an unrelated merge. The scheduled run fails on a
 # FIXED `high`-or-worse finding and opens a tracking issue (`image-scan-notify`). Either way the
-# findings go to the repo's Security tab as SARIF, category `grype-image-<image>`, and the table
-# stays in the job log and the `image-scan-report-<image>` artifact.
+# findings go to the repo's Security tab as SARIF, category `grype-image-<image>`, and the table of what a
+# rebuild or a bump repairs stays in the job summary and the `image-scan-report-<image>` artifact.
 #
 # CI scans a rebuild from the same sources, not the bytes the deploy host builds itself (the
 # no-registry path of `docker/deploy.sh` builds `app` and `backup` there): pins and digests make the
@@ -133,8 +133,8 @@ jobs:
                   # shellcheck disable=SC2086
                   docker build $BUILD_ARGS -t boilerplate-${{ matrix.image }}:scan .
 
-            # Syft: generates a CycloneDX SBOM from the built image, on disk rather than only as a
-            # workflow artifact so the next step can scan it without a second image pull.
+            # Syft: a CycloneDX SBOM of the built image, kept in the artifact to answer "are we affected?" later.
+            # Grype does not read it: it carries no function names (see the next step).
             # `upload-release-assets: false` — this never runs during a GitHub release, and leaving
             # the default (true) would ask for a `contents: write` permission this job doesn't need.
             # https://github.com/anchore/sbom-action
@@ -146,33 +146,61 @@ jobs:
                   output-file: sbom.cdx.json
                   upload-release-assets: false
 
-            # Grype, the report: scans the SBOM from the step above (not the image again — `sbom:`
-            # reuses it). A table is readable straight from the job log.
+            # Grype, the gate. It reads the image itself, never the SBOM: only then does it see the names of the
+            # functions inside a Go program, and leaves out a hole whose function is not there.
+            # `image-scan-notify` below finds this step by its name: rename both together.
             # `fail-build` is true only on the Friday schedule, `severity-cutoff: high` is what it
             # fails on, and `only-fixed` keeps it to findings a rebuild or bump can close. The step
             # fails after it has written the file, so the steps below run under `if: always()`.
             # https://github.com/anchore/scan-action
-            - name: Scan the SBOM with Grype
+            - name: Scan the image with Grype
               uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
               with:
-                  sbom: sbom.cdx.json
+                  image: boilerplate-${{ matrix.image }}:scan
                   fail-build: ${{ github.event_name == 'schedule' }}
                   severity-cutoff: high
                   only-fixed: ${{ github.event_name == 'schedule' }}
-                  output-format: table
-                  output-file: grype-report.txt
-                  # Only the `backup` cell carries a list of known findings; an empty value loads none.
+                  output-format: json
+                  output-file: grype-report.json
+                  # Only the `backup` cell carries a list of accepted holes; an empty value loads none.
                   # The SARIF scan below ignores it, so the Security tab still shows every finding.
                   config: ${{ matrix.image == 'backup' && '.github/grype/backup-known.yaml' || '' }}
 
+            # The accepted holes are allowed until the date in the config, not for ever. grype has no expiry of its
+            # own, so the date is a `# known-until:` comment this step reads. `image-scan-notify` finds it by name too.
+            - name: Check the end date of the accepted holes
+              if: always() && github.event_name == 'schedule' && matrix.image == 'backup'
+              run: |
+                  until=$(sed -n 's/^# known-until: //p' .github/grype/backup-known.yaml)
+                  test -n "$until" || { echo "no known-until date in .github/grype/backup-known.yaml" >&2; exit 1; }
+                  if [ "$(date -u +%F)" \> "$until" ]; then
+                    echo "the accepted holes of the backup image expired on $until: take the releases that repair them, or ask the owner for a new date" >&2
+                    exit 1
+                  fi
+
+            # Only the Node the repo runs on, for the report script: no `npm ci`, so no install script runs here.
+            # https://github.com/actions/setup-node
+            - name: Set up Node
+              if: always()
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version-file: .nvmrc
+
+            # Program, hole and the version that repairs it, for this run's page and for the issue.
+            - name: Write the report
+              if: always()
+              run: |
+                  node scripts/ci/image-scan-report.mts ${{ matrix.image }} grype-report.json > grype-report.md
+                  tee -a "$GITHUB_STEP_SUMMARY" < grype-report.md
+
             # Grype, the same scan as SARIF for the Security tab. Never fails the build: the step
             # above is the gate, this only records.
-            - name: Scan the SBOM with Grype (SARIF)
+            - name: Scan the image with Grype (SARIF)
               if: always()
               id: grype-sarif
               uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
               with:
-                  sbom: sbom.cdx.json
+                  image: boilerplate-${{ matrix.image }}:scan
                   fail-build: false
                   output-format: sarif
                   output-file: grype-results.sarif
@@ -196,7 +224,8 @@ jobs:
                   name: image-scan-report-${{ matrix.image }}
                   path: |
                       sbom.cdx.json
-                      grype-report.txt
+                      grype-report.json
+                      grype-report.md
                       grype-results.sarif
                   retention-days: 90
                   if-no-files-found: warn
@@ -274,21 +303,26 @@ jobs:
                   fail-build: false
                   severity-cutoff: high
                   only-fixed: true
-                  output-format: table
-                  output-file: grype-report.txt
+                  output-format: json
+                  output-file: grype-report.json
 
-            # The table in the run's page, so nothing has to be downloaded to read it.
-            - name: Show the report in the job summary
+            # Only the Node the repo runs on, for the report script: no `npm ci`, so no install script runs here.
+            # https://github.com/actions/setup-node
+            - name: Set up Node
+              if: always()
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version-file: .nvmrc
+
+            # The table in the run's page, so nothing has to be downloaded to read it. The weekly "Pending updates"
+            # issue reads the file's heading and its critical rows (`scripts/security/pending-updates.sh`).
+            - name: Write the report
               if: always()
               env:
                   IMAGE: ${{ matrix.image }}
               run: |
-                  {
-                    echo "### ${IMAGE%%@*} (fixable findings)"
-                    echo '```'
-                    cat grype-report.txt
-                    echo '```'
-                  } >> "$GITHUB_STEP_SUMMARY"
+                  node scripts/ci/image-scan-report.mts "${IMAGE%%@*}" grype-report.json > grype-report.md
+                  tee -a "$GITHUB_STEP_SUMMARY" < grype-report.md
 
             - name: Scan ${{ matrix.slug }} with Grype (SARIF)
               if: always()
@@ -316,7 +350,8 @@ jobs:
               with:
                   name: image-scan-third-party-${{ matrix.slug }}
                   path: |
-                      grype-report.txt
+                      grype-report.json
+                      grype-report.md
                       grype-results.sarif
                   retention-days: 90
                   if-no-files-found: warn
@@ -398,35 +433,63 @@ jobs:
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
 
+            # Each cell's `grype-report.md`: the program, the hole, and the version that repairs it.
+            # https://github.com/actions/download-artifact
+            - name: Fetch the reports
+              continue-on-error: true # no report (every build broke) must not stop the issue
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: image-scan-report-*
+                  path: reports
+
             # A matrix job cannot hand its cells to a later job, so the failed ones are read back from
-            # this run's job list. Matrix jobs are named `build-and-scan (<image>)`. A cell whose ONLY
-            # failed step is the gating scan found a vulnerability; any other failed step (the build, the
-            # SBOM, the scan itself erroring, the known-findings expiry) is an error and is listed under
-            # its own heading, so a broken build is never read as "a CVE to patch". The cells ride in the
-            # issue body and each comment: a new red image never hides behind a known one.
+            # this run's job list. Matrix jobs are named `build-and-scan (<image>)`. Each failed step is
+            # judged on its own, so one image can be listed more than once:
+            #   holes     the gating scan failed and left a report, which is printed whole
+            #   end date  the accepted holes have reached it
+            #   broken    another step failed (the build, the SBOM, an upload), or the scan left no report
+            # All of it rides in the issue body and each comment: a new hole never hides behind a known one.
             # https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run
             - name: Name the failed cells
               id: cells
               uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               with:
                   script: |
+                      const { existsSync, readFileSync } = require('node:fs');
                       const { data } = await github.rest.actions.listJobsForWorkflowRun({
                           owner: context.repo.owner,
                           repo: context.repo.repo,
                           run_id: context.runId,
                           per_page: 100
                       });
-                      // The jobs whose cells are named: `build-and-scan (<image>)` and, per pinned third-party image,
-                      // `third-party (<slug>)`. Each names its scan step differently.
-                      // `third-party` never gates (`fail-build: false`), so none of its steps counts as "the scan found something".
-                      const gating = { 'build-and-scan': 'Scan the SBOM with Grype', 'third-party': '(never gates)' };
-                      const kind = (job) => Object.keys(gating).find((name) => job.name.startsWith(`${name} (`));
-                      const failed = data.jobs.filter((job) => kind(job) !== undefined && job.conclusion === 'failure');
-                      const cell = (job) => job.name.slice(kind(job).length + 2, -1);
-                      const onlyTheScan = (job) =>
-                          job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name.startsWith(gating[kind(job)]) && !step.name.includes('(SARIF)'));
-                      const list = (title, jobs) => (jobs.length ? [title, ...jobs.map((job) => `- ${cell(job)}`)].join('\n') : '');
-                      const findings = list('Cells with a fixable high finding (image):', failed.filter(onlyTheScan));
+                      // The two steps of `build-and-scan` that answer "act", by their exact names. `third-party` never gates
+                      // (`fail-build: false`): any failed step of it is a broken scan.
+                      const SCAN = 'Scan the image with Grype';
+                      const END_DATE = 'Check the end date of the accepted holes';
+                      // The jobs whose cells are named: `build-and-scan (<image>)` and, per pinned third-party image, `third-party (<slug>)`.
+                      const failed = data.jobs.filter((job) => /^(build-and-scan|third-party) \(/.test(job.name) && job.conclusion === 'failure');
+                      const cell = (job) => job.name.slice(job.name.indexOf('(') + 1, -1);
+                      const failedSteps = (job) => job.steps.filter((step) => step.conclusion === 'failure').map((step) => step.name);
+                      const report = (job) => {
+                          const file = `reports/image-scan-report-${cell(job)}/grype-report.md`;
+                          return existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
+                      };
+                      // A scan that broke leaves an empty report: that is no list of holes.
+                      const scanned = failed.filter((job) => failedSteps(job).includes(SCAN));
+                      const withHoles = scanned.filter((job) => report(job) !== '');
+                      // A job that failed with no failed step (a lost runner) answered nothing either.
+                      const broken = failed.filter(
+                          (job) =>
+                              failedSteps(job).length === 0 ||
+                              failedSteps(job).some((step) => step !== SCAN && step !== END_DATE) ||
+                              (scanned.includes(job) && !withHoles.includes(job))
+                      );
+                      const findings = withHoles.length
+                          ? ['Holes to repair, by image. "Critical": the same day. "High": within 7 days.', ...withHoles.map(report)].join('\n\n')
+                          : '';
+                      const expired = failed.some((job) => failedSteps(job).includes(END_DATE))
+                          ? 'The accepted holes of the backup image have reached their end date (`.github/grype/backup-known.yaml`). Take the releases that repair them, or ask the owner: wait more, or build the programs ourselves?'
+                          : '';
                       // The job that lists the images: when it fails, every `third-party` cell is skipped, not failed.
                       const listFailed = data.jobs.some((job) => job.name === 'third-party-list' && job.conclusion === 'failure')
                           ? 'third-party-list: the pinned images could not be listed'
@@ -435,9 +498,11 @@ jobs:
                       const published = data.jobs.some((job) => job.name === 'published' && job.conclusion === 'failure')
                           ? 'published: the published image failed to resolve or scan'
                           : '';
-                      const scanErrors = list('Cells that failed to build or scan (image):', failed.filter((job) => !onlyTheScan(job)));
+                      const scanErrors = broken.length
+                          ? ['Images that failed to build or scan (the check itself broke):', ...broken.map((job) => `- ${cell(job)}`)].join('\n')
+                          : '';
                       // One issue per red streak, so a broken build and a CVE ride in the same body, each under its own heading.
-                      core.setOutput('details', [findings, scanErrors, listFailed, published].filter((part) => part !== '').join('\n\n'));
+                      core.setOutput('details', [findings, expired, scanErrors, listFailed, published].filter((part) => part !== '').join('\n\n'));
 
             - name: Open, update or close the image-scan issue
               uses: ./.github/actions/notify-failure

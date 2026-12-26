@@ -44,7 +44,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG RESTIC_VERSION=0.20.0
 ARG MONGO_TOOLS_VERSION=100.20.1
 # Same version as the append-only server in `compose.backup-server.yaml`; bump both together.
-ARG RCLONE_VERSION=1.76.0
+ARG RCLONE_VERSION=1.76.1
 
 # bash for the scripts, jq to read `restic ... --json`, curl for the heartbeat and the health
 # check, bzip2 to unpack restic's release asset, unzip for rclone's. The apt lists are dropped in the same layer.
@@ -77,8 +77,8 @@ RUN set -eu; \
 # from the release's SHA256SUMS.
 RUN set -eu; \
     case "$(dpkg --print-architecture)" in \
-        amd64) asset=amd64; sum=b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7 ;; \
-        arm64) asset=arm64; sum=ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78 ;; \
+        amd64) asset=amd64; sum=76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31 ;; \
+        arm64) asset=arm64; sum=3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698 ;; \
         *) echo "no pinned rclone for this architecture" >&2; exit 1 ;; \
     esac; \
     curl -fsSL -o /tmp/rclone.zip "https://github.com/rclone/rclone/releases/download/v${RCLONE_VERSION}/rclone-v${RCLONE_VERSION}-linux-${asset}.zip"; \
@@ -113,6 +113,10 @@ RUN chmod 0755 /usr/local/lib/backup/*.sh \
     && ln -s /usr/local/lib/backup/maintenance.sh /usr/local/bin/backup-maintenance \
     && ln -s /usr/local/lib/backup/restore-drill.sh /usr/local/bin/backup-restore-drill \
     && ln -s /usr/local/lib/backup/server-maintenance.sh /usr/local/bin/backup-server-maintenance
+
+# pebble, a service manager that Ubuntu puts in its image: nothing here starts it, no package owns it, and its Go
+# holes stay until Ubuntu builds it again. `-r` without `-f`: a base image that moved it fails the build.
+RUN rm -r /usr/bin/pebble /var/lib/pebble
 
 # Same uid as the app's `node` user (1000), so the media mirror is
 # readable whatever mode the app wrote them with. restic's cache lives in /cache, a local-disk
