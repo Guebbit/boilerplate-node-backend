@@ -1,39 +1,31 @@
 ---
 source: src/modules/api-keys/tests/unit/emails.test.ts
-source_sha256: 1563eea27c57f0158cecffc826f0796ccc5bf8beaac2fe3b3cb35da48575581c
-context_sha256: bd2283b9a120d973523db44692a78c808ad5f0dab95784cd98c980ae0058e0a0
-generated_at: 2026-11-22T04:25:52.347863+00:00
+source_sha256: ea61bf563900feefb352b4469fb90eb7599c3f4ebe72f3650a3e89c20814ada8
+context_sha256: c5f119997b85308afbf6502e22ea23eda11f8ecfaddfc04c16569d77007d9495
+generated_at: 2026-12-25T00:19:15.162755+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/unit/emails.test.ts
 
 ## Purpose
-Unit tests for the two notice emails built by the api-keys module: the "minted" notice and the "revoked" notice. They check that every part of the content is present in the recipient's locale and that the revoked notice names the event that caused it.
+Unit tests for the four notification emails the API-keys module sends: key minted, keys revoked, key needs replacing, and key revoked by a manager. They check that each email has the right template id, subject and body, that it is localized, and that it names the event that caused it.
 
 ## Key elements
-- **`the minted notice` test**: calls `apiKeyMintedEmail('en', 'partner', 'abc123', '1 January 2031')`. It asserts:
-  - template `api-keys.minted`
-  - subject `An API key was created on your account`
-  - `data` containing `locale`, `pageMetaTitle`, `greeting`, a `body` with the key name, public id and expiry date, and an `advice` line
-  - a non-empty string `footer`
-- **`the revoked notice` tests**: a parameterised `it.each` over three reasons, calling `apiKeysRevokedEmail('en', reason, ['a (1)', 'b (2)'])`. Each reason has its own expected body:
-  - `logout-all`
-  - `password-reset`
-  - `email-change-undo`
-  
-  Each case asserts:
-  - template `api-keys.revoked`
-  - subject `Your API keys were revoked`
-  - `pageMetaTitle` `API keys revoked`
-  - `list` equal to `'a (1), b (2)'` (the keys joined with a comma and space)
-  - an `advice` line
-  - a non-empty `footer`
+- **`the minted notice`**: calls `apiKeyMintedEmail('en', 'partner', 'abc123', '1 January 2031')`. It expects template `api-keys.minted`, the English subject, and `data` containing the page title, greeting, a body with the key name, public id and expiry date, and the advice text. It also expects a non-empty `footer`.
+- **`the revoked notice`**: runs `apiKeysRevokedEmail` for each reason (`logout-all`, `password-reset`, `email-change-undo`) with `it.each`. Each case expects template `api-keys.revoked`, a reason-specific body, the keys joined as `list: 'a (1), b (2)'`, and a non-empty footer.
+- **`the replace notice`**: runs `apiKeyReplaceEmail` over all seven `KeysReplaceReason` values (`owner-demoted`, `owner-banned`, `owner-deletion-requested`, `owner-removed`, `owner-compromised`, `owner-erased`, `owner-erased-banned`) in `en` and `it`.
+  - Each body must contain the key label.
+  - `advice` and `subject` must not equal their raw i18n keys (`api-keys.email-replace.advice`, `api-keys.email-replace.subject`). That catches missing translations.
+  - A separate test pins the English advice text on how to replace the key.
+- **`the revoked-by-manager notice`**: runs `apiKeyRevokedByManagerEmail(locale, key, revoker)` in `en` and `it`. It compares the subject and body with `translator(locale)` output for `api-keys.email-revoked-by-manager.*`. It also checks that the body contains the revoker name and that `advice` is not the raw key.
 
 ## Relationships
-- Imports `apiKeyMintedEmail` and `apiKeysRevokedEmail` from `src/modules/api-keys/emails.ts`, the only code under test. The tests check the returned objects (`template`, `subject`, `data`) and nothing else.
+- Imports `apiKeyMintedEmail`, `apiKeysRevokedEmail`, `apiKeyReplaceEmail`, `apiKeyRevokedByManagerEmail` and the `KeysReplaceReason` type from `src/modules/api-keys/emails.ts`. That file is the code under test.
+- Imports `translator` from `@infrastructure/i18n` (`src/infrastructure/i18n/index.ts`). The manager-notice test uses it to compute the expected localized strings.
+- `src/infrastructure/i18n/context.ts` is not imported here. It is a graph neighbor, but this file shows no direct interaction with it.
 
 ## Notes
-- Only the `'en'` locale is exercised, despite the module docstring's mention of the recipient's language.
-- Most `data` fields are matched with `toMatchObject` against exact English strings, so copy changes in `emails.ts` will break these tests.
-- The `footer` is only checked to be a non-empty string, not for its exact text.
+- The minted and revoked tests hard-code the English copy. The replace and manager tests are written to work across locales: they use an `it` locale and compare against the translator or against the unresolved key name.
+- A missing translation is detected by checking that the output is not the raw i18n key string.
+- The `locale` argument is passed as a plain string (`'en'`, `'it'`) in the replace and manager tests.

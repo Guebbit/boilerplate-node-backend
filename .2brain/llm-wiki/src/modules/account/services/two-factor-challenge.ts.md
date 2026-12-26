@@ -1,49 +1,44 @@
 ---
 source: src/modules/account/services/two-factor-challenge.ts
-source_sha256: f813ca18abd196dd06c728432639aa58fa6e50769a99e749fe09c207e6a5fe56
-context_sha256: fa013535e5010458624116a768db9b0153fbe49fa0fa704917f720bfb7a22739
-generated_at: 2026-12-19T06:19:02.753882+00:00
+source_sha256: ef557e2c4a1be7749b2f45c6979ecc2975ed43c0d1c9df645ce917ac7f09530d
+context_sha256: fd0c0db7f2fc8e6f3af7e047737f63ce9cb31ff44d3dccf0c8274c6dbfd50877
+generated_at: 2026-12-25T00:01:07.300551+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/two-factor-challenge.ts
 
 ## Purpose
-Implements the second step of a 2FA login: building the challenge, delivering a code against it, and verifying the code. It deliberately stops short of minting a session. A separate controller (`post-login-2fa`) turns a verified challenge into cookies.
+Implements the second step of a 2FA login: building the MFA challenge, delivering a code against it, and verifying the code. It deliberately stops short of minting a session. `src/modules/account/controllers/post-login-2fa.ts` turns a verified challenge into cookies.
 
 ## Key elements
-- `MFA_CHALLENGE_TTL_MS` is 5 minutes, used when every armed factor is read off a device. It is also exported for the deletion-restore claim check.
-- `MFA_CHALLENGE_DELIVERED_TTL_MS` is 10 minutes, used when a delivered factor (for example mailed) is armed. It is exported so the rate-limits module can window the MFA challenge budgets to the same lifetime.
-- `buildLoginChallenge(user, amr)` builds the `MfaChallenge` body that `POST /account/login` returns when 2FA is on.
-  - It picks the TTL from the armed entries and issues a token of type `MFA_CHALLENGE_TOKEN_TYPE` via `issueToken`, storing `amr`.
-  - The payload has `mfaRequired`, `challenge`, `expiresAt`, `methods` and an optional `defaultMethod`, which is the first armed handler.
-  - It is marked `@internal` because it mints a challenge with no password check, so it is kept off `twoFactorService`.
-- `sendLoginCode(challenge, method, context)` handles `POST /account/login/2fa/send`.
-  - It resolves the live challenge with `findLiveToken` and rejects 401 if it is invalid. Otherwise it calls `deliverArmedCode`.
-  - Database errors go through `rejectDatabaseEnvelope('auth', …)`.
-  - The result is wrapped with `audited(..., AUTH_2FA_CODE_SENT, method)`.
-  - The cooldown is enforced in this path, not only in the route limiter, because the endpoint sends mail for an unauthenticated caller.
-- `VerifiedChallenge` is the success payload `{ user, amr, byBackupCode }`.
-- `redeemChallenge` (private) spends the challenge with `spendThen` after a correct code.
-  - Only the request whose own write removed the token may proceed. A concurrent twin gets 401.
-  - On success it calls `accountUserService.persistTwoFactorMethods(user)`. If a backup code was used, it calls `notifyBackupCodeUsed(..., 'sign-in')`.
-- `verifyLoginChallenge(challenge, code, context)` handles `POST /account/login/2fa`.
-  - It finds the live token entry and returns 401 if the challenge is missing, the account has no `twoFactorEnabledAt`, or the entry has no `amr`.
-  - Otherwise it runs `verifyArmedFactor` and then `settleVerdict`, which calls `redeemChallenge` on success.
-  - It records `AUTH_2FA_CHALLENGE_FAILED` on any failure.
+- **`MFA_CHALLENGE_TTL_MS`** — 5 minutes. It applies when every armed factor is read off a device. It is also exported for the deletion-restore claim check.
+- **`MFA_CHALLENGE_DELIVERED_TTL_MS`** — 10 minutes. It applies when any armed factor is delivered, for example by mail. The source comment says it is exported for the account module's rate-limits file (`rate-limits.ts`), which windows the MFA challenge budgets to the same lifetime.
+- **`buildLoginChallenge(user, amr)`** — Marked `@internal`, and not on `twoFactorService`. It issues an `MFA_CHALLENGE_TOKEN_TYPE` token through `issueToken`, which stores `amr` and the user's session epoch. It returns an `MfaChallenge` with `mfaRequired: true`, the token, `expiresAt`, per-method summaries and an optional `defaultMethod`, which is the first armed method. The TTL depends on whether any armed handler `delivers`.
+- **`sendLoginCode(challenge, method, context)`** — Handles `POST /account/login/2fa/send`. It finds the live challenge and calls `deliverArmedCode`. An invalid challenge gets a 401. DB errors go through `rejectDatabaseEnvelope('auth', …)`. The result is audited as `AUTH_2FA_CODE_SENT`.
+- **`VerifiedChallenge`** — The success payload: `user`, `amr` and `byBackupCode`.
+- **`redeemChallenge`** (private) — Spends the challenge with `spendThen`. If this request did not perform the spend, it returns 401. Otherwise it persists the user's two-factor methods through `accountUserService.persistTwoFactorMethods`. If a backup code was used, it calls `notifyBackupCodeUsed(..., 'sign-in')`.
+- **`verifyLoginChallenge(challenge, code, context)`** — Handles `POST /account/login/2fa`. It returns 401 in these cases:
+  - the challenge is missing, expired or of the wrong type;
+  - 2FA is not enabled on the account;
+  - the challenge has no `amr`;
+  - the account's sessions ended after the challenge was issued, checked with `sessionEnded(entry.epoch, user)` before any code is tried.
+
+  Otherwise it runs `verifyArmedFactor`, then `settleVerdict`, which redeems the challenge on success. It records an `AUTH_2FA_CHALLENGE_FAILED` audit entry on failure only.
 
 ## Relationships
-- `./tokens` provides `issueToken`, `findLiveToken`, `findLiveTokenEntry` and `spendThen`. The challenge is a verification token, the same mechanism used by password reset and deletion confirmation, and is not a JWT.
-- `./two-factor-outcomes` provides `armedEntries`, `summarize`, `deliverArmedCode`, `audited` and `notifyBackupCodeUsed`.
-- `./two-factor-lockout` provides `verifyArmedFactor` and `settleVerdict`, which produce and apply the verdict on the submitted code.
-- `../audit` supplies `accountAuditActions`, and `@infrastructure/observability/audit` supplies `recordAudit`.
-- `@infrastructure/http/response` supplies `generateSuccess`, `generateReject` and the response types. `@infrastructure/http/errors` supplies `rejectDatabaseEnvelope`.
-- `@infrastructure/i18n` supplies `t` for the invalid-challenge message.
-- `@domain-primitives/time` supplies `MINUTE_MS`.
-- The login controllers (`post-login.ts`, and `get-oauth-callback.ts` for OAuth) call `buildLoginChallenge` with the first-factor `amr`.
-- `deletion-sign-in.ts` uses `MFA_CHALLENGE_TTL_MS`.
+- **`./tokens`** — `issueToken`, `findLiveToken`, `findLiveTokenEntry` and `spendThen` provide the challenge storage. It is the same single-use, hashed-at-rest mechanism used by password reset and deletion confirmation.
+- **`./two-factor-lockout`** — `verifyArmedFactor` and `settleVerdict` check the code and apply the verdict.
+- **`./two-factor-outcomes`** — `armedEntries`, `audited`, `deliverArmedCode`, `notifyBackupCodeUsed` and `summarize`.
+- **`../domain/epoch`** — `epochOf` and `sessionEnded` tie a challenge to the session epoch.
+- **`../audit`** and **`@infrastructure/observability/audit`** — Supply the action constants and `recordAudit`.
+- **`@infrastructure/http/response`** and **`@infrastructure/http/errors`** — Build success and reject envelopes and map DB errors.
+- **`@infrastructure/i18n`** — `t()` provides the localized messages.
+- **`@domain-primitives/time`** — `MINUTE_MS`.
+- **Callers** — The login controllers (`post-login`, `get-oauth-callback`) are neighbors in the graph and presumably build challenges. `post-login-2fa` consumes the verified result. `./deletion-sign-in` and `./index` also relate to this file, but this file doesn't show how.
 
 ## Notes
-- A bad challenge and an account without 2FA both return 401, so a caller can't tell which one they hit. A challenge with no `amr` is refused rather than defaulted to a password proof.
-- A wrong code leaves the challenge live, and `mfaChallengeLimiter` bounds how often it can be retried. A right code spends the challenge, so a second presentation is refused.
-- Only failures are audited here. `AUTH_LOGIN` is fired by `postLoginTwoFactor` once a session exists.
+- Failures that could reveal which check failed are given the same 401. Only a bare `generateReject(401, [])` omits the message, in the missing-2FA/`amr` case.
+- A wrong code leaves the challenge live, and `mfaChallengeLimiter` bounds retries. A right code spends the challenge, and only the request whose write removed it may proceed. A concurrent duplicate is refused.
+- Success is not audited here. `postLoginTwoFactor` fires `AUTH_LOGIN` once a session exists.
+- The send endpoint enforces the cooldown in the service as well as in the route limiter, because it sends mail for unauthenticated callers.

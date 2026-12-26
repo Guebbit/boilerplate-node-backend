@@ -1,33 +1,33 @@
 ---
 source: src/modules/locales/authorization.yaml
-source_sha256: 7600abc359fd603040ad05aedb2c79c45a89f3e177bef5884fb90fc39592bca3
-context_sha256: 266e53fa846fa9a549d5a37a216c6ea5934f3a7df2977ae8ca8503e468c125b5
-generated_at: 2026-12-14T11:52:30.601727+00:00
+source_sha256: 75b40593de68483ee5cb2500d76fd5ba78ccac9649339f0c6acf1a1efa5d2bd7
+context_sha256: cbeb0f709f0aa70ced08e9b90999f1dc9ffd7c047e2530525ab6a59623062282
+generated_at: 2026-12-25T00:21:09.595574+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/authorization.yaml
 
 ## Purpose
-Declares the permission model for the `locales` module. It defines the individual authorization rules (action on the `Locale` subject) and groups them into named sets that can be assigned together.
+Declares the authorization rules and rule sets for the `locales` module. It defines which actions can be performed on the `Locale` subject and groups those actions into named sets that can be assigned to roles.
 
 ## Key elements
-- **`rules`**: five tenant-scoped rules on subject `Locale`, module `locales`:
-  - `read:Locale`: reads active locales and their dictionaries (the storefront view). It carries the condition `active: true`.
-  - `display:Locale`: reads every locale regardless of publish state, so staff can see draft languages. It has no condition.
-  - `create:Locale`: adds a locale.
-  - `update:Locale`: changes a locale or one of its entries.
-  - `delete:Locale`: removes a locale or one of its entries.
-- **`sets`**: named bundles of rules, each tagged with `module: locales`:
+- **`rules`**: five tenant-scoped rules on the `Locale` subject, all in module `locales`:
+  - `read`: reads active locales and their dictionaries (the storefront view). It carries the condition `active: true`.
+  - `readAll`: reads every locale regardless of publish state, so staff can see draft languages.
+  - `create`: adds a locale.
+  - `update`: changes a locale or one of its entries.
+  - `delete`: removes a locale or one of its entries.
+- **`sets`**: named bundles of rules, referenced as `action:Subject`:
   - `LocaleStorefront`: `read:Locale`.
-  - `LocaleDisplay`: `display:Locale`.
+  - `LocaleDisplay`: `readAll:Locale`.
   - `LocaleManagement`: `create:Locale`, `update:Locale` and `delete:Locale`.
 
 ## Relationships
-- `authorization-roles.yaml` is the neighboring file in the same directory. Judging by the name, it assigns roles to these rules or sets. The content here does not show how it references them.
-- `openapi.yaml` is the neighboring API spec for the module. This file does not reference it directly.
+- `src/modules/locales/authorization-roles.yaml` is the sibling file in the same module. Roles there would presumably grant the sets defined here, but this file doesn't show that.
+- `shared/authorization-keys.generated.yaml` is a generated file in a shared location. It presumably collects authorization keys from module files like this one, but this file doesn't show that.
 
 ## Notes
-- Rules are referenced in sets with an `action:Subject` string, such as `read:Locale`.
-- `read` and `display` are separate. `read` is limited to active locales by its condition, and `display` is the unrestricted variant for seeing drafts.
-- `LocaleManagement` does not include `display` or `read`. Anyone managing locales needs `LocaleDisplay` as well to see draft locales.
+- `read` and `readAll` are separate rules. `read` is limited to active locales by its condition, while `readAll` has no condition. Staff who need drafts need `LocaleDisplay` in addition to, or instead of, `LocaleStorefront`.
+- `LocaleManagement` contains no read rule, so it does not grant visibility on its own.
+- Every rule is `scope: tenant`.

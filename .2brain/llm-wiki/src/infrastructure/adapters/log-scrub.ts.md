@@ -1,39 +1,40 @@
 ---
 source: src/infrastructure/adapters/log-scrub.ts
-source_sha256: c0dea6a82b15e48ce5acd41e4959c13fb61e27c98b1c5ab6ae00ba1fc14e46e9
+source_sha256: cfea985cb24059fc769f031eeababd017ebfb44f5b8da0686d46333655fb0984
 context_sha256: d347e4e127b458b89fe7df981080e8b39b63ebe67d9525964b44d903b7be5656
-generated_at: 2026-12-14T10:33:50.992335+00:00
+generated_at: 2026-12-24T23:42:07.161438+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/log-scrub.ts
 
 ## Purpose
-Decides what of an error and of free-form message text may reach a log line or a span. It holds the key-name redaction policy, scrubbing for known error classes, and regex masks for addresses and credential shapes in message text, which key-name redaction never inspects. It is written to be import-light (relative imports only, no winston) so it can sit on jest `globalSetup`'s chain and be loaded by `otel-sdk.ts` before instrumentations patch.
+Decides what part of an error or a message text may reach a log line or a telemetry span. It holds the sensitive-key-name list, scrubs known error classes down to identifying fields, and masks addresses and credential shapes inside free text, which redaction by key name never reads. It is shared by the log line and the span.
 
 ## Key elements
-- `redactionRules`: the lists loaded at import from `shared/rules/log-redaction.yaml` via `loadSharedRules('log-redaction', logRedactionSchema)`. A malformed file fails the boot.
-- `SENSITIVE_FIELDS`: a `Set` of exact sensitive field names. It is the YAML's `sensitiveFields` plus every cookie name marked `secret` in `cookieData` (imported from `../http/cookies.generated`). Exported for per-entry policy tests.
-- `SENSITIVE_KEY_FRAGMENTS`: substrings that make a key sensitive anywhere in it (from `redactionRules.sensitiveKeyFragments`). Exported for the same reason.
-- `normalizeKey(key)`: lowercases and drops `_` and `-`, so `refreshToken`, `x-api-key` and `new_password` compare equal to one list entry.
-- `isSensitiveKey(normalized)`: true if the normalised key is an exact entry (the module's own normalised set) or contains a fragment.
-- `scrubError(error)`: returns scrubbed fields for known error classes, or `undefined` for any other error (the caller then keeps it whole).
-  - Database errors (Mongo/Mongoose/BSON, matched by `name` or by a prototype-chain constructor name): `name`, `code` and only the `at ...` stack frames, never the message.
-  - Nodemailer-shaped errors (has `command`, `responseCode` and `response`): `name`, `code`, `responseCode`, `command`, and the message with the SMTP reply removed.
-- `maskMessage(text, pseudonym)`: replaces emails, IPv6 and IPv4 addresses in one regex pass with `pseudonym(address.toLowerCase())`. The result stays correlatable with the hashed `email` and `ip` fields.
-- `maskCredentialShapes(text, marker)`: replaces the secret part of API keys (`sk_<8 chars>_…`) and session ids (`ses_…`) with `marker`, keeping the prefix. It is idempotent.
+- `redactionRules`: the lists loaded once at import from `shared/rules/log-redaction.yaml` via `loadSharedRules`, validated by `logRedactionSchema`. A malformed file fails the boot.
+- `SENSITIVE_FIELDS`: a `Set` of exact field names. It is the YAML list plus every cookie name marked `secret` in `cookieData`. It is exported so the logger test can assert each entry.
+- `SENSITIVE_KEY_FRAGMENTS`: substrings that make a key sensitive wherever they appear. It is exported for the same test. `code` and broad patterns are deliberately excluded.
+- `normalizeKey(key)`: lowercases a key and drops `_` and `-`, so camelCase, snake_case and kebab-case spellings match one entry.
+- `isSensitiveKey(normalized)`: true on an exact match against the normalised `SENSITIVE_FIELDS` or on a contained fragment.
+- `scrubError(error)`: returns scrubbed fields for known error classes, or `undefined` for any other error, in which case the caller keeps the error whole.
+  - Mongo and Mongoose errors keep `name`, `code` and the `at ...` stack frames only, with no message. They are detected by `name` regex, also along the prototype chain, rather than by `instanceof`.
+  - Nodemailer-shaped errors (those with `command`, `responseCode` and `response`) keep `name`, `code`, `responseCode`, `command`, and the message with the SMTP reply removed.
+- `maskMessage(text, pseudonym)`: replaces emails, IPv6 and IPv4 addresses in one regex pass. Each address is lowercased before the `pseudonym` callback runs, so the result correlates with the hashed `email` and `ip` fields.
+- `maskCredentialShapes(text, marker)`: replaces the secret part of `sk_`/`pat_` keys and `ses_` session ids with `marker`. The prefix stays, so the key can be identified and revoked.
 
 ## Relationships
-- `src/infrastructure/config/shared-rules/load.ts` and `src/infrastructure/config/shared-rules/log-redaction.ts`: the rules file is read through `loadSharedRules` and validated with `logRedactionSchema`. `shared/rules/schemas/log-redaction.generated.schema.json` is the generated schema for the same file.
-- `src/infrastructure/adapters/logger.ts`: imports this module, using the key lists, `scrubError` and the masks on log lines. It is the main consumer.
-- `src/infrastructure/runtime/otel-sdk.ts`: imports it for span scrubbing, before the instrumentations patch, which is why it must not load winston.
-- `src/app/error-handling.ts`: a graph neighbour; no interaction is visible in this file.
-- `tests/unit/infrastructure/adapters/logger.test.ts`: asserts every `SENSITIVE_FIELDS` and `SENSITIVE_KEY_FRAGMENTS` entry individually.
-- `tests/unit/scripts/contracts/authorization-bundle.test.ts`: a graph neighbour; no interaction is visible in this file.
+- `src/infrastructure/config/shared-rules/load.ts` and `src/infrastructure/config/shared-rules/log-redaction.ts` supply the loader and the schema for the redaction rules. The generated JSON schema `shared/rules/schemas/log-redaction.generated.schema.json` describes the same file.
+- `logger.ts` imports this module and applies the key lists, error scrubbing and masks to log lines.
+- `src/infrastructure/runtime/otel-sdk.ts` imports it so spans follow the same rules. It does this before the instrumentations patch, so this module must not load winston.
+- `src/app/error-handling.ts` is a graph neighbour. The file shows no direct interaction with it.
+- `tests/unit/infrastructure/adapters/logger.test.ts` asserts each `SENSITIVE_FIELDS` and `SENSITIVE_KEY_FRAGMENTS` entry individually.
+- `tests/unit/scripts/contracts/authorization-bundle.test.ts` is also a neighbour. The file shows no direct link to it.
 
 ## Notes
-- The masks are pinned by `shared/cases/log-redaction.cases.yaml` (kinds `message`, `traceUrl`), which the PHP twin also runs. The regexes themselves are not shared; each backend writes its own.
-- Fragments deliberately exclude `code` and broad `code|key|link` patterns. An allowlist design is explicitly rejected because it would hide every new field by default.
-- `maskCredentialShapes` is unconditional: `NODE_LOG_PERSONAL_FIELDS=plain` does not disable it. It has no word boundary, so a key glued to other text is still masked. As a result, any text ending in `ses_` followed by 43 or more `[\w-]` characters is masked too.
-- The address regex avoids false positives: the retina-image suffix in an email-like string (`<digits>x` as the domain's first label), clock times like `12:30:45`, and out-of-range IPv4 like `999.1.1.1` are left alone.
-- Database errors are detected by name rather than `instanceof` because `mongodb` and `bson` are transitive dependencies, and a duplicate copy would make `instanceof` return false.
+- It uses relative imports only, because `logger.ts` imports it and it sits on jest `globalSetup`'s chain.
+- The behaviour is pinned by `shared/cases/log-redaction.cases.yaml` (kinds `message`, `traceUrl`), which the PHP twin also runs. The lists are shared, but each backend writes its own regular expressions.
+- `maskCredentialShapes` is unconditional. `NODE_LOG_PERSONAL_FIELDS=plain` does not disable it. A second pass changes nothing.
+- The credential regex has no word boundary and matches `{43,}` characters. A key glued to other text is still hidden. Any word ending in `ses_` followed by 43 or more such characters is also masked.
+- The email pattern excludes a domain whose first label is digits followed by `x` (a retina image suffix). The IPv6 pattern needs `::` or all eight groups, so a clock time like `12:30:45` stays. The IPv4 pattern requires octets of 0–255.
+- Redaction uses a denylist by design. An allowlist would hide every new field by default.

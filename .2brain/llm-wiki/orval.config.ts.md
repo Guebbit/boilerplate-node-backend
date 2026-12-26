@@ -1,29 +1,30 @@
 ---
 source: orval.config.ts
-generated_at: 2026-12-19T06:00:22.777996+00:00
+source_sha256: e52730e5f9646ea3c653717aef2d987f949e738a2e4a61abe8003a391efa7afd
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:27:11.458381+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # orval.config.ts
 
 ## Purpose
-Orval configuration that generates typed models and Zod validators from `openapi.yaml`. The project only consumes generated TS types and Zod schemas, with no in-repo HTTP client, so a single config block with the `zod` client covers both needs.
+Orval configuration that generates typed models and Zod validators from an OpenAPI spec. The project only consumes generated TS types and Zod schemas, with no in-repo HTTP client, so a single `zod` block covers both needs.
 
 ## Key elements
-- **Default export (`defineConfig`)**: contains one target, `zodSchemas`.
-- **`input`**: `./openapi.yaml`.
+- **Default export (`defineConfig`)**: defines one config entry, `zodSchemas`.
+- **`input`**: the OpenAPI spec file, `./openapi.yaml`.
 - **`output.mode: 'single'`**: puts everything in one file.
-- **`output.target`**: the Zod validators output file under `./api.generated/` (imported as `@api/schemas.zod`).
-- **`output.schemas`**: `./api.generated/models`, the raw TS model interfaces (imported as `@api/models`). These are generated regardless of client choice.
-- **`output.client: 'zod'`**: generates schemas and types only, with no operation-calling functions. Comments in the file list the other client options (fetch, axios, react-query, hono, mcp and so on) and explain why they don't apply here.
-- **`override.zod.strict`**: `{ query: true, body: true, response: true }`. Objects are generated as strict, so unknown keys are rejected instead of silently stripped by plain `zod.object`.
-- **`override.zod.generateEachHttpStatus: true`**: emits one schema per documented status, such as `Login200Response` and `Login422Response`, rather than one per operation.
+- **`output.target`**: output path for the generated Zod validators.
+- **`output.schemas`**: output directory for the raw model interfaces, exposed as `@api/models`.
+- **`output.client: 'zod'`**: generates schemas and types only, with no call functions. The inline comments list the other clients (fetch, axios, react-query, hono, mcp, and so on) and say why they aren't used.
+- **`override.zod.strict`**: `{ query: true, body: true, response: true }`. Unknown keys are rejected rather than silently stripped by Zod.
+- **`override.zod.generateEachHttpStatus: true`**: generates one schema per documented status, such as `Login200Response` and `Login422Response`.
 
 ## Relationships
-No graph neighbors, so there are no tracked dependencies on other files. The config reads its input spec by path and writes generated output under `api.generated/`.
+The dependency graph lists no neighbors, and this file imports only `defineConfig` from the `orval` package. It is a standalone build-time configuration.
 
 ## Notes
-- Strict `response` is what lets the contract judge catch over-serialization. Strict `query` means an undeclared or misspelled query parameter gets a 422 instead of being dropped, which could otherwise return unfiltered results.
-- `generateEachHttpStatus` is needed because otherwise only the success branch gets a schema. Error responses such as 401 and 422 could then not be validated against their declared shapes.
-- The strictness settings assume every fragment in the spec declares `additionalProperties: false`.
-- Output goes to `api.generated/`. This is generated code and shouldn't be edited by hand.
+- Strictness is intentional. The OpenAPI fragments declare `additionalProperties: false`, and without `strict` the generated validators would be weaker than the contract. Strict `response` makes the contract test an over-serialization guard. Strict `query` means an undeclared query parameter returns 422 instead of being dropped.
+- `generateEachHttpStatus` is needed so error responses (401, 422) can be checked against their declared shapes. Without it, only the success branch gets a schema.
+- Generated output should be regenerated rather than edited by hand.

@@ -1,8 +1,8 @@
 ---
 source: src/modules/locales/controllers/get-locale-messages.ts
-source_sha256: f1634edcb30736e223021c3f083b4681f764e247dc2606d06455919f93e7e1a1
+source_sha256: a0b7df95a81f0bd5804b77ce5e548ecd99049c8c404a69a9e415c9b53bc5376e
 context_sha256: 94a61918c76126eb68b19475134fd85d604b226e9ed18e34134652db91d49125
-generated_at: 2026-11-22T05:42:40.016283+00:00
+generated_at: 2026-12-25T00:21:20.359689+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
@@ -12,23 +12,25 @@ model: claude-code:claude-sonnet-5-5
 Express controller for `GET /locales/:locale/messages`. It is a thin HTTP adapter over `localeService.readMessages`. It returns the client's dictionary for one language, nested to match `GET /locales/:locale`. The endpoint is public and cacheable.
 
 ## Key elements
-- `getLocaleMessages(request, response)`: the only export.
-  - Parses `request.query` with `GetLocaleMessagesQueryParams` via `parseBody`. If parsing fails, it returns early (`parseBody` is passed `response`).
-  - Calls `localeService.readMessages(request.params.locale, query.app, includeInactive)`.
-  - If `refused(response, result)` is true, it returns without further handling.
-  - Otherwise it sets the `Content-Language` header to `result.data.locale` and responds with `successResponse<LocaleMessages>`.
+- **`getLocaleMessages(request, response)`** is the only export.
+  - It validates `request.query` with `GetLocaleMessagesQueryParams` through `parseBody`. If validation fails, it returns early, and the response has already been sent.
+  - It calls `localeService.readMessages(locale, query.app, includeInactive)`.
+  - If the service result is refused, it returns early.
+  - Otherwise it sets `Content-Language` to `result.data.locale` and sends `successResponse<LocaleMessages>`.
   - Rejections go to `catchAs(response, 'getLocaleMessages')`.
 
 ## Relationships
-- `src/infrastructure/http/controller.ts` supplies `parseBody` (query validation), `refused` (service-result refusal handling) and `catchAs` (error handler).
-- `src/infrastructure/http/response.ts` supplies `successResponse`.
-- `src/kernel/access/query.ts` supplies `hasAnonymousReadScope`, which decides whether the caller also sees inactive languages.
-- `src/modules/locales/services/index.ts` supplies `localeService`, which holds the actual logic.
-- `src/types/index.ts` supplies the `LocaleMessages` type.
-- `src/modules/locales/routes.ts` is a neighbor in the graph, and the route `GET /locales/:locale/messages` presumably wires this handler. The file content doesn't show that wiring.
+- **`src/infrastructure/http/controller.ts`** provides `parseBody` (query validation), `refused` (checks whether the service result is an error and responds if so), and `catchAs` (the error handler).
+- **`src/infrastructure/http/response.ts`** provides `successResponse`.
+- **`src/modules/locales/services/index.ts`** provides `localeService`. This controller uses its `readMessages` method and its `callerScope`.
+- **`src/kernel/access/query.ts`** provides `hasAnonymousReadScope`. The controller uses it to decide whether the caller gets inactive languages too.
+- **`src/types/index.ts`** provides the `LocaleMessages` type.
+- **`src/modules/locales/routes.ts`** is the neighbor that wires this handler to the route.
 
 ## Notes
-- **`app` query param:** it is parsed rather than read directly, so `?app=a&app=b` (an array) and `?app=` (an empty string) are not treated as valid apps. A blank value is refused with a 422 and is not read as "the default". To get the default app, omit the parameter. When it is omitted, the deployment's default app is used.
-- **Draft preview:** the third argument to `readMessages` is `!hasAnonymousReadScope(...)`. A caller whose read scope differs from an anonymous stranger's (`display:Locale`) also gets inactive languages.
-- **Cache invalidation:** per the doc comment, every admin write clears `locale:<code>` and `locales:manifest`, so edits are visible on the next request.
-- **`Content-Language`:** it is set in the controller because the route is language-neutral and no middleware labels it.
+- **`?app=` handling.**
+  - The query is parsed instead of read directly. `?app=a&app=b` arrives as an array and `?app=` as an empty string, and neither is a valid app.
+  - A blank value is refused with a 422. It is not treated as "the default". To get the default frontend copy, the client omits the parameter.
+- **Inactive languages.** The third argument to `readMessages` is `!hasAnonymousReadScope(localeService.callerScope, request.caller)`. A caller whose read scope differs from an anonymous caller's (`readAll:Locale`) also gets inactive languages, which serves as the draft preview.
+- **Caching.** Admin writes clear `locale:<code>` and `locales:manifest`, so an edit shows up on the next request.
+- **`Content-Language`.** The controller sets it itself, because the route is language-neutral and no middleware labels it.

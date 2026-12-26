@@ -1,50 +1,52 @@
 ---
 source: src/modules/account/session/cookie-strategy.ts
-source_sha256: 355e331a01ea9dedecbd01ddd66e4a0c2fb5ebbfcc4592617739d10fc4e709fd
+source_sha256: e097d615083e6bd33415ee916bda6434ee35984f833ef344826e12ef6c006bbf
 context_sha256: ac20bf2790b88e85f8ac69789e92dff5f08ab236563a748c8c20769d524a67b1
-generated_at: 2026-11-22T03:45:53.449025+00:00
+generated_at: 2026-12-25T00:03:17.741582+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/session/cookie-strategy.ts
 
 ## Purpose
-Implements the `cookie` session mode: one random session id per sign-in, stored server-side only as its sha256 in a `sessions` row. Browsers carry it in an HttpOnly `__Host-session` cookie; other clients receive it as `ses_…` and send it as `Authorization: Bearer`. There is no signing key, refresh or rotation race, and logout is a row delete.
+Implements the `cookie` session mode. Each sign-in creates one `sessions` row keyed by the sha256 of a random session id. Browsers carry the id in an HttpOnly `__Host-session` cookie. Other clients receive it as a `ses_…` token and send it as `Authorization: Bearer`. There is no signing key, refresh or rotation race, and logout is a row delete.
 
 ## Key elements
-- `USE_STAMP_INTERVAL_MS` – `lastUsedAt` is written at most once per minute (`MINUTE_MS`).
-- `rememberOf(row)` – maps a row's stored `remember` string back to a `RememberTier`, or `undefined` for a browser-session login.
-- `storeSession(userId, proof, remember, inherited)` – generates a new id, inserts a `mode: 'cookie'` row (hashed token, `authTime` in seconds, `amr`, expiry, optional device and `familyId`/`startedAt`/`expiresAt` inherited from a replaced session), records activity, and returns the plaintext id and expiry.
-- `deliver(response, started, remember, transport)` – for `bearer` transport returns `{ sessionToken }`. Otherwise it sets the session cookie, persistent only for remembered sessions.
-- `credentialOf(request)` – takes the `ses_…` bearer if present, else the session cookie.
-- `transportOf(request)` – `bearer` if `request.sessionVia === 'bearer'`, else `cookie`.
-- `snapshotOf(request, userId)` – reads the caller's own cookie-mode row (must belong to `userId`) and returns its remember tier, family, start, expiry and device. It returns `{}` if there is no live session.
-- `replaceSession(...)` – stores the successor first, then deletes the old row. A failure in between leaves two sessions rather than none. A delete failure is logged and swallowed.
-- `retirePresentedSession(request)` – on a new sign-in, removes the whole family of the presented session, with the same store-first logic and a logged, swallowed failure.
-- `stampDue(row)` – whether `lastUsedAt` is missing or older than the interval.
-- `findLiveRow(id)` – returns a `Resolution` with a miss of `malformed`, `revoked` (unknown, other-mode, or a JWT left over from `jwt` mode) or `expired`, else `ok: row`.
-- `resolveRowProof(row)` – calls `resolveProof` with the row's `authTime` and `amr`.
-- `resolveSession(id, options)` – resolves an id to an `AuthContext`:
-  - Ends the whole family and answers `idle` for a staff session idle past its limit.
-  - Ends the whole family and answers `expired` for a staff session past its absolute cap.
-  - Otherwise stamps `lastUsedAt` fire-and-forget via `sessionRepository.touch` when the stamp is due and the request is not `passive`. It then calls `recordActivity`, and a failure is logged.
+- `USE_STAMP_INTERVAL_MS` / `stampDue` – limit `lastUsedAt` writes to at most once a minute per session.
+- `rememberOf` – converts a row's stored `remember` value back into a `RememberTier`. It returns `undefined` for a browser-session login.
+- `storeSession` – inserts a new row and returns the plaintext id and expiry.
+  - Only the `hashToken(id)` is stored. `authTime` is saved in seconds.
+  - A replacement inherits `familyId`, `startedAt`, `expiresAt` and `device`. A first session starts a new family.
+  - It calls `recordActivity` after the insert.
+- `deliver` – returns `{ sessionToken }` for the `bearer` transport. Otherwise it sets the session cookie, which persists until the session's expiry only for remembered sessions.
+- `credentialOf` / `transportOf` – read the presented credential (a `ses_…` bearer, else the cookie) and decide whether a replacement goes back as a bearer or a cookie.
+- `snapshotOf` – reads the caller's own `cookie`-mode row, if it belongs to the same user. It returns the remember tier, family, start, expiry and device. It returns `{}` when there is no such row.
+- `replaceSession` – re-checks the user and calls `assertProofCurrent`. It stores the successor first and deletes the old row second. A delete failure is logged as a warning and the new session is still returned, so a failure leaves two sessions rather than none.
+- `retirePresentedSession` – on a fresh sign-in, removes the presented session's whole family. It logs and swallows failures.
+- `findLiveRow` – looks up a row by id hash and returns a `Resolution`:
+  - `malformed` for a bad id shape.
+  - `revoked` for an id that looks like a JWT, an unknown id, or a row from another mode.
+  - `expired` for an expired row.
+  - `ok` with the row otherwise.
+- `resolveRowProof` – turns a row's `authTime`, `amr` and `epoch` into an `AuthContext` through `resolveProof`. It returns `undefined` if the account can no longer sign in or the epoch has passed.
+- `resolveSession` – resolves an id to the caller. Staff sessions idle past their limit (`hasIdledOut`) end their whole family and answer `idle`. Staff sessions past the absolute cap (`hasOutlivedStaffCap`) end their family and answer `expired`. `passive` requests are never counted as activity. The rest of the function is beyond the visible portion of the source.
 
 ## Relationships
-- **`../repository`** – `sessionRepository` (`insert`, `findByHash`, `removeByHash`, `removeFamilyByHash`, `removeFamily`, `touch`) and the `SessionRow` type are the persistence layer.
-- **`@infrastructure/security/hash-token`** – `hashToken` hashes ids before storage and lookup.
-- **`@kernel/cookies`** – `bearerOf` and `readSessionCookie` extract credentials. `./cookies` supplies `createSessionCookie`.
-- **`@kernel/authentication`** – supplies the `Resolution` and `StreamWatch` types.
-- **`./auth-context`** – `resolveProof` builds the `AuthContext`.
-- **`./config`** – `getExpiryTimeMilliseconds(remember)` gives the lifetime per tier.
-- **`./idle`** – `hasIdledOut` and `hasOutlivedStaffCap` apply the staff limits.
-- **`./activity`** – `recordActivity` is called after inserts and stamps.
-- **`./mint-guard`**, **`./family-liveness`**, **`./listing`**, **`./device-label`** – imported helpers (`assertProofCurrent`, `assertSecondFactor`, `resolveInLiveFamily`, `listSessions`, `describeDevice`). The visible part of the file does not show their use.
-- **`@infrastructure/adapters/logger`** – the `logger` is used to report non-fatal cleanup and stamp failures.
-- **`@domain-primitives/time`** – `MINUTE_MS`.
+- `@kernel/cookies` supplies `bearerOf` and `readSessionCookie`. `@kernel/authentication` supplies the `Resolution` and `StreamWatch` types.
+- `../repository` (`sessionRepository`, `SessionRow`) handles all persistence: insert, find by hash, remove by hash, remove family.
+- `hash-token` hashes ids. `logger` records the swallowed retire failures.
+- `./cookies` (`createSessionCookie`) writes the cookie. `./config` (`getExpiryTimeMilliseconds`) gives the tier-based expiry.
+- `./auth-context` (`resolveProof`) builds the `AuthContext`.
+- `./idle` provides the staff idle and cap checks.
+- `./activity` (`recordActivity`) is called after a session is stored.
+- `./mint-guard` provides `assertProofCurrent` and `assertSecondFactor`.
+- `./family-liveness` (`resolveInLiveFamily`), `./listing` (`listSessions`) and `./device-label` (`describeDevice`) are imported. Their use is not visible in the shown portion.
+- `./session-id` supplies `newSessionId`, `looksLikeSessionId` and `looksLikeJwt`. `./strategy` supplies the `SessionStrategy` contract and related types.
+- `@domain-primitives/time` supplies `MINUTE_MS`. `accountUserService` is used to load the user on replacement.
 
 ## Notes
 - `authTime` is set at login and renewed only by `POST /account/reauth`, never by use. Step-up therefore behaves as in `jwt` mode.
-- The id is replaced on every re-proof, as OWASP advises for a privilege change. The session keeps its public id (`familyId`), start time and absolute expiry.
-- A non-remembered session's cookie is a browser-session cookie, but its server-side limit is still the `short` tier. A remembered cookie lasts until the row's expiry, with a minimum of 1 second.
-- The plaintext id exists only at creation, and only the hash is persisted.
-- `lastUsedAt` housekeeping is off the request path, so a lost write only makes the stored reading stale.
+- The id is replaced on every re-proof, but the session's public id (`familyId`), sign-in time and absolute expiry are kept.
+- A JWT presented in cookie mode is reported as `revoked` (stale after a mode switch) rather than `malformed`.
+- Session-replacement ordering is deliberately store-first, so a failure leaves two sessions rather than none.
+- An unremembered session's cookie is a browser-session cookie, but its server-side limit is still the `short` tier.

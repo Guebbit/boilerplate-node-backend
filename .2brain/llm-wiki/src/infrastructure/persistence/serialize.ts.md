@@ -1,47 +1,48 @@
 ---
 source: src/infrastructure/persistence/serialize.ts
 source_sha256: 6976b5e021fda2dbc864f8b7ef3b7b5c2cff929b2ac26dcce52ded4158600cca
-context_sha256: 8e216a7d09b6e24a93e4dfc5280113314ad0197b6d4bbacc6753c2c7cadbc4a3
-generated_at: 2026-12-14T10:53:57.438848+00:00
+context_sha256: db3ad25359f55835721bc485a9a6e5fcea4e4c189266f2c9ff1f4e876ccc68b6
+generated_at: 2026-12-24T23:46:18.663703+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/persistence/serialize.ts
 
 ## Purpose
-Single place where a stored document becomes a wire payload: `_id` → `id`, `__v` dropped, and only contract-declared fields remain. It serves two paths with one function: Mongoose `toJSON` (which already supplies `id` and drops `__v`) and the `.lean()`/`.aggregate()` path, which returns raw BSON and needs every step done by hand.
+Single place where a stored document becomes a wire payload: `_id` becomes `id`, `__v` is dropped, and only contract-declared shape remains. It serves two paths: Mongoose `toJSON` (which already supplies `id` and drops `__v`) and the raw `.lean()`/`.aggregate()` path, which needs all steps done by hand. Both use the same transform.
 
 ## Key elements
-- **`SerializeTransform`** — type: mutates a plain object into its wire shape and returns it.
-- **`SerializeOptions`** — per-model customization:
-  - `dropId`: delete `_id` instead of renaming it (for collections with no addressable endpoint, e.g. the audit trail).
-  - `omit`: top-level keys stripped after the shared steps.
+- **`SerializeTransform`**: type for a function that mutates a plain object into its wire shape and returns it.
+- **`SerializeOptions`**: per-model customization.
+  - `dropId`: delete `_id` instead of renaming it. Meant for collections with no addressable endpoint, such as the audit trail.
+  - `omit`: top-level keys to strip, such as secrets or fields the contract omits.
   - `after`: hook for model-specific normalization, derived fields or formats.
   - `virtuals`: whether `toJSON` includes virtuals (default `true`).
-  - `currency`: function returning the currency used to pad money fields (default: the document's own `currency`).
-- **`applySerialization(schema, options?)`** — builds the transform, registers it via `schema.set('toJSON', …)` (with `versionKey: false`), and returns the transform so the model can export it for the lean/aggregate path. The transform runs these steps, in order:
-  1. Rename or drop `_id`.
-  2. Delete `__v`.
-  3. `stringifyDecimals`.
-  4. `carryVersion`, then delete the `EDIT_REVISION` property.
-  5. Strip `omit` keys.
-  6. Run `after`.
-  7. `padMoneyPaths` for the schema's money paths, only if the priced currency is a string.
-- **`textifyDatesAndIds`** (internal) — walks plain objects and arrays in place, converting `Date` to ISO text and `ObjectId` to hex text. Buffers and other non-plain objects are skipped.
-- **`isObjectId`** (internal) — detects an ObjectId by its `_bsontype` tag rather than `instanceof`.
+  - `currency`: function giving the currency used to pad money fields. It defaults to the document's own `currency`.
+- **`applySerialization(schema, options)`**: builds the transform, registers it with `schema.set('toJSON', …)` (with `versionKey: false`), and returns the transform so the model can export it for the lean/aggregate path.
+- **`textifyDatesAndIds`** (internal): walks plain objects and arrays in place. It turns `Date`s into ISO text (`toJSON`) and `ObjectId`s into hex text. It uses `types.isDate` and a `_bsontype` tag check, so values from another realm or another BSON copy still match. It skips Buffers and other non-plain objects.
+
+## Transform order
+1. Drop `_id`, or rename it to `id` via `String()`.
+2. Delete `__v`.
+3. `stringifyDecimals` (Decimal128 to decimal text).
+4. `carryVersion(serialized, serialized)`, then delete the `EDIT_REVISION` property.
+5. Strip the `omit` keys.
+6. Run `after`.
+7. Pad money paths to the currency's places, if the schema has money paths and the currency resolves to a string.
 
 ## Relationships
-- **`money-field.ts`** — supplies `moneyPathsOf`, `padMoneyPaths`, `stringifyDecimals` and the `MoneyWalkableSchema` type that `SerializableSchema` extends.
-- **`versioning.ts`** — `carryVersion` moves the edit counter beside the serialized object so the item and update controllers can derive the `ETag`.
-- **`revision-plugin.ts`** — provides `EDIT_REVISION`, which is read from the document in `toJSON` and removed from the final wire shape.
-- **`create-repository.ts`** — its `normalize` handles the lean/aggregate path (per the module doc), which uses the exported transform.
-- **Model files** (`account`, `api-keys`, `audit-logs`, `locales`, `notes`, `users`, `webhooks`) — the module doc says two callers use this; these model files are graph neighbors, and each presumably calls `applySerialization` and exports the returned transform. The file itself doesn't show them.
-- **Tests** — `tests/cross-cutting/serialize.property.test.ts` and `tests/integration/persistence/money-field.test.ts` are neighbors that cover this behavior.
+- **`versioning.ts`**: supplies `carryVersion`, which keeps the edit counter alongside the object so item and update controllers can still derive the `ETag`.
+- **`revision-plugin.ts`**: supplies `EDIT_REVISION`. In the `toJSON` transform, the counter is re-added from the document, because `versionKey: false` has already removed it. It is deleted again from the output inside the transform.
+- **`money-field.ts`**: supplies `moneyPathsOf`, `padMoneyPaths`, `stringifyDecimals` and the `MoneyWalkableSchema` type, which `SerializableSchema` extends.
+- **`create-repository.ts`**: its `normalize` does the by-hand lean/aggregate normalization that this module's exported transform serves.
+- **Model files** (`account`, `api-keys`, `audit-logs`, `locales`, `notes`, `personal-tokens`, `users`, `webhooks`): the modules that call `applySerialization` and export the returned transform.
+- **`tests/cross-cutting/serialize.property.test.ts`**: property tests for this serialization.
+- **`job-store.ts`, `src/kernel/outbox.ts`**: neighbors in the dependency graph. No direct interaction is visible in this file.
 
 ## Notes
-- It is deliberately not a `schema.plugin()`, because a plugin's return value is discarded and the transform must be returned for the lean path.
-- `SerializableSchema` is typed structurally (only `set('toJSON', …)`) because `Schema`'s document-type generics can't be named as a single parameter type for all models.
-- `textifyDatesAndIds` runs only on the `toJSON` path, after the model's `after` hook, which may still need real `Date` objects (e.g. to compute a business day). The lean/list path keeps its `Date` objects because its readers call `getTime()`.
-- Because `versionKey: false` removes the counter from the serialized output, the `toJSON` transform re-reads `EDIT_REVISION` from the document and copies it onto the output before running the shared transform.
-- Money padding is deliberately last, so `after` sees exact text and anything it adds is still padded.
-- Date detection uses `util.types.isDate`, so Dates from another realm (e.g. jest's sandbox) still match.
+- `applySerialization` is deliberately not a `schema.plugin()`. A plugin's return value is discarded, and the transform has to be returned for the lean path.
+- `SerializableSchema` only requires `set('toJSON', …)`, because `Schema<Doc>` generics would otherwise restrict the parameter to a single model.
+- `textifyDatesAndIds` runs only on the `toJSON` path, after the model's `after` step. `after` may still need real `Date`s, for example to cut a business day. The lean/list path keeps its `Date` objects because its readers call `getTime()`.
+- Money padding runs last, so `after` sees exact text and nothing it adds escapes the currency's places.
+- The transform mutates its input in place.

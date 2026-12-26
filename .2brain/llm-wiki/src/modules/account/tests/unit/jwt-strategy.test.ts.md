@@ -1,53 +1,52 @@
 ---
 source: src/modules/account/tests/unit/jwt-strategy.test.ts
-source_sha256: 67d5f652882ab8eadc24b43c437ed2d9a22dd984ead4853097fc9a0d77d6c28f
-context_sha256: 8aa39569ab869504197765f5b0302b03f33084035263f7623bd5cc64dfab040a
-generated_at: 2026-12-14T11:40:06.406955+00:00
+source_sha256: e8a4b9353c6a11a37cafd289b6648778a64cf3e29e4e9ea57e7e28a11054909e
+context_sha256: 6ee0e3b88e2d9411845685d66223c2c15d2290e56c5db848214e2b22dd09c3b2
+generated_at: 2026-12-25T00:13:26.918878+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/unit/jwt-strategy.test.ts
 
 ## Purpose
-Unit tests for the `jwt` mode session adapter (`src/modules/account/session/jwt-strategy.ts`). They check the wiring between the session strategy port and the token layer. That covers which mint a login uses versus a re-mint, which cookie gets which value, and how a token refusal becomes a resolver miss while an outage stays a rejection. The token layer has its own tests in `./session-jwt.test.ts`, so it is mocked here.
+Unit tests for the `jwt` mode session strategy adapter (`src/modules/account/session/jwt-strategy.ts`). They cover the wiring between the strategy port and the token layer: which mint a login uses compared with a re-mint, which values go into which cookie, and how a token refusal becomes a resolver miss while an outage stays a rejection. The token layer is tested in `./session-jwt.test.ts` and is mocked out here.
 
 ## Key elements
 - **Module mocks**
   - `@modules/account/session/jwt` is replaced with `jest.fn()` doubles. The real `TokenRejection` class is kept.
-  - `sessionRepository` keeps its real members except the session-store methods used here (`removeByHash`, `removeFamilyByHash`, `removeFamilyExcept`, `findByHash`, `familyActivity`, `touchFamily`, `removeFamily`, `listLive`), which become mocks.
-  - `resolveProof` from `auth-context` is mocked.
-- **`tokens`, `sessions`, `proof`**: typed handles onto those mocks, created with `asStub`.
-- **Constants**: `USER_ID`, `FAMILY_ID`, and `CUSTOMER`, a caller with null tenant and platform roles.
-- **`beforeEach`**: calls `jest.resetAllMocks()`, sets `NODE_SESSION_TIME_MEDIUM=86400`, and installs default resolved values for the token and store doubles.
-- **`describe('issue')`**:
-  - A login mints through `startSession`, then `createAccessToken`.
-  - It sets the `__Host-session` refresh cookie and an `isAuth` cookie, both without `maxAge` unless a remember tier is ticked.
-  - A ticked tier gives both cookies a persistent `maxAge` (86,400,000 ms for medium).
-  - The `bearer` transport is ignored, and the refresh cookie is still set.
-- **`describe('reissue')`**:
-  - It re-mints through `continueSession` and keeps the tier read from the presented refresh cookie via `rememberOfRefreshToken`.
-  - It retires the old row with `removeByHash`.
-  - When the old row is found, it continues the same family and expiry, then calls `removeFamilyExcept` with the new token's hash.
-  - It takes the tier from `snapshot` when the row is already gone.
-  - It still answers the new token if retiring the old session fails.
-- **`describe('remint')`**:
-  - It sets a fresh refresh cookie and answers `{}`, with no access token.
-  - It never fails the response. If `continueSession` throws, it resolves `{}` and sets no cookie.
-- **`describe.each` for `resolveBearer` (`verifyAccessToken`) and `resolveCookie` (`verifyRefreshToken`)**:
-  - Verified claims are passed to `resolveProof` as `{ authTime, amr }`, and the result comes back as `{ ok }`.
-  - A `TokenRejection` becomes `{ miss: <reason> }`.
-  - Any other error propagates as a rejection, so the guard can tell a bad token from an outage.
-- **`describe('resolveBearer and the session it names')`**: sets up access-token claims that carry `sid`, and checks how the token's own session family is looked up. The visible part of the file ends before the cases.
+  - `@modules/account/repository` keeps the real module, but `sessionRepository` has stubbed methods: `removeByHash`, `removeFamilyByHash`, `removeFamilyExcept`, `findByHash`, `familyActivity`, `touchFamily`, `removeFamily` and `listLive`.
+  - `@modules/account/session/auth-context` is mocked so only `resolveProof` exists.
+- **Constants and typed handles**: `USER_ID`, `CUSTOMER` (a caller with no tenant or platform roles, so no idle timeout applies), `FAMILY_ID`, and the `tokens`, `sessions` and `proof` stub handles built with `asStub`.
+- **`beforeEach`**: calls `jest.resetAllMocks()`, sets `NODE_SESSION_TIME_MEDIUM` to `86400`, and installs default resolved values. For example, `startSession` resolves to `refresh-from-login`, `continueSession` to `refresh-from-remint` and `createAccessToken` to `access-token`.
+- **`describe('issue')`**
+  - A token refusal during minting (`TokenRejection('revoked', 'Forbidden')`) surfaces as `StaleProofError`, not a 500.
+  - A login mints through `startSession`, with `provedAt` passed as the last argument. It sets the `__Host-session` refresh cookie and the `isAuth` cookie, and returns `{ token }`. Without `remember`, neither cookie has a `maxAge`.
+  - With `RememberTier.medium`, both cookies get a `maxAge` of 86,400,000 ms.
+  - A `bearer` transport is ignored. The refresh cookie is still set and the access token is still returned.
+- **`describe('reissue')`**
+  - It re-mints through `continueSession`, which is the unguarded door. It reads the remember tier from the presented refresh cookie via `rememberOfRefreshToken`, then retires the old row with `removeByHash(hashToken(...))`.
+  - When `findByHash` finds the presented session, it keeps the same `familyId` and `expiresAt`. It then calls `removeFamilyExcept` to drop the family's other rows, and does not call `removeByHash`.
+  - If the change already deleted the row, the tier comes from `snapshot.remember`. `rememberOfRefreshToken` and `removeByHash` are then not called.
+  - If retiring the old session fails (`removeByHash` rejects), it still resolves with the new access token.
+- **`describe('remint')`**
+  - It sets a fresh refresh cookie from `continueSession`, using the snapshot's tier, and returns `{}`. No access token is created.
+  - If `continueSession` rejects, `remint` still resolves with `{}` and sets no cookie, so the user has to sign in again.
+- **`describe.each` for `resolveBearer` and `resolveCookie`**: these use `verifyAccessToken` and `verifyRefreshToken` respectively. The claims (`sub`, `auth_time`, `amr`, `sid`) are passed to `resolveProof` as `{ authTime, amr }`. A good result is `{ ok: CUSTOMER }`, and a refused token is checked as a miss with a reason. The visible part of the file stops mid-test.
 
 ## Relationships
-- Tests `jwtStrategy` from `src/modules/account/session/jwt-strategy.ts`.
-- Replaces `src/modules/account/session/jwt.ts` (the token layer) and `src/modules/account/session/auth-context.ts` (`resolveProof`) with mocks.
-- Partly replaces `sessionRepository` from `src/modules/account/repository.ts`, as described above.
-- Uses `hashToken` from `src/infrastructure/security/hash-token.ts` to compute the hashes it expects the strategy to pass to the store.
-- Uses `recordingResponse`, `requestWith`, and `cookieSet` from `../strategy-doubles` (`src/modules/account/tests/strategy-doubles.ts`) to fake requests and responses and to inspect cookies.
-- Uses `RememberTier` from `src/types/index.ts`.
-- Uses `setEnvironment` from `tests/support/environment.ts` and `asStub` from `tests/support/stub.ts`.
+- **Under test**: `src/modules/account/session/jwt-strategy.ts` (`jwtStrategy`).
+- **Mocked collaborators**: `src/modules/account/session/jwt.ts` (token layer), `src/modules/account/repository.ts` (`sessionRepository`) and `src/modules/account/session/auth-context.ts` (`resolveProof`).
+- **Used for real**:
+  - `src/modules/account/session/mint-guard.ts` provides `StaleProofError`.
+  - `src/infrastructure/security/hash-token.ts` provides `hashToken`, which the tests use to compute expected hashes.
+  - `src/types/index.ts` provides `RememberTier`.
+- **Test helpers**:
+  - `src/modules/account/tests/strategy-doubles.ts` provides `cookieSet`, `recordingResponse` and `requestWith`.
+  - `tests/support/stub.ts` provides `asStub`.
+  - `tests/support/environment.ts` provides `setEnvironment`.
 
 ## Notes
-- `TokenRejection` is deliberately kept real. This lets the tests use `instanceof`-style distinction between a refusal (a miss) and an outage (a rejection).
-- `jest.resetAllMocks()` runs in every `beforeEach`, so the default mock values must be re-installed there, which it does.
+- The `jest.mock` calls are hoisted above the imports, so the mocks apply to the strategy's own imports as well.
+- The repository mock spreads the real module and overrides only the listed `sessionRepository` methods. Any other repository members stay real.
+- `jest.resetAllMocks()` clears all mock implementations on every test, so the defaults in `beforeEach` are what each test starts from.
+- Retiring the old session on `reissue`, and the whole of `remint`, are best-effort: store failures do not fail the response.

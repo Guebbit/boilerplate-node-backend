@@ -1,31 +1,38 @@
 ---
 source: scripts/contracts/authorization-assembly.ts
-generated_at: 2026-12-19T06:02:37.236248+00:00
+source_sha256: ae082893d52b1306083542d3eee26cb7fe604d14e5e3b1b054d7b7f4ee333c7d
+context_sha256: 378305da64a4aeb683149b10477a66f0a35da5cf8de8bf4528f53a6c1e6c214b
+generated_at: 2026-12-24T23:30:12.242118+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/authorization-assembly.ts
 
 ## Purpose
-Builds the text of `shared/authorization-keys.generated.yaml` from a root residual file plus one `authorization.yaml` fragment per module (and a kernel/`core` fragment). It is a pure function, so tests can run it over a scratch tree. The script that writes the file is `./authorization-bundle`. It merges by splicing text, not through the YAML AST. This keeps every authored byte and avoids the stringifier re-wrapping or re-quoting scalars, which matters because the PHP twin also reads the file.
+Builds the text of `shared/authorization-keys.generated.yaml` from a root residual file plus one `authorization.yaml` fragment per module and a kernel (`core`) fragment. It is pure, so a test can run it over a scratch tree. The script that writes the file is `./authorization-bundle`. It splices fragments as raw text rather than through the YAML AST (unlike `asyncapi-bundles.ts`). This keeps every authored byte, because a PHP twin also reads the file, and avoids the stringifier re-wrapping or re-quoting.
 
 ## Key elements
-- `assembleAuthorizationKeys(sources)`: the only export besides the type below. It reads the root file and checks that three marker comments are present. It orders the sections, builds each fragment's blocks, and returns the assembled text. Actions go in at the `actions:` marker, rules under a single `rules:` line, and sets under a single `sets:` line.
-- `AuthorizationSources`: the input interface, with `rootFile`, `kernelFile`, `modulesRoot` and `preferred` (the historical section order).
-- Markers (YAML comments in the root file, so it still parses as one document): `# %AUTHORIZATION_ACTIONS%`, `# %AUTHORIZATION_RULES%`, `# %AUTHORIZATION_SETS%`.
-- `fragmentBlocks(file, section)` (internal): reads one fragment and returns its `actions` map, `rules` text and `sets` text with headings stripped. Throws if the fragment is missing. Also throws if any rule or set declares a `module` other than the folder it lives in (`core` for the kernel). This is the fail-closed check behind "never outlive its module".
-- `actionEntries(file, text, declared)` (internal): splits an `actions:` block into one entry per verb, with the comment lines above each `- verb` item staying attached. Throws on any other line shape, on a trailing comment with no verb, or when the items differ from the verbs the YAML parser read.
-- `joinActions(blocks)` (internal): merges verbs across fragments in section order. A verb declared twice with identical text is kept once. If the text differs, it throws and names both files.
+- `assembleAuthorizationKeys(sources)` is the only runtime export. It reads the root file and requires three marker comments: `# %AUTHORIZATION_ACTIONS%`, `# %AUTHORIZATION_RULES%` and `# %AUTHORIZATION_SETS%`. It splits the root at the markers and orders sections with `orderSections(preferred, [...modulesWith(modulesRoot, 'authorization.yaml'), 'core'])`. It then collects each fragment's blocks and re-emits the root with the merged `actions:`, `rules:` and `sets:` blocks spliced in.
+- `AuthorizationSources` (exported interface) has these fields:
+  - `rootFile`: the root residual file.
+  - `kernelFile`: the app-level rules and sets.
+  - `modulesRoot`: a `src/modules` directory, real or scratch.
+  - `preferred`: the historical section order.
+- `fragmentBlocks(file, section)` (internal) reads a fragment's raw text and strips the `actions:`, `rules:` and `sets:` headings. It throws if the file is missing. It also throws if any parsed rule or set has a `module` different from the section it lives in. This is the fail-closed check behind the "never outlive its module" guarantee.
+- `actionEntries(file, text, declared)` (internal) cuts an `actions:` block into one entry per verb, keeping the comment lines above each `- verb` item. It throws on any other kind of line, on a dangling comment, or if the items don't match the verbs the YAML parser read.
+- `joinActions(blocks)` (internal) merges verbs across fragments in section order. A verb declared twice with identical text is kept once. A verb declared with different text throws, naming both files.
+- Marker and regex constants: `RULES_MARKER`, `SETS_MARKER`, `ACTIONS_MARKER`, `SETS_HEADING`, `ACTIONS_BLOCK` and `ACTION_ITEM`.
 
 ## Relationships
-- `./fragments`: `readAuthorizationFragment` parses each fragment, giving the structured `rules`, `sets` and `actions` used for the module-attribution and verb cross-checks.
-- `./section-order`: `orderSections(preferred, found)` orders the module names plus `core`.
-- `../modules-on-disk`: `modulesWith(modulesRoot, 'authorization.yaml')` finds which modules have a fragment.
-- `./authorization-bundle`: the writer script that calls this assembler. Its test, `tests/unit/scripts/contracts/authorization-bundle.test.ts`, covers it.
-- `./asyncapi-bundles`: the sibling bundler that merges channel maps structurally through the YAML AST. This file deliberately takes the text-splice route instead.
+- `scripts/contracts/fragments.ts`: `readAuthorizationFragment` supplies the parsed `actions`, `rules` and `sets`. The parsed result is used for validation, and the raw text is what gets spliced.
+- `scripts/contracts/section-order.ts`: `orderSections` applies the preferred order and appends extras.
+- `scripts/modules-on-disk.ts`: `modulesWith` finds the modules that have an `authorization.yaml`.
+- `scripts/contracts/authorization-bundle.ts`: the script that calls this assembler and writes the generated file. It is tested in `tests/unit/scripts/contracts/authorization-bundle.test.ts`.
+- `scripts/contracts/asyncapi-bundles.ts`: the sibling bundler that merges structurally through the YAML AST. This file is the text-splice counterpart.
 
 ## Notes
-- The root file must contain all three markers, or assembly throws.
-- Sections are the discovered modules plus `core`, ordered by `preferred`, with extras appended. A module with no fragment simply drops out.
-- Rules from all sections are joined with blank lines. Empty `sets` blocks are skipped. If no actions are collected, nothing is spliced in at the actions marker.
-- Fragment parsing uses regexes (`ACTIONS_BLOCK` and `SETS_HEADING`). `ACTIONS_BLOCK` expects `rules:` to follow `actions:`, and `SETS_HEADING` expects `sets:` on its own line.
+- The markers are YAML comments, so the root file still parses as a single document.
+- Missing markers, missing fragments and malformed fragments all fail with `[authorization]`-prefixed errors.
+- A module deleted from the tree drops out along with its fragment, because modules are discovered on disk and not listed by hand. `core` is always included.
+- The `actions:` block in a fragment is optional. Each verb needs a `- verb` item with its reason as a comment above it.
+- Trailing and leading newlines around each spliced block are normalized. Fragment text is otherwise unchanged.

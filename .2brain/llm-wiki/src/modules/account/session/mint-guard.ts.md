@@ -1,30 +1,34 @@
 ---
 source: src/modules/account/session/mint-guard.ts
-source_sha256: 7f080b48c2ba61f3660ed3ff5e5f859ce47caa766681ef5ef5d3b87b080a1991
-context_sha256: d9c3ed83463f5c2792bc497e665c4f2fff5435e6cbf9f9356c2443e20698cf35
-generated_at: 2026-11-22T03:48:28.493129+00:00
+source_sha256: 701e69b58564bbc4a1aa7580e814ac37635254b5b3e7ec6bad3f8e0b51465331
+context_sha256: 453cd62847274038041d20ad2b99149ab22917f3115f2778867e70d7e55701d9
+generated_at: 2026-12-25T00:04:35.602923+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/session/mint-guard.ts
 
 ## Purpose
-Defines the checks a first session must pass at the point it is minted, rather than only where a login flow branches. Both session modes call these guards from `issue` (never from a re-mint), so a login path that skipped the second-factor challenge or raced a password change/logout-everywhere still cannot obtain a session.
+Enforces session preconditions at the point a session is minted, not only where a login flow branches. Both session modes call these guards from `issue`; a re-mint runs only the epoch check (`assertProofCurrent`). The file defines two guard functions and the error each throws.
 
 ## Key elements
-- `assertSecondFactor(user, amr)` — throws `SecondFactorRequiredError` if `firstSessionRefused(Boolean(user.twoFactorEnabledAt), amr)` is true, i.e. a second factor is armed but the proof's `amr` carries no `otp`. Takes `user: { id, twoFactorEnabledAt? }`.
-- `SecondFactorRequiredError` — carries `userId`; message "A second factor is armed for this account and the proof carries none".
-- `assertProofCurrent(user, provedAt)` — throws `StaleProofError` if `proofPredatesEpoch(provedAt, user.tokensValidAfter)` is true. `provedAt` is epoch milliseconds from when the proof's check began; `user` is `{ id, tokensValidAfter? }`.
-- `StaleProofError` — carries `userId`; message "The account ended its sessions after this proof was checked".
+- **`SecondFactorRequiredError`**: extends `Error`, with `name` set to `'SecondFactorRequiredError'` and a public `userId`. It is thrown when a first session is about to be minted for an account with a second factor armed, on a proof that carries none.
+- **`assertSecondFactor(user, amr)`**: takes `user.id`, an optional `user.twoFactorEnabledAt`, and the proof's `amr` list. It throws `SecondFactorRequiredError` if `firstSessionRefused(Boolean(user.twoFactorEnabledAt), amr)` is true. The doc says the proof must carry `otp` when the account is armed.
+- **`StaleProofError`**: extends `SessionEndedError`, with `name` `'StaleProofError'` and a public `userId`. It is thrown when the account's epoch has passed the proof's epoch. Examples are a password change or a logout everywhere that landed while the request was in flight. A route that doesn't map it itself answers the plain 401, inherited from `SessionEndedError`.
+- **`assertProofCurrent(user, epoch)`**: takes `user.id`, an optional `user.tokensValidAfter`, and the `epoch` (ms) the proof was checked under. It throws `StaleProofError` if `sessionEnded(epoch, user)` is true.
 
 ## Relationships
-- `src/modules/account/domain/session-proof.ts` — supplies `firstSessionRefused`, which holds the second-factor decision logic used by `assertSecondFactor`.
-- `src/modules/account/domain/epoch.ts` — supplies `proofPredatesEpoch`, which holds the epoch comparison used by `assertProofCurrent`.
-- `src/modules/account/session/cookie-strategy.ts` and `src/modules/account/session/jwt.ts` — the two session modes' `issue` paths, which per the module docs are the callers of these guards.
-- Tests: `src/modules/account/tests/integration/session-mint-guard.test.ts` (guard behavior at mint), `src/modules/account/tests/integration/session-modes.test.ts`, `src/modules/account/tests/unit/cookie-strategy.test.ts`, and `src/modules/account/tests/unit/session-strategy.test.ts`.
+- `../domain/session-proof` provides `firstSessionRefused`, which holds the actual second-factor decision.
+- `../domain/epoch` provides `sessionEnded`, which holds the actual epoch comparison.
+- `@infrastructure/http/errors` provides the `SessionEndedError` base class that `StaleProofError` extends. This is what yields the 401 default.
+- The session strategies (`cookie-strategy.ts`, `jwt-strategy.ts`) are the `issue` callers described in the module doc. `jwt.ts` sits in the same session folder.
+- The module doc says login paths branch to the second-factor challenge before minting. `post-login.ts`, `post-reauth.ts` and `get-oauth-callback.ts` are login-side neighbors. The file content doesn't show how they use the guard.
+- `session-mint-guard.test.ts` and `session-modes.test.ts` are the integration tests for this behavior.
+- The remaining neighbors (`account-deletion.ts`, `caller.ts`, `oauth.ts`, `verification.ts`) are not referenced in the file. Their link to it isn't visible here.
 
 ## Notes
-- The guards are a backstop: login paths are expected to branch to the challenge first, so `SecondFactorRequiredError` signals a path that forgot to.
-- `assertProofCurrent` is meant to run against the account the mint has just loaded, so a password change committed between the proof check and the mint is detected.
-- `tokensValidAfter` is optional; it is absent when nothing ever moved the epoch.
-- Re-mints are intentionally not guarded.
+- `assertSecondFactor` is a backstop. No login path should reach the mint without the challenge, so this error catches a path that forgot to branch to it.
+- `assertProofCurrent` also runs on re-mints, because a session that ended may not be continued.
+- The epoch is read off the account the mint has just loaded. This is so a password change committed between the check and the mint is seen.
+- `StaleProofError`'s doc also covers a credential write about to land on a stale proof, not only session minting.
+- Further background is in `docs/modules/account-sessions.md#the-mint-guard`.

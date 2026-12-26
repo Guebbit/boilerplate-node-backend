@@ -1,49 +1,44 @@
 ---
 source: src/modules/locales/openapi.yaml
-source_sha256: 5d96cb2ebc76ae97f08cb81f3a10f98ad7b1f18b7bac3a0115a5fdc29d175214
-context_sha256: c300f7e1f8c3e046d37e31a5dfddbdf1d371209843d1ee15d733868e337c6774
-generated_at: 2026-12-14T11:53:41.757964+00:00
+source_sha256: 0f41de3ea4a75447089cd75a1dcb8751a012348e6e5e2c0c3222f1177d823919
+context_sha256: 2a88736e3f167c159c4f844ecb84b950245555befd2e88bf24e18c9e7663c3bc
+generated_at: 2026-12-25T00:21:38.896257+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/openapi.yaml
 
 ## Purpose
-OpenAPI 3.1.0 module contract (v0.1.0) for the `locales` module. It declares the module's error codes, its `Locales` tag, and the HTTP paths for supported languages and translations. The long header comments document the design: two translation tiers, "apps", and the `messages` vs `entries` naming.
+This is the OpenAPI 3.1.0 contract (v0.1.0) for the `locales` module. It documents the module's HTTP operations and the error codes they can return. It also holds the design rationale for how translations are stored and served. All operations are filed under the single `Locales` tag (family `Core`).
 
 ## Key elements
-- **`x-error-codes`**: the module's error catalogue, each code with an HTTP status and description:
-  - Languages: `LOCALE_LANGUAGE_NOT_FOUND` (404), `LOCALE_LANGUAGE_EXISTS` (409), `LOCALE_LANGUAGE_IS_FALLBACK` (409), `LOCALE_LANGUAGE_ALREADY_ACTIVE` (409), `LOCALE_LANGUAGE_ALREADY_INACTIVE` (409).
-  - Entry keys: `LOCALE_ENTRY_KEY_EXISTS` (409), `LOCALE_ENTRY_KEY_COLLISION` (409), `LOCALE_ENTRY_KEY_INVALID` (422).
-  - Apps and entities: `LOCALE_APP_UNKNOWN` (422), `LOCALE_ENTITY_TYPE_UNKNOWN` (404), `LOCALE_ENTITY_NOT_FOUND` (404).
-- **`tags`**: a single `Locales` tag, with `x-family: Core`.
-- **`GET /locales`** (`listLocales`):
-  - Public manifest of languages. Each row reports `apps`, `active` and `actions`.
-  - Security is `{}` or `bearerAuth`. `x-cache: revalidate`; the 200 response sets `Cache-Control`.
-  - Admins also see registered languages that are switched off.
-  - Only callers holding `display:Locale` get `actions` flags set to `true`.
+- **`x-error-codes`**: the module's error catalogue. Each code has an HTTP status and a description.
+  - 404: `LOCALE_LANGUAGE_NOT_FOUND`, `LOCALE_ENTITY_TYPE_UNKNOWN`, `LOCALE_ENTITY_NOT_FOUND`.
+  - 409: `LOCALE_LANGUAGE_EXISTS`, `LOCALE_LANGUAGE_IS_FALLBACK`, `LOCALE_LANGUAGE_ALREADY_ACTIVE`, `LOCALE_LANGUAGE_ALREADY_INACTIVE`, `LOCALE_ENTRY_KEY_EXISTS`, `LOCALE_ENTRY_KEY_COLLISION`.
+  - 422: `LOCALE_ENTRY_KEY_INVALID`, `LOCALE_APP_UNKNOWN`.
+- **`GET /locales`** (`listLocales`): public, unauthenticated, cacheable (`x-cache: revalidate`). Lists every offered language with its `apps` and `active` flag.
+  - Callers with `readAll:Locale` also get switched-off registered languages and per-row `actions` flags. They are answered outside the shared cache (`private, no-cache`).
+  - Security is `{}` or `bearerAuth`. It is unpaged.
   - Returns `LocaleCapabilities`.
-- **`POST /locales`** (`createLocale`):
-  - Registers a language and needs `create:Locale` (bearer or API key).
-  - Body is `CreateLocaleRequest`; 201 returns `Language` with a `Location` header.
-  - Can return 401, 403, 409 (`LOCALE_LANGUAGE_EXISTS`) and 422.
-  - `x-versioned: [post]` marks it for the bundler to add `ETag` and `Content-Location` to 2xx answers.
-- **`GET /locales/apps`** (`listLocaleApps`): public list of configured apps with a `kind` of `backend` or `frontend`. Returns `LocaleApps`.
-- **`GET /locales/{locale}/dictionary`**: the API's own deployed-file dictionary, for clients that get no response at all.
-- Referenced schemas: `LocaleCapabilities`, `CreateLocaleRequest`, `Language`, `LocaleApps`, all under `#/components/schemas`.
+- **`POST /locales`** (`createLocale`): registers a language in the dynamic tier. It requires `create:Locale` via bearer, API key or personal token. It takes `CreateLocaleRequest`, returns `Language` with 201 and a `Location` header, and can return 409 `LOCALE_LANGUAGE_EXISTS`.
+- **`GET /locales/apps`** (`listLocaleApps`): public, cacheable, unpaged list of the configured apps. Each app has a `kind` of `backend` or `frontend`. Returns `LocaleApps`.
+- **`GET /locales/{locale}/dictionary`**: serves the API's own deployed (tier 1) dictionary for one language. It is meant for clients that get no response at all and must render copy themselves.
+- **`x-versioned: [post]`** on `/locales`: a bundler hint that adds `ETag` and `Content-Location` to the 2xx answers.
+- **Schemas referenced** (defined elsewhere in the file's `components`): `LocaleCapabilities`, `CreateLocaleRequest`, `Language`, `LocaleApps`.
 
 ## Relationships
-- **`shared/contracts/openapi.root.yaml`**: supplies shared `$ref` targets via relative paths. These are the `Unauthorized`, `Forbidden`, `Conflict` and `ValidationError` responses and the `Location` header. The comments also mention a `{locale}` scalar that other modules `$ref`.
-- **`src/modules/locales/authorization.yaml`**: not referenced in the visible portion. The permission strings used here (`create:Locale`, `display:Locale`) are presumably defined there.
+- `shared/contracts/openapi.root.yaml` supplies the shared pieces this file references through relative `$ref`s:
+  - responses `Unauthorized`, `Forbidden`, `Conflict` and `ValidationError`
+  - the `Location` header
+- The security scheme names `bearerAuth`, `apiKeyAuth` and `personalTokenAuth` are used here by name.
 
 ## Notes
-- **Tier 1** is the API's own copy: deployed files under `shared/locales/` and `src/modules/*/locales/`, loaded into i18next.
-  - It is served by `GET /locales/{locale}/dictionary`.
-  - Staff overrides still reach `t()` through `src/infrastructure/i18n/overrides.ts`, so only the dictionary route is files-only.
-- **Tier 2** is the client's copy: MongoDB rows edited via admin routes and served by `GET /locales/{locale}/messages`.
-  - Nothing in the request path reads it, so a database failure only affects that one endpoint.
-- One language is chosen per request from the active ones. A language registered without a deployed file is still served, and API messages fall back to the default language one at a time.
-- Apps are identified by configurable ids such as `demo-be` and `demo-fe`, never an enum. Stored rows are keyed by (language, app, key).
-- `messages` means the built dictionary: public, read-only and nested. `entries` means the rows: admin, CRUD, flat and paginated.
-- The path parameter is `{locale}`, while a stored language's own field is `tag`. They hold the same value.
-- Indentation is 4 spaces.
+- **Two tiers that never merge.**
+  - Tier 1 is the API's own copy: deployed files loaded into i18next, served by `/locales/{locale}/dictionary`. Staff overrides still reach `t()`, but the dictionary route is files-only.
+  - Tier 2 is the client's copy: MongoDB rows edited through the admin routes and served by `/locales/{locale}/messages`. Nothing in the request path reads it, so a database failure costs at most that one endpoint.
+- **Apps.** An app is a keyspace owned by one consumer (`demo-be`, `demo-fe`). Rows are identified by (language, app, key). App ids are configuration, not an enum in this file.
+- **`messages` vs `entries`.** `messages` is the built, public, nested, read-only dictionary. `entries` are the admin CRUD rows, flat and paginated.
+- **`{locale}` vs `tag`.** The path parameter is `{locale}` and the stored field is `tag`. They hold the same value.
+- **Language selection.** One language is chosen per request from the languages that are switched on. A language registered without a deployed file is still served, but the API's own messages fall back to the default language one message at a time.
+- The fallback language cannot be deactivated or deleted (`LOCALE_LANGUAGE_IS_FALLBACK`).
+- Only the first few paths are visible here. The file is much larger, and the admin, entries and messages routes are not covered on this page.

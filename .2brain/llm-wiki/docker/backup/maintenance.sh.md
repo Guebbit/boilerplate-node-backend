@@ -1,27 +1,27 @@
 ---
 source: docker/backup/maintenance.sh
-generated_at: 2026-12-19T05:56:30.898673+00:00
+source_sha256: e17d1ac6cbb7d5f2d8fa80d8dae9aa65a059b3176bd91aad769a27273ece6526
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:23:13.821554+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/backup/maintenance.sh
 
 ## Purpose
-Weekly repository upkeep script, run by supercronic on `BACKUP_CHECK_SCHEDULE`. It optionally prunes the restic repository to reclaim space that `forget` released. It then runs an integrity check that reads a rotating percentage of the stored data. Corrupted packs are therefore found well before a restore is needed. Design notes live in `docs/operate/backups.md#integrity-check`.
+Weekly repository upkeep script, run by supercronic on the `BACKUP_CHECK_SCHEDULE` schedule. It optionally prunes the restic repository, then verifies a slice of the stored data. Each run reads a different slice, so a corrupted pack is found well before a restore is needed. Design notes are in `docs/operate/backups.md#integrity-check`.
 
 ## Key elements
-- `maintain()` is the job body.
-  - If `$RESTIC_REPOSITORY` is empty, it logs that `BACKUP_REPOSITORY` is empty ("dormant") and returns 0.
-  - If `BACKUP_PRUNE` is `true` (the default), it runs `restic_run prune`.
-  - It then runs `restic_run check --read-data-subset=<BACKUP_CHECK_SUBSET>`, with the subset defaulting to `5%`.
-- `run_job maintenance maintain` is the entry point. It wraps the job under the name `maintenance`.
+- `maintain()`: the job body.
+  - Returns 0 and logs "dormant" if `$RESTIC_REPOSITORY` is empty. The log message names `BACKUP_REPOSITORY`.
+  - Runs `restic_run prune` unless `BACKUP_PRUNE` is set to something other than `true`. It defaults to `true`.
+  - Runs `restic_run check --read-data-subset=<BACKUP_CHECK_SUBSET>`, which defaults to `5%`.
+- `run_job maintenance maintain`: the script's entry point. It wraps `maintain` under the job name `maintenance`.
 
 ## Relationships
-- It sources `/usr/local/lib/backup/common.sh`. That file is not a listed graph neighbor, but the script appears to rely on it for `log`, `restic_run`, `run_job` and the `$RESTIC_REPOSITORY` variable. None of these are defined in this file, so their exact behavior isn't visible here.
-- The graph lists no other neighbors.
+No graph neighbors. The script sources a shared helper, `/usr/local/lib/backup/common.sh`, which is outside the dependency graph. It gets `log`, `restic_run`, `run_job` and `$RESTIC_REPOSITORY` from there. Their definitions are not visible in this file.
 
 ## Notes
-- Set `BACKUP_PRUNE=false` for an append-only repository, because it refuses prune.
-- Each check reads a different slice of the data, according to the header comment. Over many weekly runs this covers the whole repository.
-- On failure, the same heartbeat is pinged red. The next good backup turns it green again.
-- An empty repository setting makes the job a successful no-op, not an error.
+- Set `BACKUP_PRUNE=false` for an append-only repository, because such a repository refuses `prune`.
+- A failure pings the same heartbeat red. The next good backup turns it green again.
+- Because `prune` runs before `check` in `maintain()`, a prune failure may keep the check from running. This depends on how `restic_run` and `run_job` handle errors, and that code is not shown here.

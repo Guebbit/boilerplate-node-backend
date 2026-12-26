@@ -1,47 +1,48 @@
 ---
 source: src/modules/account/services/account-deletion.ts
-source_sha256: 0e5d2b9b8bf34bd5080a0c1db7ed9086c8481742f52b077e19316a43f46e6c70
-context_sha256: 05553f1a0dccc61ac4424781637dcb8cd36dec4789af18a3af22b0bd18f6a1d9
-generated_at: 2026-12-14T11:18:31.120710+00:00
+source_sha256: b42663a989f90b23a29f03b1b2a03868994db10cdcacdac8f404c352bb4ac868
+context_sha256: 261810b98bbd184b0167d1ba82182d1d36cf3bd117b664fa313d4db094078182
+generated_at: 2026-12-24T23:58:29.215280+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/account-deletion.ts
 
 ## Purpose
-Implements the self-deletion grace flow for accounts. The owner's `DELETE /account` locks the account and promises erasure at `purgeAt`. A mailed restore link or a sign-in can cancel it, and `./purge-deletions` erases the account once the grace has run out. Staff cancel through the `users` module, and this file reacts to that as an event.
+Implements the owner's self-deletion with a grace period. `DELETE /account` locks the account and promises erasure at `purgeAt`. A mailed restore link or a sign-in can cancel the deletion, and `./purge-deletions` performs the erasure. Staff cancel through the `users` module, and the account module learns of it through an event.
 
 ## Key elements
-- `AccountDeletionSchedule` – `{ requestedAt, purgeAt }`, which is what `DELETE /account` answers with.
-- `RestoreVia` – `'link' | 'sign-in'`, the owner's way of canceling. Staff are handled separately.
-- `scheduleAccountDeletion(user, context)` – computes `purgeAt` with `deletionPurgeAt`, then runs these steps in order:
-  1. Locks the account through `accountUserService.scheduleOwnDeletion`. The erasure-ledger row (`recordSchedule`) is written in the same transaction.
-  2. Revokes sessions with `revokeFor('deletion-scheduled', …)`.
-  3. Issues a restore token whose lifetime is `purgeAt - requestedAt`.
-  4. Records an audit entry, emits an analytics event and increments the `scheduled` metric.
-  5. Sends an urgent confirmation mail in the recipient's locale (not awaited).
-- `restoreWrites(user, restoredAt)` – marked `@internal`. It returns a write for a caller's transaction that clears the lock (`restoreOwnAccount`) and records the cancellation in the ledger. It resolves to `true` only if this call restored the account, and to `false` if the grace has run out or another restore won. It does no authorization check, so the caller must already have verified the link or the sign-in claim.
-- `finishRestore(user, via, context)` – runs after a committed restore. It removes live restore tokens, then calls `announceRestored`.
-- `restoreAccountByLink(token, context)` – the `POST /account/restore` logic. It spends the token and restores the account in one transaction via `redeemLiveToken`. It returns a 200 success, or a refusal through `refuseLink` (`account.delete.token-not-found`, which the doc comment calls a 422) for an unknown, expired, spent or too-late link. It does not sign the user in.
-- `handleRestoredByStaff(userId, canceledAt)` – the handler for the `user.deletion_canceled` event. It removes restore tokens, records the cancellation in the ledger using the event's timestamp, loads the user and announces the restore as `staff`.
-- `announceRestored` (private) – a single place that writes the audit row, emits analytics (skipped for staff), increments the `canceled` metric and mails the owner. All restore paths therefore leave the same trail.
+- **`AccountDeletionSchedule`**: `{ requestedAt, purgeAt }`, the dates returned to the caller.
+- **`RestoreVia`**: `'link' | 'sign-in'`, how the owner canceled.
+- **`scheduleAccountDeletion(user, context)`**: the main flow for `DELETE /account`.
+  1. Computes `purgeAt` with `deletionPurgeAt`.
+  2. Calls `accountUserService.scheduleOwnDeletion` in one transaction. The transaction loads the current account under the request's session epoch via `loadCurrentAccount` and writes the erasure-ledger row with `recordSchedule`.
+  3. Revokes sessions with `revokeFor('deletion-scheduled', …)`.
+  4. Issues an `ACCOUNT_RESTORE_TOKEN_TYPE` token whose lifetime is `purgeAt - requestedAt`.
+  5. Records audit, analytics and metric.
+  6. Sends the `deletionScheduledEmail` as an urgent mail, fire-and-forget.
+- **`restoreWrites(user, restoredAt)`**: marked `@internal`. It returns a `(session) => Promise<boolean>` write for a spending transaction. It calls `restoreOwnAccount` and, if that restored the account, records the cancellation in the ledger. It resolves `false` if the grace has run out or another restore won. It performs no check of who is asking.
+- **`finishRestore(user, via, context)`**: runs after the commit. It removes live restore tokens, then calls `announceRestored`.
+- **`announceRestored`** (private): the shared restore trail, made of an audit row (`AUTH_ACCOUNT_DELETE_CANCELED`), an analytics event, a metric and the `accountRestoredEmail`. The link, sign-in and staff paths all use it.
+- **`restoreAccountByLink(token, context)`**: `POST /account/restore`. It redeems the token and runs `restoreWrites` in a single transaction. It returns a 200 success on a restore, or refuses via `refuseLink` (the `account.delete.token-not-found` key, documented as a 422) if the link is unknown, expired, spent or past `purgeAt`. It does not sign the user in.
+- **`handleRestoredByStaff(userId, canceledAt)`**: the handler for the `user.deletion_canceled` event. It removes restore tokens, records the cancellation in the ledger with the event's timestamp, loads the user and announces the restore with `via: 'staff'`.
 
 ## Relationships
-- **`@modules/users` (`accountUserService`)** – performs the lock, the restore and the user lookup. It is imported from `@modules/users/friends/account`.
-- **`./erasure-ledger`** – `recordSchedule` and `recordCancellation` keep the ledger in step with lock and restore.
-- **`./revocation`** – `revokeFor` ends sessions when a deletion is scheduled.
-- **`./tokens`** – `issueToken`, `redeemLiveToken`, `removeTokens` and `refuseLink` manage the restore link. The token type is `ACCOUNT_RESTORE_TOKEN_TYPE` from `../token-types`.
-- **`./mail` and `../emails`** – `sendAccountMail` sends the mail. `deletionScheduledEmail`, `accountRestoredEmail`, `greetableName` and `recipientLocale` build it.
-- **`../config`** – `deletionPurgeAt` computes the erasure date.
-- **`../audit`, `../analytics` and `../metrics`** – the audit action names, the analytics event names and the `authAccountDeleteTotal` counter. They are used with `recordAudit` from `@infrastructure/observability/audit` and `emitAnalyticsEvent` and `buildAnalyticsBase` from `@infrastructure/observability/analytics`.
-- **`@infrastructure/http/response`** – `generateSuccess`, `ResponseSuccess` and `ResponseReject` shape the restore-by-link result.
-- **`@kernel/permissions`** – `systemCallerContext('User')` supplies the caller context for the staff-restore announcement.
-- **`./deletion-sign-in`** – I could not confirm how it uses this file, because the content doesn't show it. The `restoreWrites` and `finishRestore` doc comments mention a sign-in claim check, and `RestoreVia` includes `'sign-in'`.
-- **`./purge-deletions`** – named in the module doc as the erasure step. It is not imported here.
+- **`@modules/users`** (`accountUserService`, `UserDocument`): owns the lock and unlock writes (`scheduleOwnDeletion`, `restoreOwnAccount`, `getById`).
+- **`./erasure-ledger`**: `recordSchedule` and `recordCancellation`.
+- **`./caller`**: `loadCurrentAccount` and `auditRefusedWrite`.
+- **`./tokens`, `./revocation`, `./mail`**: token issue, redeem and removal, session revocation, and mail sending. The neighbor list includes `./deletion-sign-in` (the sign-in cancellation path) and `./index`. `RestoreVia` and `restoreWrites` appear designed for the sign-in path, but this file does not import either.
+- **`../session/mint-guard`**: `StaleProofError`. When it is thrown, the file increments the failure metric before auditing the refusal.
+- **`../config`, `../emails`, `../analytics`, `../audit`, `../metrics`, `../token-types`**: the purge date, email builders and locale helpers, event and action names, the `authAccountDeleteTotal` counter, and the restore token type.
+- **`@infrastructure/observability/{audit,analytics}`**: `recordAudit`, `emitAnalyticsEvent` and `buildAnalyticsBase`.
+- **`@infrastructure/http/response`**: `generateSuccess` and the `ResponseSuccess`/`ResponseReject` types.
+- **`@kernel/permissions`**: `systemCallerContext('User')` is used for staff-initiated restores.
 
 ## Notes
-- **Ordering in scheduling:** the lock and its session epoch land in one save. The pending links are then removed, and only after that is the restore link minted, so the purge of old links cannot take the new one. If a failure follows the lock, the account stays locked with no mailed link, and the owner can still restore it by signing in.
-- **Restore keeps sessions dead:** a restore does not sign anyone in or revive a session, because the epoch moved at the lock stays.
-- **Mail is fire-and-forget:** mails are sent with `void sendAccountMail(...)` and an ESLint floating-promise suppression. The comment says `sendAccountMail` never rejects. Only the scheduling mail is `urgent`.
-- **Analytics consent on restore:** the restore event uses `user.analyticsConsent ?? context.analyticsConsent`, because no session exists after the lock.
-- **Staff restore:** it emits no analytics event, and `users` holds the staff member's own audit row. `handleRestoredByStaff` takes `canceledAt` from the event so that a retried handler does not re-date the cancellation. If the account was erased before the event is handled, no user is found and no one is mailed.
+- **Ordering in `scheduleAccountDeletion`**: the lock and session epoch commit first, then old links are revoked, then the restore link is minted. This stops the purge of old links from taking the new one with it. A failure after the lock leaves a locked account with no mailed link. The owner can still restore it by signing in.
+- **Mail is fire-and-forget**: `void sendAccountMail(...)` is used under an eslint-disable, since it never rejects.
+- **Locale**: the recipient's own locale is preferred, and the request's locale is only a fallback.
+- **Restore does not revive sessions**: the epoch moved at the lock stays.
+- **Analytics consent on restore**: it uses the account's own `analyticsConsent`, falling back to the context, because the lock has ended all sessions.
+- **Staff restores**: no analytics event is emitted. The staff member appears in `users`' own audit row.
+- **Retries**: `handleRestoredByStaff` takes `canceledAt` from the event so that a retried handler does not re-date the cancellation. If the account was already erased, there is nobody left to notify.

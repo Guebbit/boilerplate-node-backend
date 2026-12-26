@@ -1,33 +1,31 @@
 ---
 source: src/modules/account/session/session.ts
-source_sha256: 2751bcf84582b02ee9da391837da3069c5ac445e8c7cfd75fbf7399af1ee5e35
-context_sha256: e0148d58076887b20dafc226d7392cf4826058e711fc3cd3f9c7b60b98a1009d
-generated_at: 2026-11-22T03:48:58.166725+00:00
+source_sha256: 1e63bf9286d0b0531fe4c119379962a3a51e68a3af8df1729be4ba5e2a2e3235
+context_sha256: 46ae90896f20e27b516d63df8c44225667129da5d158f5d34478dd684e6a73e2
+generated_at: 2026-12-25T00:04:55.085665+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/session/session.ts
 
 ## Purpose
-A thin facade that gives every flow that mints or re-mints a live session (login, signup, 2FA, OAuth callback, reauth, password change, factor change) a single set of calls. Controllers use these and never learn which session mode is active; that choice is delegated to `activeStrategy()` from `./strategy`.
+A thin facade over the session subsystem. Controllers call these functions whenever a flow mints or re-mints a live session (login, signup, 2FA, OAuth callback, reauth, password change, factor change). Each function delegates to `activeStrategy()`, so controllers never need to know which session mode is active.
 
 ## Key elements
-- `issueSession(request, response, userId, options)`: mints a session for an account and sets its credential on the response. Returns `IssuedSession` (the credential fields for the response body). Can throw when the session can't be persisted or signed, `SecondFactorRequiredError` (first session on an account whose second factor `amr` doesn't carry), or `StaleProofError` (the account ended its sessions after `provedAt`).
-- `sessionSnapshotOf(request, userId)`: reads what the caller's own session carries (`SessionSnapshot`). It's meant to be called before a change that deletes that session.
-- `reissueSession(request, response, userId, options)`: re-mints the caller's session while keeping its persistence, so a remembered login isn't downgraded to a session cookie, and the reverse. Options carry `amr` and an optional `snapshot`.
-- `remintSession(request, response, userId, amr, snapshot?)`: re-mints the caller's session after a change that revoked all sessions, including theirs (a 2FA factor change). It carries the caller's `amr` over unchanged. Its doc says it never fails the response: a failed re-mint degrades to "sign in again" and is logged.
-- `sessionCredentialOf(request)`: returns the credential that names the caller's own session, which is what `current` is matched against and what logout deletes. It returns `undefined` for callers authenticated another way.
-- `SessionCaller` (internal type): `SessionRequest & Pick<Request, 'get'>`.
+- `issueSession(request, response, userId, options)` mints a new session and sets its credential on the response. It returns `IssuedSession`, the credential fields for the response body. It can throw on persist or sign failure, `SecondFactorRequiredError` (first session on an account whose `amr` lacks the second factor), or `StaleProofError` (the account's epoch no longer matches `options.epoch`).
+- `sessionSnapshotOf(request, userId)` reads what the caller's current session carries (`SessionSnapshot`). Call it **before** a change that deletes that session.
+- `reissueSession(request, response, userId, options)` re-mints the caller's session and keeps its persistence. A remembered login stays remembered, and a browser-session login stays non-persistent. It is used for reauth and password change. `options` carries `amr`, `epoch` and an optional `snapshot`. It can throw `StaleProofError`.
+- `remintSession(request, response, userId, amr, epoch, snapshot?)` re-mints the caller's session after a change that revoked all sessions, such as a 2FA factor change. It carries the caller's `amr` over unchanged. It is documented as never failing the response: a failed re-mint is logged and degrades to "sign in again".
+- `sessionCredentialOf(request)` returns the credential string that names the caller's own session. A logout deletes it, and `current` is matched against it. It returns `undefined` when `request.credentialKind` is `'api_key'` or `'personal_token'`.
+- `SessionCaller` is an internal type: `SessionRequest` plus `Request['get']`.
 
 ## Relationships
-- `./strategy`: the only dependency. Each function forwards to the matching method on `activeStrategy()` (`issue`, `snapshot`, `reissue`, `remint`, `credentialOf`). It also supplies the types `IssuedSession`, `IssueOptions`, `ReissueOptions`, `SessionRequest` and `SessionSnapshot`.
-- Controllers in `src/modules/account/controllers/` are the callers, per the module doc:
-  - login and signup flows: `post-login`, `post-login-2fa`, `post-login-restore`, `post-signup`, `get-oauth-callback`
-  - re-authentication and credential changes: `post-reauth`, `post-password-change`, `post-2fa-confirm`, `post-2fa-disable`, `post-2fa-method-remove`
-  - session ending and listing: `post-logout`, `delete-session`
-  
-  The file doesn't show which function each controller calls.
+- `src/modules/account/session/strategy.ts` provides `activeStrategy()` and the types (`IssuedSession`, `IssueOptions`, `ReissueOptions`, `SessionRequest`, `SessionSnapshot`). Every function here forwards to a strategy method: `issue`, `snapshot`, `reissue`, `remint` or `credentialOf`.
+- The account controllers listed as neighbors, under `src/modules/account/controllers/`, are the callers of these functions. They are login, login-2fa, login-restore, signup, OAuth callback, 2FA confirm/disable/method-remove, password-change, reauth, logout and delete-session.
+- `src/modules/account/services/sessions.ts` is a graph neighbor. This file's content does not show how the two interact.
+- `src/modules/account/tests/unit/session-credential.test.ts` is a graph neighbor, and its name suggests it covers `sessionCredentialOf`.
 
 ## Notes
-- The call order matters for password and factor changes: take `sessionSnapshotOf` before the change deletes the session, then pass the snapshot to `reissueSession` or `remintSession`.
-- `reissueSession` is for reauth and password change. `remintSession` is for changes that revoke every session.
+- This file contains no session logic of its own beyond the `api_key`/`personal_token` check in `sessionCredentialOf`. That check applies in every session mode, because a key or personal token sent beside a session cookie is not treated as that session.
+- Ordering matters: take `sessionSnapshotOf` before a change that deletes the session, then pass the snapshot to `reissueSession` or `remintSession`.
+- Related docs are `docs/modules/account-sessions.md` and `docs/understand/sessions.md`.

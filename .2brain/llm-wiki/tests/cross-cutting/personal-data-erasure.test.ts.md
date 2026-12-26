@@ -1,31 +1,29 @@
 ---
 source: tests/cross-cutting/personal-data-erasure.test.ts
-source_sha256: 5c6237a482e78a424a85ac317a32c9a31f706fcf0ccbda28665bc222fb186c32
+source_sha256: 409c200f7e9b06e6f994739f00964c2cfdb0720416e50bbff9cc41c1ce249d59
 context_sha256: d77041d204eb8b97ac1dd8cedd06475c56150f39d49f1f3541168f88612e0ec0
-generated_at: 2026-12-14T12:59:16.040938+00:00
+generated_at: 2026-12-25T00:44:51.095992+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/personal-data-erasure.test.ts
 
 ## Purpose
-A guard test that checks every module storing rows about an account declares how its personal data is erased. A hard delete (GDPR Art. 17) runs each module's `personalData.erase` hook in one transaction. A module that holds user-linked data but has no hook would leave that person's rows behind without any error. The test checks that the declaration exists. It does not check that the hook is correct. Each module's own tests cover correctness.
+A guard test for GDPR Art. 17 hard deletion. Any module whose `model.ts` holds rows about an account must declare a `personalData.erase` hook in its manifest (`module.ts`). Otherwise the hard-delete cascade, which runs every module's hook in one transaction, would silently leave that person's rows behind. The test checks that the declaration is present. It does not check that the hook works. Each module's own tests cover that, and the cross-module cascade is covered by a root integration test.
 
 ## Key elements
-- `EXEMPT`: a record of module names that don't need an `erase` hook, each with a reason.
-  - `users`: it is the cascade itself.
-  - `audit-logs`: it keeps `actorUserId` and `targetId` for the audit window, as a record of what happened.
-  - The comment says to add entries only with an argument.
-- `NAMES_AN_ACCOUNT`: a regex that matches `ref: 'User'` or a `userId` / `…UserId` key (optionally `?`) followed by `:`.
-- `modulesHoldingUserRows`: computed at import time. It lists the subdirectories of `MODULES_ROOT` whose `model.ts` exists and matches `NAMES_AN_ACCOUNT`, sorted.
-- Test "finds the modules that hold rows about an account": a non-vacuity check. The list must contain `access`, `account`, `api-keys` and `webhooks`, filtered to those where `isDeployed(name)` is true. The comment says it is a floor, not `>= 1`, so a refactor that renames the ref fails the test.
-- Parameterized test `%s declares an erase hook in its manifest`: runs for each detected module not in `EXEMPT`. It reads `module.ts` and expects the text to match `/personalData:/` and `/\berase:/`.
+- `EXEMPT`: a record of module names allowed to have no `erase` hook, each with a stated reason. Currently `users` (it is the cascade itself) and `audit-logs` (it keeps the trail for the audit window). The comment says to add entries only with an argument.
+- `NAMES_AN_ACCOUNT`: a regex matching `ref: 'User'`, or a `userId` / `…UserId` key (optionally `?`) followed by `:`.
+- `modulesHoldingUserRows`: a sorted list of module folders under `MODULES_ROOT` whose `model.ts` exists and matches the regex. It is built at import time, with `readdirSync` and `readFileSync`.
+- Test "finds the modules that hold rows about an account": a non-vacuity check. The list must contain at least `access`, `account`, `api-keys`, `personal-tokens` and `webhooks`, filtered to those where `isDeployed(name)` is true. It uses `arrayContaining`, so extra modules are allowed.
+- Parameterized test `%s declares an erase hook in its manifest`: runs for every detected module not in `EXEMPT`. It reads `module.ts` and asserts it matches `/personalData:/` and `/\berase:/`.
 
 ## Relationships
-- `tests/support/paths.ts`, imported as `@tests/paths`, provides `MODULES_ROOT` (the directory scanned) and `isDeployed(name)` (limits the expected-module floor to modules that are deployed).
+- Imports `isDeployed` and `MODULES_ROOT` from `@tests/paths` (`tests/support/paths.ts`). `MODULES_ROOT` is the directory scanned, and `isDeployed` limits the expected-modules floor to modules present on the current tier.
 
 ## Notes
-- Files are read as text and not loaded. A module that fails to load therefore fails the check instead of dropping out of it.
-- Only `model.ts` is scanned for detection and only `module.ts` for the declaration. The checks are regex matches on source text, so they can't tell whether `personalData:` and `erase:` are in the right place.
-- Detection also covers plain id-string fields such as `userId`, not only `ref: 'User'`. This is how `access`, `api-keys` and `webhooks` are caught.
-- The cross-module cascade is not tested here. The header comment says it belongs in a root integration test on tiers that have one.
+- Source files are read as text and the modules are never loaded. A module that fails to load therefore fails the check instead of vanishing from it.
+- The check is textual, so it only confirms the strings `personalData:` and `erase:` appear in the manifest. It does not confirm they are structured correctly.
+- The non-vacuity floor exists so that renaming the `ref` convention fails the test instead of leaving it passing on an empty list. The comment notes that `access`, `api-keys`, `personal-tokens` and `webhooks` use plain id strings, which the old `ref: 'User'` match missed.
+- Only `model.ts` is scanned. Account references declared elsewhere are not detected.
+- A detected non-exempt module with no `module.ts` would throw on `readFileSync`.

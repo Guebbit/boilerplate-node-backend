@@ -1,35 +1,35 @@
 ---
 source: docker/observability/prometheus.alert-rules.test.root.yaml
-generated_at: 2026-12-19T05:58:48.919191+00:00
+source_sha256: 8ddade2af941b4745b18af3b435fd213a98cb040067c3a8b15b58f3ff3cad533
+context_sha256: e94e7b7fbfc61b56e05b769fdfc9a50fe59f016a618db56a45e282874def930c
+generated_at: 2026-12-24T23:25:40.529887+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/observability/prometheus.alert-rules.test.root.yaml
 
 ## Purpose
-Unit tests for the Prometheus alert rules, written for `promtool test rules`. The header comment says CI runs them in the `alert-rules` job of its CI workflow. Each alert gets a firing case. Rules whose expressions are easy to get wrong also get a quiet case: error rate and p95 (aggregate across series), the webhook rule (joins sides with differing labels), and the stale-job rules (read the `task` label).
+A `promtool test rules` unit-test file for the Prometheus alert rules. It checks each alert with at least one firing case, plus quiet cases for the rules whose expressions are easy to get wrong. The header says the quiet cases cover error rate and p95 (they aggregate across series), the webhook rule (it joins sides with differing labels), and the stale-job rules (they read the `task` label). The header names the CI `alert-rules` job in `ci.yml` (under the workflows directory) as the runner.
 
 ## Key elements
-- `rule_files`: loads `prometheus.alert-rules.yaml`. `evaluation_interval` is `1m`.
-- `tests`: a list of cases. Each has an `interval`, synthetic `input_series`, and `alert_rule_test` entries (`eval_time`, `alertname`, `exp_alerts`).
-- Alerts covered in the visible portion:
-  - `ApiDown` and `WorkerDown`: fire when `up` is 0 (critical). They stay quiet when `up` is 1.
-  - `HeldJobsStuck`: uses `queue_held_jobs_oldest_age_seconds` per `channel`. It is quiet at 5m and fires (critical) at 20m. The description refers to a 15-minute threshold.
-  - `ApiRestarting`: fires on repeated `process_start_time_seconds` changes (critical). A single restart, treated as a deploy, stays quiet.
-  - `DependencyUnavailable`: the `database` dependency gives critical and `queue` gives warning. It is quiet when all dependencies are up or the blip is shorter than the `for` duration.
-  - `HighErrorRate`: fires on 5xx responses across routes (warning). It is quiet when only 4xx and 429 responses flood in.
-  - `ScheduledJobNeverSucceeded`: a run series with no success series. It is quiet inside the grace hour and when a success series exists.
-  - `ScheduledJobStale`: tested with a 1d interval and 31d eval time on `job_last_success_timestamp_seconds`.
-  - `HighP95Latency`: fires from histogram buckets across routes. It is quiet when latency is low.
-  - `HighInFlightRequests`: fires on `http_requests_in_flight` of 150 (warning).
-- Each firing case asserts `exp_labels` (severity and identifying labels) and the exact `exp_annotations` summary and description text.
+- **`rule_files`**: loads `prometheus.alert-rules.yaml`. `evaluation_interval` is `1m`, and each test sets its own `interval` (`1m`, or `1d` for the stale-job test).
+- **`tests`**: a list of cases. Each has `input_series` (synthetic series using expansion notation such as `0+15x20` or `1x10`) and `alert_rule_test` entries with `eval_time`, `alertname`, and `exp_alerts` (expected labels and annotations, or `[]` for quiet).
+- **Alerts covered (visible in this excerpt)**:
+  - `ApiDown` and `WorkerDown`: `up == 0` for the `api` and `worker` jobs, severity critical. Each has a quiet case.
+  - `HeldJobsStuck`: driven by `queue_held_jobs_oldest_age_seconds`, per `channel`. It is quiet at 5m and fires at 20m. The series from the `api` and `worker` jobs produce a single alert labeled only by `channel`.
+  - `ApiRestarting`: driven by `process_start_time_seconds` changing. It fires after repeated restarts. It stays quiet after a single restart ("one restart is a deploy").
+  - `DependencyUnavailable`: driven by `dependency_up`. A database outage is critical. A queue outage is warning and takes a longer `for`. Another case is quiet: a short blip, or all dependencies serving.
+  - `HighErrorRate`: driven by `http_requests_total`. It fires when 5xx responses are spread across routes and status codes. It is quiet when the traffic is 404, 401 or 429 (client errors) plus a trivial number of 500s.
+  - `ScheduledJobNeverSucceeded`: based on `job_last_run_timestamp_seconds` with no success series. It fires at 90m and is quiet at 30m (grace hour). It is also quiet when a success series exists.
+  - `ScheduledJobStale`: based on `job_last_success_timestamp_seconds`. It fires at 31 days, using daily samples.
+  - `HighP95Latency`: driven by `http_request_duration_seconds_bucket` across two routes. It has a firing case and a quiet case.
+  - `HighInFlightRequests`: driven by the `http_requests_in_flight` gauge at 150. It fires with severity warning.
 
 ## Relationships
-- `prometheus.alert-rules.root.yaml` and `prometheus.alert-rules.test.yaml` are the graph neighbors. This file's content matches the `prometheus.alert-rules.test.yaml` path named in its header comment. Its `rule_files` entry points at `prometheus.alert-rules.yaml`. I can't tell from this file alone how the `.root` variants relate to those.
+- `prometheus.alert-rules.test.yaml` is the sibling test file. Its path is the one the header comment gives for running the tests. This `.root` file appears to be a variant of it.
+- `prometheus.alert-rules.root.yaml` is the neighboring rules file. This file's `rule_files` entry names `prometheus.alert-rules.yaml` and not the `.root` variant, so the link between them is by naming only.
 
 ## Notes
-- Annotation text is asserted verbatim, so any wording change in the rules file breaks these tests.
-- The header says to run `promtool test rules docker/observability/prometheus.alert-rules.test.yaml`. It names the non-`.root` path.
-- Series values use promtool expansion notation (`0x10`, `0+15x20`, `1 1 0x10`).
-- The stale-job test relies on a 30-day lease retention. The comment says the row and its series are reclaimed by a TTL index after that.
-- Some alert descriptions point readers to `docker/crontab` and an ops reference doc for scheduled jobs.
+- The `rule_files` path is relative to the test file, so promtool must find `prometheus.alert-rules.yaml` in the same directory.
+- Expected annotations (`summary`, `description`) are matched exactly, so any wording change in a rule must be mirrored here.
+- Some descriptions point to `docs/reference/ops.md#scheduled-jobs`, `docker/crontab` and `GET /observability/health`.

@@ -1,43 +1,42 @@
 ---
 source: src/modules/account/tests/unit/family-liveness.test.ts
 source_sha256: 7bbaaef83847f0da95ce06f9ff656aba1d52a8d006400e7a5777f9418a4cdb77
-context_sha256: 6351cdef963681f3a371b8873fe298921bc76e87cdc2b3bfe8fc1364e986c42e
-generated_at: 2026-12-14T11:39:47.675444+00:00
+context_sha256: 94af71ffacb2c03c96ff4d26f4395c9d84a06a1ce68352e92b9f70edf8f4e498
+generated_at: 2026-12-25T00:13:06.199388+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/unit/family-liveness.test.ts
 
 ## Purpose
-Unit tests for `resolveInLiveFamily` (`src/modules/account/session/family-liveness.ts`). They cover the liveness decision for a session family: revoked when no live row exists, ended for staff who are idle too long or past the lifetime cap, and otherwise counted as activity unless the request is passive. The session store is replaced with mocks. What the store's queries actually select is left to the integration suite.
+Unit tests for `resolveInLiveFamily` in `src/modules/account/session/family-liveness.ts`. They check the decision logic only: whether a session family is revoked, ended for idling, ended for age, or counted as activity. The session repository is replaced with mocks. What the real queries select is left to the integration suite.
 
 ## Key elements
-- **Module mock of `@modules/account/repository`**: keeps the real exports but replaces `sessionRepository.familyActivity`, `touchFamily` and `removeFamily` with `jest.fn()`.
-- **`store`**: the three doubles, typed through `asStub`.
-- **`CUSTOMER` / `STAFF`**: callers that differ by `roles.tenant`. `CUSTOMER` has `null` and `STAFF` has `'editor'`.
-- **`ago(seconds)`**: builds a past `Date`.
+- **`jest.mock('@modules/account/repository')`**: keeps the real module but swaps `sessionRepository.familyActivity`, `touchFamily` and `removeFamily` for `jest.fn()`.
+- **`store`**: the mocked repository methods, typed through `asStub`.
+- **`CUSTOMER` / `STAFF`**: caller fixtures. `CUSTOMER` has no tenant role. `STAFF` has the tenant role `editor`.
+- **`ago(seconds)`**: builds a `Date` that many seconds in the past.
 - **`resolve(caller, passive?)`**: calls `resolveInLiveFamily('u1', 'f1', 'jwt', loader, { passive })`.
-- **`clockOf`**: pulls `ok.sessionClock` out of a result.
-- **`beforeEach`**: resets all mocks, sets `NODE_SESSION_IDLE_TIME_STAFF=1800`, and makes `touchFamily` resolve `true` and `removeFamily` resolve `1`.
+- **`clockOf(resolved)`**: reads `ok.sessionClock` from a result.
+- **`beforeEach`**: resets all mocks, sets `NODE_SESSION_IDLE_TIME_STAFF=1800` through `setEnvironment`, and makes `touchFamily` resolve `true` and `removeFamily` resolve `1`.
 
-Behaviors covered:
-- No live row gives `{ miss: 'revoked' }`.
-- A staff family idle past 1800s gives `{ miss: 'idle' }` and calls `removeFamily('u1','f1')`.
-- A staff family started more than 86,400s ago gives `{ miss: 'expired' }` and is removed, even if it is busy.
-- A busy staff family inside the cap is `ok`. Setting `NODE_SESSION_LIFETIME_STAFF=0` turns the cap off.
-- A customer family is never ended for age or idleness, and `removeFamily` is not called.
-- `touchFamily` runs when the family was never stamped or was stamped more than a minute ago. It does not run when the stamp is within the minute, or when the request is passive.
-- A rejected `touchFamily` still returns `ok`.
-- Session clock: `lastActiveAt` is "now" when this request writes the stamp, and `startedAt` is preserved. A fresh saved stamp is kept as is, and so is the saved stamp for a passive request, even a stale one.
+Behaviours covered:
+- No live row returns `{ miss: 'revoked' }`.
+- A staff family idle past 1800s returns `{ miss: 'idle' }` and calls `removeFamily('u1', 'f1')`.
+- A staff family started more than 86,400s ago returns `{ miss: 'expired' }` and is removed, even if it is busy.
+- A staff family inside the cap is allowed. Setting `NODE_SESSION_LIFETIME_STAFF=0` turns the cap off.
+- A customer family is never ended for age or idleness and is never removed.
+- `touchFamily` is called when the family has no `stampedAt` or the stamp is over a minute old. It is not called when the stamp is recent.
+- A passive request is judged but never stamped.
+- If `touchFamily` rejects, the request still resolves `ok`.
+- **Session clock**: when the request writes the stamp, `lastActiveAt` is now and `startedAt` is unchanged. A fresh saved stamp is kept as is. A passive request keeps the saved stamp even when it is stale.
 
 ## Relationships
-- Tests `src/modules/account/session/family-liveness.ts` directly.
-- Imports the real `src/modules/account/repository.ts` as the base of its mock and overrides only three `sessionRepository` methods.
+- Tests `src/modules/account/session/family-liveness.ts`.
+- Mocks `sessionRepository` in `src/modules/account/repository.ts`, keeping the rest of the real module.
 - Uses `asStub` from `tests/support/stub.ts` and `setEnvironment` from `tests/support/environment.ts`.
-- The integration tests in the account, api-keys and users modules (`revocation-causes`, `session-epoch`, `session-modes`, `api-keys`, `outcomes`, `session-epoch-lifecycle`) are neighbors in the graph. This file does not call them. It covers the decision logic that they exercise against a real store.
+- Its header says query behaviour is covered by the integration suites. Of the listed neighbours, `src/modules/account/tests/integration/revocation-causes.test.ts` and `src/modules/account/tests/integration/session-modes.test.ts` are in account, and the `api-keys` tests (`src/modules/api-keys/tests/integration/api-keys.test.ts`, `outcomes.test.ts`, `owner-changes.test.ts`) are also linked to it in the graph. This file does not import any of them.
 
 ## Notes
-- The mock factory sits before the imports of the module under test, so the mock is in place when they load.
-- The 86,400s staff lifetime cap is not set in `beforeEach`, so the "expired" case relies on the module's default. Only the idle limit is set explicitly.
-- Stamp throttling is one minute. The tests use a `stampedAt` of 10s (skipped) against 90s and 120s (written or not, depending on passivity).
-- `jest.resetAllMocks()` clears the `touchFamily` and `removeFamily` defaults, so `beforeEach` sets them again.
+- The `jest.mock` call is placed before the imports of the module under test and the repository, so those imports receive the mocked repository.
+- The "never overstates" test says a fresh saved stamp is kept so the countdown is never overstated.

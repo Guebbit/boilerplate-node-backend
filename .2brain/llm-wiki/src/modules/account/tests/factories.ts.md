@@ -1,40 +1,53 @@
 ---
 source: src/modules/account/tests/factories.ts
-source_sha256: eebe5b14963dee4008e1c84ead5da0b378d4b5d79d7029a7353b36d57e0c2d03
-context_sha256: 83539af614a81d2e636bdef94ed2cc36783a7a5b824923a3064385671120019d
-generated_at: 2026-11-22T03:52:08.036961+00:00
+source_sha256: 4a1759eecd6ccc60dbc193302c59161bdaaa0869f37d47540f5146aad256771a
+context_sha256: 4766599cd88311bf2d31f5ac41c15897d28392074926fb497340435718bd102d
+generated_at: 2026-12-25T00:05:24.626315+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/factories.ts
 
 ## Purpose
-Test helpers for the account module's `sessions` and `verificationtokens` collections. They let a test plant a row whose plaintext credential it knows, read back the rows an account holds, and open a session through the active strategy. They are plain functions over the module's own models and repositories. Suites in other modules can import them from here instead of going through a repository the barrel does not publish.
+Test helpers for the account module's `sessions` and `verificationtokens` collections. They plant rows whose plaintext credentials the test knows, and read back the rows an account holds. They are plain functions over the module's own models and repositories. Suites in other modules can use them without going through a repository the barrel doesn't publish.
 
 ## Key elements
-- **`plantToken(userId, type, plaintext, {ttlMs, sentAt, amr})`**: stores a one-time token through `verificationTokenRepository.issue`, so a one-live-link kind replaces any existing token. The default lifetime is an hour, and a negative `ttlMs` plants an expired token.
-- **`plantSession(userId, plaintext, {familyId, mode, ttlMs, startedAt, supersededAt, lastUsedAt})`**: creates a session row directly with `sessionModel.create`. It defaults to `jwt` mode and a one-day lifetime, and sets `purgeAt` to `expiresAt`. It returns the row as a `SessionRow`.
-- **`mintSession(userId, options)`**: calls `activeStrategy().issue` with stubbed request and response objects. It skips the password and second-factor checks. `amr` defaults to `[AMR.password]`, and any `IssueOptions` can be overridden. It returns a `MintedSession` with a `bearer` header and a `cookie` header, and works in both `jwt` and `cookie` modes.
-- **Session readers**: `sessionRowsOf`, `sessionHashesOf` and `sessionRowFor`. The first two return every row for an account, oldest first, whether live or not. `sessionRowFor` finds a row by the credential's hash, however dead.
-- **Token readers**: `tokenRowsOf`, `tokenHashesOf`, `tokenTypesOf` and `tokenRowOf`. They are the same idea for one-time tokens.
-- **Session removers**: `dropAllSessions` removes every session an account holds, and `dropSessionOf` removes the one session a credential belongs to. Both go through `sessionRepository`.
-- **`reapDueSessions()`**: deletes rows whose `purgeAt` has passed, standing in for the database's TTL monitor.
-- **`ageTokenSend(userId, type, ageMs)`**: moves a token's `sentAt` into the past with an update pipeline, so a resend cooldown has run out.
-- **`removeTokensOfKind(userId, type)`**: deletes tokens of one kind through `verificationTokenRepository.removeOfTypes`.
-- **Types**: `PlantedToken`, `PlantedSession` and `MintedSession`.
+- **`plantToken(userId, type, plaintext, opts)`**: stores a one-time token through `verificationTokenRepository.issue`, so one-live-link kinds replace the existing row. `PlantedToken` options are `ttlMs` (default 1 hour, negative gives an expired token), `sentAt`, `amr` and `epoch`. `epoch` is only written when `amr` is given.
+- **`plantSession(userId, plaintext, opts)`**: creates a session row directly with `sessionModel.create`. `PlantedSession` options are `familyId`, `mode` (default `jwt`), `ttlMs` (default 1 day), `startedAt`, `supersededAt`, `lastUsedAt` and `epoch` (default 0). `purgeAt` is set to the expiry.
+- **Session reads:**
+  - `sessionRowsOf` returns every row for an account, ordered by `_id`.
+  - `sessionHashesOf` returns the token hashes of those rows.
+  - `sessionRowFor(plaintext)` finds a row by credential, however dead it is.
+- **Token reads:**
+  - `tokenRowsOf` returns every token row for an account, ordered by `_id`.
+  - `tokenHashesOf` returns their hashes.
+  - `tokenTypesOf` returns their types.
+  - `tokenRowOf(userId, type)` returns the row of one kind, if any.
+- **Session removal:**
+  - `dropAllSessions` calls `sessionRepository.removeAll`.
+  - `dropSessionOf(plaintext)` calls `removeByHash`.
+  - `reapDueSessions` deletes rows whose `purgeAt` has passed. It stands in for the database TTL monitor.
+- **`ageTokenSend(userId, type, ageMs)`**: moves a token's `sentAt` into the past with a pipeline update, so a resend cooldown expires without faking a clock.
+- **`removeTokensOfKind`**: deletes tokens of one type via `verificationTokenRepository.removeOfTypes`.
+- **`epochOfAccount(userId)`**: reads the account's session epoch via `accountUserService`. It returns `0` if the account is missing.
+- **`endSessions(cause, userId)`**: ends sessions through `revokeFor`, the same path real flows use.
+- **`holdRestoreOpen()`**: spies on `accountUserService.restorePreviousEmail` once and gates it. It returns `{ arrived, release }` so a test can hold the email undo at its restore step.
+- **`mintSession(userId, options)`**: opens a session through `activeStrategy().issue`, using stubbed `Request` and `Response` objects. The result is a `MintedSession` with a `bearer` header and a `cookie` header. This works in both `jwt` and `cookie` modes. `options` is `Partial<IssueOptions>`, and `epoch` defaults to the account's current epoch.
 
 ## Relationships
-- Uses `../model` (`sessionModel`, `verificationTokenModel`, `SessionDocument`) for direct inserts and queries.
-- Uses `../repository` (`sessionRepository`, `verificationTokenRepository`, and the `SessionRow` and `VerificationTokenRow` types) wherever production code paths exist, such as `issue`, `removeAll`, `removeByHash`, `findByHash` and `removeOfTypes`.
-- Uses `hashToken` from `src/infrastructure/security/hash-token.ts` to turn plaintext credentials into the stored `tokenHash`.
-- Uses `activeStrategy`, `IssueOptions` and `SessionRequest` from `../session/strategy` in `mintSession`.
-- Uses `AMR` from `../domain/session-proof` for the default proof, and `SESSION_COOKIE` from `src/kernel/cookies.ts` to read the refresh credential and build the cookie header.
-- Uses `DAY_MS` and `HOUR_MS` from `src/domain-primitives/time.ts` for default lifetimes.
-- The contract suites (`api`, `code-delivery`, `lifecycle`, `oauth`, `reauth` and `two-factor`), `src/modules/account/tests/contract/support.ts` and `src/modules/account/tests/integration/auth-events.test.ts` are its neighbors in the graph. These are the consumers that plant and inspect rows.
+- Uses `../model` (`sessionModel`, `verificationTokenModel`, `SessionDocument`) and `../repository` (`sessionRepository`, `verificationTokenRepository`, `SessionRow`, `VerificationTokenRow`).
+- Hashes plaintext with `hashToken` from `@infrastructure/security/hash-token`.
+- Takes `HOUR_MS` and `DAY_MS` from `@domain-primitives/time`.
+- Uses `epochOf` from `../domain/epoch`, `AMR` from `../domain/session-proof`, and `RevocationCause` from `../domain/revocation`.
+- Calls `revokeFor` from `../services/revocation`.
+- Gets `activeStrategy`, `IssueOptions` and `SessionRequest` from `../session/strategy`, and `SessionMode` from `../session-mode`.
+- Imports `SESSION_COOKIE` from `@kernel/cookies`.
+- Reaches the users module through `@modules/users/friends/account` (`accountUserService`) and `@modules/users/tests/factories`.
+- Uses shared test utilities `@tests/stub`, `@tests/http`, `@tests/cookies` and `@tests/gate`.
+- The contract suites under `tests/contract/` (api, code-delivery, lifecycle, oauth) sit next to this file in the graph.
 
 ## Notes
-- `ageTokenSend` ages the recorded `sentAt` instead of faking a clock, because the cooldown reads `sentAt`. It passes `updatePipeline: true` because Mongoose refuses an array update otherwise.
-- `reapDueSessions` reads `new Date()`, so it respects a frozen clock, the same as the code under test.
-- `mintSession` uses the `bearer` transport. In `cookie` mode the session id comes back in the result. In `jwt` mode the access token comes back in the result, and the refresh token is captured from the stubbed `response.cookie`. It throws `mintSession: the strategy issued nothing` if no credential or refresh value is produced.
-- The `sessionRowsOf` and `tokenRowsOf` helpers sort by `_id` ascending and return lean documents.
-- `plantSession` writes directly to the model, so unlike `plantToken` it bypasses the repository. Its `purgeAt` is always `expiresAt`, even when `supersededAt` is set.
+- `plantSession`'s doc says `purgeAt` follows the real rule. The body always sets `purgeAt` to `expiresAt`, and `supersededAt` is only stored as given.
+- `reapDueSessions` reads the possibly frozen clock (`new Date()`), like the code under test.
+- `ageTokenSend` passes `{ updatePipeline: true }`, because Mongoose rejects an array update without it.
+- `holdRestoreOpen` uses `jest.spyOn`, so it only works under Jest.

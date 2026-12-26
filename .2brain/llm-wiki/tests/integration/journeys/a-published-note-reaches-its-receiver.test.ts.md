@@ -1,35 +1,35 @@
 ---
 source: tests/integration/journeys/a-published-note-reaches-its-receiver.test.ts
-source_sha256: c986e1013be2b4a1f6cdca8be2a1fcab210d58c05455621cb403ad9270da1f41
-context_sha256: cfe961097ffb19217a19edabd0cc939e5d50c1c76c96839db18c710977a5b561
-generated_at: 2026-12-14T13:10:21.596778+00:00
+source_sha256: 6894bd8e5dbaa338cc0843477e41a691a28edf7db6363e9252863cf680853407
+context_sha256: 8760d568522480b9610578835d87dafed13dd125d481d38c3b6f4ef1b983f169
+generated_at: 2026-12-25T00:47:50.348521+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/journeys/a-published-note-reaches-its-receiver.test.ts
 
 ## Purpose
-An end-to-end journey test across the `notes` and `webhooks` modules. An admin subscribes an endpoint to `note.published`. An editor creates a note, which sends nothing while it is a draft. Publishing it sends exactly one signed delivery carrying only the note's id and title, with no account id. A second publish is refused and sends nothing more. It checks the chain across the two modules. Each module's own rules are tested elsewhere. The file is tagged `// requires-module: notes, webhooks`.
+An end-to-end journey test asserting the chain across the `notes`, `webhooks` and `api-keys` modules. An admin subscribes an endpoint to `note.published`. A note stays silent while it is a draft, and publishing it sends exactly one signed delivery. A second publish is refused and sends nothing more. The same flow works when a content integration uses an API key. Each module's own rules are tested elsewhere. The file is tagged `// requires-module: notes, webhooks, api-keys`.
 
 ## Key elements
-- `setupTestDb()`: called at module level to prepare the test database.
-- `receiver` / `afterEach`: holds the running `WebhookReceiver` and stops it after each case.
-- The single `it(...)` case, which does the following:
-  - Starts a webhook receiver and, as `admin`, POSTs `/webhooks/subscriptions` with `{ url: <receiver>/hook, eventTypes: ['note.published'] }`. It parses the response with `CreateWebhookSubscription201Response` and requires a signing `secret`.
-  - Defines a local `received()` helper. It runs `drain('sweep:webhook-retries')`, then returns `endpoint.received([secret])`.
-  - As an `editor`, POSTs `/notes` and parses the response with `CreateNote201Response`. It expects 0 deliveries.
-  - POSTs `/notes/:id/publish` and expects 200. It then expects exactly one delivery, with `signed === true`, `type === 'note.published'` and `body.data` equal to `{ noteId, title: 'Launch day' }`.
-  - Publishes again, expects 409, and expects the delivery count to stay at 1.
+- `receiver` / `afterEach`: module-level handle to the running webhook receiver. It is stopped and cleared after every case.
+- `subscribeReceiver()`: starts a webhook receiver and authenticates as `admin`. It POSTs `/webhooks/subscriptions` with `{ url: <receiver>/hook, eventTypes: ['note.published'] }` and reads the signing `secret` from the response, throwing if there is none. It returns an async `received()` function. That function drains the `sweep:webhook-retries` job, then returns the deliveries the endpoint has received, verified against the secret.
+- Test 1, "sends one signed delivery when a note is published, and none for a draft or a second publish":
+  - An editor (`authenticateAsRole('editor')`) creates a note, and `received()` is empty.
+  - Publishing returns 200 and produces exactly one delivery. That delivery is signed, has type `note.published`, and its `body.data` equals `{ noteId, title }`, so no account id is included.
+  - A second publish returns 409 and the delivery count stays at 1.
+- Test 2, "sends the same delivery when a content integration creates and publishes the note by key": it uses an API key from `credentialHolding(['create:Note', 'update:Note'])` as a `Bearer` token to create and publish the note. It asserts the same single, signed delivery with data `{ noteId, title }`.
 
 ## Relationships
-- `tests/support/contract.ts`: imported for its side effect (`@tests/contract`).
-- `tests/support/setup-test-db.ts`: provides `setupTestDb`.
-- `tests/support/http.ts`: provides `api`, `authenticateAs` and `authenticateAsRole`, which issue the HTTP requests and the admin and editor bearer tokens.
-- `tests/support/body-of.ts`: provides `bodyOf`, which parses responses against the generated Zod response schemas.
-- `tests/support/drain.ts`: provides `drain`, which runs the `sweep:webhook-retries` job so pending deliveries are sent before assertions.
-- `tests/support/webhook-receiver.ts`: provides `startWebhookReceiver` and the `WebhookReceiver` type. It is a local endpoint that records deliveries and verifies their signatures using the subscription secret.
-- `tests/support/api.ts`: listed as a graph neighbor, but this file does not import it directly. Request helpers come from `@tests/http`.
+- `tests/support/setup-test-db.ts`: `setupTestDb()` is called at module level to prepare the test database.
+- `tests/support/contract.ts`: imported for its side effects (`@tests/contract`).
+- `tests/support/http.ts`: provides `api()` (the request client), `authenticateAs` and `authenticateAsRole`, which return bearer headers.
+- `tests/support/body-of.ts`: `bodyOf` parses responses against the `CreateNote201Response` and `CreateWebhookSubscription201Response` schemas.
+- `tests/support/webhook-receiver.ts`: `startWebhookReceiver` and the `WebhookReceiver` type give the local endpoint, with `url`, `stop()` and `received([secrets])`.
+- `tests/support/drain.ts`: `drain('sweep:webhook-retries')` runs the delivery sweep before deliveries are inspected.
+- `tests/support/credentials.ts`: `credentialHolding` creates an API key with the given permissions.
+- `tests/support/api.ts`: listed as a graph neighbor, but this file does not import it directly.
 
 ## Notes
-- Deliveries are only observed after the `webhook-retries` sweep is drained, so every check goes through `received()`.
-- The "no account id" assertion relies on the strict `toEqual` on `body.data`.
+- Deliveries are only visible after the `sweep:webhook-retries` drain, so every assertion goes through `received()`. Checking the receiver directly would miss them.
+- The API-key test grants only `create:Note` and `update:Note`, and publishing is done with the key as well.

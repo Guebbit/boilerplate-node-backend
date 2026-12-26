@@ -1,58 +1,76 @@
 ---
 source: src/modules/account/routes.ts
-source_sha256: 539348464942baec1cf437b17cdce20e6195e8ef1f309bce887fc4f71f2dffa5
+source_sha256: 5cff09042190715e576454336a7fc207b6823257a7310c0577d498e51fc45f3c
 context_sha256: 11ec0b0171d13485b9f8560315753d71bfcdf55efdc95aaec0df731ec0df84ff
-generated_at: 2026-12-14T11:17:28.952709+00:00
+generated_at: 2026-12-24T23:57:57.085395+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/routes.ts
 
 ## Purpose
-Express router for the account module. It wires the HTTP endpoints for auth (login, signup, refresh, logout), password reset and change, email verification and change, re-authentication, two-factor, sessions, account export/restore/delete, and OAuth links. Each route is composed from rate limiters, auth and step-up guards, and a controller. Another module (`audit-logs`) can mount more routes under the same `/account` prefix. The router is mounted from `./module.ts`.
+Express router for the account module. It wires HTTP endpoints for auth (login, signup, refresh, logout), password reset and change, email verification and change, re-authentication, two-factor, sessions, OAuth links, and account export, deletion and restore. It attaches the rate-limit, authorization, upload, idempotency and human-challenge middleware to each controller. The mount point is `./module.ts`. Another module (`audit-logs`) may also mount under the same `/account` prefix.
 
 ## Key elements
-- `router`: the exported Express `Router`.
-- `router.use(getAuth)`: populates `request.authContext` whenever a token is present.
-- `router.use(noStore)`: applies to every route, including `GET /account`.
-- `callerHasTwoFactor(request)`: true when `request.authContext?.twoFactorArmed` is set. Used as the condition for `requireFreshAuthWhen`.
-- `OTP_PROOF`: `{ methods: ['otp'] }`, the proof an armed account must show on identity routes.
-- Profile routes: `GET /` (`getAccount`), `PUT /` (`replaceAccount`) and `PATCH /` (`updateAccount`). The PUT and PATCH routes use `uploadLimiter` and an image upload middleware.
-- Email change routes: `POST /email-change`, `DELETE /email-change` (`cancelPendingEmail`) and `POST /email-change/resend`.
-- `DELETE /`: `deleteAccount`, behind `requireFreshAuth('critical')`.
-- `POST /restore`: `postAccountRestore`, public, with the mailed token as the credential.
+- `router`: the exported `Router()`. It applies `getAuth` and then `noStore` to every route.
+- `callerHasTwoFactor(request)`: returns true when `request.authContext?.twoFactorArmed === true`.
+- `OTP_PROOF`: `{ methods: ['otp'] }`. It is the extra proof an armed account must give on identity routes.
+- Profile routes:
+  - `GET /` reads the profile.
+  - `PUT /` replaces it and `PATCH /` merges into it.
+  - Both writes run `uploadLimiter` and then `upload.image()`.
+  - All three accept a session or a personal token holding `read:Account` or `write:Account`.
+- Email change:
+  - `POST /email-change` starts a change.
+  - `DELETE /email-change` cancels a pending one.
+  - `POST /email-change/resend` mails the pending address a fresh link.
+- `DELETE /`: locks the account and schedules its erasure.
+- `POST /restore`: cancels the scheduled deletion using the mailed token.
 - Public credential routes:
-  - `POST /login` uses `credentialLimiters` and `loginChallengeGate`.
-  - `POST /signup` uses `signupLimiters`, `mailRecipientLimiter`, `humanChallengeGate` and `idempotencyKey`.
-  - `POST /password/reset` uses `resetRequestLimiters`, `mailRecipientLimiter` and `humanChallengeGate`.
-  - `POST /password/reset/confirm` uses `credentialLimiters`.
-  - `POST /password/check` uses `passwordCheckLimiters`.
-- Signed-in credential routes: `POST /password` (`postPasswordChange`) and `POST /reauth` (`postReauth`), both using `signedInCredentialLimiters`.
-- Re-auth routes: `GET /reauth` (`getReauthMethods`) and `POST /reauth/methods/:method/send` (`postReauthMethodSend`, limited by `accountCodeSendLimiter`).
-- `POST /refresh`: `getRefreshToken`, behind `requireAllowedOrigin`.
-- The file also imports controllers for 2FA, logout, sessions, verification, export, OAuth and session touch. Their route definitions fall beyond the visible portion of the file.
+  - `POST /login` runs `credentialLimiters` and then `loginChallengeGate`.
+  - `POST /signup` runs `signupLimiters`, `mailRecipientLimiter`, `humanChallengeGate` and `idempotencyKey`.
+  - `POST /password/reset` runs `resetRequestLimiters`, `mailRecipientLimiter` and `humanChallengeGate`.
+  - `POST /password/reset/confirm` runs `credentialLimiters`.
+  - `POST /password/check` runs `passwordCheckLimiters`.
+- `POST /password`: changes the password by proving the current one.
+- Re-authentication:
+  - `GET /reauth` lists the step-up methods.
+  - `POST /reauth` performs the step-up.
+- The prompt cuts off partway through the `/reauth` routes. The file also imports controllers for these areas, but their route definitions are not shown here:
+  - Two-factor: login 2FA, setup, confirm, send, remove, disable, backup codes.
+  - Refresh token, logout and logout-everywhere.
+  - Sessions: list, delete, touch, get.
+  - Verification and email-change confirm/undo.
+  - Account export.
+  - Login restore.
+  - OAuth link, start and callback.
 
 ## Relationships
-- **Middlewares:**
-  - `cache.ts` supplies `noStore`.
-  - `origin.ts` supplies `requireAllowedOrigin`.
-  - `idempotency.ts` supplies `idempotencyKey`.
-  - `human-challenge.ts` supplies `humanChallengeGate`.
-  - `upload.ts` supplies the image upload middleware used on `PUT /` and `PATCH /`.
-  - `rate-limit.ts` supplies `uploadLimiter`.
-- **`@kernel/middlewares/authorizations`:** supplies `getAuth`, `isAuth`, `requireFreshAuth` and `requireFreshAuthWhen`.
-- **Local modules:** `./rate-limits` supplies the credential, signup, reset, password-check, MFA and account-code limiters and `loginChallengeGate`. `./mail-budget` supplies `mailRecipientLimiter`.
-- **Controllers in `./controllers/`:** each route delegates to one, for example `get-account`, `delete-account`, `delete-email-change`, `delete-session`, `delete-oauth-link`, `get-2fa`, `get-account-export` and `get-oauth-callback`. The router holds no business logic.
+- Controllers in `./controllers/*` (for example `get-account`, `delete-account`, `delete-email-change`, `delete-session`, `get-2fa`, `get-account-export`, `delete-oauth-link`, `get-oauth-callback`) hold the handler logic. This file only chooses the guards and the order they run in.
+- `@kernel/middlewares/authorizations` supplies:
+  - `getAuth`, `isAuth` and `isAuthOrOwnerToken`.
+  - `requirePermission`.
+  - `requireFreshAuth` and `requireFreshAuthWhen`.
+- `@infrastructure/http/middlewares/cache` supplies `noStore`, which is applied to all routes.
+- `@infrastructure/http/middlewares/rate-limit` supplies `uploadLimiter`.
+- `./rate-limits` and `./mail-budget` supply the credential, signup, reset, password-check, MFA and account-code limiters, `loginChallengeGate` and `mailRecipientLimiter`.
+- `@infrastructure/http/middlewares/human-challenge` supplies `humanChallengeGate`.
+- `@infrastructure/http/middlewares/idempotency` supplies `idempotencyKey`.
+- `@infrastructure/http/middlewares/upload` supplies the `upload` middleware, whose `image()` is mounted on `PUT /` and `PATCH /`.
+- `@infrastructure/http/middlewares/origin` supplies `requireAllowedOrigin`. It is imported, and its use is not visible in the shown part of the file.
 
 ## Notes
-- `noStore` is mounted once at router level so new routes can't forget it. `setCache` replaces the `Cache-Control` header that `noStore` sets. For that reason `noStore` marks the response and `setCache` refuses to run on a marked one.
-- Middleware order is deliberate. On `/password` and `/reauth`, `isAuth` runs before `signedInCredentialLimiters`, so the budget is per account. The request body names no account.
-- Step-up guards:
-  - Email change and delete require a fresh session at the `sensitive` and `critical` tiers respectively.
-  - Both also demand an `otp` proof when a second factor is armed.
-  - `POST /password` requires fresh auth only for accounts with a second factor.
-  - `GET /reauth` and the reauth send route are deliberately not fresh-guarded, since they are how a session gets fresh.
-- The module header says `DELETE /sessions` and `DELETE /sessions/:sessionId` also require fresh auth. Those route definitions fall outside the visible portion.
-- Signup and password-reset use dedicated limiters (`signupLimiters`, `resetRequestLimiters`) because they answer success, and `credentialLimiters` skips successful requests. `loginChallengeGate` and `humanChallengeGate` are the third rung of the abuse defence and are off by default.
-- Signup is JSON only, with no upload middleware. The avatar is set afterwards through `PATCH /account`.
-- `POST /refresh` is a POST that checks the origin, because the cookie alone authenticates it.
+- A personal token holding `read:Account` or `write:Account` reaches only the own-profile, own-sessions-list, export-status and email-door routes. Every other route is for a session only.
+- Fresh-session requirements:
+  - `DELETE /` requires a `critical` fresh session.
+  - `DELETE /sessions` and `DELETE /sessions/:sessionId` also require a fresh session.
+  - `POST /email-change` requires a `sensitive` fresh session.
+  - `POST /password` requires a `sensitive` fresh session only when a second factor is armed.
+  - If a second factor is armed, `DELETE /`, `POST /email-change` and `POST /password` also require an `otp` proof.
+- `noStore` is mounted once on the router so a later route cannot omit it. `setCache` replaces the `Cache-Control` header and refuses to run on a response `noStore` has already marked. This stops `GET /account` from being cached.
+- `isAuth` runs before `signedInCredentialLimiters` on `/password`, `/reauth` and `/email-change`, so the budget is per signed-in account.
+- `signup` and `password/reset` use their own limiters because the signup route returns 201 and the reset route always returns 200. A limiter that skips successful requests would spend nothing on either.
+- `PUT` and `PATCH /` mount `upload.image()` after `requirePermission`, so a token without write permission stores no file.
+- `POST /signup` is JSON only. The avatar is set later with `PATCH /account`.
+- `GET /reauth` uses plain `isAuth` so a stale session can still learn how to get fresh.
+- `loginChallengeGate` and `humanChallengeGate` are "rung 3" gates that are off by default.

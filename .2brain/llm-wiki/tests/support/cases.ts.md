@@ -1,31 +1,44 @@
 ---
 source: tests/support/cases.ts
-generated_at: 2026-12-19T06:31:55.002697+00:00
+source_sha256: 09829bf1cac67de398040bd8ecc0b58d7c50d03bf6b248613eae2528b6169790
+context_sha256: d3b7d43676c36c8b8e5d66464a3d7eb50d8bd30016ab415dd5adc20451dc57c1
+generated_at: 2026-12-25T00:50:44.944364+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/cases.ts
 
 ## Purpose
-Test harness that runs a shared "cases" YAML file (input -> expected output) against this backend. The cases cover logic that must stay as code but must give the same answers in both backends. The PHP twin runs the same YAML files against its own implementation. A case file lives either in the repo-root `shared/cases/<name>.cases.yaml` or in a module's `src/modules/<module>/cases/<topic>.cases.yaml`.
+Test harness that runs a shared "cases" YAML file (input -> expected output) against this backend. It exists so logic that must stay as code still answers identically in both backends: the PHP twin runs the same YAML files against its own implementation. Each case becomes one Vitest/Jest-style `it`.
 
 ## Key elements
-- `caseBase` is a strict Zod object, `{ name: string (min 1) }`. Each case schema is built on it. Being strict, it rejects unknown or misspelled keys. Otherwise a typo would silently turn off a check in both backends.
-- `describeCases(file, caseSchema, run)` is the main export.
-  - `file` is `<topic>` for a shared file, or `<module>/<topic>` for a module's file. It is given without the cases-file suffix (`.cases.yaml`, appended by the harness).
-  - It reads and parses the YAML, then validates it with `z.strictObject({ cases: z.array(caseSchema) })`.
-  - It registers `describe("shared cases: <file>")` with one `it.each` test per case, titled by the case's `name`.
-  - `run(one)` asserts a single case. It may be async, and it throws or fails an `expect` when this backend disagrees.
+- `caseBase` — strict Zod object `{ name: string (non-empty) }`. Every case schema should be built on it. Because it is strict, a typo'd or unknown key is rejected instead of silently dropped, which would switch off that check in both backends.
+- `describeCases(file, caseSchema, run)` — the main export.
+  - `file` is `<topic>` (reads `shared/cases/<topic>.cases.yaml`) or `<module>/<topic>` (reads `src/modules/<module>/cases/<topic>.cases.yaml`). It is given without the cases-file suffix (`.cases.yaml`).
+  - It reads and parses the YAML, then validates the document as a strict `{ cases: caseSchema[] }`.
+  - It registers `describe('shared cases: <file>')` with one `it.each` entry per case, titled by `case.name`.
+  - `run(one)` asserts one case and may be async. It must throw or fail an `expect` when this backend disagrees.
+- `CASES_DIRECTORY` and `MODULES_DIRECTORY` — private constants for the repo-root `shared/cases/` and `src/modules/` paths. They are resolved from `__dirname`.
 
 ## Relationships
-- It is used by the conformance tests in `tests/cross-cutting/` for crypto, env-booleans, log-redaction, money, normalize-email, outbox-backoff, permission-model-version, rate-limit-keys, request-headers, security-headers and ssrf.
-- It is also used by two module-level tests: `src/modules/account/tests/unit/code-normalization-conformance.test.ts` and `src/modules/users/tests/unit/password-hash-conformance.test.ts`.
-- `tests/unit/support/cases.test.ts` tests the harness itself.
-- It reads YAML from `shared/cases/` and `src/modules/*/cases/`, resolved relative to `__dirname`.
+- Used by the conformance tests in `tests/cross-cutting/`, which load shared cases:
+  - `tests/cross-cutting/crypto-conformance.test.ts`
+  - `tests/cross-cutting/env-booleans-conformance.test.ts`
+  - `tests/cross-cutting/log-redaction-conformance.test.ts`
+  - `tests/cross-cutting/money-conformance.test.ts`
+  - `tests/cross-cutting/normalize-email-conformance.test.ts`
+  - `tests/cross-cutting/outbox-backoff-conformance.test.ts`
+  - `tests/cross-cutting/permission-model-version-conformance.test.ts`
+  - `tests/cross-cutting/rate-limit-keys-conformance.test.ts`
+  - `tests/cross-cutting/request-headers-conformance.test.ts`
+  - `tests/cross-cutting/security-headers-conformance.test.ts`
+  - `tests/cross-cutting/ssrf-conformance.test.ts`
+- Used by the module-level conformance tests `src/modules/account/tests/unit/code-normalization-conformance.test.ts` and `src/modules/users/tests/unit/password-hash-conformance.test.ts`. These use the `<module>/<topic>` form to read that module's own `cases/` folder.
+- `tests/unit/support/cases.test.ts` is the unit test for this harness.
 
 ## Notes
-- The path split is on the first `/` in `file`. No slash means `shared/cases/`. With a slash, the part before it is the module name and the rest is the topic.
-- An empty cases file fails loudly. `it.each` throws on an empty table.
-- The harness relies on the test runner's global `describe` and `it`. It does not import them.
-- The file is read synchronously with `readFileSync` when `describeCases` is called, so a missing or malformed YAML file fails at collection time.
-- See `docs/understand/shared-rules.md#_6-·-adding-a-case` for how to add a case.
+- Empty case files fail without any extra check. Zod parses each case strictly, and `it.each` throws on an empty table.
+- Parsing and validation run at registration time (when `describeCases` is called), not inside a test. A missing file or bad schema fails when the test file loads.
+- The harness depends on the global `describe` and `it`, which are not imported.
+- `file` is split at the first `/` only. Everything after it is treated as the topic name.
+- Further guidance is in `docs/understand/shared-rules.md`, under "adding a case".

@@ -1,44 +1,47 @@
 ---
 source: src/modules/notes/routes.ts
-source_sha256: 958ebce0ff0b1e784c42d599bde62b0715371d31907128439275f097162c5c4e
+source_sha256: df5edbb99d650416b6acb1989e13ca27efce9275f123a16dccfc21eecafed5be
 context_sha256: 39ee3e7ce34fc5f3386f3105bf091356087e0bf74ea113e2c97b9d210fee627b
-generated_at: 2026-12-14T12:02:06.740060+00:00
+generated_at: 2026-12-25T00:24:11.001142+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/routes.ts
 
 ## Purpose
-Defines the Express route table for the notes module. Public routes sit above a single `router.use(getAuth, isAuth)`, and everything below that line requires a signed-in user. Whether a route is public or signed-in depends only on where it is declared. Each route names the one permission its action needs.
+The route table for the notes module. It builds an Express `Router` that maps note endpoints to their controllers and states, on each route, the permission it needs and the middleware that runs before the controller. Placement matters: public routes come before a single `router.use(getAuth, isAuthOrCredential)`, and every route after it requires a signed-in caller (a session, an API key or a personal token).
 
 ## Key elements
-- `router`: the exported Express `Router` for the note endpoints.
-- `GET /:id`: the only open read. It uses `getAuth` without `isAuth`, so the caller is resolved if there is one and the service scopes the result. A published note is visible to anyone, and a draft only to its owner. The middleware chain is `previewDraftLanguage`, then `privateNoCache`, then `getNote`.
-- `router.use(getAuth, isAuth)`: the auth guard. It covers only the routes declared after it.
-- `POST /search` (`read Note`): runs `getNotes` with `noStore`.
-- `GET /` (`read Note`): runs `getNotes` with `privateNoCache`. It lists the caller's own notes, filtered by the query string.
-- `POST /` (`create Note`): runs `createNoteLimiter`, then `idempotencyKey`, then `postNote`.
-- `PUT /:id` (`update Note`): `replaceNote` replaces the whole note.
-- `PATCH /:id` (`update Note`): `updateNote` changes only the fields sent.
-- `POST /:id/publish`, `/archive`, `/unarchive` (`update Note`): `postNotePublish`, `postNoteArchive` and `postNoteUnarchive`, one endpoint per lifecycle event.
-- `DELETE /:id` (`delete Note`): `deleteNote`.
-- `PUT /:id/cover` (`update Note`): runs `uploadLimiter`, then `upload.image()`, then `putNoteCover`.
+- `router` is the exported Express `Router`.
+- **Open read:** `GET /:id` uses `getAuth` only, then `previewDraftLanguage`, `privateNoCache` and `getNote`. A published note is readable by anyone and a draft only by its owner. The caller is resolved if there is one, and the service scopes the answer.
+- **Auth guard:** `router.use(getAuth, isAuthOrCredential)` covers only the routes declared below it.
+- **Signed-in routes**, each gated by `requirePermission(action, 'Note')`:
+  - `POST /search` needs `read`. It runs `previewDraftLanguage` and `noStore`, then `getNotes`.
+  - `GET /` needs `read`. It runs `previewDraftLanguage` and `privateNoCache`, then `getNotes`, and lists the caller's own notes filtered by the query string.
+  - `POST /` needs `create`. It runs `createNoteLimiter`, then `idempotencyKey`, then `postNote`.
+  - `PUT /:id` needs `update` and runs `replaceNote`. It replaces the whole note.
+  - `PATCH /:id` needs `update` and runs `updateNote`. It changes only the fields sent.
+  - `POST /:id/publish`, `/archive` and `/unarchive` need `update` and run `postNotePublish`, `postNoteArchive` and `postNoteUnarchive`.
+  - `DELETE /:id` needs `delete` and runs `deleteNote`.
+  - `PUT /:id/cover` needs `update`. It runs `uploadLimiter`, then `upload.image()`, then `putNoteCover`.
 
 ## Relationships
-- `@kernel/middlewares/authorizations` supplies `getAuth`, `isAuth` and `requirePermission`.
-- `@kernel/middlewares/locale-preview` supplies `previewDraftLanguage`. It is used on the three read routes (`GET /:id`, `POST /search` and `GET /`).
-- `@infrastructure/http/middlewares/cache` supplies `noStore` and `privateNoCache`.
-- `@infrastructure/http/middlewares/rate-limit` supplies `uploadLimiter` for the cover upload. `./rate-limits` supplies `createNoteLimiter` for note creation.
-- `@infrastructure/http/middlewares/idempotency` supplies `idempotencyKey`, used on note creation.
-- `@infrastructure/http/middlewares/upload` supplies the `upload` object, whose image handler runs on the cover upload.
-- The controllers in `./controllers/` handle each route: `get-note`, `get-notes`, `post-note`, `post-note-event`, `update-note` (which exports `replaceNote` and `updateNote`), `delete-note` and `put-note-cover`.
-- The module's `module.ts` is a neighbor of this file. The file content does not show how the two connect.
+- **Controllers** in `controllers/` (`get-note`, `get-notes`, `post-note`, `post-note-event`, `update-note`, `delete-note`, `put-note-cover`) are the handlers for each route.
+- **`@kernel/middlewares/authorizations`** supplies `getAuth`, `isAuthOrCredential` and `requirePermission`.
+- **`@kernel/middlewares/locale-preview`** supplies `previewDraftLanguage`. It lets staff read the title in a draft language, uncached, on all three read routes.
+- **`@infrastructure/http/middlewares/cache`** supplies `privateNoCache` and `noStore`.
+- **`@infrastructure/http/middlewares/idempotency`** supplies `idempotencyKey`, used on note creation.
+- **`@infrastructure/http/middlewares/rate-limit`** supplies `uploadLimiter` for the cover upload.
+- **`@infrastructure/http/middlewares/upload`** supplies the `upload` export, whose `image()` handler runs on the cover upload.
+- **`./rate-limits`** supplies `createNoteLimiter` for note creation.
+- **`./module.ts`** is a graph neighbor, but this file does not import it and its content does not show how the router is mounted.
 
 ## Notes
-- Order matters. `POST /search` is declared before the `/:id` routes so that "search" is not read as an id. The auth guard only covers routes declared below it.
-- The guard is `isAuth`, not `isAuthOrCredential`. The own-rows rules narrow results by who is asking, and an API key resolves to no session to narrow by.
-- On `POST /`, `createNoteLimiter` runs before `idempotencyKey`. A 429 placed behind `idempotencyKey` would be recorded in the ledger and replayed as the result, and a spent budget should not cost a database write.
-- On the cover route, `uploadLimiter` runs before `upload.image()`, so a refused request never writes a file.
-- The lifecycle endpoints do not use `If-Match`. Each write is conditional on the status that was read, so of two racing moves exactly one lands.
-- `GET /:id` uses `privateNoCache` because the answer varies by caller and by `Accept-Language`, and revalidation stops an archived note being served.
-- The `POST /search` response is never cached (`noStore`). The `GET` responses may be kept by the browser only, since the answer depends on who is asking.
+- Order is significant:
+  - `POST /search` is declared before the `/:id` routes so "search" is not read as an id.
+  - On `POST /`, `createNoteLimiter` runs before `idempotencyKey`. The idempotency ledger records any JSON answer, so a 429 placed behind it would be replayed as the result. A spent budget also should not cost a database write.
+  - On the cover upload, `uploadLimiter` runs before `upload.image()`, so a refused request never writes a file.
+- Caching: reads use `privateNoCache` because the answer varies by caller and `Accept-Language`, and revalidation stops an archived note being served. `POST /search` is never cached (`noStore`).
+- API keys and personal tokens are narrowed by the own-rows rules. A key sees the notes it owns, and a token sees its owner's notes within the rules the token holds.
+- The lifecycle routes send no `If-Match`. The write is conditional on the status read, so of two racing moves exactly one lands.
+- Each lifecycle path is distinct from `/:id/cover`, so they cannot collide.

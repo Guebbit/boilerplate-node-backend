@@ -1,45 +1,42 @@
 ---
 source: shared/rules/authorization-roles.generated.yaml
-source_sha256: a046a3d624ed3422e0d28d53657f88ae5ff0dd289f4b0bd7049debb02d3b88af
-context_sha256: 7e12e93b59ce019785c60dee5b3b13cd32dfad34dcb91b3263f62e20143c4b9c
-generated_at: 2026-12-14T10:21:47.876771+00:00
+source_sha256: 56bb7b8579e65070942db92cc6a603df27ece2fad947aa49e177220dbdfbdf18
+context_sha256: 80ee20c703247b04a5abca8d6f42db95b44832cecdcbf6d4494138194de20fef
+generated_at: 2026-12-24T23:38:15.334336+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/authorization-roles.generated.yaml
 
 ## Purpose
-
-The generated, flat definition of the preset roles every installation starts with. It lists which permission sets each staff or platform role holds, and which sets each request audience (`guest`, `unverified`, `customer`) gets. Both the Node and PHP/Laravel backends read the same committed bytes in their seeders, so the two implementations produce the same product rather than only passing the same tests. It is produced by `npm run regenerate` and must not be edited by hand.
+The generated, flat list of preset roles and audience roles that every installation starts with. It is committed byte-identical in the Node and PHP/Laravel backends, and both seeders read it, so the two backends produce the same product and not just the same rule behaviour. It is not edited by hand. `npm run regenerate` builds it from `shared/rules/authorization-roles.root.yaml` plus each module's `authorization-roles.yaml`. A deployment may edit the roles after seeding, because they are a starting point and not a schema.
 
 ## Key elements
-
-- `version: 1`: schema version of the file.
-- `roles:`: stored roles. Each has `name`, `scope`, `title`, `description` and `sets`, a list of permission-set names.
+- `version: 1`: the format version.
+- `roles:` is the list of staff roles. Each entry has `name`, `scope`, `title`, `description` and `sets`. A role is only a list of permission sets, with no level or rank.
   - `manager` (tenant): translations, locales, notes and webhooks.
-  - `support` (tenant): notes, `UserDisplay` and `UserEditing`. It may neither ban nor erase.
+  - `support` (tenant): notes, user display and user editing. It touches accounts with no staff role only, and never a credential.
   - `editor` (tenant): translations, locales and notes.
-  - `moderator` (tenant): notes, `NoteDisplay` (read-only on others' notes), and user display, creation, editing, banning and erasure.
-  - `admin` (tenant): every set the `customer` audience doesn't already give, each listed by name. Its list is anchored as `&admin_sets`.
-  - `system` (tenant): reuses the admin list through the alias `*admin_sets` and has `assignable: false`.
-  - `operator` (platform scope): only `ObservabilityDisplay`.
-- `audience:`: computed per request and never stored or granted.
-  - `guest` (no session), `unverified` (session without `verifiedAt`) and `customer` (session with `verifiedAt`) each hold only `LocaleStorefront`.
+  - `moderator` (tenant): notes, user display, creation, editing, banning and erasure. It also holds `NoteDisplay`, so other people's notes are readable but not editable. `UserErasure` is listed explicitly.
+  - `admin` (tenant): every declared set the `customer` audience does not already give, each listed by name. Its list is anchored as `&admin_sets`.
+  - `system` (tenant): reuses the same list through `*admin_sets` and has `assignable: false`. Background and scheduled work runs as this role.
+  - `operator` (platform): `ObservabilityDisplay` only. It holds no staff rule, so it reads no one's data.
+- `audience:` holds roles that are computed per request and never stored or granted.
+  - `guest` (no session): `LocaleStorefront`.
+  - `unverified` (session without `verifiedAt`): `AccountOwn`, `LocaleStorefront`, `PersonalTokenOwn`.
+  - `customer` (session with `verifiedAt`): the same three sets as `unverified`.
 
 ## Relationships
-
-- **`shared/rules/authorization-roles.root.yaml`**: the hand-edited root. It holds the preset roles and the sets no module owns.
-- **`src/modules/access/authorization-roles.yaml`**: one of the per-module files (every module has its own `authorization-roles.yaml`). A module can declare roles, grant its sets to a role or audience, and word them. `npm run regenerate` merges the root and all module files into this file.
-- **`shared/authorization-keys.generated.yaml`**: defines the rules and the sets. The set names used here refer to sets declared there. Its closing note says a set that no role lists grants nothing.
-- **`shared/cases/authorization.cases.yaml`**: the shared cases that make the two implementations agree on rules. This file supplies the roles that make them the same product.
-- **`shared/scenarios/personas.generated.yaml`**: the demo personas. Every role except `admin` is run as a demo persona against every screen.
+- `shared/rules/authorization-roles.root.yaml` and every module's `authorization-roles.yaml` are the sources. A module declares roles (`roles:`), grants its own sets to a role or audience (`grants:`) and words them (`describe:`). Regeneration merges these into this file, and a deleted module takes its grants and roles with it. `src/modules/account/authorization-roles.yaml` is one such module file.
+- `shared/authorization-keys.generated.yaml` defines the rules and sets that these roles name. A set that no role lists grants nothing.
+- `shared/cases/authorization.cases.yaml` makes the two implementations agree. The roles file is what makes them the same product.
+- `shared/scenarios/personas.generated.yaml` is a neighbor. The header says every role except `admin` is a demo persona run against every screen.
 
 ## Notes
-
-- Do not edit this file. Change the root or a module's `authorization-roles.yaml`, then regenerate. Deleting a module removes its grants and roles.
-- The file is flat with no inheritance, and there are no wildcards. Every set is listed by name, `admin` included, because the PHP twin must not need an inheritance rule that only one side implements.
-- A staff role is only a list of permission sets, with no level or rank. An account holds at most one stored role per scope. The `assign:Role` rule, held through the `RoleManagement` set, controls who may hand out staff roles or change accounts that hold one.
-- Every signed-in account also gets its audience's sets, and a staff role only adds to them. API keys get the `guest` rules plus what they were minted with, never their minter's audience.
-- `system` is the principal for background work. Its audit label comes from the caller ID being the literal `system`, not from holding the role, so it must never be assigned to an account. A comment says `SYSTEM_ACTOR` is its only caller.
-- `admin` is tied to the role-completeness check (`isUnrestrictedRole`) in `tests/cross-cutting/authorization-keys.test.ts`. The check refuses any declared rule that the admin list omits.
-- Deployments may edit these roles after seeding, since they are a starting point rather than a schema.
+- Do not edit this file. Edit the root file or a module file and run `npm run regenerate`.
+- It is flat, with no inheritance, because the PHP side must not need a rule that only one backend implements. The audience roles are therefore written out in full.
+- There are no wildcards. Whether a role reads its own rows or everyone's depends on the action in the rule (`read:Note` is mine, `readAll:Note` is every row).
+- A person holds at most one stored role per scope. `assign:Role` (the `RoleManagement` set) is what protects people. Only its holder may hand out a staff role or change an account that holds one.
+- Every signed-in account is also a customer, and the staff role adds to the audience rules. An API key acts as itself, with the `guest` rules plus its own rules. A personal token acts as its owner, limited to the rules the token names, plus `guest`.
+- The `system` audit label comes from the caller ID being the literal string `system` (`Caller.system`), not from holding this role. A real account granted the role would be an admin twin logged as `admin`.
+- `tests/cross-cutting/authorization-keys.test.ts` (`isUnrestrictedRole`) rejects any declared rule that `admin`'s list omits, so adding a set can never be optional.

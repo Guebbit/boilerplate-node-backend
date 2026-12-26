@@ -1,31 +1,36 @@
 ---
 source: scripts/testing/suites.ts
-generated_at: 2026-12-19T06:09:09.998681+00:00
+source_sha256: d1172269c587338c962585def5d909e4a0a7bd9e806afacd7dc4267f3abf4f32
+context_sha256: 92e4dd8fd6ffc4ba0884556c116b9230a79357b493813957d5711c022288379a
+generated_at: 2026-12-24T23:35:33.950186+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/suites.ts
 
 ## Purpose
-Defines the test layers, keyed by the name that each `npm run test:*` script passes. For each layer it records which jest path patterns the layer owns and whether its files may run side by side. It is a separate file because `run-suite.ts` runs on import, so other modules cannot import its table. This way the layer runner and the staged-tests step read one shared list.
+Defines the test layers that `npm run test:*` scripts pass by name. For each layer it records which jest path patterns the layer owns and whether its files may run side by side. It is a separate file so the layer runner and the staged-tests step can share one table. `run-suite.ts` runs on import, so it can't be imported for that table.
 
 ## Key elements
-- **`Suite`** (type): a union of two shapes.
-  - Serialized layers have `patterns` and `serialized: true`. Their files run one at a time within a shard, because they share one in-memory mongod.
-  - Parallel layers have `patterns`, `serialized: false` and `workerPeakMb`. `workerPeakMb` is the measured cold-cache peak memory of one worker, in MB.
-- **`SUITES`** (export, `Record<string, Suite>`): the layer table.
-  - `unit` and `cross-cutting` are parallel, with `workerPeakMb` of 2600.
-  - `integration`, `contract` and `fuzz` are serialized.
-  - `unit`, `integration`, `contract` and `fuzz` each match both a top-level `tests/<layer>` path and a `src/modules/.*/tests/<layer>` pattern. `cross-cutting` matches only `tests/cross-cutting`.
-- **`isOutsideLightGate(path)`** (export): returns true for a repo-relative path ending in `.test.ts` under a `tests/` folder that no light-gate layer's patterns match. The light-gate layers are `unit` and `cross-cutting`.
-- **`LIGHT_SUITES`** (private): `['unit', 'cross-cutting']`, the layers `complete:light:gates` runs in full on every commit.
+- **`Suite`** is a discriminated union on `serialized`:
+  - `serialized: true` carries `fileRetentionMb`, the RSS budgeted for what one file leaves behind in the in-band process. These suites share one in-memory mongod, so their files run one at a time inside a shard.
+  - `serialized: false` carries `workerPeakMb`, the measured cold-cache peak of one parallel worker in MB (ts-jest compiling).
+  - Both variants carry `patterns`, the jest path patterns in the form each npm script passes them.
+- **`SUITES`** is a `Record<string, Suite>` with these layers:
+  - `unit` and `cross-cutting` are parallel, with `workerPeakMb` 2600.
+  - `integration` and `fuzz` are serialized, with `fileRetentionMb` set to `PER_FILE_RETENTION_MB`.
+  - `contract` is serialized, with `fileRetentionMb` 120. The comment says 86 MB was measured on core and a 68-file fork reported about 115 at its crash.
+  - `unit`, `integration`, `contract` and `fuzz` match both a top-level `tests/<layer>` folder and `src/modules/.*/tests/<layer>`. `cross-cutting` matches only `tests/cross-cutting`.
+- **`LIGHT_SUITES`** (not exported) is `['unit', 'cross-cutting']`. These are the layers `complete:light:gates` runs in full on every commit.
+- **`isOutsideLightGate(path)`** returns true for a repo-relative path ending in `.test.ts` under a `tests/` folder that no light layer's pattern matches. The pre-commit hook runs such a file by itself when the commit adds or changes it.
 
 ## Relationships
-- `run-suite.ts` and `run-staged-tests.ts` are the two consumers named in the file's header comment. The layer runner reads `SUITES` from here, and the staged-tests step reads the same list.
-- `tests/unit/scripts/testing/suites.test.ts` is the unit test for this module.
+- Imports `PER_FILE_RETENTION_MB` from `machine-budget.ts` for the default retention of the `integration` and `fuzz` layers.
+- `run-suite.ts` and `run-staged-tests.ts` read the layer table from here. `run-suite.ts` runs on import, which is why the table lives in this file. `run-staged-tests.ts` is the staged-tests step that the file's header names as a consumer.
+- `tests/unit/scripts/testing/suites.test.ts` tests this file. `machine-budget.test.ts` is a neighbor through `machine-budget.ts`.
 
 ## Notes
-- Patterns are used both as jest path patterns and, in `isOutsideLightGate`, as `new RegExp(pattern)`. They are therefore written as regexes, for example `src/modules/.*/tests/unit`.
-- `serialized` describes the layer, not the machine. It is true even when plenty of memory is free.
-- A file outside the light gate only runs at commit time when it is staged. The pre-commit hook then runs it on its own.
-- `SUITES` is exported so that a script needing several layers unsharded, such as the JSON report, can name them instead of copying jest patterns.
+- `serialized` describes the layer, not the machine. Those suites can't run side by side however much memory is free.
+- `SUITES` is exported so a `package.json` script that needs several layers unsharded (the JSON report) can name them instead of copying their jest patterns.
+- `isOutsideLightGate` builds a `RegExp` from each pattern string, so the patterns are regexes (for example `src/modules/.*/tests/unit`). They are not plain globs.
+- Each light layer has to match the path for `isOutsideLightGate` to return false. A test file matching neither light layer is treated as outside the gate.

@@ -1,33 +1,31 @@
 ---
 source: src/modules/api-keys/credentials.ts
-source_sha256: f97fe52e0e5628763dff336e41ff614edf1d9779ed6eeec91c8a97c5da19d126
-context_sha256: 26ec50d39e32c5be93967cdcee1c488a6ab3de1cc59893cafe95bdde0f48fcd9
-generated_at: 2026-11-22T04:21:09.221185+00:00
+source_sha256: 51e491792c00b1cd1b1228cfbc7df2de962d932cdb0700c29aa0bb497cf9b2d5
+context_sha256: 683e0597b8ee6e546b882fbd103e0cd7dba94a5e7115f38607a2df86a647f0cb
+generated_at: 2026-12-25T00:14:58.179321+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/credentials.ts
 
 ## Purpose
-Handles the one-way hashing half of an API key's lifecycle: minting new credentials and verifying presented ones. Keys are stored as a sha256 hash (via `hashToken`), not encrypted, because a credential is only ever verified, never re-signed with. The tokens are high-entropy (`randomBytes`), so slow hashes like bcrypt/argon2 would add per-request cost without any security benefit.
+Thin API-key-specific wrapper around the generic opaque-credential primitives. It handles the hashing half of a credential's lifecycle: minting, parsing a presented token, and verifying it against a stored hash. Storage is a one-way sha256 hash, not encryption. The secret is high-entropy (`randomBytes(32)`), so bcrypt/argon2-style stretching would add cost without adding security.
 
 ## Key elements
-- `mintApiKey()` returns a `MintedApiKey` (`{ plaintext, publicPrefix, hash }`). The plaintext has the form `sk_<prefix>_<secret>`, with both halves base64url. The prefix is 6 random bytes and the secret is 32 random bytes. The plaintext is meant to be shown to the caller once. The prefix and hash are what get stored.
-- `parseApiKeyToken(token)` returns `{ publicPrefix }`, or `undefined` if the token isn't one of ours. It checks the `sk_` prefix, then that a `_` follows the fixed-length prefix. It does this before any database lookup or hashing.
-- `verifyApiKey(plaintext, storedHash)` hashes the presented plaintext and compares the digest to the stored hash in constant time.
-- `displayIdOf(publicPrefix)` returns `sk_<prefix>`. This display-safe identifier is used for things like the audit trail's `actorCredentialId`, in place of the database `_id`.
-- `MintedApiKey` is the exported interface for a freshly minted key.
-- `PREFIX_BYTES`, `PUBLIC_PREFIX_LENGTH` and `SECRET_BYTES` are private constants.
+- `MintedApiKey`: type alias for `MintedCredential`. It holds the plaintext, which is shown to the caller exactly once, and the values to store.
+- `mintApiKey()`: mints a credential of the form `sk_<prefix>_<secret>` by calling `mintOpaqueCredential(API_KEY_TOKEN_PREFIX)`.
+- `parseApiKeyToken(token)`: returns `{ publicPrefix }` for a presented `Authorization` value, or `undefined` if it isn't one of our `sk_` keys.
+- `verifyApiKey(plaintext, storedHash)`: returns a boolean for whether the plaintext hashes to the stored hash.
+- `displayIdOf(publicPrefix)`: returns `sk_<publicPrefix>`, the display-safe identifier. It is used for the audit trail's `actorCredentialId` and anywhere else a key needs a name without exposing the secret.
 
 ## Relationships
-- `src/infrastructure/security/hash-token.ts` supplies `hashToken`, used when minting and when verifying.
-- `src/infrastructure/security/constant-time.ts` supplies `constantTimeEqual`, used in `verifyApiKey`.
-- `src/kernel/authentication.ts` supplies `API_KEY_TOKEN_PREFIX` (the `sk_` prefix), used in minting, parsing and display IDs.
-- `src/modules/api-keys/services/api-keys.ts` and `src/modules/api-keys/services/resolver.ts` are the neighboring service files in the same module. The resolver relates to the "credential-resolve path" that `parseApiKeyToken` serves as a first, cheap rejection.
-- `src/modules/api-keys/tests/unit/credentials.test.ts` and `src/modules/api-keys/tests/integration/api-keys.test.ts` are the tests that cover this module.
+- `@kernel/authentication` (`src/kernel/authentication.ts`): supplies `API_KEY_TOKEN_PREFIX`, which every function here uses.
+- `@infrastructure/security/opaque-credential` (`src/infrastructure/security/opaque-credential.ts`): supplies `mintOpaqueCredential`, `parseOpaqueCredential`, `verifyOpaqueCredential` and the `MintedCredential` type. This file only binds them to the API-key prefix.
+- The module's `services/` files (`api-keys.ts`, `notices.ts`, `resolver.ts`) are graph neighbors. Their exact use of these helpers isn't visible from this file.
+- Tests (the integration and contract tests, `tests/support/credentials.ts`) and `scenarios/api-keys.ts` are also neighbors.
 
 ## Notes
-- The prefix is parsed by position, not by `split('_')`. The base64url alphabet includes `_`, so either half of a real token may contain one. This works because 6 bytes always encode to exactly 8 base64url characters, so `PUBLIC_PREFIX_LENGTH` is fixed (8). Changing `PREFIX_BYTES` means updating `PUBLIC_PREFIX_LENGTH` too.
-- The public prefix is not secret. It is stored and indexed so verification is one indexed lookup instead of a collection scan.
-- `verifyApiKey` compares digests, not plaintexts. Every comparison is therefore the same fixed length, whatever the length of the presented token.
-- The file's own doc comment cites the same hashing approach as already used by the account module's token service (`src/modules/account/services/tokens.ts`).
+- The prefix is stored and indexed. Verification is therefore one indexed lookup rather than a collection scan.
+- The prefix is not secret, so showing it in a display column leaks nothing.
+- `displayIdOf` deliberately uses the prefix and never the database `_id`, so operators recognise a key by the same string that requests present and lists show.
+- The header comment cites `hashToken` (`@infrastructure/security/hash-token`), which `src/modules/account/services/tokens.ts` uses, as the precedent for this hashing choice. It also points to `docs/understand/security.md#machine-to-machine-credentials`.

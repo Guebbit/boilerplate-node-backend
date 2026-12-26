@@ -1,46 +1,46 @@
 ---
 source: src/modules/locales/services/capabilities.ts
-source_sha256: f8ba668f5a00fd1a77c3ca6848d73440bc51abf215d427ea03f8f7d6ffbb2ace
+source_sha256: 4700618f14a5fb31acc6a5ed8e8b73dd4c0f67914910ec8475c060eba0a1c5c5
 context_sha256: 5783799c7f1a8a2ce16cc8693579074b4783a92842f5869e10e6dbe08a5b09f3
-generated_at: 2026-11-22T05:47:00.685937+00:00
+generated_at: 2026-12-25T00:22:10.630195+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/services/capabilities.ts
 
 ## Purpose
-Builds the locale "manifest": which languages this deployment offers and what each can do. It merges two tiers, static languages (deployed dictionary files) and dynamic languages (rows registered in the database), into one sorted list without treating them as the same capability. It also provides the read and write-answer helpers that return this representation.
+Builds the locale manifest: which languages a deployment offers and what each can do. It merges two tiers, languages deployed as files ("static") and languages registered as database rows ("dynamic"). The result is one list that doesn't treat the two as the same capability. It also backs the single-language read and the answer to a write on a language row.
 
 ## Key elements
-- `isRightToLeft(tag)`: checks the tag's base language against a hard-coded RTL set. Used only for static languages.
-- `describeLanguage(tag, inLanguage)`: returns the language name via `Intl.DisplayNames`. Falls back to the tag itself on error.
-- `staticCapability(tag, active)`: builds a `Language` for a file-only language. It has the backend app only, `source: static`, `entryCount: 0`, `revision: 0` and `NO_ACTIONS`.
-- `dynamicCapability(language, entryCount, standing)`: builds a `Language` from a row. It has the frontend app only, `source: dynamic`, and actions from `languageActions`. `id` and timestamps are included only when present. The result is wrapped in `carryVersion`.
-- `mergeCapabilities(staticTags, dynamicLanguages, entryCounts, inactiveTags, standing)`: merges the two tiers. A tag in both becomes one row with both apps, `source: both` and the dynamic display fields. The output is sorted by tag.
+- `isRightToLeft(tag)`: checks the tag's base language against a hard-coded RTL set. It uses a list because `Intl.Locale#getTextInfo` isn't available everywhere. It applies only to static languages.
+- `describeLanguage(tag, inLanguage)`: returns a display name via `Intl.DisplayNames`. If that throws, it returns the tag itself.
+- `staticCapability(tag, active = true)`: builds a `Language` for a file-only locale. It has the backend app only, `source: static`, `entryCount: 0`, `revision: 0` and `NO_ACTIONS`.
+- `dynamicCapability(language, entryCount, standing)`: builds a `Language` for a row. It has the frontend app only and `source: dynamic`. Its `actions` come from `languageActions`, and `id` and timestamps are included when the row has them. It wraps the result with `carryVersion`.
+- `mergeCapabilities(staticTags, dynamicLanguages, entryCounts, inactiveTags, standing)`: merges the two tiers keyed by tag, sorted by tag. A tag present in both becomes one row with both apps and `source: both`, using the dynamic side's display fields.
 - `readDynamicTier(scope)`: loads rows, entry counts and inactive tags in parallel. On any failure it logs a warning and returns empty data, so the static half is still served.
-- `callerScope(caller)`: returns `accessibleFilterFor(caller, 'Locale')`. Holders of `display:Locale` see every language. Everyone else sees only active ones.
-- `readStanding(caller)`: returns `standingOnRead(callerScope, caller)`, the standing a manifest read may carry for this caller.
-- `listCapabilities(scope, standing)`: returns `{ locales, default, fallback }`.
-- `readLanguage(tag, scope, standing)`: finds one language in `listCapabilities` by canonical tag. Returns `generateSuccess` or `languageNotFound()`.
-- `describeStoredLanguage(document, standing)`: builds the manifest row for a just-written document, for write responses.
+- `callerScope(caller)`: returns the read filter for a caller via `accessibleFilterFor(caller, 'Locale')`.
+- `readStanding(caller)`: returns the caller's `LanguageStanding` via `standingOnRead`.
+- `listCapabilities(scope, standing)`: returns `{ locales, default, fallback }` as `LocaleCapabilities`.
+- `readLanguage(tag, scope, standing)`: finds one language in `listCapabilities` using the canonicalized tag. It returns a success response or `languageNotFound()`.
+- `describeStoredLanguage(document, standing)`: renders a just-written row as the manifest would list it, merging it with a matching static tag if one exists.
 
 ## Relationships
-- `src/modules/locales/repository.ts`: `localeRepository` (`list`, `listInactiveTags`) and `localeEntryRepository` (`countEntriesByLocale`) supply the dynamic tier.
-- `src/modules/locales/model.ts`: provides the `LocaleDocument` type and `deriveBaseLanguage`.
-- `src/modules/locales/apps.ts`: `backendApp()` and `frontendApp()` provide the app lists.
-- `src/modules/locales/services/actions.ts`: provides `NO_ACTIONS`, `NO_STANDING`, `languageActions`, `standingOnRead` and the `LanguageStanding` type.
-- `src/modules/locales/services/languages.ts`: provides `languageNotFound`.
-- `src/infrastructure/i18n/index.ts` (with `catalog.ts` and `locale-tag.ts` in the same folder): provides `listSupportedLocales`, `getDefaultLocale`, `getFallbackLocale` and `canonicalLocale`.
-- `src/infrastructure/http/response.ts`: provides `generateSuccess` and the response types.
-- `src/infrastructure/persistence/versioning.ts`: `carryVersion` attaches the edit counter so an `ETag` can be derived.
-- `src/kernel/access/query.ts`: `accessibleFilterFor` produces the read scope.
-- `src/infrastructure/adapters/logger.ts`: records the warning when the dynamic tier is unavailable.
-- `@types` (including `src/types/auth-context.ts`): provides `Language`, `LocaleCapabilities`, `Caller`, `LocaleDirection` and `LocaleSource`.
-- `src/modules/locales/services/index.ts` and `src/modules/locales/tests/unit/service.test.ts` sit next to this file in the dependency graph. The visible code does not show how they use it.
+- **i18n** (`@infrastructure/i18n`: `catalog.ts`, `index.ts`, `locale-tag.ts`): supplies `listSupportedLocales`, `getDefaultLocale`, `getFallbackLocale` and `canonicalLocale`.
+- **`../repository`**: `localeRepository` (`list`, `listInactiveTags`) and `localeEntryRepository` (`countEntriesByLocale`) supply the dynamic data.
+- **`../model`**: provides `deriveBaseLanguage` and the `LocaleDocument` type.
+- **`../apps`**: `backendApp()` and `frontendApp()` fill each language's `apps` field.
+- **`./actions`**: provides `NO_ACTIONS`, `NO_STANDING`, `languageActions`, `standingOnRead` and the `LanguageStanding` type.
+- **`./languages`**: provides `languageNotFound`.
+- **`@kernel/access/query`**: `accessibleFilterFor` produces the caller's read scope.
+- **`@infrastructure/http/response`**: `generateSuccess` and the response types.
+- **`@infrastructure/persistence/versioning`**: `carryVersion` attaches the edit counter so an `ETag` can be derived.
+- **`@infrastructure/adapters/logger`**: logs the dynamic-tier failure warning.
+- **`@types` / `auth-context.ts`**: provide `Language`, `LocaleCapabilities`, `LocaleDirection`, `LocaleSource` and `Caller`.
+- **Consumers**: `src/modules/locales/services/index.ts` and `src/modules/locales/tests/unit/service.test.ts` sit in the same graph neighborhood. The file doesn't show how they use it.
 
 ## Notes
-- A deployed file has no off switch of its own. A registered row for the same tag can switch it off. A visitor then still receives the row as `active: false`, so a client that bundles the language itself stops offering it.
-- The inactive-tag flags come from an unscoped read, because a visitor's scoped read drops the inactive row.
-- `readLanguage` goes through `listCapabilities` so the single-language read, write answers and list share one representation and one scoping.
-- A database outage degrades to static-only output. It does not fail the request.
-- `describeStoredLanguage` runs the document through `mergeCapabilities`, so a stored language whose tag also has a deployed file is returned as `source: both`.
+- A visitor's scoped read drops switched-off rows. The `active` flags are therefore taken from the unscoped `listInactiveTags()`, so a deployed language stays in the list as `active: false`. This tells clients that bundle the language themselves to stop offering it.
+- A database outage degrades the manifest to static-only, with a warning log and no error.
+- `readLanguage` goes through `listCapabilities` on purpose, so the single-language read, write answers and the list share one representation and one scoping rule.
+- Dynamic rows come from `.lean()`, so `id` is built from `_id` before any `id` transform.
+- Static languages have no row, so no `id` or timestamps are invented for them.

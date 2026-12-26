@@ -1,39 +1,41 @@
 ---
 source: tests/cross-cutting/contract-bundles.test.ts
-generated_at: 2026-12-19T06:29:02.113263+00:00
+generated_at: 2026-12-25T00:44:00.067731+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/contract-bundles.test.ts
 
 ## Purpose
-Jest cross-cutting suite that checks the repo's contract documents (OpenAPI, AsyncAPI, API client collections) are structurally sound and consistent with the modules, registry and cross-repo sharing list. It separates two kinds of bundle. COMPILED bundles are built from authored fragments and are `.gitignore`d. Rebuilding them and comparing to a fresh build is left to `npm run check:contracts`, so this file doesn't repeat that check. GENERATED bundles (Bruno client collections) are checked by running the generator in memory, since a generator that stops covering the contract is the real failure.
+Jest suite that checks the repository's contract bundles (OpenAPI, the two AsyncAPI bundles, and generated API client collections). The header splits them into two kinds. COMPILED bundles are built from authored fragments and are `.gitignore`d. Their equality with a fresh build is left to `npm run check:contracts`, so this file doesn't repeat it. GENERATED bundles (client collections, Bruno only today) are checked by running the generator in memory, because a generator that stops covering the contract is the real failure.
 
 ## Key elements
-- `counted(groups)`: counts requests across a collection's folders, whether the tool nests them under `items` or `children`.
-- `bundleByName(name)`: looks a bundle up in `CONTRACT_BUNDLES` and throws if it is missing.
+- `counted(groups)`: totals the requests in a collection's folders, whether the tool nests them under `items` or `children`.
+- `bundleByName(name)`: looks a bundle up in `CONTRACT_BUNDLES` and throws if none matches.
 - `Operation` interface: the slice of an OpenAPI path-item member the tests read (`requestBody`, `responses[*].content`).
-- `asyncDocument(name)`: parses the committed AsyncAPI bundle into a typed shape (servers, channels, operations, components).
-- `describe('every contract bundle')`: each non-generated bundle's output path is in the cross-repo `SHARED_FILES` backend list exactly when `bundle.shared !== false`.
-- `describe('MODULE_SECTIONS')`: the set equals the enabled modules that have `src/modules/<name>/openapi.yaml` on disk.
+- `asyncDocument(name)`: parses the committed AsyncAPI bundle via `readCommittedBundle` and returns it with channel, operation and component types.
+- `describe('every contract bundle')`: for each non-generated bundle, checks that its output path is in the `SHARED_FILES` backend list exactly when `bundle.shared !== false`. Which bundles are exempt is derived from `generated`/`shared`, not from a hard-coded name list.
+- `describe('MODULE_SECTIONS')`: checks that `MODULE_SECTIONS` equals the enabled modules that have `src/modules/<name>/openapi.yaml` on disk.
 - `describe('the OpenAPI bundle')`:
-  - Every module document has `openapi` and `paths`. It also has `components.schemas` whenever it has no operations or any operation declares a body.
-  - Every documented path in the committed bundle belongs to exactly one module or to the root. The root paths must be exactly `/`, `/config`, `/livez`, `/readyz` and one further root path under `/.well-known/`.
-- `describe.each(['asyncapi', 'asyncapi-public'])`: each channel declares at least one message, and every message resolves in `components.messages`. Every operation points at an existing channel and at that channel's own messages (the `$ref` must start with `#/channels/<channel>/messages/`).
-
-The file continues past this point. The remaining cases, including the generated-types and client-collection checks, are not covered here.
+  - Every module document has `openapi` and `paths` keys. It must have schemas if it has no operations or any operation has a request body or a response with content.
+  - Every path in the committed `openapi` bundle belongs to exactly one module, or to the root. The root paths must be exactly `/`, the `security.txt` route under `/.well-known/`, `/config`, `/livez` and `/readyz`.
+- `describe.each(['asyncapi', 'asyncapi-public'])`: for each committed bundle:
+  - It must have at least one channel.
+  - Every channel must declare messages, and each message must exist in `components.messages`.
+  - Every operation must point to an existing channel, and each of its messages must be bound under that channel's `messages`.
+- The file also imports `allProbes` and `generatedTypes` (`src/types/asyncapi.generated`). The visible part of the file doesn't show their use, which would be in the part beyond the excerpt.
 
 ## Relationships
-- `scripts/contracts/bundle-registry.ts`: supplies `CONTRACT_BUNDLES`, `isGenerated`, `readCommittedBundle`, `assembleBundle` and the `ContractBundle` type. This is the main driver of the tests.
-- `scripts/contracts/openapi-bundle.ts`: supplies `MODULE_SECTIONS` and `moduleSpec(section)`, which gives each module document's path.
-- `scripts/contracts/client-collections-bundle.ts`: supplies `allProbes`, used for the generated client collections.
-- `scripts/pairing/spec-identity.ts`: supplies `SHARED_FILES`, the cross-repo guard list that the shared-bundle test compares against.
-- `src/modules.ts`: supplies `enabledModules`, the independent source for the `MODULE_SECTIONS` check.
-- `scripts/modules-on-disk.ts`: supplies `REPO_ROOT`, used to build and relativize paths.
-- `scripts/contracts/bundle-kinds.ts`: a graph neighbor, but nothing in the visible part of the file uses it directly.
+- `scripts/contracts/bundle-registry.ts`: supplies `CONTRACT_BUNDLES`, `isGenerated`, `readCommittedBundle`, `assembleBundle` and the `ContractBundle` type.
+- `scripts/contracts/openapi-bundle.ts`: supplies `MODULE_SECTIONS` and `moduleSpec`, the path to a module's OpenAPI document.
+- `scripts/contracts/client-collections-bundle.ts`: supplies `allProbes`.
+- `scripts/contracts/bundle-kinds.ts`: a graph neighbor. The visible code doesn't import it directly.
+- `scripts/pairing/spec-identity.ts`: supplies `SHARED_FILES`, the list of files guarded against the frontend copy.
+- `src/modules.ts`: supplies `enabledModules`, used as an independent cross-check of `MODULE_SECTIONS`.
+- `scripts/modules-on-disk.ts`: supplies `REPO_ROOT`.
 
 ## Notes
-- The shared-bundle test reads `generated` and `shared` from the registry instead of listing names, so a new bundle can't silently escape the check.
-- The full `asyncapi` bundle must stay out of `SHARED_FILES`. The frontend holds a separate public AsyncAPI document instead, and listing the full one would force the queue channels back onto the frontend.
-- `MODULE_SECTIONS` is checked against `enabledModules` here rather than in `openapi-bundle.ts`. Importing module code there would pull in the generated `@api/` client that the bundler itself produces.
-- Compiled bundles are parsed, so none keeps comments. The header says that is a placement convention and is not asserted.
+- Comments are stripped when a bundle is parsed, so no compiled bundle carries any. The header says this is a placement convention and isn't tested.
+- The full `asyncapi` bundle is deliberately absent from the shared list. The frontend holds the public AsyncAPI bundle instead, and listing the full one would require the frontend to carry the queue channels.
+- The `MODULE_SECTIONS` cross-check lives here because `openapi-bundle.ts` can't import `enabledModules` itself. That would pull in module code that imports the generated `@api/` client, which the bundler produces before codegen.
+- Many assertions wrap values in objects, for example `{ channel, message, known }`, so a failure names the offending channel or operation.

@@ -1,39 +1,39 @@
 ---
 source: k8s/base/worker.yaml
 source_sha256: 21e92865347c55d8efc89ba402c4727dcdf378186780ce1ede2f9e3a1f9816a5
-context_sha256: 9a7dabda63cad63611273480d8b0812f2e02cc68b4a7d8d7d7a36ffcb3c156ff
-generated_at: 2026-12-14T09:47:09.343690+00:00
+context_sha256: bbb2cd065d36ce7b2818c3400b421a6204eca81256d9575df352d1b38f24f961
+generated_at: 2026-12-24T23:26:31.193012+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/base/worker.yaml
 
 ## Purpose
-Kustomize base manifest for the queue consumers. It defines a `worker` Deployment and a `worker` Service. The worker runs the same image as `app` (`boilerplate-app`) but with a different entry point (`src/worker.ts`), and it takes the jobs `app` publishes (emails, image digests, webhook deliveries). It only has work to do when a broker is configured. Without `NODE_RABBITMQ_URL` in the app's env config, the app runs jobs in-process, and this pod starts, consumes nothing and stays healthy.
+Kustomize base manifest for the queue consumer. It defines a `worker` Deployment and a `worker` Service. The Deployment runs the same image as `app` (`boilerplate-app`) with a different entry point (`src/worker.ts`). It takes jobs that `app` publishes, such as emails, image digests and webhook deliveries.
 
 ## Key elements
 - **Deployment `worker`**
-  - 1 replica by default. Extra replicas take jobs from the same queues with no coordination. Scale with `kubectl scale deployment worker --replicas=N`.
-  - `RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`, so the queue is never left unattended during a rollout.
-  - `args: [node, --import, tsx, src/worker.ts]` replaces only the image CMD.
-  - Config comes from `envFrom` the ConfigMaps `app-env` and `edge-env`. `NODE_SERVICE_NAME` is set to `api-worker`.
-  - Resources: requests of 50m CPU and 640Mi memory, and a 1Gi memory limit. There is no CPU limit.
-  - Hardening: pod-level `runAsNonRoot` (uid/gid 1000, `fsGroup` 1000) and a `RuntimeDefault` seccomp profile. Container-level read-only root filesystem, no privilege escalation, all capabilities dropped. `automountServiceAccountToken: false`.
-  - Port `metrics` (3010). The `startupProbe` and `livenessProbe` both hit `GET /livez`. The startup probe allows 36 failures at a 5 s period.
+  - 1 replica. Extra replicas consume the same queues without coordination.
+  - Rolling update with `maxSurge: 1` and `maxUnavailable: 0`.
+  - `args` runs `node --import tsx src/worker.ts`. It sets `args` and not `command`, so the image's ENTRYPOINT (dumb-init, PID 1) stays and SIGTERM still reaches Node.
+  - Config comes from the `app-env` and `edge-env` ConfigMaps via `envFrom`. It sets `NODE_SERVICE_NAME=api-worker`.
+  - Resources: requests of 50m CPU and 640Mi memory, and a 1Gi memory limit. There is deliberately no CPU limit, because throttling looks like a hang.
+  - Hardening: `automountServiceAccountToken: false`, non-root user and group 1000, `RuntimeDefault` seccomp, read-only root filesystem, no privilege escalation, all capabilities dropped.
+  - Port `metrics` (3010). The startup probe and the liveness probe both use `GET /livez`. The startup probe allows 36 failures at a 5s period. The liveness probe runs every 30s.
   - Volumes:
-    - `tmp`: an `emptyDir` capped at 64Mi, mounted at `/tmp`.
+    - `tmp`: emptyDir, 64Mi, mounted at `/tmp`.
     - `secrets`: the `app-secrets` Secret, mounted read-only at `/run/secrets` with mode 0444.
-    - `data`: the `data` PVC, mounted at `/app/tmp/storage` (subPath `storage`) and `/app/tmp/quarantine` (subPath `quarantine`).
-- **Service `worker`**: ClusterIP on port 3010, targeting the named port `metrics`. It gives scrapers a stable address for `/observability/metrics`.
+    - `data`: the `data` PVC, mounted via `subPath` at `/app/tmp/storage` and `/app/tmp/quarantine`.
+- **Service `worker`**: ClusterIP on port 3010, targeting the `metrics` port. A scraper reaches `/observability/metrics` through it.
 
 ## Relationships
-- **`app.yaml`**: the worker mirrors it. It uses the same image, the same `app-env`/`app-secrets` config, the same `data` claim and mount paths, and the same memory footprint (about 560 MB steady, per the comment referencing app.yaml).
-- **`kustomization.yaml`**: includes this file in the base. The `app-env` and `edge-env` ConfigMaps that `envFrom` references and the `boilerplate-app` image are not defined here.
+- **`k8s/base/app.yaml`**: The worker uses the same image, the same `app-env` ConfigMap, the same `app-secrets` Secret and the same `data` PVC with the same mount paths. Its memory sizing follows `app`'s footprint of about 560 MB steady.
+- **`k8s/base/kustomization.yaml`**: Lists this file as a resource of the base. It also supplies the `boilerplate-app` image and the `app-env`, `edge-env`, `app-secrets` and `data` objects that this file references.
+- **`k8s/overlays/kind/kustomization.yaml`**: The kind overlay builds on this base. It is the "rig" whose default config leaves `NODE_RABBITMQ_URL` unset.
 
 ## Notes
-- `terminationGracePeriodSeconds: 30` has to stay above the lame-duck delay (`NODE_SHUTDOWN_DELAY_MS`, 5 s) plus the queue's share of the teardown budget (20% of `NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS`, about 3 s). If it doesn't, the kubelet can SIGKILL a job that was about to ack, and an email gets sent twice on every deploy. Shutdown logic is in `src/infrastructure/runtime/server-lifecycle.ts`.
-- Use `args`, not `command`. `command` would replace the ENTRYPOINT (dumb-init, PID 1), and SIGTERM would stop reaching Node.
-- The liveness probe checks only that the process answers, never a dependency.
-- Two alert counters, `queue_jobs_dead_lettered_total` and `webhook_delivery_attempts_total`, move only in the worker, so the scrape has to reach this Service. It uses the bearer token from the `metrics_token` secret, the same as the API's.
-- The default-deny NetworkPolicy blocks the scraper until the scraper has its own allow rule (see `docs/operate/deployment-hardening.md#on-kubernetes`).
-- There is no CPU limit because a throttled event loop looks like a hang.
+- With no `NODE_RABBITMQ_URL` (the rig default), the app runs jobs in its own process. The worker pod then boots, consumes nothing and stays healthy. A cluster with a broker sets `NODE_RABBITMQ_URL` and its password file in `app.env`.
+- Shutdown order: SIGTERM, consumers cancel, a 5s lame-duck delay (`NODE_SHUTDOWN_DELAY_MS`), then about 3s for running jobs to finish (20% of `NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS`). Any job still running after that is redelivered. Keep `terminationGracePeriodSeconds` (30) above the delay plus the budget. If it is lower, the kubelet can SIGKILL a job just before it acks, and the email goes out twice.
+- Two alert counters, `queue_jobs_dead_lettered_total` and `webhook_delivery_attempts_total`, move only in the worker. Scrapes must therefore reach the worker. They need a bearer token (the `metrics_token` secret, shared with the API).
+- The default-deny NetworkPolicy blocks scrapers until they get their own allow rule.
+- Liveness only checks that the process answers. It never checks a dependency.

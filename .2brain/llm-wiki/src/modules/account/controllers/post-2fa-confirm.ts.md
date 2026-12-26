@@ -1,42 +1,40 @@
 ---
 source: src/modules/account/controllers/post-2fa-confirm.ts
-source_sha256: bdae05c662ebc4b6d6bbf00396cb2d8643df8715bfc4d3543910d490746de5fd
+source_sha256: c4431dfc54107bd6d74b2726d7fec17027c22e685c5a9f412b5d6acea67455fd
 context_sha256: b0b1519e57054fe56d1dad1a707554bbcfa884845ef420f4ed083222cf7b3e4a
-generated_at: 2026-12-19T06:16:59.670118+00:00
+generated_at: 2026-12-24T23:52:41.669578+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/controllers/post-2fa-confirm.ts
 
 ## Purpose
-Express controller for `POST /account/2fa/methods/{method}/confirm`. It is a thin HTTP adapter over `twoFactorService.confirmTwoFactorMethod`. It confirms a pending two-factor method against a code the caller supplies. It then re-issues the caller's session, because arming a factor revokes all existing sessions.
+Express controller for `POST /account/2fa/methods/{method}/confirm`. It is a thin HTTP adapter over `twoFactorService.confirmTwoFactorMethod`. It arms a pending 2FA method against a code the caller has received. The response includes backup codes when the account had none at the time the method was armed. Because arming a factor revokes every session, the controller also re-issues the caller's session so they stay signed in.
 
 ## Key elements
-- `post2faConfirm(request, response)`: the only export. Its flow is:
-  1. Reads `id` and `amr` from `request.authContext!`.
-  2. Validates the path params with `ConfirmTwoFactorMethodParams` and the body with `ConfirmTwoFactorMethodBody`, both through `parseBody`. It returns early if either fails.
-  3. Takes a session snapshot with `sessionSnapshotOf(request, id)`.
+- `post2faConfirm(request, response)`: the exported handler. Its flow:
+  1. Reads `id` and `amr` from `request.authContext`.
+  2. Validates path params with `ConfirmTwoFactorMethodParams` and the body with `ConfirmTwoFactorMethodBody`, both through `parseBody`. If validation fails it returns early. A body failure also increments the `failure` metric.
+  3. Takes a session snapshot with `sessionSnapshotOf` before the service call, because the change deletes the session the request is signed in on.
   4. Calls `twoFactorService.confirmTwoFactorMethod(id, method, body.code, callerContextOf(request))`.
-  5. If `refused(response, result)` is true, it increments the `failure` metric and stops.
-  6. Otherwise it increments the `success` metric and calls `remintSession(request, response, id, withProofs(amr, AMR.otp), snapshot)`.
-  7. Responds `200` with `successResponse<TwoFactorConfirmed>` containing `{ ...result.data, ...issued }`.
-  8. Wraps the whole chain with `.catch(catchAs(response, 'post2faConfirm'))`.
+  5. If `refused(response, result)` is true, it records a `failure` metric and stops.
+  6. Otherwise it records a `success` metric. It then calls `remintSession` with `withProofs(amr, AMR.otp)`, `result.epoch` and the snapshot.
+  7. Sends `successResponse<TwoFactorConfirmed>` with status 200. The body is `{ ...result.data, ...issued }`.
+  8. Any rejection is routed to `catchAs(response, 'post2faConfirm')`.
 
 ## Relationships
-- `infrastructure/http/controller`: supplies `parseBody` (schema validation that writes the error response itself), `refused` (detects a refused service result and responds) and `catchAs` (error handler).
+- `infrastructure/http/controller`: supplies `parseBody` (schema validation that writes the error response), `refused` (detects and sends a refused service result) and `catchAs` (error handler).
 - `infrastructure/http/request`: `callerContextOf` builds the caller context passed to the service.
-- `infrastructure/http/response`: `successResponse` writes the 200 payload.
-- `../services` (`index.ts`): provides `twoFactorService`, which holds the business logic.
-- `../session/session`: `sessionSnapshotOf` captures the session state before the change. `remintSession` issues a replacement session afterward.
-- `../domain/session-proof`: `withProofs` adds the OTP proof to the caller's existing `amr` for the new session. The `AMR` constant is also imported from this module.
-- `../metrics`: `authTwoFactorEnrollTotal` is a counter labeled by `method` and `status`.
-- `src/types/index.ts`: provides the `TwoFactorConfirmed` and `TwoFactorConfirmRequest` types.
-- `../routes`: presumably registers this handler. The route wiring is not visible in this file.
-- `../session/strategy`: not used directly in this file.
+- `infrastructure/http/response`: `successResponse` writes the 200 reply.
+- `services` (index): provides `twoFactorService`, which holds the business logic.
+- `session/session`: `sessionSnapshotOf` and `remintSession` capture and re-issue the session around the revocation.
+- `domain/session-proof`: `withProofs` and `AMR` are used to add the OTP proof to the existing `amr` of the re-issued session.
+- `metrics`: `authTwoFactorEnrollTotal` counters, labelled by `method` and `status`.
+- `types`: `TwoFactorConfirmed` and `TwoFactorConfirmRequest`.
+- `routes` is a graph neighbor and presumably mounts this handler. That is not shown in this file.
 
 ## Notes
-- The snapshot has to be taken before the service call, because the confirmation deletes the session the request is signed in on.
-- The metric is counted differently on the two failure paths. A body validation failure increments `failure`. A path-param validation failure returns without incrementing anything. A service refusal increments `failure`.
-- The method label for the body-failure metric comes from the already-validated path params.
-- Per the doc comment, backup codes are returned only when the account held none when the method was armed. That logic lives in the service, not here.
-- `request.authContext!` is asserted non-null, so the route must sit behind authentication.
+- The session snapshot must be taken before the service call, since the confirmation deletes the current session.
+- Metrics are inconsistent on validation failure. A body failure increments the `failure` counter, but a path-parameter failure does not.
+- `request.authContext!` is asserted non-null, so the handler relies on auth middleware having run earlier.
+- The handler returns `undefined` on early exits and a promise otherwise.

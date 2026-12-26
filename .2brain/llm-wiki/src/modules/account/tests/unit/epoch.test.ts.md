@@ -1,31 +1,31 @@
 ---
 source: src/modules/account/tests/unit/epoch.test.ts
-source_sha256: 17ad71ea3f0b3b5294976ba0f2981a7af0cd6ea34a7c78e24d20c03625f94cf3
+source_sha256: 7708b825aa69074cb741a9904b8c6f79b34ad1da08fb2b96414d88875d1b96f3
 context_sha256: 40cf9b4c193d1288c3a82eda389d61942ee0f190a04481adee1f73da9bcc70eb
-generated_at: 2026-11-22T04:05:22.487564+00:00
+generated_at: 2026-12-25T00:12:47.275745+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/unit/epoch.test.ts
 
 ## Purpose
-Unit tests for the session-epoch rule in `domain/epoch`. They pin down how a token (checked by the resolver and the refresh path) and a login proof (checked at the mint) are judged against an epoch timestamp that records when an event last invalidated sessions.
+Unit tests for the epoch rule in `domain/epoch`. The rule decides whether a session, personal token or shop key is still valid, based on an account's `tokensValidAfter` moment. The module doc says the session resolver, the refresh path and the mint share `sessionEnded`. `madeByEndedSession` covers personal tokens and shop keys.
 
 ## Key elements
-- `describe('predatesSessionEpoch')`: tests token-vs-epoch comparison at one-second granularity. The epoch is `2026-10-06T12:00:00.900Z`, and `epochSecond` is its floored Unix-seconds value.
-  - With no epoch (`undefined`), the function returns `false`.
-  - A token stamped at `epochSecond - 1` is refused (`true`).
-  - A token stamped at `epochSecond` is kept (`false`), so the caller survives its own bump.
-  - A token stamped at `epochSecond + 5` is kept.
-- `describe('proofPredatesEpoch')`: tests proof-vs-epoch comparison at millisecond granularity, using the same epoch.
-  - With no epoch, the function returns `false`.
-  - A proof checked at `epoch.getTime() - 1` is refused, even though it falls in the same second as the bump.
-  - Proofs checked at the bump or after it (`+0` and `+1` ms) are kept.
+- **`epochOf` tests**: an account with no `tokensValidAfter` has epoch `0`. Otherwise the epoch is the stored date in milliseconds.
+- **`sessionEnded` tests**:
+  - A session whose mark equals the account epoch is kept, including mark `0` on an account with no epoch.
+  - A mark older than the epoch ends the session.
+  - A mark newer than the epoch also ends it, so lowering the epoch revives nothing.
+  - A session with no mark (`undefined`) always ends, even when the account epoch never moved.
+- **`madeByEndedSession` tests** (using an `endedAt` date of 5000 ms):
+  - A credential made under an earlier epoch (4999 or 0) is taken.
+  - A credential made at or after the event (5000 or 5001) is spared, so a redelivery leaves a new login alone.
+  - A credential with no mark (`undefined`) is taken.
 
 ## Relationships
-- Imports `predatesSessionEpoch` and `proofPredatesEpoch` from `src/modules/account/domain/epoch.ts`, the only module under test. The tests call both functions directly, with no mocks.
+- Imports `epochOf`, `madeByEndedSession` and `sessionEnded` from `src/modules/account/domain/epoch.ts`. That is the only module under test, and the tests are pure with no I/O or mocks.
 
 ## Notes
-- The two rules use different units. Tokens are compared in whole seconds, so a token from the same second as the bump survives. Proofs are compared in milliseconds, so a proof from a millisecond earlier in that same second does not.
-- The epoch's `.900` millisecond component is chosen so that the same-second case for tokens and the sub-second case for proofs can be told apart.
-- The "no epoch" case passes `0` as the first argument and `undefined` as the epoch.
+- `sessionEnded` requires an exact match with the epoch. A mark above the epoch does not count as valid.
+- `madeByEndedSession` is asymmetric. Only credentials made before the event are taken, and a mark equal to or later than the event is spared.

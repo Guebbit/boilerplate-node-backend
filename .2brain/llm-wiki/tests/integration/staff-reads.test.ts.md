@@ -1,49 +1,47 @@
 ---
 source: tests/integration/staff-reads.test.ts
-source_sha256: 64dc9a68eebf60711505dc5b47a4ec46c8b12323594237b5043cf2cfc9987a9d
+source_sha256: 60f323c22e69b2ff28a28b2aa67ba961a56efd30ce857500933616fec6843fd8
 context_sha256: e4bc2b2bc2fe6b370ff5138e73a27bbd3135a42b90651bf17f63fd48c6cac282
-generated_at: 2026-12-14T13:17:13.796961+00:00
+generated_at: 2026-12-25T00:49:58.211894+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/staff-reads.test.ts
 
 ## Purpose
-Integration test, run over real HTTP, for the audit trail of staff reads. When staff open someone else's record, an `admin.<resource>.viewed` audit entry is recorded. Nothing is recorded when a customer reads their own record, when a staff member reads their own, or for list routes. The file also checks that the person whose record was opened can see the consultation in their data export and on `/account/consultations`.
+Integration test, run over real HTTP, for the audit behavior around staff reads of customer records. When staff open someone else's record by id, an `admin.<resource>.viewed` audit entry is emitted. A customer reading their own record, a staff member reading their own, and list endpoints emit nothing. The file also checks that the affected person can see these consultations in their own data export and on `/account/consultations`.
 
 ## Key elements
-- `setupTestDb()`: called at module load to set up the test database.
-- `Entry`: the shape of an audit entry as the logger receives it (`action`, `actorUserId`, `targetType`, `targetId`, `subjectId`).
-- `auditSpy`: a `jest.spyOn(auditLogger, 'log')` spy with a no-op implementation. It is installed in `beforeEach` and restored in `afterEach`.
-- `afterEach` cleanup: awaits `settleInlineExports()`, then `emptyFileSandbox`, so files written by export tests are removed.
-- `viewed()`: reads the spy's calls (the entry is argument index 2) and keeps only those whose action matches `/^admin\.\w+\.viewed$/`.
-- `waitForStoredRead(subjectId)`: polls `auditLogRepository.search` (up to 50 tries, 20 ms apart) until a row exists for that subject. It is needed because the audit write is not awaited by the request.
-- `waitForStoredAction(action)`: the same polling, keyed by action. It returns the first stored row.
+- `setupTestDb()`: called at module level to prepare the test database.
+- `Entry`: interface for an audit entry as the logger receives it (`action`, `actorUserId`, `targetType`, `targetId`, `subjectId`).
+- `auditSpy`: a `jest.spyOn(auditLogger, 'log')` spy, installed in `beforeEach` with a mocked implementation and restored in `afterEach`.
+- `viewed()`: reads the spy's calls (the third argument of each) and keeps entries whose action matches `/^admin\.\w+\.viewed$/`.
+- `waitForStoredRead(subjectId)`: polls `auditLogRepository.search` (up to 50 tries, 20 ms apart) until a row exists for that subject. It throws if none appears.
+- `waitForStoredAction(action)`: the same polling, keyed on action instead of subject. It returns the first stored row.
 - `describe('GET /users/{id}')`: covers these cases:
   - An admin opening a customer is recorded, with actor, target and subject set.
-  - An admin opening their own account is not recorded.
-  - An API key with `read:User` opening its minter's account is recorded.
-  - An uppercase id for a customer is recorded under the stored (lowercase) spelling.
-  - An admin opening their own account by uppercase id is not recorded.
-  - The `/users` list is not recorded.
+  - An admin opening themselves is not recorded.
+  - A key (`read:User`) opening its minter's account is recorded.
+  - Ids typed in capitals are recorded under the stored spelling for a customer, and are not recorded for an admin's own account.
+  - `GET /users` (the list) is not recorded.
 - `describe('the person whose record staff opened')`: covers these cases:
-  - The consultation appears in the customer's own data export, with `purpose: 'handling your account'` and no staff id.
-  - `/account/consultations` lists it for the subject. It is empty for another customer and for a staff member reading their own record.
-  - A consultation made through an uppercase id still appears in the export.
+  - The consultation appears in the customer's own export, with `purpose: 'handling your account'`. The export does not contain the admin's id.
+  - `/account/consultations` shows the entry to the customer. It shows nothing to another customer, and nothing to an admin for their own read.
+  - A consultation made through an uppercase id is found in the export.
 
 ## Relationships
-- `tests/support/http.ts` (`@tests/http`): provides `api()`, `authenticateAs` and `authenticateAsRole`.
+- `tests/support/http.ts`: provides `api()`, `authenticateAs` and `authenticateAsRole`.
 - `tests/support/setup-test-db.ts`: DB lifecycle.
-- `tests/support/credentials.ts`: `credentialHolding` and `credentialOf` build and resolve an API key for the minter case.
-- `tests/support/account-export.ts`: `requestAndDownloadExport` requests and downloads the export.
-- `tests/support/file-sandbox.ts`: `emptyFileSandbox` cleans up exported files.
-- `src/infrastructure/adapters/logger.ts`: `auditLogger` is the spied emitter.
-- `src/modules/audit-logs/repository.ts`: `auditLogRepository` and `AUDIT_SORT` are used to confirm the row was stored.
-- `src/infrastructure/persistence/create-repository.ts`: `UNSCOPED` is passed to the repository searches.
-- `src/modules/account/services/export.ts`: `settleInlineExports` waits for inline exports to finish before cleanup.
+- `src/infrastructure/adapters/logger.ts`: exports `auditLogger`, whose `log` method is spied on to capture emitted audit entries.
+- `src/modules/audit-logs/repository.ts`: `auditLogRepository` and `AUDIT_SORT` are used to confirm that rows were stored.
+- `src/infrastructure/persistence/create-repository.ts`: `UNSCOPED` is passed to the repository search.
+- `tests/support/credentials.ts`: `credentialHolding` and `ownerOfCredential` set up the API-key case.
+- `tests/support/account-export.ts`: `requestAndDownloadExport` fetches the export that the tests then inspect.
+- `src/modules/account/services/export.ts`: `settleInlineExports` is awaited in `afterEach`.
+- `tests/support/file-sandbox.ts`: `emptyFileSandbox` clears files that exports write.
 
 ## Notes
-- Because the audit write is fire-and-forget, tests that read stored rows must poll first. Spy-based assertions do not need to.
-- Each test calls `auditSpy.mockClear()` after setup, so the user creation and authentication calls are not counted.
-- The uppercase-id tests assert `id.toUpperCase() !== id` first, since an id with no letters would make the test meaningless.
-- `waitForStoredAction` is used instead of `waitForStoredRead` in the uppercase export test, so a wrong spelling fails on its value rather than on a timeout.
+- The audit write is fire-and-forget (not awaited by the request). Tests that depend on stored rows must poll before exporting or listing.
+- `afterEach` settles inline exports and then empties the file sandbox, so each test removes the files it caused.
+- The capitals tests assert that `id.toUpperCase() !== id`, because an id with no letters would pass unchanged and prove nothing.
+- `waitForStoredAction` is used in the uppercase export test so that a wrong spelling fails on its value rather than on a timeout.

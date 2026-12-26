@@ -1,53 +1,56 @@
 ---
 source: src/modules/account/tests/integration/erasure-ledger.test.ts
-source_sha256: 21f69b36de078f782173d666ddb4aab4990c9930778f680a722161ff130d66dd
+source_sha256: 22c6fddd2410219129efe956ffc4f0a9ffb2ef1af3dfa094ecc3c032ecb88fcf
 context_sha256: df8c002e010f1e6851806dc3df369055270b37fb39f40cd193c4d8c90c60d6cb
-generated_at: 2026-12-14T11:30:36.044786+00:00
+generated_at: 2026-12-25T00:05:57.436336+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/erasure-ledger.test.ts
 
 ## Purpose
-Integration tests for the account module's erasure ledger. The ledger is written inside the erasure transaction and is absent after a rollback. It is also noted when a deletion is scheduled or canceled. `reapplyErasures` replays it against a restored database. The tests check that the latest event per account wins, that "erased" beats everything else, and that a second run changes nothing.
+Integration tests for the account module's erasure ledger. The ledger is written inside the erasure transaction (and absent after a rollback). It is also noted when a deletion is scheduled or canceled. `reapplyErasures` replays it on a restored database. The tests cover these rules: the latest event per account wins, "erased" beats everything, and a second run changes nothing.
 
 ## Key elements
-- **Test setup**: `setupTestDb()` provides the database. `registerModules([accountModule, usersModule])` runs before each test. The audit port and the mailer's `enqueueEmail` are mocked. `resetDomainEvents()` and `jest.restoreAllMocks()` run after each test.
+- **Test setup**: `setupTestDb()` provides a test database. `registerModules([accountModule, usersModule])` runs before each test. `resetDomainEvents()` and `jest.restoreAllMocks()` run after each. The audit port and the mailer's `enqueueEmail` are mocked.
 - **Helpers**:
-  - `ledger()` and `rowsOf(userId)` read ledger rows.
+  - `ledger()` returns all rows, oldest first.
+  - `rowsOf(userId)` returns one account's rows.
   - `backdate()` moves a row's `at` back in time.
-  - `restoreFromSnapshot(id, email)` recreates an erased user with the same id and email.
-  - `plantRow()` inserts a ledger row of kind `scheduled` or `canceled`.
+  - `restoreFromSnapshot()` recreates an erased user with the same id and email.
+  - `plantRow()` creates a `scheduled` or `canceled` ledger row.
   - `lockedInSnapshot()` creates a user locked by its owner.
   - `since()` returns a snapshot instant ten days back.
-  - `DAY` is one day in milliseconds.
 - **`describe('the ledger is written with the erasure')`**:
-  - An erasure adds one row with only `_id`, `userId`, `kind`, `at` and `expiresAt`. No personal data is stored. Expiry is 220 days after `at`.
+  - An erasure adds exactly one row with only `_id`, `at`, `expiresAt`, `kind` and `userId`. Expiry is 220 days after `at`, and nothing personal is stored.
   - A failed erasure rolls back, so no row is written and the user stays.
   - An admin hard delete also writes an `erased` row.
-  - Canceling a deletion through `accountService.restoreAccountByLink` writes a single `canceled` row.
+  - A canceled deletion restored via `accountService.restoreAccountByLink` yields a single `canceled` row.
 - **`describe('reapplyErasures')`**:
-  - It re-erases only `erased` rows newer than `since`, and leaves canceled accounts alone (reported as `unchanged`).
+  - It replays only `erased` rows newer than `since`. Rows older than the snapshot are skipped, and `canceled` rows are reported as `unchanged`.
   - It keeps the original date and adds no second row.
-  - A freshly written row is dated by the original erasure, with expiry 220 days after that date.
-  - An account the restored database never held is reported in `alreadyGone`, and a second run returns an identical report.
-  - A failed erasure is listed in `failed`, left in place, and finished by the next run.
-  - It writes an audit event with action `AUTH_ERASURES_REAPPLIED`, carrying `by`, `snapshot`, `erased` and `failed`.
+  - A freshly written row takes its date and expiry from the original erasure.
+  - Accounts the restored database never held are counted as `alreadyGone`, and a second run returns an identical report.
+  - A failed erasure is counted as `failed` and is finished on the next run.
+  - It writes an audit event, `AUTH_ERASURES_REAPPLIED`, with `by`, `snapshot`, `erased` and `failed` in its metadata.
   - It leaves the ledger itself unchanged.
-- **`describe('reapplyErasures — deletion locks')`**: Covers deletion locks, using `plantRow`, `lockedInSnapshot` and `since`. The visible part begins with a test that a lock canceled after the snapshot is cleared even when its `purgeAt` has passed.
+- **`describe('reapplyErasures — deletion locks')`**: starts at the end of the visible content and covers locks canceled after the snapshot. Its other cases are not shown here.
 
 ## Relationships
-- `services/erasure-ledger`: exports `reapplyErasures`, `countsOf` and `recordSchedule`, which are the code under test.
-- `services/account-deletion` and `services/index` (`accountService`): the restore-by-link flow that records cancellations.
-- `repository` and `model`: `erasureLedgerModel` is queried and written directly, and `erasureLedgerRepository` is imported.
-- `users/friends/account` (`accountUserService`): used in the re-erasure tests, including a spy that forces a failure.
-- `users/index` (`userService`): used for the admin hard delete.
-- `users/tests/factories`: `createUser`, `eraseAsScheduled` and `userRepository`. `../factories` provides `plantToken` and `tokenRowsOf`.
-- `kernel/registry`, `kernel/events` and `kernel/permissions`: module registration, domain-event reset and `systemCallerContext`.
-- `infrastructure/observability/audit`: mocked and observed. `account/audit` supplies `accountAuditActions`.
-- `infrastructure/persistence/job-store`: `holdJob` and `jobModel` are imported.
+- **`services/erasure-ledger`**: supplies `reapplyErasures`, `countsOf` and `recordSchedule`.
+- **`model` and `repository`**: `erasureLedgerModel` is queried and written directly. `erasureLedgerRepository` is imported.
+- **`services/account-deletion` and `services` (`accountService`)**: provide the restore-by-link and restored-by-staff paths.
+- **`users/friends/account`**: its `accountUserService` is called directly (`eraseAgain`) and also spied on to simulate failures.
+- **`modules/users`** (`index.ts`): `userService` is used for the admin hard delete.
+- **`kernel/permissions`**: provides `systemCallerContext`.
+- **`kernel/registry` and `kernel/events`**: used for module registration and domain-event reset.
+- **`infrastructure/observability/audit`**: mocked, and observed with `observePort`.
+- **`infrastructure/persistence/job-store`**: `holdJob` and `jobModel` are imported.
+- **`audit.ts`**: provides `accountAuditActions`.
+- **`tests/factories`**: provides `plantToken` and `tokenRowsOf`.
+- **`module.ts`**: provides `accountModule`.
 
 ## Notes
-- The "erasure fails" test makes `userRepository.deleteOne` reject once. The comment says the user document's delete is the last write of the cascade, after the ledger write, so the test shows the ledger write is rolled back.
-- Some imports, such as `recordSchedule`, `handleRestoredByStaff`, `restoreAccountByLink`, `holdJob`, `jobModel`, `observePort` and `markDomainEventsWired`, are not used in the visible portion. They are probably used further down the file.
-- The default ledger retention is 220 days, which the test comment says is "past the oldest backup".
+- The ledger expiry is 220 days by default, a period the file describes as past the oldest backup.
+- The rollback test relies on the user document's delete being the last write of the cascade, after the ledger write.
+- Some imports (`recordSchedule`, `handleRestoredByStaff`, `restoreAccountByLink`, `holdJob`, `jobModel`, `onDomainEvent`, `markDomainEventsWired`, `sessionCallerContext`) are not used in the visible portion. They are presumably used in the later tests.

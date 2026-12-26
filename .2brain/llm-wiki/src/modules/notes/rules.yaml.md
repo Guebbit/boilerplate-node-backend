@@ -1,31 +1,30 @@
 ---
 source: src/modules/notes/rules.yaml
 source_sha256: 3f640349b89840a7cd81ae013c36a370eb6962404902fd2e2a90c0a4be43cc1b
-context_sha256: bde8995ce7560ee5e8ac1358960b4b35c7e65287dd6d734646bb983d50dba316
-generated_at: 2026-12-14T12:02:32.501300+00:00
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-25T00:24:20.232830+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/rules.yaml
 
 ## Purpose
-Declares the notes module's audit action names and analytics event names, each with a description. The file is a source of truth for code generation and is not read at runtime. `npm run regenerate` generates a TypeScript file from it. The strings type the app-wide `AuditActionMap` and `AnalyticsEventMap` unions, and a list loaded at runtime would widen them to `string`.
+Declares the note module's audit action names and analytics event names as YAML data. It is not read at boot. `npm run regenerate` generates a TypeScript file from it, so the strings can type the app-wide `AuditActionMap` / `AnalyticsEventMap` unions. Loading the list at runtime would widen the types to `string`.
 
 ## Key elements
-- `audit` is a list of `value` and `description` entries:
+- `audit` list: each entry has a `value` and a `description`.
   - `note.created`: a note was created.
   - `note.updated`: a note's fields were edited.
   - `note.status_changed`: a note moved between statuses.
   - `note.deleted`: a note was deleted.
   - `note.cover_changed`: a note's cover image was set or removed.
-- `analytics` is a list in the same shape:
+- `analytics` list: same entry shape.
   - `note_published`: a note was published.
 
 ## Relationships
-- The file header says `npm run regenerate` generates a file from this one. That output feeds the app-wide `AuditActionMap` and `AnalyticsEventMap` unions.
-- `src/modules/notes/openapi.yaml` is a graph neighbor. This file's content shows no direct reference to it, so any link between the two is not visible here.
+No graph neighbors. The file's own comments say only that `npm run regenerate` reads it, and that the generated output types the `AuditActionMap` / `AnalyticsEventMap` unions.
 
 ## Notes
-- Edit this YAML, then rerun `npm run regenerate`. Don't edit the generated file by hand, and don't expect a change here to take effect without regenerating.
-- Each generated constant's key comes from `value`: uppercase it and turn `.` into `_`. For example, `note.status_changed` becomes `NOTE_STATUS_CHANGED`, and `note_published` becomes `NOTE_PUBLISHED`.
+- Edit this YAML, then run `npm run regenerate`. Don't hand-edit the generated output.
+- Each constant's key is derived from its `value`: uppercase, with `.` replaced by `_`. For example, `note.status_changed` gives `NOTE_STATUS_CHANGED`.
 - Audit values use dotted names (`note.created`). Analytics values use snake_case (`note_published`).

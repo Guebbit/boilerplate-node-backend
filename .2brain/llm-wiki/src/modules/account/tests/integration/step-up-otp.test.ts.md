@@ -1,48 +1,48 @@
 ---
 source: src/modules/account/tests/integration/step-up-otp.test.ts
-source_sha256: c05e22857835069ff9d0899b58d0809db109428e0017304dde8e3927715e45e9
-context_sha256: d8b5723d233d6370ef663ebf86c435f3c8201764c9a7817b9e9ddd6bbe7d91b9
-generated_at: 2026-12-14T11:37:01.825600+00:00
+source_sha256: 814cb198a9926a8254d292fff0e0b6cce3206553e837097481e9037bf568a996
+context_sha256: 1f35b824f81dc42bad0ea58e7ee46acd761a05f82da6876673ebd426ef02995e
+generated_at: 2026-12-25T00:11:16.841723+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/step-up-otp.test.ts
 
 ## Purpose
-Integration test suite for step-up authentication on accounts with a second factor (TOTP). It checks that the identity routes (email change, password change, account deletion) demand an `otp` proof in the session, that re-authenticating earns only what it proved, and that an email change can be undone from the old address's link. Accounts without 2FA are expected to see no new requirements.
+Integration tests for step-up authentication on accounts that have a second factor (TOTP) armed. They check that the identity routes (email change, password change, account deletion) require an `otp` proof in the session's `amr`, and that `POST /account/reauth` grants only what it proved. They also cover undoing an email change from the old address's link. An account without 2FA is checked to see no new requirement.
 
 ## Key elements
-- **`mockOutbox` and the `enqueueEmail` mock**: `jest.mock` replaces `enqueueEmail` from `@infrastructure/adapters/mailer`, keeping the rest of the real module. Each queued mail (`to`, `template`, `data`) is pushed to `mockOutbox`, which is cleared in `beforeEach`.
-- **`sessionWith(userId, amr)`**: mints a session through `continueSession` and `createAccessToken`, claiming the given `amr` list. It returns a `Bearer` header value and a `__Host-session` cookie. It is a re-mint standing in for a session that predates the account arming its factor.
-- **`tokenOfLastMail(template)`**: parses the `token=` value out of the latest mail's `linkUrl` for that template. It throws if none was mailed.
-- **`armedAccount(email?)`**: creates a verified user, logs in, runs TOTP setup and confirm using `codeFor`, then calls `forgetSessionEpoch`. It returns the user and the backup codes.
-- **`statusOf`, `emailOf`, `undo`, `requestChange`**: small helpers. They read a response status, read the stored email via `userRepository.findByIdWithCredentials`, post to `/account/email-change/undo`, and post to `/account/email-change`.
-- **`requested()`**: creates a user with `old@example.com`, requests a change, and returns the undo token (`account.email-change-notice` mail) and the confirm token (`account.verify-request` mail).
+- **`mockOutbox`** and the `jest.mock` of `@infrastructure/adapters/mailer`: `enqueueEmail` is replaced so every queued mail (`to`, `template`, `data`) is recorded. The rest of the mailer module stays real.
+- **`setupTestDb()`** and a `beforeEach` that sets `NODE_MAIL_TRANSPORT: 'outbox'` and clears the outbox.
+- **`sessionWith(userId, amr)`**: builds a session straight from the token layer with `continueSession` and `createAccessToken`. It returns a `bearer` header value and a `__Host-session` `cookie`. It is a re-mint, standing for a session that existed before the factor was armed.
+- **`tokenOfLastMail(template)`**: reads the `token=` query value from the newest mail of that template's `linkUrl`. It throws if no such mail exists.
+- **`armedAccount(email?)`**: creates a verified user, logs in, runs TOTP setup and confirm, then calls `forgetSessionEpoch`. It returns the user and their backup codes.
+- **`statusOf`**, **`emailOf`**, **`undo`**, **`requestChange`**: small helpers for response status, the stored email, spending an undo token, and requesting an email change.
+- **`requested()`**: an account that has asked for an email change from `old@example.com`. It returns the bearer, the undo token (`account.email-change-notice`) and the confirm token (`account.verify-request`).
 - **Test groups**:
-  - *The identity routes, for an account with a second factor*:
-    - A session with only `pwd` gets 401 `REAUTH_REQUIRED` with `details.methods: ['otp']`.
-    - A session with `pwd` and `otp` passes.
-    - Password change and deletion are gated the same way.
-    - An account without 2FA is unaffected.
+  - *Identity routes for a 2FA account*:
+    - A `['pwd']` session gets 401 `REAUTH_REQUIRED` with `details.methods: ['otp']` on the email, password and delete routes.
+    - A `['pwd','otp']` session passes.
+    - An account with no 2FA is unchanged.
   - *`POST /account/reauth` with an otp*:
-    - A password-only reauth drops `otp`, so the route returns 401 again.
-    - A valid code (a backup code) earns `otp`.
+    - A password-only reauth drops `otp`, so the otp-gated route returns 401 again.
+    - A valid backup code earns `otp`.
     - A wrong code gives 422, and a locked account gives 429.
-    - A wrong password does not spend a code attempt (`mfaFailures` stays 0).
-    - A code from an account with no 2FA gives 422.
+    - A wrong password spends no MFA attempt (`mfaFailures` stays 0).
+    - A code sent for an account with no 2FA gives 422.
   - *Undoing an email change*:
     - After confirmation, undo returns 204 and restores the old email. It clears `previousEmail` and sets `tokensValidAfter`.
-    - Undo of a pending change clears `pendingEmail` and kills the confirmation link.
+    - A pending change can also be cancelled with the undo token, and that kills its confirmation link.
+    - The rest of this group is not shown here.
 
 ## Relationships
-- `tests/support/*` (`http`/`api`, `setup-test-db`, `environment`, `totp`, `session-epoch`): the HTTP client, test database lifecycle, env overrides (`NODE_MAIL_TRANSPORT: 'outbox'`), TOTP code generation, and clearing the session epoch after 2FA setup.
-- `src/modules/users/tests/factories.ts`: provides `createUser`, `userRepository`, `PLAIN_PASSWORD` and `REPLACEMENT_PASSWORD`.
-- `src/modules/users/repository.ts`: this is the repository behind `userRepository`. It is used to read stored credentials and to run `updateMany` that sets `mfaFailures` and `mfaLockedUntil`.
-- `src/modules/account/session/jwt.ts`: `createAccessToken` and `continueSession` mint the sessions under test.
-- `src/modules/account/tests/factories.ts`: the file imports `plantToken` and `removeTokensOfKind`. The visible part of the file doesn't use them.
-- `scenarios/support/demo.ts` and `tests/support/api.ts`: listed as graph neighbors, but the visible content doesn't show any direct interaction.
+- Uses `api` from `tests/support/http.ts` for requests. It also uses `setupTestDb`, `setEnvironment`, `codeFor` (TOTP codes), and `forgetSessionEpoch` from the other `tests/support/*` helpers.
+- Uses `createUser`, `userRepository`, `PLAIN_PASSWORD` and `REPLACEMENT_PASSWORD` from `src/modules/users/tests/factories.ts`. It reads and updates stored users through `userRepository` (`findByIdWithCredentials`, `updateMany`).
+- Uses `createAccessToken` and `continueSession` from `src/modules/account/session/jwt.ts` to mint sessions.
+- Imports `plantToken` and `removeTokensOfKind` from `src/modules/account/tests/factories.ts`. They are not used in the visible part.
+- Exercises the email-change flow in `src/modules/account/services/email-change.ts` through its HTTP routes, not by importing it.
 
 ## Notes
-- Imports use the `@tests/…` alias for support modules (for example, `@tests/http`), while the neighbor list shows these under `tests/support/`.
-- Sessions made with `sessionWith` skip the real login flow on purpose. A first-session mint would refuse an account that already has a factor armed.
-- The email-change tests assert on the contents of mailed links (tokens extracted from `linkUrl`), not on a real mail transport.
+- Mailer mocks are hoisted by Jest, so `mockOutbox` must keep the `mock` prefix.
+- `armedAccount` calls `forgetSessionEpoch` after setup, because arming 2FA would otherwise leave the login session's epoch in the way. Tests then build fresh sessions with `sessionWith`.
+- Backup codes serve as the `otp` proof in reauth tests, and each one can be used once.

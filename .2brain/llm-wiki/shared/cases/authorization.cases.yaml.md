@@ -1,52 +1,42 @@
 ---
 source: shared/cases/authorization.cases.yaml
-source_sha256: 49753052425d6345d3b61935b1bdbda00fb5fad162e141cbceca284b246aaab2
-context_sha256: 8be8e649a83aa7d9da7f3344a007ed4733478235690af22b151d63d181e2e4fe
-generated_at: 2026-12-19T06:09:18.789370+00:00
+source_sha256: 43bb20e0416ac4bee132f1a200902d8f48d78f35c5a093839e95d39e03688d62
+context_sha256: 63653a82326792e6a2c888074b21668c89cf4073e26022de494a8fb85f543697
+generated_at: 2026-12-24T23:36:02.073071+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/cases/authorization.cases.yaml
 
 ## Purpose
-A language-neutral table of authorization test cases that both backends (`boilerplate-node-backend`, using CASL, and `boilerplate-php-laravel-backend`, using an evaluator over `spatie/laravel-permission`) must answer identically. The file is committed byte-for-byte in both repositories, and each runs every case against its own implementation. It deliberately favors deny cases. Each `allow` exists as a control proving that the neighbouring `deny` came from the rule and not from an evaluator that refuses everything.
+A language-neutral table of authorization cases that both backends (`boilerplate-node-backend`, using CASL, and `boilerplate-php-laravel-backend`, using an evaluator over `spatie/laravel-permission`) must answer identically. The file is committed byte-for-byte in both repositories. Each repository runs every case against its own implementation, so the two backends are twins only as far as this file says. It is deny-heavy by design. Each `allow` is the control for a neighbouring `deny`, which shows that a deny came from the rule and not from an evaluator that refuses everything.
 
 ## Key elements
-- `version: 1` and a top-level `cases:` list.
-- **Case shape:**
-  - `name`: a one-sentence description of the case.
-  - `caller`: the resolved caller. It has `id`, `scope` (`tenant` or `platform`, never both) and `tenantId`. Its rules come either from a raw `permissions` list (such as `read:User`) or from a preset `role` that is optionally paired with an `audience`.
-  - `action`: one of the actions in `authorization-keys.generated.yaml`.
-  - `subject`: the CASL subject type.
-  - `resource`: the row's attributes. If it is absent, the question is about the action alone, as a route guard asks.
-  - `expect`: `allow` or `deny`.
-- **Case groups visible in the file:**
-  - **Scope invariant:**
-    - A tenant admin is denied `read` on `ObservabilitySnapshot`.
-    - A platform operator holding `read:ObservabilitySnapshot` is allowed.
-    - A bare `manage` is denied even for a caller holding every tenant rule.
-    - A tenant caller holding a platform rule by mistake is denied.
-  - **Notes ownership:**
-    - `update:Note` allows editing only the caller's own notes.
-    - `admin:Note` allows editing anyone's.
-    - `update:Note` alone does not allow `delete`.
-  - **Visibility:** a guest cannot read an inactive `Locale`.
-  - **Separated actions on `User`:** `update`, `ban` and `delete` are independent.
-  - **Audit log:** it is readable with `read:AuditLog` and is not updatable by anyone. Unknown subjects are denied.
-  - **Role cases:**
-    - `editor` may not read `User`.
-    - `moderator` may `ban` a `User` but may not read `AuditLog`.
-  - **Dictionary rules on their own:** `create:Locale`, `display:Locale` (which reads a draft locale) and `read:Translation`.
-  - **Locale and Translation independence:** holding `update:Translation` grants nothing on `Locale`.
+- **`version: 1`** and a **`cases:`** list. Each case has `name`, `caller`, `action`, `subject`, an optional `resource`, and `expect` (`allow` or `deny`).
+- **`caller`**: has `id`, `scope` (`tenant` or `platform`, never both) and `tenantId`. It holds rules in one of two ways:
+  - a raw `permissions` list such as `[update:Note]`, which pins one rule and tests the model itself;
+  - a preset `role` (for example `admin` or `editor`), plus an optional `audience`, which each side expands from the roles file. Role cases follow the product when a role changes.
+- **`action`**: one of the actions declared in `authorization-keys.generated.yaml`.
+- **`subject`**: the CASL subject type, such as `Note`, `Account`, `User`, `Locale`, `AuditLog` or `ObservabilitySnapshot`.
+- **`resource`**: the row's attributes. If it is absent, the case asks about the action alone, as a route guard would.
+- **Case groups** (section comments):
+  - the scope invariant: a tenant admin cannot read platform data, and bare `manage` is never satisfied by tenant rules;
+  - a mis-seeded platform rule held by a tenant caller must be inert;
+  - Note own-row `update` versus the staff `updateAll`;
+  - visibility: a guest cannot read an inactive `Locale`;
+  - separated actions: `write:Account` does not imply `update` or `delete`, and `ban:User` is separate from `update:User`;
+  - nothing is granted by default: `AuditLog` cannot be updated, and an unknown subject is denied even for an admin;
+  - the `editor` role is denied reading `User`;
+  - the dictionary rules on their own (`Locale` and `Translation`).
 
 ## Relationships
-- `shared/authorization-keys.generated.yaml` is the source of the valid `action` values, and the cases' permission strings follow its `action:Subject` form.
-- `shared/rules/authorization-roles.generated.yaml` is where each backend expands a case's `role` (and `audience`) into rules. Role cases therefore follow product role changes.
-- `scripts/audit/tier-parity/tier-parity.ts` is a graph neighbour. Its exact interaction is not visible in this file's content.
-- `shared/cases/crypto.cases.yaml` and `shared/cases/env-booleans.cases.yaml` are sibling shared case files for other concerns. They are not referenced from this file.
+- `shared/authorization-keys.generated.yaml`: defines the valid `action` values that cases use.
+- `shared/rules/authorization-roles.generated.yaml`: each side expands a case's `role` (plus its `audience` rules) from this file. Role-based cases such as the `editor` ones track changes to it.
+- `scripts/audit/spec-drift/SKILL.md`: a neighbouring audit skill in the dependency graph. The visible content does not show how the two interact.
 
 ## Notes
-- Role-based cases track the product when a role changes. Raw `permissions` cases pin one specific rule.
-- Comments in the file call out that no shipped role holds exactly the `Locale` plus `Translation` rule set, because `translator` was folded into `editor`. Those raw-permission cases cover the rules themselves, which keeps a words-only role expressible.
-- A `null` caller `id` models a guest.
-- Edits must keep the file identical in both repositories.
+- Every case should be a single sentence. The header says that if a case needs a paragraph to explain, the model is wrong.
+- The file must stay byte-identical across the two repositories.
+- `write` is the customer's own verb. It answers `read` with the same own-rows condition, but it never stands in for the staff `update` or `delete`.
+- `updateAll` and `readAll` are the unconditioned staff variants of `update` and `read`.
+- The dictionary-rules section notes that no shipped role holds exactly the `Locale` and `Translation` set, because `translator` was folded into `editor`. Those cases check the rules rather than any role.

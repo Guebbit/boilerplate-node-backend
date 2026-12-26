@@ -1,57 +1,52 @@
 ---
 source: src/modules/account/tests/integration/export.test.ts
-source_sha256: 77b5e7141b7ab84b7848d254d56eea45e1c90ab6c179c41cc6eeed94bef72016
+source_sha256: 213f2dbb3c5bbc5ece2a719a0221ae5ca2d14dc3478669ce9dce107ce449dd9a
 context_sha256: 4f23828f79c75f23fba24ca5087eccd81872b3ae3fa3d5b1b027fbc9edd9f1ca
-generated_at: 2026-12-14T11:30:55.893692+00:00
+generated_at: 2026-12-25T00:06:16.729872+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/integration/export.test.ts
 
 ## Purpose
-Integration test for the account data export treated as a job. Asking for an export records a row and queues a build. The worker writes the file and mails a link. A download streams the file to its owner. Erasure and the reaper remove the row and file together. It runs against real Mongo, a real temporary export directory and the real services. The only fakes are the mail queue and the audit port, and both are captured in memory. The HTTP side of the same flow is covered by `src/modules/users/tests/contract/api.contract.test.ts`.
+Integration test suite for the account data export treated as a job. It covers four steps: a request records a row and queues a build, the worker writes the file and mails a link, a download streams the file to its owner, and erasure or the reaper removes row and file together. It uses real Mongo, a real temporary export directory and the real services. Only the mail queue and the audit port are faked, and both are captured. The HTTP side of the same flow is covered by `src/modules/users/tests/contract/api.contract.test.ts`.
 
 ## Key elements
-- **`mockOutbox` / `jest.mock('@infrastructure/adapters/mailer')`**: replaces `enqueueEmail` and records `to`, `template`, `data` and `urgent` for each mail. The rest of the mailer module stays real.
-- **`mockAudit` / `jest.mock('@infrastructure/observability/audit')`**: replaces `recordAudit` and captures the fields whenever a context is passed.
+- **`mockOutbox`**: captures every mail passed to a mocked `enqueueEmail` from `@infrastructure/adapters/mailer`. Each entry holds `to`, `template`, `data` and `urgent`.
+- **`mockAudit`**: captures the fields passed to a mocked `recordAudit` from `@infrastructure/observability/audit`. It records only when a context is given.
 - **`setupTestDb()`**: sets up the test database.
-- **`beforeEach` / `afterEach`**:
-  - `beforeEach` creates a temp directory (`root`), points `NODE_ACCOUNT_EXPORT_STORE_PATH` at it, and clears the captured mail and audit lists.
-  - `afterEach` calls `settleInlineExports()`, restores the original personal-data sections, restores mocks, and deletes the directory.
-- **`section(name, value)` and `basicSections()`**: build fixed `PersonalDataSection`s. The basic set is a `profile` section and a `cart` section.
-- **`requestFor(overrides)`**: creates a verified user, calls `requestExport`, and throws if the request is refused.
-- **`fileOf(name)`**: reads a finished export file from `root`.
-- **`downloadOf(userId)`**: calls `openOwnExport` and returns the streamed text, or `undefined` when there is nothing to send.
-- **`gate()`**: returns a `profile` section that blocks the build until `release()` is called.
-- **`exportDueIn(email, millis)`**: builds a ready export, then sets its `expiresAt` relative to now. It is used for expiry and reaper cases.
-- **Test groups visible in this excerpt**:
-  - "what the export holds of the users module": the export lists linked OAuth providers and enrolled 2FA methods, and the TOTP secret never appears in the file.
-  - "the profile section of the export":
-    - Fields the schema keeps out of plain reads (`select: false` fields such as backup codes, reauth code, MFA state and `tokensValidAfter`) are absent from the profile.
+- **Lifecycle hooks**: `beforeAll` saves the registered personal-data sections. `beforeEach` creates a temp dir, sets `NODE_ACCOUNT_EXPORT_STORE_PATH` to it and clears both capture arrays. `afterEach` calls `settleInlineExports()`, restores the sections, restores mocks and deletes the temp dir.
+- **Helpers**:
+  - `section(name, value)` builds a fixed-value `PersonalDataSection`.
+  - `basicSections()` returns a profile section and a cart section.
+  - `requestFor(overrides)` creates a verified user and requests an export, throwing if it is refused.
+  - `fileOf(name)` reads an export file from the temp dir.
+  - `downloadOf(userId)` streams `openOwnExport` to text, or returns `undefined` when there is nothing to send.
+  - `gate()` returns a profile section that blocks the build until `release()` is called.
+  - `exportDueIn(email, millis)` makes a ready export and moves its `expiresAt`.
+- **Visible test groups**:
+  - "what the export holds of the users module" checks that linked OAuth providers and armed two-factor methods are listed with no secret.
+  - "the profile section of the export" checks several things:
+    - Fields the schema excludes from plain reads, such as backup codes, `reauthCode` and `tokensValidAfter`, do not appear in the file.
     - The phone is shown readable and `purgeAt` is included.
-    - An unreadable stored phone fails the export, which is checked through the `failedCount()` helper. The phone ciphertext is copied from another account, so the id bound into it no longer matches.
+    - A phone ciphertext copied from another account makes the export fail, logs an error and increments the failure counter.
 
 ## Relationships
-- **Code under test**:
-  - `services/export`: `requestExport`, `openOwnExport`, `readOwnExport`, `settleInlineExports`.
-  - `services/export-job`: `runExportJob`.
-  - `services/export-rows`: `reapExpiredExports`.
-  - `services/personal-data-registry`: `personalDataSections` and `setPersonalDataSections`, used to swap sections in and out.
-- **Persistence and observability**:
-  - `repository` (`accountExportRepository`) and `model` (`accountExportModel`) are used to inspect and alter export rows.
-  - `metrics` (`accountExportFailedTotal`) is read to check failure counts.
-  - `@kernel/outbox` (`outboxEventModel`) is used for outbox assertions.
-  - `logger` is spied on, with `error` silenced, in failure cases.
-- **Users module**:
-  - `users/repository` (`userRepository`) and `users/tests/factories` (`createUser`, `eraseAsScheduled`) create and mutate accounts.
-  - `users/friends/account` (`accountUserService`) updates the profile and phone.
-- **Kernel and test support**:
-  - `@kernel/registry` supplies the `PersonalDataSection` type.
-  - `tests/support/callers` (`testCallerContext`), `tests/support/environment` (`setEnvironment`, `withEnvironmentOverrides`) and `@tests/response` (`asReject`) are shared helpers.
-  - `@tests/http` is imported for its side effects only.
+- **`services/export`**: supplies `requestExport`, `openOwnExport`, `readOwnExport` and `settleInlineExports`.
+- **`services/export-job`**: supplies `runExportJob`.
+- **`services/export-rows`**: supplies `reapExpiredExports`.
+- **`services/personal-data-registry`**: `personalDataSections` and `setPersonalDataSections` let cases swap in their own sections and restore the originals afterwards.
+- **`@kernel/registry`**: supplies the `PersonalDataSection` type.
+- **`account/repository` and `account/model`**: `accountExportRepository` and `accountExportModel` give access to the stored rows. For example, `exportDueIn` uses `updateOne` on the model to set `expiresAt`.
+- **`account/metrics`**: `accountExportFailedTotal` is used to check failure counts.
+- **`kernel/outbox`**: `outboxEventModel` is imported for outbox assertions.
+- **`infrastructure/adapters/logger`**: the `logger` is imported and its `error` method is spied on and silenced in the failure case.
+- **`users/repository`, `users/tests/factories` and `users/friends/account`**: `createUser`, `eraseAsScheduled`, `userRepository` and `accountUserService` set up users and their data. `updateOwnProfile` is used to store a phone.
+- **`tests/support` (`@tests/*`)**: the helpers `setEnvironment`, `withEnvironmentOverrides`, `asReject` and `testCallerContext`, plus `setupTestDb`, come from here.
+- **`@tests/http`**: imported for its side effect. It builds the app, which installs the real section list and erasers.
 
 ## Notes
-- No broker runs in tests, so every build runs inline after the request resolves. Call `settleInlineExports()` before asserting on the file, mail or row.
-- Importing `@tests/http` builds the app. That runs every module's `onRegistered`, which installs the real section list and the real erasers. `beforeAll` captures the section list, and `afterEach` restores it.
-- The `mock*` prefix on the capture arrays is deliberate. It lets the hoisted `jest.mock` factories close over them.
-- Tests check that secrets and `select: false` fields stay out of the export file. They plant distinctive `marker-*` values and assert that none appear anywhere in the serialized profile.
+- No broker runs in tests. Builds run inline after the request resolves, so `settleInlineExports()` is the "wait for the worker" step. Every `afterEach` also calls it.
+- Each case gets its own temp export directory through the `NODE_ACCOUNT_EXPORT_STORE_PATH` environment variable.
+- The `mock*` prefix on the capture arrays is needed so the hoisted `jest.mock` factories may reference them.
+- Cases that install custom sections rely on `afterEach` to restore the originals. The app's real sections come from the `@tests/http` import.

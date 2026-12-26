@@ -1,43 +1,39 @@
 ---
 source: src/modules/account/controllers/post-login.ts
-source_sha256: ed06734e18df943a2c8bebea3ff0885c7fcfdc32d5f730e78cf1b7ff60309092
-context_sha256: 43e356bd1cc52aec82aa7ac032ee024270b0975e606cf713f6cedff20251103f
-generated_at: 2026-11-22T03:25:39.378232+00:00
+generated_at: 2026-12-24T23:53:53.964211+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/controllers/post-login.ts
 
 ## Purpose
-Express controller for `POST /account/login`. It validates the optional `remember`/`transport` fields, delegates the credential check to the account service, and then either completes the login (issuing a session) or returns an intermediate challenge for 2FA or pending account deletion. Metrics, audit and analytics for success and failure are emitted here rather than in the service.
+Express controller for `POST /account/login`. It checks credentials through `accountService.login`. It then does one of three things: returns a 2FA challenge, returns a deletion-pending claim check, or mints a full session (refresh token, cookies, short-lived access token). Success and failure metrics, audit and analytics are emitted here rather than in the service.
 
 ## Key elements
-- `rememberSchema`: zod schema for `remember` (`RememberTier` enum) and `transport` (`SESSION_TRANSPORTS` enum), both optional.
-- `postLogin(request, response)`: the exported handler. `request.body` is typed `LoginRequest | undefined` because express 5 leaves it undefined when no parser matches.
-  - Parses only `remember` and `transport` via `parseBody`, and returns early if that fails. The full body (`request.body ?? {}`) goes unparsed to `accountService.login`.
-  - Takes `provedAt = Date.now()` before the hash check, so a password changed while it runs refuses this login.
-  - On a refused result (`refused`), calls `recordLoginFailure` and returns.
-  - **2FA branch** (`data.twoFactorEnabledAt`): responds 200 with `buildLoginChallenge(data, [AMR.password])`. No session or cookies, and no login recorded.
-  - **Deletion-grace branch** (`isRestorable(data)`): responds 200 with `buildDeletionPending(data, [AMR.password])`. The client then restores via `POST /account/login/restore` or walks away.
-  - **Normal branch**: `issueSession` → `recordLoginSuccess` → `withAccountView` → `rememberDevice` → `successResponse<LoginOutcome>(..., 200)`.
-  - `.catch` passes any error to `rejectDatabaseError(response, 'postLogin', error)`.
+- `postLogin(request, response)`: the exported handler. `request.body` is typed `LoginRequest | undefined`, because Express 5 leaves it undefined when no parser matched.
+- `rememberSchema`: a zod schema for the optional `remember` (`RememberTier`) and `transport` (`SESSION_TRANSPORTS`) fields. These are the only fields the controller parses itself.
+- Flow of the handler:
+  1. Parse `remember` and `transport` with `parseBody`. A failure returns early with a 422.
+  2. Record `provedAt = Date.now()` as the step-up clock.
+  3. Call `accountService.login(request.body ?? {})`. The body is passed whole and unparsed, and the service does its own parsing.
+  4. If `refused(response, result)` is true, call `recordLoginFailure` and stop.
+  5. **2FA branch**: if `data.twoFactorEnabledAt` is set, respond 200 with `buildLoginChallenge(data, [AMR.password])`. No session is created and no login is recorded.
+  6. **Deletion-grace branch**: if `isRestorable(data)`, respond 200 with `buildDeletionPending(data, [AMR.password])`. The client then decides whether to call `POST /account/login/restore`.
+  7. **Normal branch**: compute `epochOf(data)`, call `issueSession(...)`, then `recordLoginSuccess`, then `withAccountView`. Finally call `rememberDevice` and respond 200 with the body as a `LoginOutcome`.
+- The `.catch` handler: calls `recordLoginFailure` only for `StaleProofError`, then calls `rejectDatabaseError(response, 'postLogin', error)`.
 
 ## Relationships
-- `src/modules/account/services/index.ts`: exports `accountService`, whose `login` does the credential check. It parses the body itself, so a malformed body gets a 422 from the service. It also compares against `DUMMY_PASSWORD_HASH` on a miss, so unknown accounts and wrong passwords both answer 401.
-- `src/modules/account/services/two-factor-challenge.ts` (`buildLoginChallenge`) and `src/modules/account/services/deletion-sign-in.ts` (`buildDeletionPending`): build the non-session outcomes.
-- `src/modules/account/session/session.ts` (`issueSession`): mints the refresh token, cookies and access token.
-- `src/modules/account/session/strategy.ts`: provides `SESSION_TRANSPORTS`.
-- `src/modules/account/session/account-view.ts` (`withAccountView`): builds the final response body.
-- `src/modules/account/session/device-cookie.ts` (`rememberDevice`): marks the browser familiar for the account's email.
-- `src/modules/account/session/login-observability.ts` (`recordLoginSuccess`, `recordLoginFailure`): metrics, audit and analytics.
-- `src/modules/account/domain/session-proof.ts`: supplies the `AMR` constants used to tag the password proof.
-- `src/modules/users/authenticatable.ts`: a graph neighbor, but not imported directly here; `isRestorable` is imported from `@modules/users`.
-- `src/infrastructure/http/controller.ts` (`parseBody`, `refused`), `src/infrastructure/http/response.ts` (`successResponse`), `src/infrastructure/http/errors.ts` (`rejectDatabaseError`): shared HTTP helpers.
-- `src/modules/account/routes.ts` presumably mounts this handler. That is not visible in this file.
-- `src/infrastructure/adapters/logger.ts`: a graph neighbor, but not used in this file.
+- `../services/index.ts` exports `accountService`, whose `login` does the credential check. `../services/two-factor-challenge` (`buildLoginChallenge`) and `../services/deletion-sign-in` (`buildDeletionPending`) build the non-session outcomes.
+- `../session/session` (`issueSession`) mints the refresh token, cookies and access token. `../session/account-view` (`withAccountView`) shapes the response body. `../session/device-cookie` (`rememberDevice`) marks the browser familiar. `../session/login-observability` supplies `recordLoginSuccess` and `recordLoginFailure`. `../session/mint-guard` supplies `StaleProofError`.
+- `../domain/session-proof` supplies `AMR` (the password method reference). `../domain/epoch` supplies `epochOf`.
+- `@infrastructure/http/controller` supplies `parseBody` and `refused`. `@infrastructure/http/response` supplies `successResponse`. `@infrastructure/http/errors` supplies `rejectDatabaseError`.
+- `isRestorable` comes from `@modules/users`. `SESSION_TRANSPORTS` comes from `../session/strategy`.
+- The handler is presumably wired up in `routes.ts`. That wiring is not visible in this file.
 
 ## Notes
-- The body is deliberately not parsed against `LoginBody` here. A 422 raised in the controller would return before `recordLoginFailure` and drop the attempt from the audit trail. The service's 422 arrives after it and is recorded.
-- `remember` is parsed first. It is not a secret, so a 422 leaks nothing about the credentials, and an unknown tier must not become a cookie with no lifetime.
-- Errors in the `.catch` (credential check, token or cookie steps) are not recorded as login failures, because the password may have been correct.
-- The 2FA and deletion branches record no login. `postLoginTwoFactor` finishes the 2FA flow.
+- **Uniform failures**: an unknown account and a wrong password both answer 401, because the service compares against `DUMMY_PASSWORD_HASH` on a miss. A malformed body gets a 422 from the service, after `recordLoginFailure` has run. A 422 raised in the controller would skip the audit trail, so the credential body is deliberately not parsed here.
+- **`remember` is parsed first** because it is not a secret and an unknown tier must not become a cookie with no lifetime.
+- **Absent body**: `request.body ?? {}` stops a `TypeError` on `request.body?.remember` and lets the service return its 422.
+- **Race protection**: `epochOf(data)` is taken from the same document the password was checked against. A password change or logout-everywhere during the hash moves the epoch, and the mint then refuses with `StaleProofError`. That error is recorded as a failed login, since the password is no longer the account's.
+- **Other errors** after the credential check, such as token or cookie failures, are not recorded as login failures.
+- The 2FA branch is completed by `postLoginTwoFactor`, and the deletion-grace branch by the restore endpoint. Both are named in comments and live elsewhere.

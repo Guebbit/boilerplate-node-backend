@@ -1,37 +1,37 @@
 ---
 source: src/infrastructure/adapters/ssrf-guard.ts
-generated_at: 2026-12-19T06:12:56.781897+00:00
+source_sha256: 88fcc777041b245212e78d587756e460468a8fff16dc146ef25ab9ba5f383050
+context_sha256: 003d949a3dd1e487a785430d6bc3a9ce111b261d5014686a0dd6f96d1b939923
+generated_at: 2026-12-24T23:42:53.085761+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/ssrf-guard.ts
 
 ## Purpose
-SSRF guard for outbound requests the server makes to a URL a person supplied (e.g. an outbound webhook, an avatar re-host). It follows the order resolve, then validate, then pin. Once a target is decided, a second DNS lookup can't give a different answer, which closes the DNS-rebinding TOCTOU window. It lives in infrastructure rather than `domain/` because it does DNS I/O. Redirects and timeouts are left to the caller. The rationale is in `docs/understand/defences/ssrf.md`.
+SSRF guard for outbound requests the server makes on behalf of a person-supplied URL (today: outbound webhooks and avatar re-hosting). It resolves DNS, then validates every resolved address, then pins the connection to the validated address. This closes the DNS-rebinding TOCTOU, where a second lookup could answer differently. It lives in infrastructure rather than `domain/` because it does DNS I/O. Range rationale, the role of the `ipaddr.js` package, and what is left to callers (redirects, timeouts) are documented in `docs/understand/defences/ssrf.md`.
 
 ## Key elements
-- **`SsrfRefusalReason`**: union of refusal causes: `invalid-url`, `insecure-scheme`, `credentials-in-url`, `dns-resolution-failed`, `unsafe-address`, `unsafe-port`.
-- **`SsrfRefusedError`**: `Error` subclass with a typed `reason` field, so callers and tests can branch on why a URL was refused.
-- **`SafeOutboundTarget`**: the result of a successful check. It has `hostname` (brackets stripped, for logging), `resolvedAddress` (the single validated address), and `lookup`, a `LookupFunction` to pass as the `lookup` option of Node's `https.request` so the connection uses the validated address.
-- **`resolveSafeOutboundTarget`**: the main entry point. It resolves a URL, validates every resolved address, and returns a pinned `SafeOutboundTarget`. It takes an optional `signal` for the caller's total time budget. Its full body is not shown here.
-- **`parseOutboundUrl`** (internal): `new URL()` parse. It requires `https:` and rejects embedded username/password. It does no I/O, so it runs before any DNS query.
-- **`isPortAllowed`** (internal): allows 443 (or an omitted port), plus any port in `outboundConfig().NODE_OUTBOUND_ALLOWED_PORTS`.
-- **`isAddressUnsafe`** (internal): allowlist check. It refuses anything that isn't a valid IP, is in the `::/96` block, or whose `ipaddr.js` library `range()` isn't `unicast`. IPv4-mapped IPv6 is unwrapped first via `ipaddr.process`.
-- **`resolveAllAddresses`** (internal): a literal IP resolves to itself. A name is looked up with `resolve4` and `resolve6` via `Promise.allSettled`, and the results are merged. It throws `dns-resolution-failed` if neither returns anything. It is raced against the abort signal when one is given.
-- **`rejectOnAbort` / `abortReason`** (internal): make the DNS lookups honour the caller's abort signal, since `resolve4`/`resolve6` take none. `abortReason` duck-types `name`/`message` to normalise the abort reason into an `Error`.
-- **`buildPinnedLookup`** (internal): returns a `lookup` that ignores the hostname and always answers with the validated address. It supports both the `{ all: true }` and single-address callback shapes.
+- `SsrfRefusalReason`: union of refusal causes: `invalid-url`, `insecure-scheme`, `credentials-in-url`, `dns-resolution-failed`, `unsafe-address`, `unsafe-port`. Callers and tests can branch on it.
+- `SsrfRefusedError`: `Error` subclass carrying a `reason` field.
+- `SafeOutboundTarget`: result shape with `hostname` (brackets stripped), `resolvedAddress` (the single validated address) and `lookup`. Pass `lookup` to `https.request` so the connection uses the validated address instead of re-resolving.
+- `resolveSafeOutboundTarget`: main entry point. It parses the URL, resolves all addresses, validates them and returns a pinned `SafeOutboundTarget`. Every refusal is a promise rejection, never a synchronous throw. It takes an optional `signal` for the caller's total time budget. Its body is cut off in the visible source, so the exact exemption and port-check wiring is not described here.
+- `parseOutboundUrl` (internal): runs the no-I/O checks first. It rejects unparseable URLs, non-`https:` schemes and URLs with embedded credentials. The WHATWG `URL` parser normalizes decimal, octal and hex IPv4 literals to dotted-decimal before the address check.
+- `isPortAllowed` (internal): allows 443 (also the default when no port is given) plus ports listed in `NODE_OUTBOUND_ALLOWED_PORTS` from `outboundConfig()`.
+- `isAddressUnsafe` (internal): allowlist check. Only the `ipaddr.js` package's `unicast` range is considered safe. IPv4-mapped IPv6 is unwrapped via `ipaddr.process`. The IPv4-compatible block `::/96` is refused explicitly by CIDR. Non-IP strings are refused (fail closed).
+- `resolveAllAddresses` (internal): a literal IP resolves to itself. A name is looked up with `resolve4` and `resolve6` through `Promise.allSettled`, so a failure on one record type doesn't hide the other. It rejects with `dns-resolution-failed` only if neither returns addresses.
+- `rejectOnAbort` and `abortReason` (internal): race the DNS lookup against an `AbortSignal`, because `resolve4`/`resolve6` take no signal.
+- `buildPinnedLookup` (internal): returns a `lookup` function that ignores the hostname and always answers with the validated address. It handles both the `{ all: true }` array callback and the single-address callback.
 
 ## Relationships
-- **`src/infrastructure/adapters/config.ts`**: supplies `outboundConfig()`, whose `NODE_OUTBOUND_ALLOWED_PORTS` extends the allowed port list.
-- **`src/infrastructure/adapters/ssrf-exemptions.ts`**: `isSsrfExemptOrigin` is imported here. The comments say an exemption covers only the address check, never the scheme or credentials checks.
-- **`src/infrastructure/adapters/pinned-https.ts`**: a neighbor in the graph. The pinned `lookup` is designed to be passed to `https.request`, and this adapter has a unit test.
-- **`src/modules/webhooks/services/subscriptions.ts`** and **`src/modules/webhooks/transport/webhook-delivery.ts`**: webhook modules that are graph neighbors and consumers of the guard.
-- **Tests**: `tests/unit/infrastructure/adapters/ssrf-guard.test.ts` (unit), `tests/fuzz/ssrf-guard.fuzz.test.ts` (fuzz), `tests/cross-cutting/ssrf-conformance.test.ts` (cross-cutting), plus `tests/unit/infrastructure/adapters/pinned-https.test.ts` and `tests/unit/infrastructure/adapters/remote-image.test.ts`, which exercise it through their callers.
+- `src/infrastructure/adapters/ssrf-exemptions.ts` (`isSsrfExemptOrigin`) and `src/infrastructure/adapters/config.ts` (`outboundConfig`) are imported. The config supplies the allowed-ports list. The exemptions module covers only the address check, never the scheme or credentials rules.
+- `src/infrastructure/adapters/pinned-https.ts` is a neighbor in the adapters folder. It presumably consumes the `lookup` pin, though the visible source doesn't show it.
+- `src/modules/webhooks/services/subscriptions.ts` and `src/modules/webhooks/transport/webhook-delivery.ts` are neighbors in the webhooks module, matching the "outbound webhook" caller named in the docblock. The visible source doesn't show how either uses the guard.
+- `docs/understand/defences/ssrf.md` is the authoritative write-up of the defence.
+- Tests: `tests/unit/infrastructure/adapters/ssrf-guard.test.ts` (unit), `tests/fuzz/ssrf-guard.fuzz.test.ts` (fuzz), `tests/cross-cutting/ssrf-conformance.test.ts` (cross-cutting), plus `tests/unit/infrastructure/adapters/pinned-https.test.ts` and `tests/unit/infrastructure/adapters/remote-image.test.ts`.
 
 ## Notes
-- **Fail closed**: if any resolved address is unsafe, the whole hostname is refused, even when other answers are fine. The guard never checks only the first address.
-- **Refusals reject, never throw**: the documentation says every refusal, including URL parsing errors, surfaces as a rejected `Promise`, so callers can use a single `.catch()`.
-- **WHATWG URL normalization**: decimal, octal and hex IPv4 literals are canonicalised by `new URL()` before the address check.
-- **No development exception on the scheme**: `https:` is required even for exempt hosts.
-- **`::/96` (IPv4-compatible IPv6)** is refused by explicit CIDR because the `ipaddr.js` library classifies it as unicast.
-- **Jest realm quirk**: `abortReason` avoids `instanceof Error` because of cross-realm `DOMException` mismatches under Jest's VM sandboxing.
+- The checks fail closed. A single unsafe address in a multi-answer DNS response refuses the whole hostname.
+- The scheme and credentials rules have no development or demo-host exemption.
+- The `abortReason` helper uses duck typing on `name` and `message` instead of `instanceof Error`. Under Jest's VM sandbox, the `DOMException` from `AbortSignal.timeout` is a cross-realm object that fails `instanceof`.
+- Redirects and timeouts are deliberately left to the caller, per the module docblock.

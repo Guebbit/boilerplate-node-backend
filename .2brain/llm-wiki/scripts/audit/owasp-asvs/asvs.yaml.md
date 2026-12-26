@@ -1,33 +1,37 @@
 ---
 source: scripts/audit/owasp-asvs/asvs.yaml
-generated_at: 2026-12-19T06:01:44.272339+00:00
+source_sha256: b8e04984b1e51ec3569cef91e93a13229ecb3d5ca8ff12e5fcae981b9772a492
+context_sha256: a686e633de30b7445d9487a2b6d87ad02b2f2893ef409def356be5fb55891ffb
+generated_at: 2026-12-24T23:29:15.082387+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/owasp-asvs/asvs.yaml
 
 ## Purpose
-A YAML registry of OWASP ASVS 5.0.0 requirements (the backend half) used by the audit skill at `scripts/audit/owasp-asvs/SKILL.md`. Each row pairs a verbatim ASVS requirement with pointers to the project's docs pages that describe the defence. This lets an audit check the code against each requirement. The text was generated once from the official v5.0.0 CSV on 2026-11-25 and has been edited by hand since. There is no generator to re-run.
+The backend half of the OWASP ASVS 5.0 rule registry. It lists the ASVS 5.0.0 requirements that the audit skill checks the codebase against. Each row holds the requirement text, copied verbatim from the official CSV, plus "evidence" hints that point to the docs pages describing the relevant defences. It was generated once on 2026-11-25 and has been edited by hand since, because there is no generator to re-run. The file is a separate work under CC BY-SA 4.0, and the licence covers this file alone.
 
 ## Key elements
-- **`version: 1`**: schema version of the registry.
-- **`rules:`**: the list of requirement rows. Each row has these fields:
-  - `id`: unique, in the form `asvs-<chapter>-<section>-<item>`, e.g. `asvs-1-2-4`.
-  - `req`: the ASVS requirement number, e.g. `1.2.4`.
-  - `level`: `1` or `2`, the lowest ASVS level that requires it.
-  - `section`: the ASVS section name, e.g. `Injection Prevention` or `Sanitization`.
-  - `applies_when`: `null`, or a sentence saying when the row applies. A row that doesn't apply is reported NOT-APPLICABLE with the reason, never skipped.
-  - `rule`: the requirement text, verbatim. The audit re-reads it against the standard.
-  - `evidence`: docs pages and anchors to start from. Examples are `docs/understand/defences/injection.md#…` and `docs/understand/defences/client-side.md#…`.
-- **Scope**: all level 1 and 2 requirements, except chapter V17 (WebRTC), the OAuth/OIDC provider parts of V10 (V10.4, V10.6, V10.7), and all of level 3.
-- **Visible rows**: V1 (Encoding and Sanitization Architecture, Injection Prevention, Sanitization), e.g. `asvs-1-1-1` through `asvs-1-3-7`.
+- `version: 1`: the schema version of the registry.
+- `rules:`: the list of requirement rows. Each row has these fields:
+  - `id`: unique, in the form `asvs-<chapter>-<section>-<item>`, for example `asvs-1-2-4`.
+  - `req`: the ASVS requirement number, for example `1.2.4`.
+  - `level`: `1` or `2`, the lowest ASVS level that requires the row.
+  - `section`: the ASVS section name, for example "Injection Prevention" or "Sanitization".
+  - `applies_when`: `null`, or a sentence saying when the row applies. A row that does not apply is reported NOT-APPLICABLE with the reason and is never skipped.
+  - `rule`: the verbatim requirement. The audit re-reads it against the standard.
+  - `evidence`: a list of docs anchors, such as `docs/understand/defences/injection.md#...` and `docs/understand/defences/client-side.md#...`. These are starting points and not verdicts, because the code decides. Test paths are deliberately excluded, since a test is a claim.
+- Scope, as stated in the header:
+  - It covers every level 1 and 2 requirement.
+  - It excludes chapter V17 (WebRTC), because the app has none.
+  - It excludes the OAuth/OIDC provider parts of V10 (V10.4, V10.6 and V10.7), because the app is a client and a resource server and never a provider.
+  - Level 3 is out of scope.
+- The visible rows cover V1 (Encoding and Sanitization Architecture, Injection Prevention, Sanitization). They include 1.1.1 to 1.1.2, 1.2.1 to 1.2.9 and 1.3.1 to 1.3.7.
 
 ## Relationships
-The only graph neighbor is `scripts/audit/tier-parity/tier-parity.ts`. This file's content shows no direct link to it, such as a reference or import. The file's header says it is read by `scripts/audit/owasp-asvs/SKILL.md`.
+- `scripts/audit/owasp-asvs/SKILL.md` reads this file, as the header comment states. The skill uses the rows as its checklist. The `evidence` anchors point it to the docs, and `applies_when` lets it report NOT-APPLICABLE.
 
 ## Notes
-- Evidence hints are a starting point, not a verdict. The code decides, and the header says no test paths are listed because "a test is a claim".
-- Several rows in a section share the same evidence list, so those anchors point to the section's topic and not to one requirement.
-- The file is licensed CC BY-SA 4.0, as a separate work inside a repository under another licence. The licence covers this file alone.
-- Only the `evidence` hints are the project's own. The requirement text is OWASP's.
-- The file is large, about 127k characters, so edit rows by hand and keep the `id` values unique.
+- The `rule` text is verbatim ASVS, so keep any edits faithful to the standard. Only the `evidence` hints are the project's own.
+- Several rows in the same section share an identical `evidence` list. These are section-level pointers and not per-requirement mappings.
+- The file is not generated. Edit it by hand, and keep each `id` unique.

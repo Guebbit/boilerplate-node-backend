@@ -1,36 +1,34 @@
 ---
 source: tests/support/file-sandbox.ts
 source_sha256: 1527c90fc1e64949c36b172b8f791dc3b1f3e2aa182a0c3bf024dc0ce02cf451
-context_sha256: 49d5f33db167990b97b633228e1bb3e73da6615205603b231f7705c17f695efd
-generated_at: 2026-12-14T13:26:38.479753+00:00
+context_sha256: 4585d8212702d15a4dfcea87ae3c3310b05cda63e41447ffd289715b87f19f5e
+generated_at: 2026-12-25T00:52:22.059181+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/file-sandbox.ts
 
 ## Purpose
-Redirects every file-writing application setting (public dir, quarantine, upload staging, account export store) into a per-test-file directory under a per-jest-instance sandbox root. Without it, those settings default to real application directories, so tests would write onto the developer's machine. It also provides the leftover-file check teardown uses to enforce that tests clean up after themselves.
+Gives each test file its own sandbox directory for every file-writing application setting. Those settings default to real application directories, so an unprotected test would write onto the developer's machine. The sandbox root is created by `global-setup.ts` and deleted at teardown. A test must remove every file it causes. Teardown fails the run and names the offending test file if any file is left behind.
 
 ## Key elements
-- `FILE_SANDBOX_ROOT_VARIABLE` (`NODE_TEST_FILES_ROOT`): the variable `global-setup.ts` uses to pass the sandbox root to workers.
-- `SANDBOXED_VARIABLES` (private): maps `NODE_PUBLIC_PATH`, `NODE_QUARANTINE_PATH`, `NODE_UPLOAD_STAGING_PATH` and `NODE_ACCOUNT_EXPORT_STORE_PATH` to the subdirectories `public`, `quarantine`, `uploads` and `exports`.
-- `sandboxDirectory(root, testPath)`: returns `<root>/<repo-relative test path with separators replaced by "__">`. The name identifies the test file that owns it.
-- `applyFileSandbox(testPath)`: overrides all four settings to point inside that test file's sandbox. It throws if `testPath` is missing or the root is unset. It assigns the values rather than using `??=`, so values from `.env` or the shell are replaced.
-- `emptyFileSandbox()`: recursively deletes the four sandbox directories for the current test file. It throws if any setting is unset or resolves outside the sandbox root, so it can't delete a real directory.
-- `leftoverFiles(root)`: returns `SandboxLeftovers[]` (`{ sandbox, files }`) for sandboxes that still hold files, sorted by sandbox name. Directories don't count. A missing root yields an empty result.
-- `describeLeftovers(leftovers)`: builds the multi-line teardown failure message, with `__` converted back to `/` so it names each test file.
-- `fileExists(target)`: `stat`-based check that resolves `false` on any rejection.
-- `SandboxLeftovers`: the type of one test file's leftovers.
+- `FILE_SANDBOX_ROOT_VARIABLE` (`'NODE_TEST_FILES_ROOT'`): the variable `global-setup.ts` uses to pass this jest instance's sandbox root to the workers.
+- `SANDBOXED_VARIABLES` (internal): maps `NODE_PUBLIC_PATH`, `NODE_QUARANTINE_PATH`, `NODE_UPLOAD_STAGING_PATH` and `NODE_ACCOUNT_EXPORT_STORE_PATH` to the subdirectories `public`, `quarantine`, `uploads` and `exports`.
+- `sandboxDirectory(root, testPath)`: returns `root/<repo-relative test path with separators joined by '__'>`, so a leftover's directory name identifies its owner.
+- `applyFileSandbox(testPath)`: overrides each sandboxed setting to point at that test file's sandbox. It throws if `testPath` is missing or the root is unset.
+- `emptyFileSandbox()`: recursively deletes the current test file's sandboxed directories. It refuses, with an error, any setting that is unset or resolves outside the sandbox root.
+- `leftoverFiles(root)`: scans every per-test sandbox under the root and returns `SandboxLeftovers[]` (`{ sandbox, files }`) for those that still hold files, sorted by name. Directories don't count, and a missing root yields no leftovers.
+- `describeLeftovers(leftovers)`: builds teardown's multi-line failure message, turning `__` back into `/` in the test file names.
+- `fileExists(target)`: `stat`-based existence check that resolves `false` on any rejection.
+- `SandboxLeftovers`: the type returned by `leftoverFiles`.
 
 ## Relationships
-- `src/infrastructure/config/store.ts`: supplies `currentEnvironment()` for reading the root and settings, and `overrideEnvironment()` for applying the sandbox paths.
-- `./paths` (`REPO_ROOT`): used to compute the repo-relative test path for the sandbox name.
-- `global-setup.ts`: creates the root and publishes `NODE_TEST_FILES_ROOT`, which this module reads.
-- `global-teardown.ts`: uses `leftoverFiles` and `describeLeftovers` to fail the run when files remain.
-- Test files that write files or assert on their existence or cleanup (account and notes contract tests, `personal-data-export-isolation`, the fuzz tests, and the integration tests for export-note-translations, image-acl, orphaned-images, staff-reads, upload-claim and upload-security) rely on the sandbox. They use `fileExists` and `emptyFileSandbox` for those assertions and cleanup. The exact call sites are not visible in this file.
+- `src/infrastructure/config/store.ts`: provides `currentEnvironment` and `overrideEnvironment`. The sandbox is applied as an override because the store reads `process.env` only once. `sandboxRoot()` also reads the root from this store.
+- `tests/support/global-setup.ts`: creates the root and publishes it under `NODE_TEST_FILES_ROOT`.
+- Test suites that write files for real, such as the upload, image, orphaned-image, export and personal-token tests, along with the account/notes contract tests and the fuzz tests, are the consumers. Those that assert on written or cleaned-up files can use `fileExists`, and those that write files use `emptyFileSandbox`.
 
 ## Notes
-- It uses relative imports only, because `globalSetup` and `globalTeardown` load it outside jest's `moduleNameMapper`.
-- The sandbox is applied as an environment override, not a `process.env` write, because the config store reads `process.env` only once.
-- The rule is that each test removes every file it causes. Teardown fails the run and names the offending test file if any remain.
-- Per the module doc, a killed jest instance's root is swept by the next run.
+- It uses relative imports only, because `globalSetup` and `globalTeardown` load it outside `moduleNameMapper`.
+- `applyFileSandbox` assigns the values rather than using `??=`. A value from `.env` or the shell names a real directory, which tests must not write into.
+- It throws instead of falling back to the real directories when `globalSetup` didn't run.
+- The per-file value only takes effect because the code under test reads these settings at call time.

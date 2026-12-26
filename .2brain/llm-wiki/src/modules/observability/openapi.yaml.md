@@ -1,40 +1,40 @@
 ---
 source: src/modules/observability/openapi.yaml
 source_sha256: a6392a0a2b573f7ef3f607553bc8be9653a4badd9c9a76c6070b90301efbdf94
-context_sha256: b8639e1eac2ebea62010d8ee8d3d6b8511cf66c2214a6f3b4c9e2dc1d4e943fb
-generated_at: 2026-12-14T12:09:50.012492+00:00
+context_sha256: d4b2c4b898fde0002b8432cf408566b8c1dfde6a81c96d871960bc48c32d490a
+generated_at: 2026-12-25T00:26:10.338726+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/openapi.yaml
 
 ## Purpose
-OpenAPI 3.1.0 contract for the observability module (version `0.1.0`). It describes the operational endpoints under `/observability/*`: live events, health, Prometheus metrics, a JSON metrics overview, and recent incidents from the audit trail. All operations use the single `Observability` tag (`x-family: Core`).
+OpenAPI 3.1.0 contract (version `0.1.0`) for the observability module. It declares the module's HTTP endpoints under a single `Observability` tag (`x-family: Core`). The endpoints cover metrics, health, audit incidents and a live event stream. Shared responses, parameters and schemas are pulled from the root contract.
 
 ## Key elements
-- `GET /observability/events` (`getObservabilityEvents`): Server-Sent Events stream (`text/event-stream`). It sends `metrics.snapshot` on connect, then periodic `metrics.updated` and `heartbeat` events. It uses `cookieAuth`, and responds 401 or 403.
-- `GET /observability/health` (`getObservabilityHealth`): detailed, authenticated readiness snapshot, returned as `ObservabilityHealth`. It includes uptime, memory, system and telemetry-wiring detail. `dependencies` does no I/O, because each value comes from adapter connection state. `jobs`, `queues` and `outbox` are read live. It needs `bearerAuth` with scope `read:ObservabilitySnapshot`.
-- `GET /observability/metrics` (`getObservabilityMetrics`): raw Prometheus text (exposition format 0.0.4) for scrapers. It uses `metricsBearer` auth. It can return 401, 503 (no metrics token configured, `application/problem+json`) or 500 (`text/plain`, marked `x-not-problem: true`).
-- `GET /observability/metrics/overview` (`getObservabilityMetricsOverview`): JSON KPI summary, returned as `ObservabilityMetricsSummary`. It needs `read:ObservabilitySnapshot`.
-- `GET /observability/audit` (`listObservabilityAuditEntries`): most recent INCIDENT events, newest first, returned as `AuditLogsResponse`.
-  - Filters are `actor`, `action`, `outcome` (`success` or `failure`), `since` (exclusive) and `until` (inclusive).
-  - It also takes the shared `PageParam` and `PageSizeParam`.
-  - It can return 401, 403 or 422.
-- Local schemas under `components.schemas` include `ObservabilityHealthTelemetry`, `DependencyStatus` and the referenced response types above.
-  - `ObservabilityHealthTelemetry` has booleans `loki`, `otel`, `umami` and `faro`, plus `analytics` (`provider`: `umami`, `posthog` or `none`, and `configured`).
-  - `DependencyStatus` is one of `ready`, `connecting`, `unavailable`, `disabled`.
+- **`GET /observability/events`** (`getObservabilityEvents`): Server-Sent Events stream (`text/event-stream`) for demo dashboards. It sends `metrics.snapshot` on connect, then periodic `metrics.updated` and `heartbeat` events. It uses `cookieAuth`, guarded by `requirePermissionViaCookie`. An EventSource can't set an Authorization header, so the HttpOnly refresh cookie is the credential. Responses: 401 and 403.
+- **`GET /observability/health`** (`getObservabilityHealth`): authenticated, detailed readiness snapshot for a dashboard. It includes uptime, memory, system and telemetry-wiring detail. It is not the `/livez` or `/readyz` probe. `dependencies` does no I/O and reads adapter connection state. `jobs`, `queues` and `outbox` read live. It requires `bearerAuth` with scope `read:ObservabilitySnapshot` and returns `ObservabilityHealth`.
+- **`GET /observability/metrics`** (`getObservabilityMetrics`): raw Prometheus text (exposition format 0.0.4) for scrapers. It uses `metricsBearer`, a static bearer credential checked by `isMetricsScraper`. Responses:
+  - 401.
+  - 503 when no metrics token is configured. It denies by default and returns `application/problem+json` with `Cache-Control: no-store`.
+  - 500 as `text/plain` rather than a problem body, marked `x-not-problem: true`.
+- **`GET /observability/metrics/overview`** (`getObservabilityMetricsOverview`): JSON KPI summary for dashboards (`ObservabilityMetricsSummary`), including totals other modules add. It requires `read:ObservabilitySnapshot`.
+- **`GET /observability/audit`** (`listObservabilityAuditEntries`): the most recent incident events from the persisted audit trail, newest first, returning `AuditLogsResponse`. It requires `read:ObservabilitySnapshot`.
+  - Query filters: `actor`, `action`, `outcome` (`success` or `failure`), `since` (exclusive), `until` (inclusive), plus shared `PageParam` and `PageSizeParam`.
+  - Responses: 401, 403 and 422.
+- **Local schemas** (the visible part of the file):
+  - `ObservabilityHealthTelemetry` is a strict object with `loki`, `otel`, `umami` and `faro` booleans. `analytics` is `{provider: umami|posthog|none, configured}`.
+  - `DependencyStatus` is the enum `ready | connecting | unavailable | disabled`.
+  - The referenced `ObservabilityHealth`, `ObservabilityMetricsSummary` and `AuditLogsResponse` schemas are also local components. Their definitions are not shown here.
 
 ## Relationships
-- `shared/contracts/openapi.root.yaml`: supplies the shared `Unauthorized`, `Forbidden` and `ValidationError` responses. It also supplies the `CacheControlNoStore` header, the `Problem` schema, and the `PageParam` and `PageSizeParam` parameters, all via relative `$ref`.
-- `src/modules/audit-logs/openapi.yaml`: the audit endpoint's description contrasts it with a tenant admin's `GET /audit`. The file content shown does not reference it directly.
-- `src/modules/observability/asyncapi.yaml` and `src/modules/observability/authorization.yaml`: sibling files for the same module. The visible content does not show how they connect. The `read:ObservabilitySnapshot` scope and the "operator role" wording suggest the authorization file is related.
+- **`shared/contracts/openapi.root.yaml`**: the source of the shared `Unauthorized`, `Forbidden` and `ValidationError` responses, the `PageParam` and `PageSizeParam` parameters, the `CacheControlNoStore` header and the `Problem` schema. These are referenced by relative `$ref`.
+- **`src/modules/observability/asyncapi.yaml`**: sibling contract for the same module. The SSE stream at `/observability/events` is documented here as HTTP.
+- **`src/modules/observability/authorization.yaml`**: sibling file for the same module. The `read:ObservabilitySnapshot` scope used in `bearerAuth` is the permission it presumably defines. This is inferred from the name, not shown in this file.
 
 ## Notes
-- `/observability/events` authenticates by cookie because an `EventSource` cannot set an `Authorization` header. The HttpOnly refresh cookie is the credential (guard: `requirePermissionViaCookie`).
-- `/observability/metrics` uses a static bearer token (guard: `isMetricsScraper`) because Prometheus cannot log in or refresh a token. With no token configured it returns 503 instead of opening up.
-- `/observability/health` is not the container liveness probe (`GET /livez`) or the load-balancer readiness probe (`GET /readyz`).
-- The audit endpoint covers platform incidents only, such as `security.*` refusals, failed sign-ins and replayed refresh tokens. It does not cover customer activity.
-  - `ip` values are keyed `hmac:` digests.
-  - Retention is deployment-configured, 180 days by default.
-  - `meta.totalItems` counts all matching incidents, not just the returned page.
-- The telemetry flags show what the deployment is wired to, read from the environment and never probed. They are deliberately kept out of `status`.
+- Three distinct credential types are used: `cookieAuth` (SSE), `metricsBearer` (Prometheus) and `bearerAuth` with a scope (JSON endpoints).
+- `/observability/metrics` errors deliberately differ from the rest of the API. The 500 is Prometheus text, not RFC 7807 problem JSON.
+- The audit endpoint lists incidents only (security refusals, failed sign-ins and second factors, replayed refresh tokens, webhook subscriptions disabled for failing). Tenant activity is excluded and belongs to `GET /audit`. Retention is deployment-configured (180 days by default). IP values are keyed HMAC digests (`hmac:` plus 12 hex characters). `meta.totalItems` counts all matches, not just the page.
+- Telemetry flags in the health payload show what the deployment is wired to. They are read from the environment, never probed, and are kept out of `status`.
+- Some descriptions mention an "operator role" and others an "observability key". Both sit behind the same `read:ObservabilitySnapshot` scope.

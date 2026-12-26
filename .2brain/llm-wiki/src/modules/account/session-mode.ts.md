@@ -1,30 +1,25 @@
 ---
 source: src/modules/account/session-mode.ts
 source_sha256: a9c004e0194dda7ea02c1c1750b59e3a0cf5438b6c154e299315fc7bd543eaef
-context_sha256: 1c29434e29d7dcc588a573d107a694dcb2e9a50c756e8975cbe3f3102f2fb8a6
-generated_at: 2026-11-22T03:44:27.680325+00:00
+context_sha256: 560614159ab740f45931be1f3a71d5089ba090d04363bd421d67e96e565f5c00
+generated_at: 2026-12-25T00:02:32.862454+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/session-mode.ts
 
 ## Purpose
-Defines the two ways a deployment can keep people signed in. It is a leaf module with no imports, so the schema (a row's `mode`), the configuration (`NODE_SESSION_MODE`) and the session strategies can all reference the mode names without importing each other.
+Defines the two ways a deployment can keep people signed in. It is a dependency-free leaf module. The schema (a row's `mode`), the configuration (`NODE_SESSION_MODE`) and the session strategies can all refer to the modes without importing each other. The file points to `docs/understand/sessions.md#which-one-to-pick` for guidance on choosing.
 
 ## Key elements
-- `SESSION_MODES` — a readonly tuple, `['jwt', 'cookie']`.
-  - `jwt`: a short access token plus a rotating refresh token (the default).
+- `SESSION_MODES`: a readonly tuple `['jwt', 'cookie']`.
+  - `jwt`: a short access token plus a rotating refresh token. This is the default.
   - `cookie`: one random session id, stored hashed, in an HttpOnly cookie or a `ses_…` bearer.
-- `SessionMode` — the union type derived from `SESSION_MODES` (`'jwt' | 'cookie'`).
+- `SessionMode`: a type derived from the tuple, equal to `'jwt' | 'cookie'`.
 
 ## Relationships
-The file's own doc comment names three consumers: the schema, the configuration and the strategies. The neighbor list suggests likely matches, but the file content doesn't show any imports.
-- Schema: a row's `mode` (likely `src/modules/account/model.ts` / `src/modules/account/repository.ts`).
-- Configuration: `NODE_SESSION_MODE` (likely `src/modules/account/session/config.ts`).
-- Strategies: likely `src/modules/account/session/strategy.ts`.
-
-`src/modules/account/session/family-liveness.ts` and `src/modules/account/session/listing.ts` are also graph neighbors. Nothing in this file says how they use it.
+The file has no imports. The neighbor list shows files related through the dependency graph, but the file content shows none of their code. The header comment names three consumers: the schema (a row's `mode`), the configuration (`NODE_SESSION_MODE`) and the strategies. These plausibly map to `src/modules/account/model.ts` and `src/modules/account/repository.ts`, `src/modules/account/session/config.ts`, and `src/modules/account/session/strategy.ts`. The other neighbors (`src/modules/account/session/family-liveness.ts`, `src/modules/account/session/listing.ts`, the test factories and the integration tests) are not described by this file.
 
 ## Notes
-- Keep this file dependency-free. The leaf design is what lets the schema, configuration and strategies share these names without circular imports.
-- Adding a mode means editing `SESSION_MODES`. `SessionMode` follows automatically because it is derived from the tuple.
+- Because `SessionMode` is derived from `SESSION_MODES`, adding a mode means editing only the tuple.
+- The module stays a leaf on purpose. Don't add imports to it, or the cycle-avoidance it exists for is lost.

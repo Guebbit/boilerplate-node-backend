@@ -1,42 +1,47 @@
 ---
 source: src/modules/account/services/verification.ts
-source_sha256: dc591e76439375a0c9e58a8b18f44bfd9fadf473768ff08a2493a0829b2db577
-context_sha256: 07ac212612569ee3ac7360d72ae5115bbad09e7709ebbbfcb5377cd1af4dab00
-generated_at: 2026-11-22T03:44:19.386700+00:00
+source_sha256: 7ac447b28c03094916f2f2016db3588305388427b66c2dca47776a09a315fdbc
+context_sha256: 6ddd383c16ff2244b2a66f97a8f4b3be6031663e8904fc12cc9d8ec25bf29f2f
+generated_at: 2026-12-25T00:02:25.039866+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/verification.ts
 
 ## Purpose
-Single place where email-verification tokens are issued and the verification mail is queued. Two kinds of verification share it: proving the account's existing address (signup, explicit re-send) and proving the pending address of an email-change request. Every flow that starts either one goes through here so they cannot drift. Issuing a token atomically replaces the previous token of the same kind, so only the newest email works.
+Single place for issuing and mailing email-verification links. Two kinds of link share this mechanism: proving the address an account already has (signup, explicit re-send) and proving the new address requested via `POST /account/email-change`. Every flow that starts either kind goes through here, so they can't drift. Issuing a link atomically replaces the previous link of the same kind, so the newest email is the one that works.
 
 ## Key elements
-- `VERIFY_RESEND_SECONDS` (60) – minimum gap between verification emails for one account; the value clients count down on their Resend button.
-- `VerifyLinkType` (internal) – union of `EMAIL_VERIFY_TOKEN_TYPE` and `EMAIL_CHANGE_TOKEN_TYPE`.
-- `VERIFICATION_TARGETS` (internal) – maps each token kind to the frontend route (`verify` / `email-change`) and the address it proves (`user.email` / `user.pendingEmail`).
-- `sendVerificationEmail(user, context, type?)` – issues a token (TTL from `accountConfig().NODE_EMAIL_VERIFY_TTL_MS`), builds the mail in the recipient's locale via `verifyRequestEmail`, and queues it through `sendAccountMail` with `urgent: true`. Resolves without doing anything if the target address is missing. Defaults to the signup/re-send kind.
-- `requestEmailVerification(user, context)` – wraps `sendVerificationEmail` and records the `AUTH_EMAIL_VERIFY_REQUESTED` audit action. Kept separate so signup and email-change sends are not audited as user requests.
-- `resendCooldownRemaining(user, type)` – seconds left before another send, anchored on the live token's `sentAt`; 0 if a send may proceed.
-- `pacedSend` (internal) – shared re-send pacing: cooldown first, then the recipient mailbox budget, then the send.
-- `requestEmailVerificationFor(userId, context)` – the `POST /account/email-verification/resend` flow. Returns 404 if the user is missing and 409 (`EMAIL_ALREADY_VERIFIED`) if already verified. Otherwise it paces and sends, returning `{ resendAfter: 60 }`.
-- `resendPendingEmailVerificationFor(userId, context)` – the `POST /account/email-change/resend` flow. Mails only the pending address. If no change is pending it returns `{ resendAfter: 0 }` and sends and audits nothing. On success it audits `AUTH_EMAIL_CHANGE_RESENT`.
-- The file also documents a function that marks the account's address proven by setting `verifiedAt` on the document without saving, so the caller's own `save` persists it. Its only caller is `password-reset.ts#markResetCompleted`, which passes it as `beforeSave` to `passwordWrite`, so verification lands in the same write as the new password.
+- `VERIFY_RESEND_SECONDS` (60): seconds between verification emails for one account; the client counts this down on its Resend button.
+- `VerifyLinkType` (internal type): `EMAIL_VERIFY_TOKEN_TYPE | EMAIL_CHANGE_TOKEN_TYPE`.
+- `VERIFICATION_TARGETS` (internal): maps each link type to its frontend route (`verify` or `email-change`) and to the address it proves (`user.email` or `user.pendingEmail`).
+- `issueVerificationLink(userId, type, session?)`: issues a token through `issueToken` with `NODE_EMAIL_VERIFY_TTL_MS` as the lifetime and returns the plaintext. Marked `@internal`, so it is not exposed on `accountService`.
+- `mailVerificationLink(user, context, type, token)`: builds the localized mail with `verifyRequestEmail` and queues it through `sendAccountMail` as urgent. It resolves without sending when the target address is missing.
+- `sendVerificationEmail(user, context)`: issues an `EMAIL_VERIFY_TOKEN_TYPE` link and mails it. Signup uses this.
+- `requestEmailVerification(user, context)`: wraps `sendVerificationEmail` and records the `AUTH_EMAIL_VERIFY_REQUESTED` audit action. The wrapper keeps signup from counting as a "request".
+- `resendCooldownRemaining(user, type)`: seconds left to wait, measured from the live token's `sentAt` (`tokenSentAt`).
+- `pacedSend` (internal): applies the cooldown first, then the recipient mailbox budget (`mailRecipientRefusal`), and only then sends.
+- `requestEmailVerificationFor(userId, context)`: the full `POST /account/email-verification/resend` handler. It loads the caller's account, then returns 404 if it is missing and 409 `EMAIL_ALREADY_VERIFIED` if it is already verified. Otherwise it sends through `pacedSend` and returns `{ resendAfter: 60 }` with a 200.
+- `withdrawIfSessionsEnded(userId, sessionEpoch, token)` (internal): re-reads the account after a link is issued. If the sessions ended since the request was let in (`sessionEnded`), it spends the just-issued `EMAIL_CHANGE_TOKEN_TYPE` token in a transaction and throws `StaleProofError`. It does nothing when there is no epoch, as with personal tokens.
+- The email-change resend flow (`POST /account/email-change/resend`) begins just before the visible content ends. It mails a fresh link to the pending address only, and does nothing when no change is pending.
 
 ## Relationships
-- `./tokens` (imported, not a listed neighbor) supplies `issueToken`, `tokenSentAt`, and other token helpers. Token type constants come from `../token-types`.
-- `src/modules/account/services/mail.ts` (`sendAccountMail`) queues the mail. `src/modules/account/emails.ts` supplies `verifyRequestEmail`, `recipientLocale` and `greetableName`.
-- `src/modules/account/config.ts` provides `accountConfig()` for the link TTL.
-- `src/modules/account/cooldown.ts` provides `cooldownRemaining` and `resendTooSoon`. `src/modules/account/mail-budget.ts` provides `mailRecipientRefusal`, the per-recipient budget check.
-- `src/modules/account/services/caller.ts` provides `withOwnAccount` (used by the email-change resend) and `recordAccountAudit`.
-- `src/modules/account/domain/index.ts` provides `emailChangeNext` and `emailChangeStateOf`, used to decide whether a resend is valid for the current email-change state. It also exports `undoRestoresPreviousEmail`. `src/modules/account/domain/email-change.ts` is a related neighbor.
-- `src/infrastructure/observability/audit.ts` provides `recordAudit`. `src/modules/account/audit.ts` provides `accountAuditActions`.
-- `src/infrastructure/http/response.ts` provides `generateSuccess` and `generateReject` for the response envelopes.
-- `src/infrastructure/i18n/index.ts` provides `t` for localized messages. `src/infrastructure/i18n/context.ts` is also a neighbor, but its interaction is not visible in the shown portion of this file.
-- `accountUserService` (`@modules/users/friends/account`) loads the user with credentials.
+- `./tokens`: `issueToken`, `tokenSentAt` and `spendLiveToken` handle the token lifecycle. Other helpers (`findLiveToken`, `redeemLiveToken`, `spendThen`, `refuseLink`) are imported from the same module.
+- `../config`: `accountConfig().NODE_EMAIL_VERIFY_TTL_MS` sets the link lifetime.
+- `../emails` and `./mail`: build the localized message and enqueue it.
+- `../cooldown`: `cooldownRemaining` and `resendTooSoon` implement the cooldown and its rejection response.
+- `../mail-budget`: `mailRecipientRefusal` limits mail to a given recipient.
+- `@infrastructure/http/response`: `generateSuccess` and `generateReject` build the responses.
+- `@infrastructure/i18n`: `t` provides the localized messages.
+- `@infrastructure/observability/audit` and `../audit`: `recordAudit` and `accountAuditActions` record audit events.
+- `@infrastructure/runtime/database`: `withTransaction` runs the token spend.
+- `../domain` and `../domain/epoch`: `sessionEnded` is used. Several other domain helpers are imported (`emailChangeNext`, `emailChangeStateOf`, `undoRestoresPreviousEmail`).
+- `../session/mint-guard`: provides `StaleProofError`.
+- `@kernel/outbox`, `./revocation`, `./caller` and `@infrastructure/adapters/logger` are imported too (`announceWithin`, `nudgeOutbox`, `revokeFor`, `purgePendingLinks`, `sessionsRevokedAnnouncement`, `auditRefusedWrite`, `recordAccountAudit`, `withOwnAccount`, `logger`). Their use is in the part of the file not shown here.
 
 ## Notes
-- The cooldown is enforced in the service, not only in the route limiter. The credential limiters skip successful requests, so a successful send would otherwise spend no budget even though each one publishes mail.
-- The resend flow returns an honest 409 for an already-verified account. There is no enumeration concern because the caller is authenticated and asking about their own account.
-- The 60 s cooldown is longer than the 2FA code's 30 s because a verification link stays valid for the configured TTL.
-- Several imports (`redeemLiveToken`, `spendThen`, `refuseLink`, `revokeFor`, `EMAIL_CHANGE_UNDO_TOKEN_TYPE`, `undoRestoresPreviousEmail`, `recordAccountAudit`) are not used in the visible part of the file. They are presumably used further on.
+- The cooldown is enforced in the service, not only by the route limiter. `credentialLimiters` uses `skipSuccessfulRequests`, which suits login guesses but not a button where each success publishes mail.
+- The 409 for an already-verified account is deliberate. The caller is authenticated and asking about their own account, so there is no enumeration surface to hide.
+- Replacing a token is for UX ("newest email works"), not security. Spending any of them proves the same mailbox.
+- The recipient's own locale (`recipientLocale`) is used, with the caller's locale as the fallback. The copy is finished before the job is published, so the worker needs no locale.
+- Issuing a link also commits with an optional transaction `session`.

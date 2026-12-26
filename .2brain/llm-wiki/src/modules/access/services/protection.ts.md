@@ -1,40 +1,41 @@
 ---
 source: src/modules/access/services/protection.ts
-source_sha256: 32ebdb0e6192c86ec2193c8af129ce5a2bca9b5386cb027d6ceb4860cf9e42a2
+source_sha256: 37ec685f480ca1b2594d841b090977b433cb257e983e88bef2704a3b7e8f6fad
 context_sha256: bf3be3893dfd3acdb778aec05439dcbfecf75dfc8e8343d1f6804529d6b8166a
-generated_at: 2026-12-19T06:16:27.878482+00:00
+generated_at: 2026-12-24T23:51:18.449525+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/access/services/protection.ts
 
 ## Purpose
-Enforces "protection of people": an account that holds a staff role may only be changed by a holder of `assign:Role`. It provides the checks and the refusal envelope services use before modifying another account. The module header also mentions flagging a money step on one's own order in the audit trail, but no code for that is in this file.
+Implements the "protection of people" rule. An account that holds a staff role can be changed only by a holder of `assign:Role`. This file also builds the refusal (a `403 ROLE_MANAGEMENT_REQUIRED` envelope) and records it in the audit trail when a caller is denied.
 
 ## Key elements
-- `ROLE_PROTECTED_REASON` (`'role_protected'`): the `metadata.reason` value written on the `security.forbidden` audit row for this refusal.
-- `holdsStaffRole(userId)`: true if the user has any membership rows (site or installation). It reads membership rows fresh instead of using a session, because it is asked about the account's owner, who is not the one making the request.
-- `staffHoldersAmong(userIds)`: the batched version of `holdsStaffRole`. It runs two queries, one for the deployment tenant and one for the platform, and returns a `Set` of the ids that hold a staff role.
+- `ROLE_PROTECTED_REASON` (`'role_protected'`): the `metadata.reason` value written on the `security.forbidden` audit row.
+- `holdsStaffRole(userId)`: true if the user has any membership rows. It reads fresh from `membershipsOf` rather than from a session, because the person asked about is the account's owner, not the requester.
+- `staffHoldersAmong(userIds)`: the batched version. It makes two `rolesOfMany` queries (tenant, using `DEPLOYMENT_TENANT_ID`, and platform) and returns a `Set` of the ids that hold a staff role.
 - `canChangeAccount(context, accountId)`: decides whether the caller may change the account.
-  - It returns `true` without a lookup for the system actor or for a holder of `assign:Role`.
-  - Otherwise it looks up whether the target holds a staff role and passes that to `mayChangeAccount`.
+  - It returns `true` without a lookup if the caller is the system actor or holds `assign:Role`.
+  - Otherwise it calls `holdsStaffRole(accountId)` and passes the result to the domain's `mayChangeAccount`.
   - The caller's own account is judged like any other.
-- `roleManagementRequired()`: builds the `403 ROLE_MANAGEMENT_REQUIRED` response with the i18n message `generic.error-role-management-required`.
-- `roleProtectedRefusal(context, accountId)`: wraps `canChangeAccount`. It resolves to `undefined` if the change is allowed. Otherwise it calls `auditForbidden` (target type `user`, with `reason: 'role_protected'` and `tenantRule: true`) and resolves to the 403 envelope.
+- `roleManagementRequired()`: builds the `403` reject with `ERROR_CODES.ROLE_MANAGEMENT_REQUIRED` and the translated message `generic.error-role-management-required`.
+- `roleProtectedRefusal(context, accountId)`: returns `undefined` if the change is allowed. If it is denied, it calls `auditForbidden` and returns `roleManagementRequired()`.
 
 ## Relationships
-- `src/modules/access/domain/index.ts` (which exposes `mayChangeAccount`) and `src/modules/access/domain/protection.ts`: `mayChangeAccount` holds the actual decision rule. This file supplies its inputs: `holdsAssignRole` and `holdsStaffRole`.
-- `src/modules/access/services/memberships.ts`: `membershipsOf` and `rolesOfMany` provide the membership data.
-- `src/kernel/ability.ts`: `holds(caller, 'assign', 'Role')` checks the permission.
-- `src/kernel/access/tenant.ts`: `DEPLOYMENT_TENANT_ID` scopes the tenant-role query in `staffHoldersAmong`.
-- `src/infrastructure/observability/forbidden.ts`: `auditForbidden` records the refusal.
-- `src/infrastructure/http/response.ts`: `generateReject` and `ResponseReject` build the 403.
-- `src/infrastructure/i18n/index.ts`: `t` translates the error message. `src/infrastructure/i18n/context.ts` is a neighbor of the i18n layer.
-- `src/types/index.ts` and `src/types/auth-context.ts`: provide the `CallerContext` type.
-- `src/modules/users/services/role.ts`, `src/modules/users/services/role-refusal.ts` and `src/modules/access/services/index.ts` sit in the neighbor graph. This file does not import them, so any dependency is on their side.
+- **`../domain` (`mayChangeAccount`)**: the pure policy decision. This file supplies the caller's `holdsAssignRole` fact and the target's `holdsStaffRole` fact.
+- **`./memberships`**: `membershipsOf` and `rolesOfMany` are the data source for staff-role checks.
+- **`@kernel/ability`**: `holds(...)` checks whether the caller holds `assign:Role`.
+- **`@kernel/access/tenant`**: `DEPLOYMENT_TENANT_ID` scopes the tenant-level role lookup.
+- **`@infrastructure/observability/forbidden`**: `auditForbidden` records the refusal.
+- **`@infrastructure/http/response`**: `generateReject` and `ResponseReject` build the 403 envelope.
+- **`@infrastructure/i18n`**: `t` translates the error message.
+- **`@types` (`CallerContext`)**: the type of the caller argument.
+- **`@api/error-codes`**: supplies `ROLE_MANAGEMENT_REQUIRED`.
 
 ## Notes
-- The check runs after the route's own permission check. For example, a moderator who may erase accounts can erase customers but not the administrator.
-- The caller is deliberately required, not optional, so the protection cannot fail open. Paths with no request behind them, such as self-erasure, do not call it.
-- The `tenantRule: true` marker is what the platform operator's incident view (audit-logs) uses to leave these rows out. It does not key on `reason`.
-- A staff member without `assign:Role` cannot change their own account. An API key cannot change the account of the person who minted it.
+- `canChangeAccount` is meant to be asked after the route's own permission check. A moderator who may erase accounts can erase customers but not the administrator.
+- The caller is deliberately required, not optional, because a missing caller would have to answer yes or no, and a default "yes" would make the protection fail open. Paths with no request behind them, such as self-erasure, do not call it.
+- A key or a personal token is judged as its owner, and no token holds `assign:Role`.
+- The audit row sets `tenantRule: true` in its metadata. The platform operator's incident view (audit-logs) keys on this marker, not on `reason`, to leave such rows out.
+- `staffHoldersAmong` is meant for the inactivity reaper and users list pages.

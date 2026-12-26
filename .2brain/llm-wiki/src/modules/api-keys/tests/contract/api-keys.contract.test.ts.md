@@ -1,55 +1,52 @@
 ---
 source: src/modules/api-keys/tests/contract/api-keys.contract.test.ts
-source_sha256: f299afeb06bcb9d33adf496a9d9adeac5f48d6f5f88f6f6e06dc8afd61cdd4c7
-context_sha256: 02dfc9e4e2683acf59fb29cdbdc26ab75609d6a2560d62fb791b2b24a0313528
-generated_at: 2026-12-19T06:20:50.599711+00:00
+source_sha256: 2bff7d1ae64e783940d8996d8ca3709021b40d3fe6f90df5e18e2dbefc10746a
+context_sha256: 4f04f06a889b9ae1ca69336917607a8e0772696c278e66179434f352dbc0cebb
+generated_at: 2026-12-25T00:17:35.307275+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/contract/api-keys.contract.test.ts
 
 ## Purpose
-Contract tests for the `/api-keys` admin surface (list, read, mint, revoke) checked against the bundled `openapi.yaml`. Every route needs a human session (`bearerAuth`). Credentials minted here are exercised against other routes in `tests/cross-cutting/`, with one exception: a single test mints a `read:User` key and uses it on `GET /users`.
+Contract tests for the `/api-keys` admin surface (list, read, mint, revoke) checked against the bundled `openapi.yaml`. Every route requires a human session (`bearerAuth`). The credentials this module mints are exercised against other routes in `tests/cross-cutting/`, not in this file.
 
 ## Key elements
-- **`setupTestDb()`**: sets up the test database for the suite.
-- **`afterEach(jest.useRealTimers)`**: undoes any frozen clock.
-- **`beforeEach`**: calls `accessService.ensureTenant(DEPLOYMENT_TENANT_SLUG, ...)`. A real login only resolves `context.caller.tenantId` once the deployment tenant exists.
-- **`ahead(days)`**: returns an ISO expiry the given number of days from now (negative values give a past date).
-- **`IN_A_WEEK()`**: returns a valid expiry one week out.
-- **`mintOne(bearer)`**: mints a `read:WebhookSubscription` key and returns its id.
-- **`describe('GET /api-keys')`**:
-  - Lists credentials without a `secret`.
+- `setupTestDb()` / `afterEach(jest.useRealTimers)`: DB lifecycle and clock cleanup for every test.
+- `beforeEach`: ensures the deployment tenant exists via the access service. A real login resolves `context.caller.tenantId` only once the deployment tenant exists.
+- `ahead(days)` and `IN_A_WEEK()`: helpers that build ISO expiry timestamps. `IN_A_WEEK` gives a valid expiry well inside the one-year ceiling.
+- `mintOne(bearer)`: mints one credential through `POST /api-keys` and returns its id.
+- `describe('GET /api-keys')`: covers these behaviors:
+  - Listings never include `secret`.
   - Each item has `status: 'active'` and `actions: { revoke: true }`.
-  - `maxExpiresAt` is more than 364 days out.
-  - A comma-separated sort (`-lastUsedAt,expiresAt`) returns 200. `sort=name` returns 422.
-- **`describe('GET /api-keys/:id')`**:
-  - Returns the credential without a `secret`.
-  - `actions.revoke` goes from `true` to `false` after revocation.
-  - Unknown and malformed ids both return 404.
-- **`describe('POST /api-keys')`**:
-  - Returns 201 with a one-time `sk_`-prefixed secret and the requested permissions.
-  - Sends `Cache-Control: no-store`.
-  - A minted `read:User` key can `GET /users`.
-  - Returns 422 `VALIDATION_ERROR` for a permission the caller lacks. The test uses a platform-scope permission, `read:ObservabilitySnapshot`.
-  - Returns 422 for an empty permissions list.
-  - Returns 422 for a missing expiry.
-  - Returns 422 on the `expiresAt` field for a past expiry.
-  - Returns 422 for an expiry 367 days out. 360 days out returns 201.
-  - Returns 401 `REAUTH_REQUIRED` once the session is older than the critical reauth window.
-- **`describe('DELETE /api-keys/:id')`**: returns 204 on revoke and 404 for an unreachable id.
+  - The response carries `maxExpiresAt`, more than 364 days out.
+  - Each item names its `owner` (`{ id, username }`). A key created directly through the repository with no owner has no `owner` field.
+  - The comma-separated `sort` (for example `-lastUsedAt,expiresAt`) returns 200. A field outside the enum, such as `name`, returns 422.
+- `describe('GET /api-keys/:id')`: covers these behaviors:
+  - Reads a key back with its status and no secret.
+  - `actions.revoke` goes from `true` to `false` after the key is revoked.
+  - An unknown id and a malformed id both return 404.
+- `describe('POST /api-keys')`: covers these behaviors:
+  - Returns 201 with a one-time `secret` that starts with `sk_` and echoes `permissions`.
+  - A minted `read:User` key can call `GET /users` with 200.
+  - The response has `Cache-Control: no-store`.
+  - Returns 422 `VALIDATION_ERROR` for a permission the caller lacks (`read:ObservabilitySnapshot`, a platform-scope permission, with `details.field: 'permissions'`).
+  - Returns 422 for an empty permissions list, a missing expiry, or a past expiry (`details.field: 'expiresAt'`).
+  - Returns 401 `REAUTH_REQUIRED` when the session is older than `reauthWindowSeconds('critical')`.
+  - Also tests the expiry ceiling of one year ahead. The visible excerpt ends mid-test, so later cases are not described here.
 
 ## Relationships
-- `tests/support/contract.ts`: imported for its side effects (`@tests/contract`). It presumably wires up the OpenAPI contract checks.
-- `tests/support/setup-test-db.ts`: provides `setupTestDb`.
-- `tests/support/http.ts`: provides `api()` (the request client) and `authenticateAsRole('admin')` (returns a `bearer` header value).
-- `tests/support/clock.ts`: provides `freezeDate` and `advanceDate`. Used only in the reauth test.
-- `src/modules/access/index.ts`: supplies `accessService` and `DEPLOYMENT_TENANT_SLUG`. The `beforeEach` uses them to ensure the deployment tenant exists.
-- `src/modules/access/services/index.ts`: listed as a neighbor, but this file doesn't import it directly.
-- `src/kernel/config.ts`: supplies `reauthWindowSeconds('critical')`, which sets how far the clock advances in the reauth test.
-- `tests/support/api.ts`: listed as a neighbor, but this file doesn't import it directly.
+- `@tests/http` (`tests/support/http.ts`): provides `api()` (HTTP client) and `authenticateAsRole('admin')`, which returns `{ bearer, user }`.
+- `@tests/contract` (`tests/support/contract.ts`): imported for its side effects, which supply the contract validation against the OpenAPI spec.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): provides `setupTestDb`.
+- `@tests/clock` (`tests/support/clock.ts`): provides `freezeDate` and `advanceDate`, used in the re-authentication test.
+- `@modules/access` (`src/modules/access/index.ts`): provides `DEPLOYMENT_TENANT_SLUG`, used to ensure the deployment tenant exists.
+- `@kernel/access/tenant`: `DEPLOYMENT_TENANT_ID`, used to seed a key directly.
+- `@kernel/config`: `reauthWindowSeconds`, which sets how far to advance the clock.
+- `@modules/api-keys/repository`: used to seed an owner-less key directly.
+- `@modules/api-keys/credentials`: `mintApiKey()` supplies `publicPrefix` and `hash` for that seeded key.
 
 ## Notes
-- All tests authenticate as `admin`. Admin is unrestricted in tenant scope but not platform scope, which the over-reaching permission test relies on.
-- The `webhooks` contract suite needs the same tenant setup. The in-file comment refers to it for a fuller explanation.
-- The unknown-id and malformed-id cases are asserted to behave identically (both 404).
+- The tests are admin-only. The over-reach test relies on admin being unrestricted in tenant scope but not platform scope.
+- Test names say "contract", but several assert behavior too, such as the minted key actually authorizing `GET /users`.
+- The `webhooks` contract suite needs the same tenant setup, for the same reason.

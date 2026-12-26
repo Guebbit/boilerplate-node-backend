@@ -1,34 +1,38 @@
 ---
 source: scripts/contracts/root-assembly.ts
-generated_at: 2026-12-19T06:04:22.804212+00:00
+source_sha256: 55cc581bb7950f8f1c252e2cc96fd10ea945a037fbd975bfb2d32633fb32540c
+context_sha256: fd27ef30c8e8518398faff81248a1b0743ce27e89ef53733edc714ad8eecaa0a
+generated_at: 2026-12-24T23:31:54.626508+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/root-assembly.ts
 
 ## Purpose
-Completes the root OpenAPI document from what modules ship on disk. `shared/contracts/openapi.root.yaml` lists only paths no module owns. This file appends every module path, the missing tags and the `x-tagGroups` families to it. This is what lets a new module join the contract without any edit outside its own folder. The assembly is pure: it takes text in and returns text out, and the caller owns the disk.
+Completes the root OpenAPI document from what the modules ship. `shared/contracts/openapi.root.yaml` keeps only paths no module owns. This file appends a `$ref` for every module path, declares missing tags, and builds `x-tagGroups`, so adding a module edits nothing outside its folder. The core is pure: it takes the root's text and the fragment data and returns YAML text to bundle. A separate reader function does the disk access.
 
 ## Key elements
-- `ModuleFragment` (interface): what one module's `openapi.yaml` declares that the root needs. It holds `section` (the folder name), `paths`, the `tags` its operations use, optional `declaredTags` (with descriptions) and an optional `tier`.
-- `pathRefFor(section, urlPath)`: builds the `$ref` string `../../src/modules/<section>/openapi.yaml#/paths/<escaped path>`. It escapes JSON Pointer segments (`~` becomes `~0`, then `/` becomes `~1`).
-- `assembleRoot(rootText, fragments)`: the main function. It parses the root with `yaml`'s `parseDocument`, so comments and key order survive. It then runs three steps and serialises with `lineWidth: 0, indent: 4`. It throws if the root has no `paths` map or if a path has two owners.
-  - `appendModulePaths` adds a `$ref` entry per fragment path, in section order. It throws if a URL is claimed twice, either by two modules or by a module and the root.
-  - `appendMissingTags` adds tags the root doesn't list. A tag gets the first declaring fragment's description, or a bare `{ name }` if it is only used.
-  - `appendTagGroups` puts every tag in exactly one `x-tagGroups` family. It uses `familyOfEachTag` to choose the family.
-- `familyOfEachTag` (internal): the first module to declare a tag decides its family. That is the tag's `x-family`, or the family mapped from the module's tier through `TAG_FAMILY_OF_TIER`. Otherwise the first module whose operations use the tag decides. The fallback family is `Other`.
-- `readModuleFragments(modulesRoot)`: reads every module that ships an `openapi.yaml`, alphabetically. For each it builds a `ModuleFragment` from the parsed fragment and the module's tier.
-- `tierOfModule` (internal): reads the string tags from a module's `module.yaml` and derives the tier with `tierOfTags`. It returns `undefined` if the file is missing.
+- `ModuleFragment` (interface): one module's `section` (folder name), `paths`, `tags` used by its operations, optional `declaredTags` (with descriptions), and optional `tier`.
+- `pathRefFor(section, urlPath)`: builds `../../src/modules/<section>/openapi.yaml#/paths/<pointer>`. The URL is JSON-Pointer-escaped (`~` becomes `~0`, then `/` becomes `~1`).
+- `assembleRoot(rootText, fragments)`: the main pure function. It parses the root with `yaml`'s `parseDocument`, so comments, anchors and key order are preserved. It then applies three steps and serialises with `lineWidth: 0, indent: 4`.
+  - `appendModulePaths` adds a `$ref` entry per fragment path, in the order the fragments are given.
+  - `appendMissingTags` adds tags the root doesn't already list.
+  - `appendTagGroups` places every tag in exactly one `x-tagGroups` family.
+- `readModuleFragments(modulesRoot)`: the disk-reading entry point. It uses `modulesWith(modulesRoot, 'openapi.yaml')` to list modules, then reads each fragment. It collects the paths, the deduplicated operation tags, the declared tags, and the tier.
+- `tierOfModule` (internal): reads the module's `module.yaml` `tags` and derives the tier with `tierOfTags`. It returns `undefined` if the file is missing.
+- `familyOfEachTag` (internal): decides each tag's family. The first module that declares a tag decides, using its `x-family` or else the family for its tier. Otherwise the first module that uses the tag decides. The fallback family is `'Other'`.
 
 ## Relationships
-- `./fragments` supplies `readModuleFragment` (parses a module's fragment), `TAG_FAMILY_OF_TIER` (maps tier to tag family) and the `DeclaredTag` type.
-- `../modules-on-disk` supplies `modulesWith(modulesRoot, 'openapi.yaml')`, the folder-listing rule that decides which modules are in the contract.
-- `../docs/module-descriptor` supplies `tierOfTags`, which turns a module's tags into a tier.
-- `./openapi-bundle` is a graph neighbor. It is not imported here. The returned text is meant for `redocly bundle`, which the bundler runs.
-- Tests: `root-assembly.test.ts` covers this file directly. `authorization-bundle.test.ts` and `new-module-needs-nothing.test.ts` are related neighbors. The latter checks the "adding a module edits nothing outside its folder" goal.
+- `scripts/contracts/fragments.ts`: supplies `readModuleFragment`, `TAG_FAMILY_OF_TIER` (tier to family map) and the `DeclaredTag` type.
+- `scripts/modules-on-disk.ts`: `modulesWith` does folder-based module discovery.
+- `scripts/docs/module-descriptor.ts`: `tierOfTags` derives a module's tier from the tags it reads.
+- `scripts/contracts/openapi-bundle.ts`: not imported here. By its description, this file produces the text that gets handed to `redocly bundle`, and the bundler is the likely consumer.
+- Tests: `tests/unit/scripts/contracts/root-assembly.test.ts` covers this module directly. `authorization-bundle.test.ts` and `new-module-needs-nothing.test.ts` are related tests in the graph.
 
 ## Notes
-- `assembleRoot` only edits the document it parses. It does no file I/O. Only `readModuleFragments` and `tierOfModule` touch the disk.
-- Path order is the root's own paths first, then module paths in the order of `fragments`.
-- Tags the root already lists, or already places in a group, keep their place. A tag declared by a later fragment with a name already seen is ignored.
-- `yaml` is imported twice, once for the Document API and once as `parseYaml` for reading module tags.
+- A path claimed by two modules, or by a module and the root, throws an error. So does a root with no `paths` map.
+- The first fragment (in section order) to declare a tag wins. Later redeclarations are ignored.
+- Tags already in a root group, or already listed in the root's `tags`, keep their place.
+- If the root lacks `x-tagGroups`, it is created. Families are appended in the order they are first met.
+- `readModuleFragments` returns fragments alphabetically, which sets the order of the appended paths.
+- The file imports `yaml` twice, once for the Document API and once as `parseYaml`.

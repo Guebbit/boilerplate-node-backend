@@ -1,29 +1,32 @@
 ---
 source: src/modules/account/services/caller.ts
-source_sha256: 260620012458fa83506018cb90c41f619f0182a0030269a7568a13b3cc598741
-context_sha256: 6fb11e4e693d39021020b34e8a0cb24b7b3d2d9ea8277e2a18b8de12fd6b780b
-generated_at: 2026-11-22T03:35:42.515733+00:00
+source_sha256: c5f48e4829e425caa353d5b8bbfcb32612f7aeb61dfccb3441ec08ab094ed5b1
+context_sha256: 17b07834054f2b993e9b73fe1f8c4032aa2802a6c46750b824ce3e1cfa71ff06
+generated_at: 2026-12-24T23:58:36.752737+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/caller.ts
 
 ## Purpose
-Shared opening for account self-service flows: load the authenticated caller's own account or answer 401, and record audit entries with a consistently derived actor role. A valid token for a since-deleted account is treated as unauthenticated (401), not 404, because the route contracts declare no 404 and `isAuth` handles the same case the same way.
+Shared opening helpers for account self-service flows: load the caller's own account or answer 401, read the account safely inside a credential-write transaction, and record account audit entries. A valid token for a since-deleted account is treated as unauthenticated (401), not 404, since the contract declares no 404 on these routes and `isAuth` behaves the same way.
 
 ## Key elements
-- `withOwnAccount(userId, action, load?)` — loads the user via `load`, then runs `action(user)`. If no user is found, resolves to `generateReject(401, [])`. `action` may return a response synchronously or as a promise. `load` defaults to `accountUserService.findByIdWithCredentials`, since most flows save or verify against `select: false` secrets.
-- `recordAccountAudit(context, userId, entry)` — calls `recordAudit` with `actorUserId` set to `userId` and `actorRole` set to `'admin'` if `isUnrestrictedCaller(userId)` resolves true, otherwise `'user'`. `entry` is the audit entry minus those two fields.
+- **`Epoched<T>`** – a `ResponseSuccess<T>` plus an `epoch: number`, the session epoch stored by the change's own write. The controller uses it to re-mint the caller's session and doesn't send it to the client.
+- **`withOwnAccount(userId, action, load?)`** – loads the user and runs `action(user)`. It returns `generateReject(401, [])` if the account is missing. `load` defaults to `accountUserService.findByIdWithCredentials`, so `select: false` secrets are included.
+- **`loadCurrentAccount(userId, sessionEpoch, session)`** – reads the account with credentials inside a write's transaction. It throws `MongooseError.DocumentNotFoundError` if the account is gone. It throws `StaleProofError` if `sessionEpoch` is `undefined`, and otherwise calls `assertProofCurrent(user, sessionEpoch)`, which refuses once sessions have ended. A change committing in between causes a write conflict, so the driver retries the callback and this read refuses on the retry.
+- **`auditRefusedWrite(error, context, action)`** – returns `never`. If the error is a `StaleProofError`, it records a `failure` audit for `action`. It always rethrows the error, so other errors pass unrecorded.
+- **`recordAccountAudit(context, userId, entry)`** – calls `isUnrestrictedCaller(userId)` and records the audit with `actorUserId = userId` and `actorRole` set to `admin` or `user`. The caller supplies the rest of the entry.
 
 ## Relationships
-- `src/infrastructure/http/response.ts` — supplies `generateReject` and the `ResponseSuccess`/`ResponseReject` types used in `withOwnAccount`'s signature.
-- `src/infrastructure/observability/audit.ts` — `recordAudit` is called by `recordAccountAudit`; its parameter type defines the `entry` shape.
-- `src/modules/account/roles.ts` — `isUnrestrictedCaller` decides the audit actor role.
-- `src/modules/users/friends/account.ts` — provides `accountUserService`, whose `findByIdWithCredentials` is the default loader.
-- `src/modules/users/index.ts` — provides the `UserDocument` type.
-- The sibling account services (`email-change`, `export`, `login`, `oauth`, `password-reset`, `profile`, `reauth`, `two-factor-enrollment`, `two-factor-lockout`, `verification`) are the neighbors in the dependency graph. This file's own purpose is to serve flows like these, though the imports themselves aren't visible here.
+- Uses `generateReject` and the `ResponseReject`/`ResponseSuccess` types from `infrastructure/http/response`.
+- Uses `recordAudit` and `AuditAction` from `infrastructure/observability/audit`.
+- Uses `isUnrestrictedCaller` from `../roles` to decide the audit role.
+- Uses `accountUserService` (`@modules/users/friends/account`) and `UserDocument` for loading users.
+- Uses `assertProofCurrent` and `StaleProofError` from `../session/mint-guard`.
+- The sibling services in the graph (account-deletion, email-change, export, login, oauth, password-reset, password, profile, reauth, two-factor-enrollment, two-factor-lockout, verification) are the neighbors listed for this file. The file itself doesn't show which helpers each one uses.
 
 ## Notes
-- The actor role is read fresh each time `recordAccountAudit` runs, after the action has finished. For example, a verification promotes `unverified` to `customer`, so the role must not come from a value computed earlier.
-- The `load` parameter lets a flow supply a different loader, for example one that doesn't include credentials.
-- `recordAccountAudit` doesn't return or await the result of `recordAudit`. Its promise resolves once the role lookup completes and `recordAudit` has been called.
+- `recordAccountAudit` reads the role fresh after the action, because the action may change it (for example, verification promotes `unverified` to `customer`). Don't pass in a role computed beforehand.
+- `loadCurrentAccount` throws `DocumentNotFoundError` so that `isLostRace` can recognise it. `isLostRace` is referenced in a doc comment but isn't defined in this file.
+- `auditRefusedWrite` always throws. The thrown `StaleProofError` is expected to become a 401 further up.

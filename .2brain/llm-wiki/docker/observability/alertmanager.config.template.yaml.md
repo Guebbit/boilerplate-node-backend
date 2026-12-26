@@ -1,48 +1,56 @@
 ---
 source: docker/observability/alertmanager.config.template.yaml
 source_sha256: 4d374f6f20ae6e64fc089b8f74be282a541885e31c201270e8c99f17de15c0d1
-context_sha256: 68d3868e18fa71eb0c3b83ba254fa899c3594e42ac5bc5e370d8108b477cfd03
-generated_at: 2026-12-14T09:39:46.350075+00:00
+context_sha256: c5ae40fb97d784bf41147be3ccab72a4852658b535f62ab0f1fa4842a5541aec
+generated_at: 2026-12-24T23:25:09.610326+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/observability/alertmanager.config.template.yaml
 
 ## Purpose
-
-A template for Alertmanager's configuration, rendered at container start. Alertmanager reads no env vars, and its email `to`/`from`/`smarthost` have no `_file` form, so values are substituted before the daemon starts. The routing is the same for every client. Operator docs are referenced at `docs/operate/prometheus.md#alert-routing`.
+A template for the Alertmanager configuration, rendered when the container starts. A template is needed because Alertmanager reads no environment variables, and the email `to`, `from` and `smarthost` settings have no `_file` form. The knob values are therefore filled in before the daemon starts. The routing is the same for every client.
 
 ## Key elements
-
-- **Template markers**
+- **Markers**
   - `@NAME@` is replaced by the knob's value.
-  - `# BEGIN x` .. `# END x` lines are deleted when knob group `x` is empty. Groups can nest (`ntfy` inside `webhook-configs`), and each range is deleted on its own.
-  - A few values are bare placeholders without `@` (`ALERT_SMTP_REQUIRE_TLS`, `ALERT_TELEGRAM_CHAT_ID`).
+  - `# BEGIN x` … `# END x` lines are deleted when knob group `x` is empty.
+  - Groups can nest, for example `ntfy` inside `webhook-configs`. Each range is deleted on its own.
+  - Two values are bare tokens, `ALERT_SMTP_REQUIRE_TLS` and `ALERT_TELEGRAM_CHAT_ID`. They have no `@`, so they are presumably substituted unquoted.
 - **`global`**: `resolve_timeout: 5m`.
-- **`route`**: groups by `alertname` (`group_wait` 30s, `group_interval` 5m, `repeat_interval` 12h). The default receiver is `@RECEIVER_DEFAULT@`. Sub-routes, in order:
-  - `Watchdog` goes to `@RECEIVER_WATCHDOG@` as a heartbeat, with `group_wait` 0s, `group_interval` 30s and `repeat_interval` 1m.
-  - `AlertmanagerNotificationsFailing` with `integration="email"` goes to `@RECEIVER_NOTIFY_FAILING@`.
-  - `AlertmanagerNotificationsFailing` for any other integration goes to `@RECEIVER_DEFAULT@`.
-  - `severity="critical"` goes to `@RECEIVER_CRITICAL@`.
-- **`receivers`** (all are always defined; an emptied receiver notifies no one):
-  - `null`: a sink that notifies nobody.
-  - `email`: `email_configs`, with an optional `smtp-auth` group (`auth_username`, plus `auth_password_file` at `smtp-password`).
-  - `critical`: every enabled channel in one receiver. These are email, `webhook-configs` (`webhook` and `ntfy` as two list items, with optional `ntfy-auth` bearer token), `telegram` and `pushover`. Secrets are read from `@SECRETS_DIR@/*` files.
-  - `webhook`: a single `url_file` (`webhook-url`).
-  - `heartbeat`: `url_file` (`heartbeat-url`), with optional bearer auth from `heartbeat-token` (group `heartbeat-auth`).
-- **`inhibit_rules`**:
-  - `DependencyUnavailable` for the database mutes `HighErrorRate`, `HighP95Latency` and `UnhandledRejections`.
-  - `DependencyUnavailable` for the queue mutes `QueueJobsParked` and `WebhookRetriesStalled`.
+- **`route`**
+  - Alerts are grouped by `alertname`, with `group_wait` 30s, `group_interval` 5m and `repeat_interval` 12h.
+  - The default receiver is `@RECEIVER_DEFAULT@`.
+  - Sub-routes:
+    - `Watchdog` goes to `@RECEIVER_WATCHDOG@` with 0s wait, 30s interval and 1m repeat. It is an always-firing heartbeat, and silence on the far end means the stack is dead.
+    - `AlertmanagerNotificationsFailing` with `integration="email"` goes to `@RECEIVER_NOTIFY_FAILING@`, which is the webhook.
+    - Any other `AlertmanagerNotificationsFailing` goes to the default receiver (email).
+    - `severity="critical"` goes to `@RECEIVER_CRITICAL@`.
+  - A broken channel never reports through itself.
+- **`receivers`**
+  - `null` notifies no one. It is the sink for routes whose knob is empty.
+  - `email` has an `email_configs` entry. SMTP auth is in the nested `smtp-auth` group, which uses `auth_password_file`.
+  - `critical` combines every enabled channel:
+    - email
+    - `webhook_configs`, with a `webhook` item and an `ntfy` item. The `ntfy` item has `send_resolved: false` and optional Bearer auth through `ntfy-auth`.
+    - `telegram_configs`
+    - `pushover_configs`, with priority 2 when firing and 0 when resolved, `retry` 5m and `expire` 1h.
+  - `webhook` posts to the webhook URL.
+  - `heartbeat` posts to `heartbeat-url`, with optional Bearer auth through `heartbeat-auth`.
+- **`inhibit_rules`**
+  - `DependencyUnavailable` with `dependency="database"` mutes `HighErrorRate`, `HighP95Latency` and `UnhandledRejections`.
+  - `DependencyUnavailable` with `dependency="queue"` mutes `QueueJobsParked` and `WebhookRetriesStalled`.
   - `ApiDown` mutes `ApiRestarting`.
+  - `AuditSinkFailing` is deliberately never a target.
 
 ## Relationships
-
-The listed neighbors (`compose.production.yaml`, `gatus.dev.config.yaml`, `loki.config.yaml`, `github/workflows/ci.yml`) are not referenced in this file's content, so no direct interaction is visible here. The header only states that the file is rendered at container start.
+- The `gatus.dev.config.yaml` and `loki.config.yaml` neighbors are other files in `docker/observability`. This file doesn't reference them directly.
+- Secrets are read at runtime from files under `@SECRETS_DIR@`: `smtp-password`, `webhook-url`, `ntfy-url`, `ntfy-token`, `telegram-bot-token`, `pushover-user-key`, `pushover-token`, `heartbeat-url` and `heartbeat-token`.
+- The alert names used in the routes and inhibit rules (`Watchdog`, `AlertmanagerNotificationsFailing`, `DependencyUnavailable`, and others) must match the alert rules defined elsewhere. Those rules are not part of this file.
 
 ## Notes
-
-- A broken channel must report through a different channel, never itself. An alert sent to the broken receiver would be lost. This is why `AlertmanagerNotificationsFailing` has two routes: the first handles a failing email integration, the second covers any other integration, including the heartbeat webhook.
-- The `ntfy` item relies on the render step appending `?template=alertmanager&priority=urgent` to its URL. It sets `send_resolved: false` because the urgent priority would make a resolution buzz too.
-- `pushover` uses priority 2 while firing and 0 on resolution, so a resolution does not demand an acknowledgement. It retries every 5m and gives up after 1h.
-- `AuditSinkFailing` is deliberately never an inhibit target, because a gap in the audit trail is real whatever the cause.
-- The `email` block is duplicated in the `email` and `critical` receivers. A new channel in `critical` is added as one more group, not as a new receiver combination.
+- Every receiver is always defined. A receiver whose groups are all deleted is left empty and notifies no one.
+- The `webhook` and `ntfy` items are two entries of one list, not two keys. A second `webhook_configs` key would be a duplicate.
+- ntfy uses `send_resolved: false` because the priority is part of the URL, so a resolution would also buzz the phone. The other channels carry resolutions.
+- The render step adds `?template=alertmanager&priority=urgent` to the ntfy URL.
+- No `equal` labels are set on the inhibit rules, because the file says there is one app.

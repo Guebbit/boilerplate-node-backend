@@ -1,34 +1,39 @@
 ---
 source: shared/contracts/openapi.root.yaml
-source_sha256: 73345b0bbb563d5229f4023df86aa1ce111b69c91b4b14eac1d1609aae8983b1
-context_sha256: d8cdf8fc2efc294dae2954718ecd967b0f27a5a1924f73f00de87cb26bcbda1b
-generated_at: 2026-12-14T10:20:48.968298+00:00
+source_sha256: 7a2adb3d83c81af766f8f31fcfc41f703d1c236aca9bf497ba963358f11a3823
+context_sha256: fcd56195e8351b3d72daf39c099e3a7ff3f1184984d168461a1f9c366a7b086e
+generated_at: 2026-12-24T23:37:49.893541+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/contracts/openapi.root.yaml
 
 ## Purpose
-Root OpenAPI 3.1.0 document ("Boilerplate API", version `0.1.0`, AGPL-3.0-or-later) for a codegen-oriented contract. It holds the API-wide `info` and the conventions that apply to every operation. It also holds the error-code catalogue for codes that belong to no single module. Module-owned fragments are bundled into it.
+Root OpenAPI 3.1.0 contract ("Boilerplate API", version `0.1.0`, AGPL-3.0-or-later) for a codegen-oriented, multi-project API. It sets the cross-cutting rules that apply to every operation: language negotiation, response shapes, and error format. It also declares the error codes that belong to no single module. Module fragments are merged into it by a bundler.
 
 ## Key elements
-- **`info.description`**: the cross-cutting contract, written once so it is not repeated on every operation. It covers:
-  - **Language negotiation**: every endpoint honours `Accept-Language`. One language is picked per request from the languages switched on in `GET /locales`. It affects user-facing copy, translated entity fields and `errors[].message`, never response shape, status or `errors[].code`. Unsupported languages fall back to the default. `Content-Language` and `Vary: Accept-Language` report the pick.
-  - **Language exceptions**: reads with no words in any language (`GET /config`, the `/locales` reads) set neither header and are cached as one shared copy. The two dictionary reads name the path's language in `Content-Language`. Staff with `display:Locale` whose first `Accept-Language` choice is a switched-off language get draft text, with `Cache-Control: private, no-store`.
-  - **Success shape**: a 2xx returns the resource with no wrapper. Lists are objects (`{ items, meta }` with `PaginationMeta`, or a named key). Empty answers are `204`. Creates are `201` with `Location`.
-  - **Errors**: every 4xx/5xx the app answers is RFC 9457 `application/problem+json`, with `type: about:blank`, `title`, `status`, `detail`, `instance` (`urn:uuid:<request id>`) and an `errors` extension whose `code` is the machine key. This includes unmatched paths (404) and wrong methods (405 with `Allow`). A few statuses come bare from the HTTP server layer (400/431 before routing; 408, 413 and 400 mid-request).
-- **`x-error-codes`**: the root catalogue of error codes, each with `status` and `description`, and in most cases `scope: app`. The bundler merges every fragment's `x-error-codes` into one top-level `x-error-codes` extension. The codes visible here are:
-  - **Status-derived**: `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `PRECONDITION_FAILED`, `VALIDATION_ERROR`, `UNPROCESSABLE_CONTENT`, `CLIENT_ERROR`, `INTERNAL_SERVER_ERROR`, `METHOD_NOT_ALLOWED`, `CONTENT_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `SERVICE_UNAVAILABLE`, `QUERY_TIMEOUT`, `RATE_LIMITED`, `TOO_MANY_REQUESTS`.
+- **`info.description`**: the contract for behaviors that are deliberately not declared per operation.
+  - **Language**: `Accept-Language` picks one language per request from the languages enabled in `GET /locales`. It affects `errors[].message` and translated fields such as `title` and `description`. It never changes the response shape, the status code, or `errors[].code`. Missing wording falls back to the default language one message at a time. `Content-Language` and `Vary: Accept-Language` report the pick.
+  - **Language-neutral reads**: `GET /config`, the `/locales` reads, and any route that says so set neither header. The two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) set `Content-Language` to the language of the path.
+  - **Staff draft preview**: a caller with `readAll:Locale` whose first `Accept-Language` choice is a switched-off language gets draft text. That answer carries `Cache-Control: private, no-store` and is never stored by the server.
+  - **Successes**: a 2xx returns the resource itself with no wrapper. Lists are objects (`{ items, meta }` with `PaginationMeta`, or a named key such as `{ methods }`). Empty answers are `204`. Creates are `201` with a `Location` header.
+  - **Errors**: every 4xx/5xx the application answers is RFC 9457 `application/problem+json`. It has `type: about:blank`, `title`, `status`, `detail`, `instance` (`urn:uuid:<request id>`), and an `errors` extension whose `code` is the machine key. This covers unmatched paths (404) and wrong methods (405 with `Allow`). Probes, the Prometheus text, and the security contact file are named non-JSON exceptions.
+  - **Server-layer statuses**: the HTTP server may answer 400, 431, 408 and 413 itself, with no body.
+- **`x-error-codes`**: the catalogue of error codes that belong to no module. Each entry has `status` and `description`, and most have `scope: app`. The visible entries are:
+  - **Status defaults**: `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `PRECONDITION_FAILED` (`If-Match`), `VALIDATION_ERROR` and `UNPROCESSABLE_CONTENT` (422), `CLIENT_ERROR`, `INTERNAL_SERVER_ERROR`, `METHOD_NOT_ALLOWED`, `CONTENT_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`.
   - **Multipart limits (multer)**: `LIMIT_PART_COUNT`, `LIMIT_FILE_SIZE`, `LIMIT_FILE_COUNT`, `LIMIT_FIELD_KEY`, `LIMIT_FIELD_VALUE`, `LIMIT_FIELD_COUNT`, `LIMIT_UNEXPECTED_FILE`, `MISSING_FIELD_NAME`.
-  - **Gate and guard codes (no `scope`)**: `ROLE_MANAGEMENT_REQUIRED`, `SESSION_IDLE`, `ANTIBOT_VERIFICATION_FAILED`.
-  - **Idempotency**: `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_IN_FLIGHT`, `IDEMPOTENCY_OUTCOME_UNKNOWN`, `IDEMPOTENCY_KEY_MISMATCH`.
+  - **Availability and rate limits**: `SERVICE_UNAVAILABLE` and `QUERY_TIMEOUT` (503, with `Retry-After`), `RATE_LIMITED` and `TOO_MANY_REQUESTS` (429).
+  - **Kernel guards**: `ROLE_MANAGEMENT_REQUIRED` (403, needs `assign:Role`), `SESSION_IDLE` (401, staff or admin idle timeout), `ANTIBOT_VERIFICATION_FAILED` (403).
+  - **Idempotency (`Idempotency-Key`)**: `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_IN_FLIGHT`, `IDEMPOTENCY_OUTCOME_UNKNOWN`, `IDEMPOTENCY_KEY_MISMATCH`.
+  - The list is cut off in the visible portion, so more entries and the rest of the file (paths, components, and so on) are not covered here.
 
 ## Relationships
-The neighbors are the module fragments that make up the rest of the API: `access`, `account` and `site` (each with an `openapi.root.yaml`), plus `api-keys`, `audit-logs`, `locales`, `notes`, `observability`, `site`, `users` and `webhooks` (each with an `openapi.yaml`). The file's comments say each module declares its own error codes in its own `openapi.yaml`, and the bundler collects all of them into the published catalogue. The root keeps only the codes that belong to no module. Routes that can answer `SESSION_IDLE` or `ANTIBOT_VERIFICATION_FAILED` still list them under their own `x-error-codes`. The locales module backs the language negotiation, since `GET /locales` defines which languages are switched on.
+The neighbor files are the module fragments and shared rule files that this root document is bundled with. Only the following is visible in the file's content:
+- **Module fragments**: the `openapi.yaml` and `openapi.root.yaml` files under `src/modules/` (access, account, locales, notes, observability, personal-tokens, site, users, webhooks). The bundler collects each fragment's `x-error-codes` and publishes the combined catalogue as the bundled document's top-level `x-error-codes`. Modules declare their own codes the same way. `GET /locales`, `/locales/{locale}/messages`, `/dictionary`, the note read and `GET /config` are named in the description, and these modules presumably define them.
+- **`shared/authorization-keys.generated.yaml`, `shared/rules/rate-limits.yaml`, `shared/cases/log-redaction.cases.yaml`**: no direct reference appears in the visible content. The root mentions permission keys such as `readAll:Locale` and `assign:Role`, and rate-limit budgets, which presumably relate to the first two.
 
 ## Notes
-- The version is `0.1.0` because this is alpha. The first real version is 1.0.0 (SemVer: `0.y.z` is initial development).
-- `Accept-Language` is deliberately not declared per operation, because that would add a redundant argument to every generated client function. The `info.description` paragraph is its contract.
-- The error-code catalogue is published as a vendor extension, never as an `enum` on `errors[].code`, so adding a code is additive and not a breaking change (Zalando guideline #112).
-- `errors[].code` is the machine-readable key. `title` is always the English status phrase, and the translated sentence is in `detail`.
-- Some codes, such as `RATE_LIMITED`, carry `Retry-After`. `RATE_LIMITED` also carries `details.retryAfter`.
+- The `Accept-Language` header is intentionally not declared per operation. The description is its contract, and clients are expected to set it once in an interceptor.
+- Error codes are published only as the `x-error-codes` vendor extension and never as an `enum` on `errors[].code`. This keeps new codes additive rather than a breaking change (Zalando guideline #112).
+- Version `0.1.0` is alpha. The first real version is `1.0.0`.
+- The file refers to `docs/reference/responses.md` for response conventions.

@@ -1,33 +1,30 @@
 ---
 source: shared/rules/rate-limits.yaml
-source_sha256: 5c4bbe51fc2d1de42a34ff8230ae2ba71b20c4c2862aa604988fa3b81d38db83
-context_sha256: bce66b8d9f119002761a8629bdcb03da19dd013343f30bb3eb90c7362da401bd
-generated_at: 2026-12-14T10:24:01.560217+00:00
+source_sha256: a887e2854a54e1567b00125786a599d36efc1d8d622676f350bac7602a9972e9
+context_sha256: 4b14f774c3f19d53d91216819139101f801c385faf273f0b108a00dbfc68d457
+generated_at: 2026-12-24T23:39:43.656291+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/rate-limits.yaml
 
 ## Purpose
-Declares the kernel's rate-limit budgets as data: the browsing (global) brake, the api-key brake and the upload brake. It is a source file for code generation, not read at boot. Modules declare their own budgets in their `module.yaml` under `rateLimits:` using the same fields.
+Declares the kernel's rate-limit budgets as data: the browsing ("global") brake, the api-key brake and the image-upload brake. Modules declare their own budgets in their `module.yaml` under `rateLimits:`, using the same fields.
 
 ## Key elements
-Each entry under `rateLimits:` is keyed by its `namespace` in camelCase.
-
-- `global` (namespace `global`): browsing brake. Env var `NODE_RATE_LIMIT_MAX`, default 100, shared window, `audited: false`. It applies to every request. A request with a valid api-key is refunded once it ends and is counted against that key instead. A fake key does not earn the refund.
-- `apiKey` (namespace `api-key`): requests authenticated by an api-key, keyed on the credential rather than the address. Env var `NODE_API_KEY_RATE_LIMIT_MAX`, default 120, shared window, `audited: first`.
-- `uploads` (namespace `uploads`): routes that accept image uploads, which feed the CPU-bound `worker.image.digest` pipeline. Env var `NODE_UPLOAD_RATE_LIMIT_MAX`, default 20, shared window, `audited: true`.
-
-Field semantics (from the header comments):
-- `windowMs`: milliseconds, or `shared` to use `NODE_RATE_LIMIT_WINDOW_MS`.
-- `audited`: `true` stores every refusal. `false` stores none. `first` stores the first refusal of a key per window and logs the rest.
-- `bounds`: prose description of what the budget covers.
+All entries sit under `rateLimits:`, keyed by camelCase `namespace`.
+- `global` (namespace `global`): browsing brake over every request. Env var `NODE_RATE_LIMIT_MAX`, default 100, `windowMs: shared`, `audited: false`. A request with a valid api-key is refunded once it ends and counts against that key instead. A fake key earns no refund. A personal token never does.
+- `apiKey` (namespace `api-key`): requests authenticated by an api-key or personal token. Keyed on the credential, not the address, so each token has its own bucket. Env var `NODE_API_KEY_RATE_LIMIT_MAX`, default 120, `windowMs: shared`, `audited: first`.
+- `uploads` (namespace `uploads`): routes that accept an image upload. These feed the CPU-bound `worker.image.digest` pipeline. Env var `NODE_UPLOAD_RATE_LIMIT_MAX`, default 20, `windowMs: shared`, `audited: true`.
+- Per-entry fields: `name`, `namespace`, `environmentVariable`, `defaultMax`, `windowMs`, `bounds` (prose on what the budget covers), `audited`.
+- `windowMs` is either a number in milliseconds or `shared`, which means `NODE_RATE_LIMIT_WINDOW_MS`.
+- `audited` is `true` (every refusal stored), `false`, or `first`. With `first`, the first refusal of a key per window is stored and the rest are log lines.
 
 ## Relationships
-- `shared/cases/rate-limit-keys.cases.yaml` and `src/modules/account/module.ts` are graph neighbors. The file's content does not show how they interact with it.
+- `shared/cases/rate-limit-keys.cases.yaml` and `shared/contracts/openapi.root.yaml` are graph neighbors. The file content shows no direct reference to either, so no interaction is documented here.
 
 ## Notes
-- This file is the source for generated code, so edit it and regenerate with `npm run regenerate`. Edits to the generated output would be overwritten.
-- Key generators, success counting and skip logic are not in this file. They stay in code.
-- `apiKey` uses `audited: first` because a key over its limit is refused on every request until the window ends. One stored row per key and window records that, and storing every refusal would add a write per request.
-- Every entry currently uses the `shared` window.
+- The file is not read at boot. A generator (`npm run regenerate`) turns it into generated TypeScript, so edit this file and re-run the generator rather than hand-editing the output.
+- Key generators, what counts as a success and what is skipped stay in code, not in this file.
+- All three budgets use the shared window, so `NODE_RATE_LIMIT_WINDOW_MS` changes all of them together.
+- The `global` budget is address-keyed. `apiKey` is credential-keyed. The refund on `global` is what keeps partners behind a shared exit address from spending each other's allowance.

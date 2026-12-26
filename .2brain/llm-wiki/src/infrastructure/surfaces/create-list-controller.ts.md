@@ -1,39 +1,37 @@
 ---
 source: src/infrastructure/surfaces/create-list-controller.ts
 source_sha256: 537a71ca2a5af776f55504558b593601820f89cf3cfbd0787fc044f39bbf7787
-context_sha256: b93097c4539707afe8f64287bef4ba8d1341954d25b6b128985cc24d0f5f65b5
-generated_at: 2026-12-14T10:57:55.681527+00:00
+context_sha256: c08047484d6c15c3ee273996c150c341fa4620ed19711b9982c9a0da664714f0
+generated_at: 2026-12-24T23:47:03.693206+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/surfaces/create-list-controller.ts
 
 ## Purpose
-A factory that builds the express handler for a paged-list endpoint once, so each module only supplies what differs per entity. The flow is: `readInput` on the `list` surface, validate against the query schema, run the module's service, send the result, and route failures through `catchAs`. It is a sibling of `createSearchController`, kept separate because a search reads the body first, while a list has no body to read.
+A factory that builds the paged-list Express controller once for every module. The flow is: read the query string with `readInput(surface: 'list')`, validate it against the query schema, run the module's query, send the result, and map failures through `catchAs`. It is a sibling of `createSearchController` but is kept separate. A search reads the body first, so one controller can serve `GET /x` and `POST /x/search`. A list has no body to read.
 
 ## Key elements
-- **`ListControllerSpec<TSchema, TResult>`**: the per-entity configuration.
-  - `entity`: plural camel-case name, such as `'inventoryLevels'`. It names the operation (`getInventoryLevels`) for logs, stack traces and the generated tables in `docs/modules/`.
-  - `schema`: the generated query schema, relaxed for query strings. `page` and `pageSize` are added from `@infrastructure/http/schemas`, then `.partial()` is applied so absent values stay absent for `normalizePagination` to default.
-  - `input`: optional `RequestInputDeclaration` for fields a query string can't type. The `surface` key is omitted because it is always `list`.
-  - `runList(parsed, request)`: the module's own query. It returns the bare payload, not a pre-wrapped response.
-- **`createListController(spec)`**: returns an express handler named for the entity. The handler does the following:
-  1. Derives `operation = operationName('get', entity)`.
-  2. Calls `readInput(request, { ...input, surface: 'list' })`.
-  3. Calls `parseBody(schema, …, response)`. On failure it responds 422 and returns `undefined`, so the handler resolves early.
-  4. Calls `runList`, then `successResponse(response, result)`.
-  5. Attaches `.catch(catchAs(response, operation))`, which logs under `operation` and returns a 500.
-  6. Wraps the whole handler with `namedHandler`.
+- **`ListControllerSpec<TSchema, TResult>`** is the per-entity config:
+  - `entity`: the plural, camel-cased entity name, e.g. `'inventoryLevels'`. It names the operation (`getInventoryLevels`) in logs, stack traces and the generated `docs/modules/` tables.
+  - `schema`: the generated query schema. It is relaxed to accept query-string values (`page`/`pageSize` from `@infrastructure/http/schemas`, then `.partial()`), so absent values stay absent and `normalizePagination` owns the defaults.
+  - `input?`: a `RequestInputDeclaration` without `surface`, for fields a query string can't type. The surface is fixed to `list`.
+  - `runList(parsed, request)`: runs the module's query and returns the bare payload. `successResponse` sends it as the body as it is, so a service must not wrap it itself.
+- **`createListController(spec)`** returns the Express handler. It works in these steps:
+  1. It builds the operation name with `operationName('get', entity)`.
+  2. It wraps the handler in `namedHandler(operation, ...)`.
+  3. It calls `parseBody(schema, readInput(request, { ...input, surface: 'list' }), response)`. On failure `parseBody` has already sent a 422 and returned undefined, so the handler resolves early.
+  4. It calls `runList` and sends the result with `successResponse`.
+  5. It calls `.catch(catchAs(response, operation))`, which logs the failure under the operation name and responds 500.
 
 ## Relationships
-- `src/infrastructure/http/controller.ts` supplies `operationName`, `namedHandler`, `parseBody` and `catchAs`.
-- `src/infrastructure/http/request.ts` supplies `readInput` and the `RequestInputDeclaration` type.
-- `src/infrastructure/http/response.ts` supplies `successResponse`, which sends the result as the body.
-- These module controllers appear to be the consumers (not shown in this file): `get-api-keys`, `get-account-consultations`, `get-audit`, `get-observability-audit`, `get-deliveries` and `get-subscriptions`.
-- `createSearchController` is the sibling factory. Its `runSearch` follows the same bare-payload convention.
+- `@infrastructure/http/controller` supplies `catchAs`, `namedHandler`, `operationName` and `parseBody`.
+- `@infrastructure/http/request` supplies `readInput` and the `RequestInputDeclaration` type.
+- `@infrastructure/http/response` supplies `successResponse`.
+- These module controllers presumably build their handlers with this factory: `get-api-keys`, `get-account-consultations`, `get-audit`, `get-observability-audit`, `get-personal-tokens`, `get-deliveries` and `get-subscriptions`.
 
 ## Notes
-- `runList` must return the bare payload. `successResponse` sends it as-is, so pre-wrapping would wrap it twice.
-- The schema should be `.partial()` over `page`/`pageSize` so pagination defaults stay with `normalizePagination`.
-- `parseBody` writes the 422 itself, so the handler returns `Promise.resolve()` without calling the service.
-- Input-merging rules for the `list` surface are documented in `docs/understand/request-input.md`.
+- The `get` prefix is hard-coded, so every list handler is named `get<Entity>`.
+- `input` is spread before `surface: 'list'`, so the surface cannot be overridden.
+- The handler returns `Promise.resolve()` on validation failure, so it always returns a promise.
+- Query-string merge rules are documented in `docs/understand/request-input.md`.

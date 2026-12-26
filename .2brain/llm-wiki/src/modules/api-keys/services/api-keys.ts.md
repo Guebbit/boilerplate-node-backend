@@ -1,42 +1,47 @@
 ---
 source: src/modules/api-keys/services/api-keys.ts
-source_sha256: 38a22153fa73584486c9f4553933c8ce82a5be75a45b2909b59d4fe675f8ef2d
-context_sha256: 826c453c7ec7b9c543cdca238e3c2eb0b0881c45d195071380a431a12e97a155
-generated_at: 2026-12-14T11:46:32.637166+00:00
+source_sha256: 2d9f1585b144f8d0f1cccb1dd51ca8a2a22b09381cd7556ba9810a368fa96d83
+context_sha256: 97c7b063d68e3e910e998f571a28edde3c587b80f8c8089390c68795c9273a0d
+generated_at: 2026-12-25T00:16:35.624256+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/services/api-keys.ts
 
 ## Purpose
-Service layer for API key (machine-to-machine credential) CRUD: list, get, mint, and revoke. Everything is tenant-scoped to `context.caller.tenantId`. Minting validates the requested permission subset and expiry, stores the key, notifies the minter, and audits. Revocation is soft and audited.
+Service layer for API-key credential CRUD: list, get, mint, and revoke, plus what an owner's account erasure does to their keys. Everything is tenant-scoped: reads and writes narrow to `context.caller.tenantId`, which any `<action>:ApiKey` caller always carries.
 
 ## Key elements
-- `isMintable(id, caller)` (private): a rule may be put on a credential only if it is declared, tenant-scoped, has no step-up tier, is not marked `credential: false`, and is currently held by the minter (checked via `heldRules`).
-- `latestExpiry(now?)`: one calendar year after `now`. Exported, with an injectable clock.
-- `notifyMinted(minterId, apiKey)` (private): fire-and-forget email to the minter. It looks the user up fresh, formats the expiry with `Intl.DateTimeFormat` in the minter's locale and UTC, and calls `enqueueEmail`. Failures are only logged as warnings.
-- `findOwnApiKeys(userId)`: every key the account minted, newest first. It is unpaginated (uses `readAll`) and is meant for the account data export. Each row gets a `status`, and no secret is included.
-- `apiKeysDeleteByUserId(userId, session)`: the `personalData.erase` hook. It deletes the user's keys inside the caller's hard-delete transaction.
-- `withStatus(rows, context)` (private): adds `status` and per-row `actions`. It does one `userService.findAuthenticatableById` lookup per distinct minter, not per row. A key whose minter can no longer sign in is suspended.
-- `list(context, filters)`: a paginated search scoped to the tenant. It returns `items`, `meta` and `maxExpiresAt`.
-- `get(id, context)`: returns one key with status. A missing key and another tenant's key both give the same 404 (`generic.error-item-gone`).
-- `mint(body, context)`: validates, then creates the key. It returns a 422 with a field error on `expiresAt` if the expiry is in the past or more than a year ahead. It returns a 422 on `permissions` (with the offending keys in metadata) if any key is not mintable. It then calls `mintApiKey()` for `plaintext`, `publicPrefix` and `hash`, and creates the record through `apiKeyRepository`. On success it calls `notifyMinted` and `recordAudit` with `ADMIN_API_KEY_MINTED`. The rest of `mint`, and the revoke function, are not shown here.
+- **`list(context, filters)`**: Searches this tenant's keys through `apiKeyRepository.search` and decorates each row with `status`, `owner` and `actions`. It also returns `maxExpiresAt`, the latest expiry a mint accepts now. It never returns a secret.
+- **`get(id, context)`**: Returns one key with the same decoration as the list. A key from another tenant gets the same 404 (`generic.error-item-gone`) as a missing one.
+- **`mint(body, context)`**: Creates a credential. It validates `expiresAt` and `permissions`, then requires a session epoch.
+  - `expiresAt` must be in the future and no later than `latestExpiry`. Otherwise it returns a 422 on that field.
+  - Each requested permission must pass `mayHoldOnCredential(key, 'api_key', caller)`. Otherwise it returns a 422 on `permissions`, listing the offending keys.
+  - A missing `sessionEpoch` returns 401.
+  - It generates the secret with `mintApiKey()` and inserts through `apiKeyRepository.create`.
+  - It stores the minting session's epoch on the key. After the insert it re-reads the session. If the epoch moved, it deletes the row and returns 401, so no live key is left behind.
+  - Nothing reads that epoch mark when a key is used.
+  - The visible part of the file doesn't show the rest of the flow (audit and mail on mint).
+- **`findOwnApiKeys(userId)`**: Returns every key the account created, newest first and unpaginated, for the account's data export. It is metadata only, and each row gets a `status` computed with `banned = false`.
+- **`eraseOwnedKeys(subject, session)`**: The `personalData.erase` hook, which runs inside the hard-delete transaction.
+  - It clears the owner on the user's live keys, so keys outlive an erased owner and keep working.
+  - Only for a banned owner (`!subject.active`) does it revoke their live keys in the same transaction.
+  - It returns an `AfterErase` callback that runs after the commit. For a banned owner it records a `SYSTEM_API_KEYS_REVOKED_ON_ERASURE` audit entry under `systemCallerContext('ApiKey')`. It then calls `notifyReplace` for each live key, with reason `owner-erased-banned` or `owner-erased`.
+- **`withStatus` (internal)**: Looks up each distinct owner once through `userService.getById`. It adds `owner {id, username}`, `status` (via `apiKeyStatus`, with banned meaning `owner.active === false`) and per-row `actions`.
+- **`notifyMinted` (internal)**: A fire-and-forget email to the minter. It resolves the address fresh from the user id, formats the expiry in the minter's locale, and logs a warning on failure instead of failing the mint.
 
 ## Relationships
-- `../credentials`: `mintApiKey` generates the secret and its parts, and `displayIdOf` formats the public prefix for emails.
-- `../repository`, `../presenter` and `./actions`: the repository does search, find, create and delete. `apiKeyStatus` and `presentApiKey` shape rows, and `actionsForRows` computes the actions.
-- `../model`: supplies the `ApiKeyDocument` type. Its transform strips `hash` from output.
-- `../audit`: supplies `apiKeysAuditActions`, used with `recordAudit` from `infrastructure/observability/audit`.
-- `../emails`: `apiKeyMintedEmail`, `apiKeysRevokedEmail` and `KeysRevokedReason` build the mail content. `infrastructure/adapters/mailer` (`enqueueEmail`) sends it.
-- `@kernel/ability` (`heldRules`) and `@kernel/permissions` (`findRule`, `systemCallerContext`): the permission checks used in minting.
-- `infrastructure/http/response`: `generateSuccess`, `generateReject` and `fieldError` build the responses.
-- `infrastructure/i18n` (`t`, `getDefaultLocale`): localized error messages and the email locale. Neighbors `catalog.ts` and `context.ts` sit behind this barrel.
-- `infrastructure/persistence/search`: `readAll` and `MAX_CONFIGURED_PAGE_SIZE` for the unpaginated export.
-- `infrastructure/adapters/logger`: warning logs when the mint email fails.
-- `@modules/users` (`userService`): used to look up the minter for email and sign-in status.
+- **Persistence:** it depends on `../repository` (`apiKeyRepository`, `StoredApiKey`) and on `infrastructure/persistence/search` (`readAll`, `MAX_CONFIGURED_PAGE_SIZE`) for the unpaginated export.
+- **Credentials and presentation:** `../credentials` supplies `mintApiKey` and `displayIdOf`. `../presenter` supplies `apiKeyStatus` and `presentApiKey`. `./actions` supplies `actionsForRows`.
+- **Notices and mail:** `./notices` supplies `notifyReplace` and `notifyRevokedByManager`. `../emails` supplies the email builders. `infrastructure/adapters/mailer` (`enqueueEmail`) sends them, and `infrastructure/adapters/logger` records failures.
+- **Authorization:** `kernel/ability` (`mayHoldOnCredential`) checks the permission subset. `kernel/permissions` (`systemCallerContext`) supplies the system context for audit entries. `kernel/registry` supplies the `AfterErase` and `PersonalDataSubject` types.
+- **Expiry:** `infrastructure/security/opaque-credential` (`latestExpiry`) bounds the expiry.
+- **Responses and i18n:** `infrastructure/http/response` supplies `generateReject`, `generateSuccess` and `fieldError`. `infrastructure/i18n` supplies `t`, `getDefaultLocale` and `longUtcDateTime`.
+- **Audit:** `infrastructure/observability/audit` (`recordAudit`) and `../audit` (`apiKeysAuditActions`).
+- **Users and sessions:** `@modules/users` (`userService`) resolves owners and minters. `@modules/account/friends/api-keys` supplies `sessionIsCurrent` and `madeByEndedSession`.
 
 ## Notes
-- The permission subset is enforced only at mint time. The file's comments say the key is re-checked on every later request in `src/modules/api-keys/services/resolver.ts`, so a demoted minter cannot leave behind a key that reaches further than they now can.
-- The email is best-effort: a down queue never turns a mint into an error.
-- `context.caller.id!` is asserted non-null. The comment says the auth middleware guarantees a live session.
-- Several imports (`systemCallerContext`, `apiKeysRevokedEmail`, `KeysRevokedReason`, `Caller`) are not used in the visible code. They are presumably for the revoke path.
+- Permissions are checked once at mint time. The key then holds those rules fixed. If the minter is later demoted, the key keeps working and the key managers are mailed to replace it (`./owner-changes.ts`).
+- A key survives its owner's departure. An erased or ex-owner's keys lose their owner but are not revoked, unless the owner was banned.
+- The email notices on erasure name keys only, never the person.
+- `list` and `get` rely on `model.ts`'s transform to omit `hash`, so secrets never reach the response.

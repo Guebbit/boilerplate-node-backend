@@ -1,38 +1,35 @@
 ---
 source: tests/cross-cutting/search-regex.test.ts
-source_sha256: 2f55441d249006a66531290db871ee2c7f3b336ccca8abd0bf52a84c1a6d244d
+source_sha256: 9897f0f294f2e9f31268c031537d2ac3a2bd24dab6cab3c4d290f07f348fbe25
 context_sha256: 231bde0e0bc6c95446a96d8361b693e27ab15e66f39c0dffeff0a19f8aa3e1da
-generated_at: 2026-12-14T13:01:25.727713+00:00
+generated_at: 2026-12-25T00:45:09.179193+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/search-regex.test.ts
 
 ## Purpose
-Unit tests guarding the search helpers that turn client text into MongoDB `$regex` filters. Unescaped input is a remote DoS risk on public endpoints (`POST /products/search`, `GET /products?text=`) through catastrophic backtracking. It also causes correctness bugs: `.` matches everything, and a lone `(` becomes a 500. A separate section covers control characters, where a NUL byte caused a 500 found by `test:fuzz`.
+Example-based tests for the helpers that turn client search text into MongoDB `$regex` filters. Unescaped input is a denial-of-service risk on public, unauthenticated endpoints (`POST /products/search`, `GET /products?text=`) because catastrophic-backtracking patterns run server-side against every candidate document. It is also a correctness risk: metacharacters change what a search matches, and a lone `(` becomes a 500. The file also covers a NUL-byte 500 that fuzz testing found.
 
 ## Key elements
 - **`escapeRegex` tests**
-  - Each of 14 metacharacters is escaped so it matches itself.
-  - Ordinary text is left unchanged.
-  - `(a+)+$` becomes `\(a\+\)\+\$`. This is asserted structurally, not with a timing threshold, to avoid flaky CI.
-  - Literal inputs such as `50% (off)` match themselves, and `1.5` does not match `1x5`.
-- **"the filters that reach MongoDB"**
-  - `addTextFilter` escapes the pattern in every `$or` clause.
-  - `addRegexFilter` escapes a single field, so `.*` becomes `\.\*`.
-  - Both add nothing for `undefined`, `null`, `''` and whitespace-only values.
-- **"control characters"**
-  - `toSearchPattern` strips NUL from a term but keeps the rest (`shoes\0` becomes `shoes`).
-  - A term made only of NUL, bell, backspace, escape or DEL returns `undefined`, not `''`, because `$regex: ''` would match every document.
-  - Such a term adds no filter on either the text path or the single-field path.
-  - Stripping and escaping compose.
+  - Each metacharacter in the `METACHARACTERS` list, run through `it.each`, must match itself once escaped.
+  - `(a+)+$` must escape to exactly `\(a\+\)\+\$`. The test checks the structure instead of timing it, so it can't fail on a slow CI runner.
+  - `50% (off)` and `1.5` must match as literal text.
+- **"the filters that reach MongoDB" tests**
+  - `addTextFilter` must escape the pattern in every field of its `$or` clause.
+  - `addRegexFilter` must escape a single-field filter (`.*` becomes `\.\*`).
+  - `undefined`, `null`, `''` and whitespace-only values must add nothing to `where`.
+- **"control characters" tests**
+  - `toSearchPattern` strips NUL from text and keeps the rest (`shoes\0` becomes `shoes`).
+  - A term made only of control characters (NUL, bell, backspace, escape, DEL) returns `undefined`, not `''`, because `$regex: ''` would match every document.
+  - Both filter helpers add no filter at all for such a term.
+  - Stripping and escaping compose: `(a+)+$\0` becomes `\(a\+\)\+\$`.
 
 ## Relationships
-Imports `addRegexFilter`, `addTextFilter`, `escapeRegex` and `toSearchPattern` from `@infrastructure/persistence/search` (`src/infrastructure/persistence/search.ts`), which is the only module under test.
+Imports `addRegexFilter`, `addTextFilter`, `escapeRegex` and `toSearchPattern` from `@infrastructure/persistence/search` (`src/infrastructure/persistence/search.ts`), which is the only code under test.
 
 ## Notes
-- Filters are built on plain `Record<string, unknown>` where-objects. The tests inspect `$or` and `$regex` directly.
-- The strip is deliberately separate from escaping. A NUL is not a metacharacter but a byte the pattern language cannot hold.
-- The fuzz failure was reproduced with `RANDOM_DATA_SEED=108919307`. It affected `tag`, `category` and `text`.
-- A blank-after-strip term must drop the filter. It must not match nothing or match everything.
-- A comment in the file says the general "escapes whatever it is given" claim belongs in a separate generated-input property test, not in these hand-picked examples.
+- The NUL strip is a separate step from escaping. A NUL isn't a metacharacter, and MongoDB rejects it because it compiles the pattern as a C string.
+- The NUL bug was found by `test:fuzz` with `RANDOM_DATA_SEED=108919307`. It affected `tag`, `category` and `text`.
+- The universal claim that `escapeRegex` escapes any input is left to `search.property.test.ts`. This file only gives hand-picked examples.

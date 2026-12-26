@@ -1,29 +1,31 @@
 ---
 source: src/modules/account/controllers/post-verify-request.ts
-source_sha256: b9f2d07d8c867ce1747a043e0823ea51f14e7b0e428dfffd7511bee702b1540c
+source_sha256: 684896f513cd827c817cadd9c501af5284e6c03a3c2a749c5d1ade946f745b13
 context_sha256: 35382f0d827ad11064190fc5a24ae13555fce8d66f4f999fc65ea0ea25a084aa
-generated_at: 2026-11-22T03:27:49.024322+00:00
+generated_at: 2026-12-24T23:54:47.259816+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/controllers/post-verify-request.ts
 
 ## Purpose
-HTTP controller for `POST /account/email-verification/resend`. It is a thin adapter that re-sends the email verification link for the authenticated user (covering the case where the link sent at signup never arrived) by delegating to `accountService.requestEmailVerificationFor`.
+HTTP controller for `POST /account/email-verification/resend`. It's a thin adapter that re-sends the email verification link for the authenticated caller, which covers mail from signup that never arrived. The decision about which account states can't be verified belongs to the service, so no other caller can bypass it (see `src/modules/account/services/verification.ts`).
 
 ## Key elements
-- `postVerifyRequest(request, response)` — the only export. It reads `id` from `request.authContext`, calls `accountService.requestEmailVerificationFor(id, callerContextOf(request))`, and writes the result.
-  - If `refused(response, result)` returns true, the handler stops, since the refusal response has already been handled.
-  - Otherwise it calls `successResponse(response, result.data, result.status)`.
-  - Any rejection is passed to `catchAs(response, 'postVerifyRequest')`.
+- `postVerifyRequest(request, response)` is the only export. It does the following:
+  - Reads `id` from `request.authContext!`.
+  - Calls `accountService.requestEmailVerificationFor(id, callerContextOf(request))`.
+  - Passes the result to `refused(response, result)` and returns early if that handled it.
+  - Otherwise sends `successResponse(response, result.data, result.status)`.
+  - Routes any rejection through `catchAs(response, 'postVerifyRequest')`.
 
 ## Relationships
-- `src/infrastructure/http/controller.ts` — supplies `refused` (checks the service result and responds on refusal) and `catchAs` (error handler labelled with the controller name).
-- `src/infrastructure/http/request.ts` — supplies `callerContextOf`, which builds the caller context passed to the service.
-- `src/infrastructure/http/response.ts` — supplies `successResponse` for the success reply.
-- `src/modules/account/services/index.ts` — exports `accountService`, which holds the business logic that decides which states can be verified.
-- `src/modules/account/routes.ts` — the route that wires this handler to the endpoint. The handler itself does not register the path.
+- `src/modules/account/services/index.ts`: supplies `accountService`. All verification logic lives behind `requestEmailVerificationFor`.
+- `src/infrastructure/http/controller.ts`: supplies `refused`, which handles refused service results, and `catchAs`, which handles errors under the label `'postVerifyRequest'`.
+- `src/infrastructure/http/request.ts`: supplies `callerContextOf`, which builds the caller context from the request.
+- `src/infrastructure/http/response.ts`: supplies `successResponse`, which writes the success response.
+- `src/modules/account/routes.ts`: the route layer that wires this handler to the endpoint.
 
 ## Notes
-- The handler relies on the `isAuth` middleware having populated `request.authContext`, and reads it with a non-null assertion (`!`). Mounting it on a route without `isAuth` would fail at runtime.
-- Which account states cannot be verified is decided only in the service, not in the controller. The comment gives the reason: a second caller cannot bypass that rule.
+- `request.authContext!` is a non-null assertion. It relies on the `isAuthOrOwnerToken` middleware having run first. If this handler is mounted without that middleware, `id` destructuring will throw.
+- The controller holds no business rules. It never checks account state itself, and refusals come back as part of the service result.

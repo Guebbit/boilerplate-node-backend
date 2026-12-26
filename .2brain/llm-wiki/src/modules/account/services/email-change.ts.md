@@ -1,46 +1,50 @@
 ---
 source: src/modules/account/services/email-change.ts
-source_sha256: 5ad99bf80b644b038065c78c6657421ac6f3111b3edb944f9bc3fa6be5cf704d
-context_sha256: ca7633ec66c83ba203c7a09d0a2eaa05fd475a8d788657341ee36c30e26f8370
-generated_at: 2026-11-22T03:36:11.419669+00:00
+source_sha256: 85daa1ac0f52b6f598dd659af7ce83034cd9e6cf8ba211ce9296a262667d3b72
+context_sha256: b828b71e67a04d52af2d004a73bf25d828d05c75fae433b917bfa56010500692
+generated_at: 2026-12-24T23:59:05.181559+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/email-change.ts
 
 ## Purpose
-Implements requesting and cancelling an email change (`POST` / `DELETE /account/email-change`). A requested address is parked as `pendingEmail` and never replaces `email` until confirmed. The state-transition rules live in `../domain/email-change`, and confirming or undoing a change is handled in `./verification`.
+Implements requesting and cancelling an account email change (`POST` / `DELETE /account/email-change`). A request parks the new address as `pendingEmail` while the account keeps its current, proven `email` until the change is confirmed. Which event applies in which state is defined in `../domain/email-change`. Confirming and undoing live in `./verification`.
 
 ## Key elements
-- `requestEmailChange(userId, requestedEmail, context)` — the `POST` handler, run inside `withOwnAccount`. Checks run in this order:
-  - Same as the current address: 409 `EMAIL_ALREADY_CURRENT`.
-  - Same as the pending address: 409 `EMAIL_CHANGE_ALREADY_PENDING`, with nothing mailed.
-  - Held by another account (as `email` or `pendingEmail`): 409 `EMAIL_ALREADY_USED`.
-  - Otherwise it calls `saveRequestedEmail`.
-  - DB errors go through `rejectDatabaseEnvelope('auth', …)`. Success returns 200 with the user.
-- `saveRequestedEmail` (internal) — applies the resend cooldown first (429 `EMAIL_CHANGE_TOO_SOON`), then the mailbox budget check (`mailRecipientRefusal`). If both pass, it calls `setPendingEmail` and `notifyEmailChangeRequested`.
-- `cancelPendingEmailChange(userId, context)` — the `DELETE` handler. It loads the user with `pendingEmail` and returns 401 if the user is missing. It then calls `cancelPendingEmail`, and the call is a no-op when nothing was pending.
-- `revokeCanceledChange` (internal) — only if a change was actually pending (`emailChangeNext(..., 'cancel')` is defined), removes the `email-change` token and records the `AUTH_EMAIL_CHANGE_CANCELED` audit event.
-- `sendEmailChangeMail` (internal) — issues an undo token (`EMAIL_CHANGE_UNDO_TOKEN_TYPE`, TTL `EMAIL_CHANGE_UNDO_TTL_MS`). It mails a notice with the undo link to the OLD address, then sends the verification email to the new one via `sendVerificationEmail`.
-- `notifyEmailChangeRequested` (internal) — sends both mails, then records `AUTH_EMAIL_CHANGE_REQUESTED`.
-- `alreadyHeld` (internal) — builds the localized 409 reject using `t(messageKey)`.
+- **`requestEmailChange(userId, requestedEmail, context)`**: exported. Runs inside `withOwnAccount` and checks the request in this order:
+  1. The address is the current email: 409 `EMAIL_ALREADY_CURRENT`.
+  2. The address is already pending: 409 `EMAIL_CHANGE_ALREADY_PENDING`. Nothing is mailed.
+  3. Another account holds the address as `email` or `pendingEmail`: 409 `EMAIL_ALREADY_USED`.
+  4. Otherwise it calls `saveRequestedEmail`.
+  
+  Database errors go through `rejectDatabaseEnvelope('auth', …)`. Success returns a 200 with the user document.
+- **`alreadyHeld(code, messageKey)`**: builds a 409 reject with a localized message from `t()`.
+- **`saveRequestedEmail`**: checks the resend cooldown first and returns 429 `EMAIL_CHANGE_TOO_SOON` if it applies. It then checks the new mailbox's budget with `mailRecipientRefusal`, and a refusal is returned before anything is saved. After that it stores the request and sends the mails. A failed write goes to `auditRefusedWrite`.
+- **`cancelPendingEmailChange(userId, context)`**: exported. Loads the user with `pendingEmail` and returns 401 if the user is missing. It works out whether `cancel` applies via `emailChangeNext(emailChangeStateOf(user), 'cancel')`, then calls `accountUserService.cancelPendingEmail`. It is a no-op when nothing is pending.
+- **`revokeCanceledChange`**: only when a change was actually pending, removes the `email-change` token and records the `AUTH_EMAIL_CHANGE_CANCELED` audit.
+- **`storeRequestedEmail`**: in one transaction (`withTransaction`), it loads the account under the request's `sessionEpoch`, sets `pendingEmail`, and issues two tokens. These are an undo token (`EMAIL_CHANGE_UNDO_TOKEN_TYPE`, TTL `EMAIL_CHANGE_UNDO_TTL_MS`) and a confirm link from `issueVerificationLink`. Returns a `RequestedEmail` of `{ saved, undoToken, confirmToken }`.
+- **`notifyEmailChangeRequested`**: sends the notice email with the undo link to the old address. It then mails the verification link to the new address and records the `AUTH_EMAIL_CHANGE_REQUESTED` audit.
 
 ## Relationships
-- `@infrastructure/http/response` supplies `generateSuccess` and `generateReject`. `@infrastructure/http/errors` supplies `rejectDatabaseEnvelope`.
-- `@infrastructure/persistence/normalize-email` supplies `normalizeEmail`, used for the current and pending comparisons.
-- `../domain` supplies `emailChangeNext` and `emailChangeStateOf`, used to decide whether `cancel` applies.
-- `./caller` supplies `withOwnAccount`.
-- `../cooldown` supplies `resendTooSoon`. `./verification` supplies `resendCooldownRemaining` and `sendVerificationEmail`.
-- `../mail-budget` supplies `mailRecipientRefusal`.
-- `../emails` supplies the notice email template and the locale and name helpers.
-- `../audit` supplies `accountAuditActions`, and `@infrastructure/observability/audit` supplies `recordAudit`.
-- `@infrastructure/i18n` supplies `t` for the 409 and 429 messages.
-- `./tokens`, `./mail`, `../token-types`, `@modules/users`, `@api/error-codes` and `@types` are also imported by this file.
+- **`../domain` / `../domain/email-change`**: `emailChangeNext` and `emailChangeStateOf` decide whether a cancel applies.
+- **`./caller`**: `withOwnAccount`, `loadCurrentAccount` and `auditRefusedWrite` wrap the caller's own-account access, the epoch-checked load and refused-write auditing.
+- **`./verification`, `./tokens`, `./mail`**: `issueVerificationLink`, `mailVerificationLink`, `resendCooldownRemaining`, `issueToken`, `removeTokens` and `sendAccountMail`. These files are imported by the code but are not in the neighbor list.
+- **`../cooldown`**: `resendTooSoon` builds the 429 response.
+- **`../mail-budget`**: `mailRecipientRefusal` enforces the per-mailbox budget.
+- **`../emails`**: `emailChangeNoticeEmail`, `greetableName`, `recipientLocale`.
+- **`../audit`** and **`@infrastructure/observability/audit`**: `accountAuditActions` and `recordAudit`.
+- **`@infrastructure/http/response` / `errors`**: `generateSuccess`, `generateReject` and `rejectDatabaseEnvelope`.
+- **`@infrastructure/i18n`**: `t()` for localized messages.
+- **`@infrastructure/persistence/normalize-email`**: `normalizeEmail`.
+- **`@infrastructure/runtime/database`**: `withTransaction`.
+- **`accountUserService`** (`@modules/users/friends/account`): `emailOrPendingEmailTaken`, `setPendingEmail`, `findByIdWithPendingEmail`, `cancelPendingEmail`.
 
 ## Notes
-- The collision check at request time is only half the rule. The unique indexes `users_pending_email` and `users_email` enforce it at swap time, since the two steps can be up to 24 hours apart.
-- The cooldown check runs before the mailbox budget check, so a paced request spends no budget. The budget refusal happens before the save, so `pendingEmail` is left unchanged.
-- Both mails are awaited rather than fire-and-forget, to avoid racing token issuance with the client's next action.
-- A new request replaces the previous undo token, so only the newest undo link is live.
-- The audit event for a request is recorded after the mail is sent, not after the write.
-- Cancel is explicit only. Re-requesting the current address never cancels as a side effect.
+- The collision rule is split in two. This file does the request-time check. The unique indexes `users_pending_email` and `users_email` do the swap-time check, since the two moments can be up to 24 hours apart.
+- The cooldown check runs before the mailbox budget is touched, so a paced request spends nothing.
+- A different address replaces a pending one. Only the newest confirm link and the newest undo link stay live.
+- The notice and verification mails are awaited, unlike most account mail, so the response does not race them. They are sent after the commit.
+- The audit records that a confirmation is in someone's inbox, not that a field was set.
+- A cancel never happens as a side effect of resending the current address.
+- The `@infrastructure/adapters/logger`, `@infrastructure/i18n/context` and `./caller`-adjacent neighbors are not used directly in this file's code.

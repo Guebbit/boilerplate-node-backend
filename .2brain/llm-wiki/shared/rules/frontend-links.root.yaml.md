@@ -1,23 +1,28 @@
 ---
 source: shared/rules/frontend-links.root.yaml
-generated_at: 2026-12-19T06:10:30.232734+00:00
+source_sha256: 51d8ed397b44f9a5d596920bf2010dfcef42d23ebbc4e656641138d76884782e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-24T23:38:48.409355+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/frontend-links.root.yaml
 
 ## Purpose
-Declares the frontend route paths that the backend embeds in mail and sitemap links, under the paired frontend's `/<locale>/` prefix. It holds only the rows that no single module owns. Each path must be a real frontend route, because a path the router lacks becomes a 404 in the reader's inbox. For that reason the frontend gets this file too (`sync:frontend`), and its tests walk the router against it.
+Declares the root-level rows of the frontend path table that the backend uses when building links in mail and sitemaps. Every path is a route in the paired frontend, placed under its `/<locale>/` prefix. The file exists so the backend and frontend share one list of paths. A path the frontend router doesn't have would be a 404 in a reader's inbox, so the frontend receives this file too (`sync:frontend`) and its tests walk the router against it.
 
 ## Key elements
-- `links: {}` – Empty here. It maps link names to frontend paths. `{token}` and `{id}` placeholders are filled in by the backend. An env var can still override each entry, and the env var names stay per backend.
-- `staticPages` – Public pages that take no id, written as paths under `/<locale>/`. It currently holds one entry, `''`, which is the home page.
-- `staffPages: {}` – Empty here. It maps the staff screens a work-notice mail points at, as paths under `/<locale>/`. `{id}` is filled in by the backend.
+- `links: {}`: the table of link paths, empty in this file. Each can still be overridden by an env var under `links:`, and the env var names stay per backend.
+- `staticPages`: public pages that take no id, written as paths under `/<locale>/`. It currently holds one entry, `''`, which is the home page.
+- `staffPages: {}`: staff screens that a work-notice mail points at, as paths under `/<locale>/`. It is empty here. `{id}` is filled in by the backend. These paths are not env-overridable, because a staff screen is not a deployment's choice.
 
 ## Relationships
-- `shared/rules/frontend-links.generated.yaml` is the graph neighbor. The header says rows owned by a module are declared in that module's own `frontend-links.yaml`, and this root file holds the rest. The generated file is presumably where these sources are combined, but this file's content does not show how.
+The graph lists no neighbors. The header comments describe these links to other files:
+- Each module declares the rows it owns in its own module-level file, which the comments name `frontend-links.yaml`. If no module owns a page, the module that reads or sends it declares the row.
+- This root file holds only the rows that no single module owns.
+- The paired frontend gets this file via `sync:frontend`, and its router tests check against it.
 
 ## Notes
-- A token goes in the URL fragment (`#token=`), which a browser never sends to a server (RFC 3986 section 3.5).
-- `staffPages` is not env-overridable, because a staff screen is not a deployment's choice. `links` entries are overridable.
-- A row belongs in a module's own `frontend-links.yaml` if that module owns the page. If no module owns the page, the module that reads it declares the row. Only rows that no single module owns go in this root file.
+- `{token}` and `{id}` are placeholders that the backend fills in.
+- A token goes in the URL fragment (`#token=`). Browsers never send the fragment to a server (RFC 3986 section 3.5).
+- As written, `links` and `staffPages` are empty and only the home page is listed. Real rows come from the per-module files.

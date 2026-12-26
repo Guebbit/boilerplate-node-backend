@@ -1,45 +1,57 @@
 ---
 source: src/modules/notes/tests/contract/api.contract.test.ts
-source_sha256: 6a58ad1e9cc0a6643776ab380e199a944b838c5de91f0965dd9035f562f6f409
-context_sha256: 1d31f403a0f4210aeda68626c3f8e35601bd9264a1d8fb1e8e99c6c3510b97d4
-generated_at: 2026-12-14T12:04:47.691075+00:00
+source_sha256: d41f2169ee25cc2141d1549a521a97e813df0e2fcf6059954e2d44117e8481a9
+context_sha256: 5dc5ac52b66bae0e9b8b36b5aa2987389c1f50a9e6eda874598f06d21b4a2bae
+generated_at: 2026-12-25T00:24:55.989467+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/tests/contract/api.contract.test.ts
 
 ## Purpose
-Contract tests for every `/notes` route over HTTP, judged against the OpenAPI spec. Each declared response should be reached at least once. Behavioural rules belong to the integration suite. One read is open to anonymous callers (a published note). The other routes need sign-in, and results are narrowed by who is asking. Someone else's note is a 404, never a 403, so an id reveals nothing about ownership.
+Contract tests for the `/notes` routes. Each route is exercised over HTTP and judged against the OpenAPI contract, so every declared response is actually reached. Behavioural rules live in the integration suite. This file only confirms the contract. It also records which cases it leaves out. Bare 401, 403 and malformed-id cases are covered by `tests/contract/authorization-contract.test.ts` and `tests/integration/malformed-ids.test.ts`. A case belongs here only if it checks more than the status, such as an error `code` or a row left untouched. A module copied from this one should not add the omitted cases back.
 
 ## Key elements
-- `import '@tests/contract'` and `setupTestDb()`: register the contract matching against the spec and set up the test database.
-- `MALFORMED_ID`: a string no ObjectId can be built from.
-- `PNG_BYTES`: a decodable PNG built once in `beforeAll` via `decodablePng()`. Uploads are digested inline when there is no broker.
-- `afterEach(emptyFileSandbox)`: clears the file sandbox after every test.
-- `aStranger()`: returns an object with only a fresh ObjectId hex `id`, standing in for another note owner.
-- `A_NOTE`: the default `{ title, body }` payload.
-- `createViaApi(bearer, body)`: creates a note through `POST /notes`. It throws with the status and body if the response isn't 201, and returns `{ id }`.
-- `statusOf(request)` and `etagOf(request)`: await a supertest request and return its status or `ETag` header.
-- `NO_ACTIONS`: the all-false `actions` object a caller who may do nothing to a note should see (publish, archive, unarchive, update, delete).
-- `describe` blocks visible in the file:
-  - `POST /notes`: 201 with a draft owned by the caller and a `location` header pointing at the new note. 403 for `user` and `unverified`. Another staff role (`manager`) can also create. 422 for an empty title, and a field-level 422 (`details: { field: 'title' }`) for a whitespace-only title.
-  - `GET /notes and POST /notes/search`: pagination meta, owner-only listing, an admin sees all, `status` filter and `sort=title`, 422 for an invalid status, and DTO-form search by `text`.
-  - `GET /notes/{id}`: owner read with an ETag. 404 for another user's note. Anonymous read of a published note. A signed-in stranger sees a published note with `NO_ACTIONS`. Anonymous callers get 404 for draft and archived notes. The owner can read their archived note. A caller with `display:Note` (the admin) can read anyone's draft. 404 for a missing id.
-  - `PUT and PATCH /notes/{id}`: begins with a replace case. The rest of the file is not shown here.
+- **`setupTestDb()`, `afterEach(emptyFileSandbox)`**: set up the test database and empty the file sandbox after each test.
+- **`PNG_BYTES`**: a decodable PNG built once in `beforeAll` via `decodablePng()`. Uploads are digested inline when there is no broker.
+- **`aStranger()`**: returns `{ id }` with a fresh ObjectId hex string, standing in for another note owner.
+- **`A_NOTE`**: the default `{ title, body }` payload.
+- **`createViaApi(bearer, body)`**: creates a note through `POST /notes`. It throws if the status isn't 201 and returns `{ id }`.
+- **`statusOf(request)` / `etagOf(request)`**: await a supertest request and return its status or `ETag` header.
+- **`NO_ACTIONS`**: the `actions` object with every flag false (publish, archive, unarchive, update, delete). It is what a caller who may do nothing to a note sees.
+- **`describe` blocks visible**:
+  - `POST /notes`
+    - A staff-created draft returns 201, and the `location` header is `/notes/<id>`.
+    - Customers (`user`, `unverified`) get 403, and `manager` is allowed.
+    - An invalid body gets 422.
+    - A whitespace-only title gets a field-level 422 with `details: { field: 'title' }`.
+  - `GET /notes and POST /notes/search`
+    - Lists only the caller's own notes, with pagination meta.
+    - An admin sees everyone's.
+    - Filters by `status` and sorts by `title`.
+    - An out-of-set status gets 422.
+    - The DTO search form works.
+  - `GET /notes/{id}`
+    - The owner gets 200 with an ETag.
+    - Someone else's note is a 404, never a 403.
+    - A published note is readable anonymously.
+    - A signed-in stranger sees a published note with `NO_ACTIONS`.
+    - An anonymous caller gets 404 for draft or archived notes.
+    - The owner can read their archived note.
+    - `admin` (readAll:Note) can read anyone's draft.
+    - A missing id gets 404.
+  - `PUT and PATCH /notes/{id}`
+    - Only the start of the PUT "replaces the representation" case is visible.
 
 ## Relationships
-- `../factories` (`src/modules/notes/tests/factories.ts`): `createNote` inserts notes directly with chosen `userId`, `title` and `status`. `readNote` is also imported.
-- `@types` (`src/types/index.ts`): supplies the `NoteStatus` enum (draft, published, archived).
-- `@tests/http` (`tests/support/http.ts`): provides `api()` (supertest client) and `authenticateAs` / `authenticateAsRole`, which return `{ user, bearer }`.
-- `@tests/contract` (`tests/support/contract.ts`): imported for its side effects, to validate responses against the spec.
-- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): the database lifecycle.
-- `@tests/file-sandbox` (`tests/support/file-sandbox.ts`): `emptyFileSandbox`.
-- `@tests/ids` (`tests/support/ids.ts`): `MISSING_ID`, an id nothing holds.
-- `@tests/replay` (`tests/support/replay.ts`): `sendTwice`.
-- `@tests/images` (`tests/support/images.ts`): `decodablePng`.
-- `tests/support/api.ts` is a graph neighbor, but the visible part of the file has no direct import from it.
+- `src/modules/notes/tests/factories.ts`: `createNote` seeds notes directly in the database, with a chosen `userId`, `title` and `status`. `readNote` is also imported.
+- `src/types/index.ts`: supplies `NoteStatus` (`draft`, `published`, `archived`) for seeding and parameterised cases.
+- `tests/support/http.ts`: `api()`, `authenticateAs()` and `authenticateAsRole()` build requests and bearer-authenticated personas.
+- `tests/support/contract.ts`: the side-effect import `@tests/contract` is what judges responses against the OpenAPI contract.
+- `tests/support/setup-test-db.ts`, `file-sandbox.ts`, `ids.ts` (`MISSING_ID`), `images.ts` (`decodablePng`): the database, upload-sandbox, missing-id and PNG helpers.
+- `tests/support/api.ts` is a graph neighbour, but no direct use of it is visible in the shown content.
 
 ## Notes
-- By design there are no bare 401, 403 or malformed-id cases here. The authorization sweep (`tests/contract/authorization-contract.test.ts`) covers 401 and 403 for every guarded route and role. `tests/integration/malformed-ids.test.ts` covers malformed ids. A case belongs in this file only if it checks more than the status, such as an error `code` or a row left untouched. Modules copied from this one should not add those cases back.
-- Authoring (`POST /notes`) is staff-only. Customer personas (`user`, `unverified`) get 403.
-- Draft and archived notes answer anonymous callers with a 404, the same as a note that doesn't exist.
+- A note that belongs to someone else is a 404, never a 403, so an id reveals nothing about ownership.
+- Seeding by `createNote` is used when the owner is a stranger. `createViaApi` is used when the payload should be what the app itself produces.
+- The sort test creates "A out" before "Z out" so that the default newest-first order would fail it if `sort=title` were ignored.

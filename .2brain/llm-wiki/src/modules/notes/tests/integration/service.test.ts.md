@@ -1,74 +1,60 @@
 ---
 source: src/modules/notes/tests/integration/service.test.ts
-source_sha256: 99e025fdc250bc8a82c4472710fbfaa62fd6c384afb95843b056a0a8c03a7ab6
+source_sha256: f903954d9b7f9dbbdb7a0c61d0b15a3bd7437ef7830a13f2b8e746161be610a3
 context_sha256: 753714977da7e84ab3bd45318d23bdc7a5894aee7d93221371ff6ca1fd5a59cb
-generated_at: 2026-12-14T12:05:46.921839+00:00
+generated_at: 2026-12-25T00:25:37.593373+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/tests/integration/service.test.ts
 
 ## Purpose
-Integration tests for `noteService` running against a real test database. They cover ownership-scoped queries (own, any, or nothing), the status lifecycle enforced on write, one-time stamping of `publishedAt`, exactly-once announcement of a publish, and a body-length ceiling read from the environment.
+Integration tests for `noteService` running against a real test database. They cover ownership-scoped reads and searches, the status lifecycle on write, one-time `publishedAt` stamping, publish announcements, and the environment-configured body-length ceiling.
 
 ## Key elements
-- **Mocks (module level)**
-  - `@infrastructure/observability/audit` is replaced with `auditPortMock()` from `@tests/ports`, because `jest.spyOn` can't redefine a CommonJS namespace getter.
-  - `@infrastructure/observability/analytics` keeps its real exports, but `emitAnalyticsEvent` is a `jest.fn()`.
-  - `@infrastructure/adapters/image-store` keeps its real exports, but `imageStore.remove` is stubbed. `applyImageWriteback` stays real.
-- **`setupTestDb()`** provides the database for the file.
-- **`afterEach`** calls `resetDomainEvents()`, calls `registerTranslationPort(undefined)` and clears all mocks.
-- **Helpers**
-  - `aPerson()` returns a random id.
-  - `aCustomer()` returns a user and an `editor` caller context.
-  - `anAdmin()` returns a user and an `admin` context, which holds every `notes.*` key.
-- **`describe('create')`**
-  - Writes a trimmed draft owned by the caller, with status 201 and no `publishedAt`.
-  - Returns 401 for an anonymous caller.
-  - Returns 422 for a body over `NODE_NOTE_BODY_MAX_LENGTH`, and writes nothing. A body exactly at the limit is accepted.
-  - Emits an audit event with `NOTE_CREATED` and the new note's `targetId`.
-- **`describe('who may read what')`**
-  - An owner can read their own note.
-  - Another user's note, and an unknown id, return `null` rather than a refusal.
-  - A caller with `display:Note` (admin) can read anyone's note.
-- **`describe('getById on a published note')`**
-  - Anyone can read a published note, including strangers and anonymous callers.
-  - Draft and archived notes return `null` to strangers, the same as a missing id.
-- **`describe('search')`**
-  - Results are limited to the caller's own notes. A caller with `display:Note` sees everyone's.
-  - Supports a status filter and text search over title and body.
-  - A translation-port match can't expose notes the caller may not read.
-  - A caller with no notes key gets an empty list.
-- **`describe('updateById')`** (visible part)
-  - Emits an audit event with `NOTE_UPDATED` and metadata `{ changedFields: [...] }`. Only field names are recorded, and only fields that changed.
-  - Updates the caller's own note and trims the text.
-  - Returns 404 for someone else's note (the test is cut off before its assertions are visible).
+- **Module mocks**
+  - The audit and analytics ports are replaced, because `jest.spyOn` can't redefine a CommonJS namespace getter. Audit uses `auditPortMock()` from `@tests/ports`. Analytics keeps the real module but swaps in a `jest.fn()` for `emitAnalyticsEvent`.
+  - `imageStore` is stubbed so only `remove` is mocked. The rest of the module, including the pure `applyImageWriteback`, stays real.
+- **Setup**
+  - `setupTestDb()` provides the database.
+  - An `afterEach` hook calls `resetDomainEvents()`, clears the translation port with `registerTranslationPort(undefined)`, and runs `jest.clearAllMocks()`.
+- **Local helpers**
+  - `aPerson()` builds an owner from a fresh ObjectId.
+  - `aCustomer()` returns a user plus an `editor` caller context.
+  - `anAdmin()` returns a user plus an `admin` caller context. Admins hold every `notes.*` key.
+- **Test groups** (the file continues past the part shown here)
+  - `create`
+    - Trims input and creates a draft owned by the caller, with no `publishedAt`.
+    - Returns 401 for a caller with no identity.
+    - Returns 422 for a body over `NODE_NOTE_BODY_MAX_LENGTH` and writes nothing. A body exactly at the limit is accepted.
+    - Emits an audit event for `NOTE_CREATED`.
+  - `who may read what`
+    - Owners can read their own notes.
+    - Another user's note returns `null`, not a refusal.
+    - A caller with `readAll:Note` can read anyone's.
+    - A missing id returns `null`.
+  - `getById on a published note`
+    - Anyone can read a published note, including an anonymous caller.
+    - Draft and archived notes return `null` for strangers, the same as a missing id.
+  - `search`
+    - Results are scoped to the caller's own notes, or to everyone's with `readAll:Note`.
+    - Supports status filtering and text search over title and body.
+    - Matches returned by a translation port never expose notes the caller can't read.
+    - A caller with no notes key gets an empty list.
+  - `updateById`
+    - Audits `NOTE_UPDATED` with `changedFields` listing names only.
+    - The owner's edit is trimmed.
+    - Someone else's note returns 404 and is left untouched.
 
 ## Relationships
-- Exercises `noteService` (imported from `../../services`, resolving to the notes module's services index) and uses `noteRepository` (`src/modules/notes/repository.ts`) for count assertions.
-- Uses `createNote` and `fieldOf` from `../factories` (`src/modules/notes/tests/factories.ts`) to seed notes.
-- Asserts on `notesAuditActions` (`src/modules/notes/audit.ts`) and imports `NOTE_PUBLISHED` (`src/modules/notes/events.ts`). Only the import is visible in the shown portion.
-- Replaces the audit port (`src/infrastructure/observability/audit.ts`) and the analytics port (`src/infrastructure/observability/analytics/index.ts`) with mocks.
-- Uses the kernel modules:
-  - `src/kernel/events.ts`: `markDomainEventsWired`, `onDomainEvent` and `resetDomainEvents`.
-  - `src/kernel/translation.ts`: `registerTranslationPort` and the `TranslationPort` type.
-  - `src/kernel/outbox.ts`: `outboxEventModel` and `settleOutboxNudges`.
-- Takes `NoteStatus` from `@types` (`src/types/index.ts`).
-- Uses the shared test support:
-  - `callerContextAs` and `testCallerContext` from `@tests/callers` (`tests/support/callers.ts`).
-  - `withEnvironmentOverrides` from `@tests/environment` (`tests/support/environment.ts`).
-  - `MISSING_ID` from `@tests/ids` (`tests/support/ids.ts`).
-  - `observePort` and `auditPortMock` from `@tests/ports`.
-  - `asSuccess` and `asReject` from `@tests/response`.
-  - `asStub` from `@tests/stub`.
-  - `setupTestDb` from `@tests/setup-test-db`.
-- `tests/integration/kernel/outbox.test.ts` is a neighbor in the graph. No direct interaction is visible in the shown portion.
+- Exercises `noteService` from `src/modules/notes/services/index.ts`. It reads and counts through `noteRepository` and builds fixtures with `createNote`/`fieldOf` from `../factories`.
+- Asserts audit actions from `src/modules/notes/audit.ts` (`notesAuditActions`) through the mocked `src/infrastructure/observability/audit` port. It also mocks the `src/infrastructure/observability/analytics` port.
+- Imports `NOTE_PUBLISHED` from `src/modules/notes/events.ts`. It uses the kernel event helpers (`onDomainEvent`, `markDomainEventsWired`, `resetDomainEvents`) from `src/kernel/events.ts` to check publish announcements.
+- Uses `src/kernel/outbox.ts` (`outboxEventModel`, `settleOutboxNudges`) and `registerTranslationPort`/`TranslationPort` from `src/kernel/translation.ts`.
+- Takes `NoteStatus` from `src/types/index.ts`.
+- Uses test support from `tests/support`: `callers.ts`, `environment.ts`, and `ids.ts`. It also uses the `@tests` aliases for ports, response, stub, and setup-test-db.
+- `tests/integration/kernel/outbox.test.ts` is a related neighbor in the graph. Nothing in the shown portion of this file interacts with it directly.
 
 ## Notes
-- A caller with no identity (`testCallerContext`) is treated differently by operation:
-  - `create` returns 401.
-  - `search` returns an empty list.
-  - `getById` returns `null`, except for published notes.
-- Unreadable notes return `null` on read and 404 on update. The tests deliberately make "forbidden" indistinguishable from "missing".
-- The body ceiling is overridden per test through `withEnvironmentOverrides` rather than by changing config globally.
-- Several imports (`markDomainEventsWired`, `onDomainEvent`, `outboxEventModel`, `settleOutboxNudges`, `NOTE_PUBLISHED`, `fieldOf`, `imageStore`) are not used in the visible portion. They presumably serve the publish-announcement and image tests later in the file.
+- Unreadable notes return `null` or 404 rather than 403, so the existence of other users' notes isn't revealed.
+- `NODE_NOTE_BODY_MAX_LENGTH` is overridden per test with `withEnvironmentOverrides`.

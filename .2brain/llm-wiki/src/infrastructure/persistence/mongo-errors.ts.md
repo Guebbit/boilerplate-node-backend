@@ -1,27 +1,32 @@
 ---
 source: src/infrastructure/persistence/mongo-errors.ts
-generated_at: 2026-12-19T06:14:37.163645+00:00
+source_sha256: fc649ae0ad37e7faaf685d8b978820a4a5f947b19f22a987fc7775d5e313e920
+context_sha256: 8c6c53232e247004c60e8329cdee1b1b3fd205d67c8801620653a5b5ebc85df8
+generated_at: 2026-12-24T23:45:50.494371+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/persistence/mongo-errors.ts
 
 ## Purpose
-Predicates for classifying Mongo/Mongoose write and connection failures as driver-level facts. Repositories and the HTTP error interpreter can use them without depending on the response layer. All of them accept `unknown`, because a caught rejection can be any value.
+Predicates that classify Mongo/Mongoose failures by driver-level facts (error code or name). They let repositories and the HTTP error interpreter make these checks without reaching into the HTTP layer for something that isn't an HTTP concern.
 
 ## Key elements
-- `isDuplicateKey(error)`: true when the error's `code` is `11000` (E11000, a unique index refused the write). It checks the code rather than the message, because the message names the index and would break if the index were renamed.
-- `isQueryTimeout(error)`: true when `code` is `50` (`MaxTimeMSExpired`, a query killed at its `maxTimeMS`). The HTTP layer answers it with 503 and its own `QUERY_TIMEOUT` code.
-- `isConnectionError(error)`: true when no database server was reachable. It matches `name` against a set of driver and Mongoose names: `MongoServerSelectionError`, `MongooseServerSelectionError`, `MongoNetworkError`, `MongoNotConnectedError` and `MongoNetworkTimeoutError`. It also matches a bare `MongooseError` whose message contains `buffering timed out`.
-- `MAX_TIME_MS_EXPIRED`, `CONNECTION_ERROR_NAMES` and `BUFFERING_TIMEOUT_MESSAGE`: private constants backing the checks above.
+- `isDuplicateKey(error)`: true when the error has `code === 11000` (E11000, a unique index refused the write). It checks the code, not the message, because the message names the index and would break if the index were renamed.
+- `isQueryTimeout(error)`: true when `code === 50` (`MaxTimeMSExpired`, a query killed at its `maxTimeMS`). The code is checked, not `instanceof`. The HTTP layer answers this with 503 and its own `QUERY_TIMEOUT` code.
+- `isConnectionError(error)`: true when no database server was reachable. It matches `error.name` against a fixed set: `MongoServerSelectionError`, `MongooseServerSelectionError`, `MongoNetworkError`, `MongoNotConnectedError` and `MongoNetworkTimeoutError`. It also matches a bare `MongooseError` whose message contains `"buffering timed out"`.
+- Private constants: `MAX_TIME_MS_EXPIRED`, `CONNECTION_ERROR_NAMES` and `BUFFERING_TIMEOUT_MESSAGE`.
+
+All three predicates take `unknown` and return `false` for non-object or non-matching input.
 
 ## Relationships
-- `src/infrastructure/http/errors.ts` uses these checks in its interpreters. Duplicate key maps to 409 ("already taken"), and connection errors map to 503 through `databaseErrorInterpreter`. The code comments say query timeouts get 503 with `QUERY_TIMEOUT`.
-- Repositories and persistence code use `isDuplicateKey`. The file's comments give one example: treating it as a retry signal on a racing upsert. They deliberately do not list callers.
-- `tests/unit/infrastructure/persistence/mongo-errors.test.ts` is the unit test for this file.
-- The other graph neighbors (`src/app/error-handling.ts`, `src/infrastructure/http/middlewares/idempotency.ts`, `src/infrastructure/persistence/lease.ts`, `src/modules/account/repository.ts`, `src/modules/account/services/export.ts`, `src/modules/account/services/oauth.ts`, `src/modules/webhooks/services/publish.ts`) are related through the dependency graph. The file itself does not describe how they use it.
+- `src/infrastructure/http/errors.ts`: its interpreters use these predicates. `databaseErrorInterpreter` maps connection errors to 503, and duplicate-key errors read as "already taken" (409).
+- Repositories and persistence code: `src/modules/account/repository.ts` and `src/infrastructure/persistence/lease.ts` are graph neighbors. The source describes the repository use as treating duplicate-key as a retry signal on a racing upsert.
+- `tests/unit/infrastructure/persistence/mongo-errors.test.ts`: unit tests for these predicates.
+- The remaining neighbors (`src/app/error-handling.ts`, `src/infrastructure/http/middlewares/idempotency.ts`, `src/modules/account/services/export.ts`, `src/modules/account/services/oauth.ts`, `src/modules/webhooks/services/publish.ts`) are related through the dependency graph. The file doesn't say how they use it.
 
 ## Notes
-- Errors are matched by `code` or `.name`, never `instanceof`. `mongodb` is a transitive dependency of more than one package, so an `instanceof` check against the wrong copy would silently miss. A comment points to `isPermanentConnectError` in `runtime/database.ts` as using the same by-name technique.
-- Mongoose's buffering timeout has no dedicated class. It is a bare `MongooseError`, so the check relies on the message text `buffering timed out`. That makes it the most fragile check in the file.
-- Connection errors are meant to be "no server reachable" cases, never request-shape problems. A `MongooseError` with any other message returns false.
+- Detection avoids `instanceof` on purpose. `mongodb` is a transitive dependency of more than one package, so an `instanceof` against the wrong copy would silently miss.
+- The buffering-timeout case relies on message text. Mongoose gives it no dedicated class, and the bare `MongooseError` is also used for programmer errors. Matching the name alone would be too broad, so the message is the only distinguishing signal.
+- The connection-error check follows the same name-based approach as `isPermanentConnectError` in `runtime/database.ts`.
+- The source deliberately does not list callers, since such a list goes stale.
