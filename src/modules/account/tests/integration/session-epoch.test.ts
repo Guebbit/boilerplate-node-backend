@@ -503,7 +503,10 @@ describe('a credential change moves the epoch in its own write', () => {
             { _id: user.id },
             { $set: { pendingEmail: 'confirmed@example.com' } }
         );
-        await plantToken(user.id, 'email-change', 'confirm-me', { ttlMs: 3_600_000 });
+        await plantToken(user.id, 'email-change', 'confirm-me', {
+            ttlMs: 3_600_000,
+            address: 'confirmed@example.com'
+        });
 
         const response = await api()
             .post('/account/email-change/confirm')

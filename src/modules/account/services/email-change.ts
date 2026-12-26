@@ -267,7 +267,9 @@ const storeRequestedEmail = (
         const saved = await accountUserService.setPendingEmail(current, requestedEmail, session);
         const confirmToken = await issueVerificationLink(userId, EMAIL_CHANGE_TOKEN_TYPE, {
             session,
-            endsAt: saved.emailUndoUntil
+            endsAt: saved.emailUndoUntil,
+            // As stored: the typed address may differ by case, and the click compares.
+            address: saved.pendingEmail
         });
         return { saved, undoToken, confirmToken };
     });

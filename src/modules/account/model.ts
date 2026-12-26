@@ -173,6 +173,8 @@ export interface VerificationTokenDocument extends Document {
      * under. The second step refuses the challenge once the account holds another value.
      */
     epoch?: number;
+    /** An email-change link only: the address it was mailed to, the only one it may prove. */
+    address?: string;
 }
 
 /** Queries live in `./repository`. */
@@ -190,7 +192,8 @@ export const verificationTokenSchema = new Schema<
         sentAt: { type: Date, required: true },
         expiresAt: { type: Date, required: true },
         amr: { type: [String], default: undefined },
-        epoch: { type: Number }
+        epoch: { type: Number },
+        address: { type: String }
     },
     { timestamps: false }
 );

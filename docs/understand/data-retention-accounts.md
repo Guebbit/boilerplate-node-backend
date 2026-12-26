@@ -108,6 +108,7 @@ request of the run of links. When the window ends the purpose is over, so all th
 - **Why that test:** `emailUndoUntil` is never earlier than the link's own end, so the clock is the one
   the user was told.
 - **The undo itself** clears them at once; the sweep only covers the case nobody undid.
+- **The data export** shows `previousEmail` while it is stored, whatever its date says.
 
 The states are in [Proving an address](../modules/account.md#proving-an-address).
 

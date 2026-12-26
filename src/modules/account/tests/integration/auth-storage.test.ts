@@ -240,6 +240,15 @@ describe('verificationTokenRepository.issue', () => {
         expect(row?.amr).toBeUndefined();
     });
 
+    it('does not carry an old `address` onto a link that replaces it', async () => {
+        const user = await createUser();
+        await plantToken(user.id, 'email-change', 'with-address', { address: 'old@example.com' });
+        await plantToken(user.id, 'email-change', 'without-address');
+
+        const [row] = await tokenRowsOf(user.id);
+        expect(row?.address).toBeUndefined();
+    });
+
     it('refuses a kind outside the closed vocabulary', async () => {
         const user = await createUser();
 

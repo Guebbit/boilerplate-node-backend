@@ -358,7 +358,7 @@ export const userRepository: Repository<UserDocument, UserWire> & {
 
     /**
      * Fetch a user by id WITH both in-flight addresses (`pendingEmail`, `previousEmail`), which
-     * are `select: false`. Only the erasure reads them, to find the mail still addressed to them.
+     * are `select: false`. The erasure reads both to find held mail, the export to show them.
      *
      * @param session - the erasure's transaction, so the read sees what the erasure sees
      */

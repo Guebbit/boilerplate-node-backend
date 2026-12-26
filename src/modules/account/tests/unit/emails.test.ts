@@ -266,8 +266,7 @@ const NOTHING: EmailUndoFacts = {
     providers: [],
     appRemoved: false,
     appKept: false,
-    emailedCodesKept: false,
-    codesRemoved: false
+    emailedCodesKept: false
 };
 
 /** The lines of an undo mail for these facts. */
@@ -292,7 +291,6 @@ describe('account emails — the undone email change', () => {
             appRemoved: true,
             appKept: true,
             emailedCodesKept: true,
-            codesRemoved: true,
             purgeAt: PURGE_AT
         });
 
@@ -301,13 +299,14 @@ describe('account emails — the undone email change', () => {
         expect(lines[1]).toContain('Google, Github');
     });
 
-    it('asks for new backup codes only when the undo removed them', () => {
-        const kept = linesOf('en', { emailedCodesKept: true });
-        const removed = linesOf('en', { emailedCodesKept: true, codesRemoved: true });
+    it.each([
+        ['en', 'Make new backup codes'],
+        ['it', 'Crea nuovi codici di backup']
+    ])('asks for new backup codes whenever emailed codes stay on, in %s', (locale, asked) => {
+        const lines = linesOf(locale, { emailedCodesKept: true });
 
-        expect(removed[0]).toContain(kept[0]);
-        expect(removed[0]).toContain('Make new backup codes');
-        expect(kept[0]).not.toContain('backup codes');
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain(asked);
     });
 });
 

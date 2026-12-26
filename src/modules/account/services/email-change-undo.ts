@@ -41,34 +41,44 @@ interface Undone {
     providers: string[];
     hadPassword: boolean;
     appRemoved: boolean;
-    codesRemoved: boolean;
     resetToken: string;
 }
 
 /**
- * Take away the authenticator app armed since the change was asked for, with its backup codes and
- * the lockout it may have run up. A staff account keeps its app: an undo must not remove a staff
- * member's protection, a technician does that by hand.
+ * Start the count of wrong codes again, on the document only: the caller's own write saves it.
+ *
+ * @param user - the account
+ */
+const clearWrongCodes = (user: UserDocument): void => {
+    user.mfaFailures = 0;
+    user.mfaTotalFailures = 0;
+    user.mfaLockedUntil = undefined;
+};
+
+/**
+ * Take away the authenticator app armed since the change was asked for, with its backup codes, and
+ * start the count of wrong codes again: the caller does so only for an account with no app armed.
+ * A staff account keeps its app and its count: an undo must not remove a staff member's protection,
+ * a technician does that by hand.
  *
  * Runs after the account's own save, which would otherwise write the factor array whole.
  *
  * @param user - the account as just saved, inside the transaction
  * @param requestedAt - when the change was first asked for
  * @param session - the undo's transaction
+ * @returns whether an app was removed
  */
 const removeAppAddedSince = (
     user: UserDocument,
     requestedAt: Date | undefined,
     session: ClientSession
-): Promise<Pick<Undone, 'appRemoved' | 'codesRemoved'>> => {
-    const untouched = { appRemoved: false, codesRemoved: false };
+): Promise<boolean> => {
     if (!authenticatorAddedSince(requestedAt, user.authenticatorEnabledAt))
-        return Promise.resolve(untouched);
+        return Promise.resolve(false);
 
     return accessService.holdsStaffRole(user.id).then((staff) => {
-        if (staff) return untouched;
+        if (staff) return false;
 
-        const codesRemoved = user.twoFactorBackupCodes.length > 0;
         // Present: `authenticatorEnabledAt` is derived from this entry, in the same write.
         user.twoFactorMethods.splice(
             user.twoFactorMethods.findIndex((entry) => entry.method === 'totp'),
@@ -78,9 +88,7 @@ const removeAppAddedSince = (
         user.twoFactorBackupCodes = [];
         user.twoFactorBackupCodeSalt = undefined;
         // Wrong codes against the removed app must not lock out the next one.
-        user.mfaFailures = 0;
-        user.mfaTotalFailures = 0;
-        user.mfaLockedUntil = undefined;
+        clearWrongCodes(user);
 
         return accountUserService
             .writeTwoFactorOutcome(
@@ -88,7 +96,7 @@ const removeAppAddedSince = (
                 { dropped: ['totp'], discardCodesIfDisarmed: true },
                 session
             )
-            .then(() => ({ appRemoved: true, codesRemoved }));
+            .then(() => true);
     });
 };
 
@@ -124,13 +132,16 @@ const undoWrite = (userId: string, session: ClientSession): Promise<Undone | und
         fresh.emailUndoUntil = undefined;
         fresh.emailChangeRequestedAt = undefined;
 
+        // With no app left on, wrong codes a thief ran up must not lock the owner out of emailed ones.
+        if (!fresh.authenticatorEnabledAt) clearWrongCodes(fresh);
+
         // Not by the date: the link was just found live, and a clock read later must not say otherwise.
         const restored = fresh.previousEmail
             ? accountUserService.restorePreviousEmail(fresh, session)
             : accountUserService.cancelPendingEmail(fresh, session);
 
         return restored.then((saved) =>
-            removeAppAddedSince(saved, requestedAt, session).then((app) =>
+            removeAppAddedSince(saved, requestedAt, session).then((appRemoved) =>
                 // Old links first, then the new one; a resend held meanwhile loses its link too.
                 removeTokens(userId, PENDING_TOKEN_TYPES, session)
                     .then(() => issueResetToken(saved, session))
@@ -138,7 +149,7 @@ const undoWrite = (userId: string, session: ClientSession): Promise<Undone | und
                         saved,
                         providers,
                         hadPassword,
-                        ...app,
+                        appRemoved,
                         resetToken
                     }))
             )
@@ -203,7 +214,7 @@ const spendUndoLink = (token: string, userId: string): Promise<Undone | undefine
  * @param context - the caller, whose locale is the fallback for the mail
  */
 const mailUndone = (undone: Undone, context: CallerContext): Promise<void> => {
-    const { saved, providers, hadPassword, appRemoved, codesRemoved, resetToken } = undone;
+    const { saved, providers, hadPassword, appRemoved, resetToken } = undone;
     const armed = (method: string): boolean =>
         saved.twoFactorMethods.some((entry) => entry.method === method && entry.enrolledAt);
 
@@ -219,7 +230,6 @@ const mailUndone = (undone: Undone, context: CallerContext): Promise<void> => {
                 appRemoved,
                 appKept: armed('totp'),
                 emailedCodesKept: armed('email'),
-                codesRemoved,
                 purgeAt: isRestorable(saved) ? saved.purgeAt : undefined
             }
         ),
@@ -261,8 +271,11 @@ const auditUndo = (undone: Undone, context: CallerContext): Promise<void> => {
 /**
  * What a committed undo still owes, outside its transaction. The mail goes first: the link is spent,
  * so the mail is the owner's only way in, and nothing that can fail runs before it. Then the session
- * rows and pending links, then the audit rows. Nothing may revoke a reset link after this: it is the
- * one just mailed, and the clean-up spares that kind.
+ * rows and pending links, then the audit rows.
+ *
+ * This flow's own clean-up spares the reset link just mailed. The clean-up of a confirmation or a
+ * password change that committed a moment before does not: the link can arrive dead, and "Forgot
+ * password" sends another at once.
  *
  * @param undone - what the transaction did
  * @param context - the caller

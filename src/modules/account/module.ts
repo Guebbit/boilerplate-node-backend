@@ -30,7 +30,6 @@ import { onDomainEvent } from '@kernel/events';
 import { resolveAnalyticsProvider } from '@infrastructure/observability/analytics';
 import { ACCOUNT_ANALYTICS_CONSENT_WITHDRAWN } from './events';
 import { USER_SETUP_REQUESTED, USER_DEACTIVATED, USER_DELETION_CANCELED } from '@modules/users';
-import { accountUserService } from '@modules/users/friends/account';
 import { accountAuthResolver } from './session/resolver';
 import { accountConfig, breachedPasswordsConfig, exportStoreConfig } from './config';
 import { sessionConfig } from './session/config';
@@ -145,12 +144,9 @@ export default {
     subscribe: () => {
         /**
          * `users` creates a passwordless account and asks for a way in; this module owns the
-         * tokens and mail that provide one. A deleted user before the event fires resolves to
-         * `undefined` and the request is simply dropped — nobody is left to email.
+         * tokens and mail that provide one.
          */
-        onDomainEvent(USER_SETUP_REQUESTED, ({ userId }) =>
-            accountUserService.getById(userId).then((user) => user && requestAccountSetup(user))
-        );
+        onDomainEvent(USER_SETUP_REQUESTED, ({ userId }) => requestAccountSetup(userId));
         /**
          * A ban ends the sessions in the same transaction as the `users` write; the one-time links
          * (a reset, an email change) outlive it and must not stay spendable: "a ban ends every credential".

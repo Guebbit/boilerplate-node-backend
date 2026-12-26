@@ -39,19 +39,23 @@ in one transaction, under the request's session epoch
 ([credential writes](./account-sessions-cookie.md#credential-writes)), and mails them after the
 commit: sessions that end meanwhile leave neither a pending address nor a live link.
 
+The confirmation link carries the address it was mailed to and proves only that one: clicked while
+another address is waiting, it answers `422`, changes nothing and is not spent.
+
 ### What the undo takes away {#undo-reclaims}
 
 Whoever changed the address passed a fresh sign-in, so they may know the password, or have added a
 way in of their own. All of this commits in the same transaction as the restore, also when the
 change was already cancelled and nothing is left to restore (`services/email-change-undo.ts`):
 
-| What                    | Rule                                                                                                                                                                                                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Password                | Removed, not replaced by a random one: with none, "Confirm it's you" mails a code instead.                                                                                                                                                                                                              |
-| Google and GitHub links | All disconnected, whenever they were connected. The owner connects theirs again from the profile.                                                                                                                                                                                                       |
-| Authenticator app       | Removed only when the account had none before the first change request (`authenticatorEnabledAt >= emailChangeRequestedAt`; a replacement keeps the older date), with its backup codes and the wrong-code lockout. Never on a [staff account](./account-two-factor.md#staff-need-an-authenticator-app). |
-| Emailed codes           | Kept: they go to the restored address.                                                                                                                                                                                                                                                                  |
-| One-time links          | The pending ones are deleted and one password-reset link is made.                                                                                                                                                                                                                                       |
+| What                    | Rule                                                                                                                                                                                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password                | Removed, not replaced by a random one: with none, "Confirm it's you" mails a code instead.                                                                                                                                                                                   |
+| Google and GitHub links | All disconnected, whenever they were connected. The owner connects theirs again from the profile.                                                                                                                                                                            |
+| Authenticator app       | Removed only when the account had none before the first change request (`authenticatorEnabledAt >= emailChangeRequestedAt`; a replacement keeps the older date), with its backup codes. Never on a [staff account](./account-two-factor.md#staff-need-an-authenticator-app). |
+| Wrong-code count        | Set back to zero, with its wait, when no app is left on: a count a thief ran up must not keep the owner out of emailed codes.                                                                                                                                                |
+| Emailed codes           | Kept: they go to the restored address. The mail asks for new backup codes, since a thief may have been shown the old ones.                                                                                                                                                   |
+| One-time links          | The pending ones are deleted and one password-reset link is made.                                                                                                                                                                                                            |
 
 ```mermaid
 flowchart TB
@@ -77,6 +81,9 @@ it. The audit trail gets `auth.email_change.undone`, one `auth.oauth.unlinked` p
 a removed app, `auth.two_factor.disabled`, each of the last two with `reason: 'email-change-undo'`. The mail leaves
 first: with the link spent it is the only way in, so an audit row that cannot be written is logged
 and the undo stands.
+
+The mailed link can arrive dead when a confirmation or a password change committed a moment before:
+its clean-up takes the link too. "Forgot password" sends another at once.
 
 A "Forgot password" for the refused address, asked before the undo and issued after it, mails
 nothing: the reset request reads the account again and issues its link in one transaction.
@@ -112,8 +119,8 @@ flowchart TB
     C -->|"any other"| W["pendingEmail set<br/><i>replaces a pending one</i>"]
     W --> N["notice → OLD address<br/><i>proved: with the 7-day undo link</i>"]
     W --> V["verification link → NEW address<br/><i>email-change token · 24h at most</i>"]
-    V --> F["POST /account/email-change/confirm"]
-    F --> S["pendingEmail → email<br/>verified = true<br/>refresh tokens revoked"]
+    V --> F["POST /account/email-change/confirm<br/><i>422 when another address is waiting than the link's</i>"]
+    F --> S["pendingEmail → email<br/>verified = true<br/>sessions ended, waiting links purged"]
     N --> U["POST /account/email-change/undo<br/><i>cancels, or restores, ends every session, removes the password and mails a new link</i>"]
     D["DELETE /account/email-change"] --> X["pendingEmail cleared<br/><i>no mail, no token</i>"]
     Q["POST /account/email-change/resend"] --> V2["fresh link → NEW address only<br/><i>the old link dies · 60 s cooldown</i>"]
@@ -183,8 +190,10 @@ Three things in the flow above are decisions rather than mechanics:
   name only when the mail goes to the account's own VERIFIED address (`greetableName`), and a plain
   "Hello!" otherwise; every template that greets goes through the same `greetingFor`. The notice to
   the OLD address of an email change keeps the name, since that mailbox is the verified one.
-- **Confirming revokes every refresh token.** An email change is the stronger takeover primitive
-  of the two, and this is the same treatment a changed password already gets.
+- **Confirming ends every session and purges the waiting links a password change ends** (reset,
+  verification, email change, sign-in challenges): a reset link already mailed to the old address
+  dies with it, and the undo link stays. An email change is the stronger takeover
+  primitive of the two, and this is the same treatment a changed password already gets.
 - **A signed-in password change mails a notice; a reset keeps its own confirmation.** Someone
   holding a stolen session and the current password can change it silently otherwise
   (`account.password-changed`; NIST SP 800-63B-4 §4.6, ASVS 5.0 6.3.7). It says what happened and
@@ -266,7 +275,8 @@ flowchart LR
     class R,W,I,B,F,M done;
 ```
 
-The `profile` section is the account page's view plus `purgeAt` (`AccountExportProfile`). One
+The `profile` section is the account page's view plus `purgeAt` and, while it is stored,
+`previousEmail` (`AccountExportProfile`). One
 stored phone that cannot be decrypted fails the whole build on purpose, where the account pages
 leave it out ([why](./users.md#a-phone-that-cannot-be-read)): the copy a person is owed under Art. 15
 is faithful or it is not delivered.

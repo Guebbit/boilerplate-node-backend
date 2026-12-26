@@ -474,7 +474,8 @@ export const sessionRepository: {
 export type VerificationTokenRow = Lean<VerificationTokenDocument>;
 
 /**
- * What issuing a token needs. `amr` and `epoch` ride only on a sign-in challenge.
+ * What issuing a token needs. `amr` and `epoch` ride only on a sign-in challenge, `address` only on
+ * an email-change link.
  */
 export interface NewVerificationToken {
     userId: string;
@@ -484,6 +485,7 @@ export interface NewVerificationToken {
     expiresAt: Date;
     amr?: string[];
     epoch?: number;
+    address?: string;
 }
 
 /**
@@ -502,9 +504,14 @@ const upsertLiveToken = (token: NewVerificationToken, session?: ClientSession): 
                     $set: {
                         tokenHash: token.tokenHash,
                         sentAt: token.sentAt,
-                        expiresAt: token.expiresAt
+                        expiresAt: token.expiresAt,
+                        ...(token.address !== undefined && { address: token.address })
                     },
-                    ...(token.amr === undefined ? { $unset: { amr: '' } } : {})
+                    // An upsert keeps what it does not name: a new link must not inherit the old row's.
+                    $unset: {
+                        ...(token.amr === undefined && { amr: '' }),
+                        ...(token.address === undefined && { address: '' })
+                    }
                 },
                 { upsert: true, session }
             )

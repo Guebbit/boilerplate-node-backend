@@ -622,7 +622,9 @@ describe.each(MODES)('sessions in %s mode', (mode) => {
             { _id: user.id },
             { $set: { pendingEmail: 'confirmed@example.com' } }
         );
-        await plantToken(user.id, 'email-change', 'confirm-link');
+        await plantToken(user.id, 'email-change', 'confirm-link', {
+            address: 'confirmed@example.com'
+        });
 
         const confirm = await api()
             .post('/account/email-change/confirm')

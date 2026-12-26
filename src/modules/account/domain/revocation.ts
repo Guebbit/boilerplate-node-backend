@@ -55,7 +55,7 @@ export const REVOCATION = {
     },
     'email-change-confirm': {
         epoch: 'with-write',
-        pending: false,
+        pending: true,
         announce: false,
         callerKeeps: false,
         modes: 'both'

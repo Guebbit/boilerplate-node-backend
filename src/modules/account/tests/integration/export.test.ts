@@ -222,7 +222,7 @@ describe('what the export holds of the users module', () => {
 });
 
 describe('the profile section of the export', () => {
-    it('carries none of the fields the schema keeps out of every plain read', async () => {
+    it('carries none of the fields the schema keeps out of plain reads, the previous address apart', async () => {
         const user = await createUser({ email: 'ada@example.com', verifiedAt: new Date() });
         // One distinctive value in every `select: false` field the wire strips.
         await userRepository.updateMany(
@@ -240,7 +240,6 @@ describe('the profile section of the export', () => {
                     mfaFailures: 7,
                     mfaLockedUntil: new Date('2031-01-01T00:00:00.000Z'),
                     tokensValidAfter: new Date('2032-02-02T00:00:00.000Z'),
-                    previousEmail: 'marker-previous@example.com',
                     emailUndoUntil: new Date('2033-03-03T00:00:00.000Z'),
                     emailChangeRequestedAt: new Date('2034-04-04T00:00:00.000Z')
                 }
@@ -262,6 +261,39 @@ describe('the profile section of the export', () => {
         expect(JSON.stringify(profile)).not.toMatch(
             /marker-|2031-01-01|2032-02-02|2033-03-03|2034-04-04|"mfaFailures"|"tokensValidAfter"|"password"/
         );
+    });
+
+    it.each([
+        ['while its undo link lives', new Date(Date.now() + 86_400_000)],
+        ['after its undo link ended', new Date(Date.now() - 86_400_000)]
+    ])('shows the previous address %s', async (_title, emailUndoUntil) => {
+        const user = await createUser({ email: 'ada@example.com' });
+        await userRepository.updateMany(
+            { _id: user.id },
+            { $set: { previousEmail: 'ada.old@example.com', emailUndoUntil } }
+        );
+
+        const result = await requestExport(user.id, testCallerContext);
+        await settleInlineExports();
+
+        if (!result.success) throw new Error('the request was refused');
+        const { profile } = JSON.parse(await fileOf(`${result.data.id}.json`)) as {
+            profile: Record<string, unknown>;
+        };
+        expect(profile.previousEmail).toBe('ada.old@example.com');
+    });
+
+    it('has no previous address when none is stored', async () => {
+        const user = await createUser({ email: 'ada@example.com' });
+
+        const result = await requestExport(user.id, testCallerContext);
+        await settleInlineExports();
+
+        if (!result.success) throw new Error('the request was refused');
+        const { profile } = JSON.parse(await fileOf(`${result.data.id}.json`)) as {
+            profile: Record<string, unknown>;
+        };
+        expect(profile).not.toHaveProperty('previousEmail');
     });
 
     it('shows the phone readable, as the account page does, and when a scheduled deletion falls due', async () => {

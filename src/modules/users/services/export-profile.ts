@@ -1,12 +1,13 @@
 /**
  * @module
  * The `profile` section of the personal-data export: the account as its holder sees it on the
- * account page, plus the date an owner-scheduled deletion falls due.
+ * account page, plus the date an owner-scheduled deletion falls due and the previous address while
+ * it is stored.
  */
 
 import type { AccountExportProfile } from '@types';
 import { presentAccount } from '../presenter';
-import { findByIdWithPendingEmail } from './lookups';
+import { userRepository } from '../repository';
 
 /**
  * The account's `profile` section, `null` when its row is gone (`account` then answers 404).
@@ -19,7 +20,7 @@ import { findByIdWithPendingEmail } from './lookups';
  * @throws {Error} when the account holds a phone no ring key can read
  */
 export const exportProfile = (userId: string): Promise<AccountExportProfile | null> =>
-    findByIdWithPendingEmail(userId).then((document) => {
+    userRepository.findByIdWithEmailsInFlight(userId).then((document) => {
         if (!document) return null;
         const profile = presentAccount(document, null);
         // `presentAccount` leaves an unreadable phone out; a stored phone with none shown is that case.
@@ -29,6 +30,7 @@ export const exportProfile = (userId: string): Promise<AccountExportProfile | nu
             );
         return {
             ...profile,
-            ...(document.purgeAt ? { purgeAt: document.purgeAt.toISOString() } : {})
+            ...(document.purgeAt ? { purgeAt: document.purgeAt.toISOString() } : {}),
+            ...(document.previousEmail ? { previousEmail: document.previousEmail } : {})
         };
     });
