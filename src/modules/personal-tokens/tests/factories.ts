@@ -10,6 +10,7 @@ import type { TenantCallerContext } from '@types';
 import { DAY_MS } from '@domain-primitives/time';
 import { userRepository } from '@modules/users/tests/factories';
 import { create } from '../services/personal-tokens';
+import { personalTokenModel } from '../model';
 
 /** Install the module's resolver, as a real boot does once the module is enabled. */
 export { default as personalTokensModule } from '../module';
@@ -69,3 +70,18 @@ export const personalTokenFor = (
             return { id, publicPrefix, secret };
         });
 };
+
+/** Put `count` live tokens on `ownerId` straight into the store: `create` would refuse past the limit. */
+export const fillLiveTokens = (ownerId: string, count: number) =>
+    personalTokenModel.insertMany(
+        Array.from({ length: count }, (_unused, index) => ({
+            tenant: DEPLOYMENT_TENANT_ID,
+            userId: ownerId,
+            name: `filler ${index}`,
+            publicPrefix: `filler${String(index).padStart(2, '0')}`,
+            hash: `hash-${index}`,
+            permissions: ['read:Locale'],
+            sessionEpoch: 0,
+            expiresAt: new Date(Date.now() + DAY_MS)
+        }))
+    );

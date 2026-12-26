@@ -1,11 +1,13 @@
 /**
  * @module
- * A token made while the account's sessions end, through `POST /account/personal-tokens`. A token
- * carries the session epoch of the session that asked, so neither of these leaves a working one:
+ * A token made while something else lands, through `POST /account/personal-tokens`. A token carries
+ * the session epoch of the session that asked, so neither of these leaves a working one:
  *
  * - the epoch moves inside the insert, after `getAuth` let the request in;
  * - the change that moves it is stamped and not yet committed when the person signs in and asks,
  *   for each cause and in both session modes.
+ *
+ * And a request that passed the first count is refused when another took the last place.
  *
  * @see docs/modules/personal-tokens.md#the-token
  */
@@ -25,7 +27,7 @@ import { createUser, userRepository } from '@modules/users/tests/factories';
 import { DAY_MS } from '@domain-primitives/time';
 import { personalTokenRepository } from '../../repository';
 import { personalTokenModel } from '../../model';
-import { personalTokensModule } from '../factories';
+import { fillLiveTokens, personalTokensModule } from '../factories';
 
 setupTestDb();
 
@@ -75,6 +77,37 @@ describe('POST /account/personal-tokens while the password changes', () => {
         expect(JSON.stringify(created.body)).not.toContain('sessionEpoch');
         expect(JSON.stringify(listed.body)).not.toContain('sessionEpoch');
         expect(await personalTokenModel.countDocuments({ sessionEpoch: 0 })).toBe(1);
+    });
+});
+
+describe('POST /account/personal-tokens at the limit', () => {
+    it('refuses a request stored after another took the last place, and keeps fifty', async () => {
+        const user = await createUser({ verifiedAt: new Date() });
+        const bearer = await loginBearer(user.email);
+        await fillLiveTokens(user.id, 49);
+        const hold = gated();
+        const insert = personalTokenRepository.create;
+        jest.spyOn(personalTokenRepository, 'create').mockImplementationOnce(hold.before(insert));
+        const ask = () =>
+            api()
+                .post('/account/personal-tokens')
+                .set('Authorization', bearer)
+                .send(body())
+                .then((response) => response);
+
+        const arriving = ask();
+        await hold.reached;
+        const winner = await ask();
+        hold.release();
+        const late = await arriving;
+
+        expect(winner.status).toBe(201);
+        expect(late.status).toBe(409);
+        expect(late.body.errors).toEqual([
+            expect.objectContaining({ code: 'PERSONAL_TOKEN_LIMIT_REACHED' })
+        ]);
+        expect(late.body).not.toHaveProperty('secret');
+        expect(await personalTokenRepository.countLiveByOwner(user.id)).toBe(50);
     });
 });
 

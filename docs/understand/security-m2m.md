@@ -153,8 +153,7 @@ proof of concept, built to be lifted out).
   expired token is a counter and a log line naming its public id, not a stored audit row.
 - **Its limits.** Its own request bucket (`NODE_API_KEY_RATE_LIMIT_MAX`), never refunded by the address budget,
   and it spends its owner's upload and note budgets wherever a module limits per caller. From many addresses,
-  N tokens still give N buckets, as N keys do; the cap of 50 live tokens per person
-  ([not strict](../modules/personal-tokens.md#limits)) bounds that.
+  N tokens still give N buckets, as N keys do; at most 50 live tokens per person bound that.
 - **It ends with the sessions.** A password change or reset, logout everywhere or an undone email change revokes
   every token made by a session the change ended (one whose epoch is older than the one the change stored, or has none), and mails the owner the list.
 

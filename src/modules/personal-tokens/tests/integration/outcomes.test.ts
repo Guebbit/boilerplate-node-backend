@@ -14,6 +14,7 @@ import { registerModules } from '@kernel/registry';
 import { DAY_MS } from '@domain-primitives/time';
 import * as auditPort from '@infrastructure/observability/audit';
 import { eventually } from '@tests/eventually';
+import { gated } from '@tests/gate';
 import {
     create,
     listAll,
@@ -24,6 +25,7 @@ import {
 import { personalTokensAuditActions } from '../../audit';
 import { personalTokenRepository } from '../../repository';
 import { personalTokenModel } from '../../model';
+import { fillLiveTokens } from '../factories';
 import { enabledModules } from '../../../../modules';
 
 /** Every mail queued, newest last — `mock*` so the hoisted `jest.mock` may close over it. */
@@ -166,6 +168,58 @@ describe('making a token', () => {
         );
 
         expect(atTheCap).toMatchObject({ success: false, status: 409 });
+    });
+});
+
+describe('two requests for the last place, both stored before either is counted again', () => {
+    it('never keeps more than fifty, and a refused one leaves no secret, audit row or mail', async () => {
+        const owner = await createRealUser('doubled');
+        await fillLiveTokens(owner.id, 49);
+        const realCreate = personalTokenRepository.create;
+        const firstBefore = gated();
+        const firstAfter = gated();
+        const secondAfter = gated();
+        jest.spyOn(personalTokenRepository, 'create')
+            .mockImplementationOnce(firstBefore.before(firstAfter.after(realCreate)))
+            .mockImplementationOnce(secondAfter.after(realCreate));
+        const ask = (name: string) =>
+            create(
+                { name, permissions: ['read:Locale'], expiresAt: IN_A_WEEK() },
+                contextFor(owner.id)
+            );
+
+        // Both pass the first count at 49: the first is not stored until the second is.
+        const first = ask('first');
+        await firstBefore.reached;
+        const second = ask('second');
+        await secondAfter.reached;
+        firstBefore.release();
+        await firstAfter.reached;
+        firstAfter.release();
+        secondAfter.release();
+        const answers = await Promise.all([first, second]);
+
+        const made = answers.filter((answer) => answer.success);
+        const refused = answers.filter((answer) => !answer.success);
+        expect(refused.length).toBeGreaterThan(0);
+        for (const answer of refused) {
+            expect(answer).toMatchObject({
+                status: 409,
+                data: undefined,
+                errors: [expect.objectContaining({ code: 'PERSONAL_TOKEN_LIMIT_REACHED' })]
+            });
+        }
+        expect(await personalTokenRepository.countLiveByOwner(owner.id)).toBe(49 + made.length);
+        expect(made.length).toBeLessThanOrEqual(1);
+        expect(auditedAs(personalTokensAuditActions.AUTH_PERSONAL_TOKEN_CREATED)).toHaveLength(
+            made.length
+        );
+        // The creation mail is detached: wait for the winner's, then give a refused one's its time.
+        await eventually(() => mockOutbox.length >= made.length);
+        await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+        });
+        expect(mockOutbox).toHaveLength(made.length);
     });
 });
 
