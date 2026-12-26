@@ -5,7 +5,7 @@ audience: [operator]
 
 # Rotate keys and credentials
 
-The steps to replace an encryption key or a database password. None of them is automated: each is a `mongosh` command or an env-var edit plus a deploy.
+The steps to replace an encryption key, a database password or the broker's. None of them is automated: each is a `mongosh` or `rabbitmqctl` command, or an env-var edit plus a deploy.
 How the rings work: [Security: key and credential rotation](../understand/security-rotation.md).
 
 ## Database and backup credentials
@@ -43,6 +43,36 @@ nothing to an existing volume.
 1. `restic key add` the new key.
 2. Switch the file.
 3. `restic key remove` the old one ([Backups](./backups.md)).
+
+## The broker password
+
+RabbitMQ reads `rabbitmq_password` only when it creates its user, on an empty data folder
+([the production broker](../understand/rabbitmq.md#the-production-broker)). So the broker changes first, the
+file second. Export `COMPOSE_PROJECT_NAME`, the client's name, first.
+
+1. Write the new password beside the old one, and give it to the broker (`api` is `RABBITMQ_USER`):
+
+    ```bash
+    openssl rand -hex 32 > "clients/$COMPOSE_PROJECT_NAME/secrets/rabbitmq_password.new"
+    docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
+      exec -T -u rabbitmq queue rabbitmqctl change_password api < "clients/$COMPOSE_PROJECT_NAME/secrets/rabbitmq_password.new"
+    ```
+
+2. Rewrite the file, then remove the copy:
+
+    ```bash
+    cat "clients/$COMPOSE_PROJECT_NAME/secrets/rabbitmq_password.new" > "clients/$COMPOSE_PROJECT_NAME/secrets/rabbitmq_password"
+    rm "clients/$COMPOSE_PROJECT_NAME/secrets/rabbitmq_password.new"
+    ```
+
+3. Recreate `app`, `worker`, `worker-heavy` and `cron`: they keep the old password in memory until they
+   restart. `queue` stays as it is. `APP_IMAGE` is the image that runs now, the last line of the deploy log:
+
+    ```bash
+    export APP_IMAGE="$(tail -n 1 "clients/$COMPOSE_PROJECT_NAME/deploys.log" | cut -d' ' -f3)"
+    docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
+      up -d --no-deps --force-recreate app worker worker-heavy cron
+    ```
 
 ## Encryption keys
 
