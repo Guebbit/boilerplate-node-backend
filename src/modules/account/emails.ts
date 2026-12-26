@@ -179,9 +179,6 @@ export interface EmailUndoFacts {
     /** Emailed codes are still armed. */
     emailedCodesKept: boolean;
 
-    /** The undo removed backup codes the account held. */
-    codesRemoved: boolean;
-
     /** When a deletion the owner can still cancel erases the account, if one is scheduled. */
     purgeAt?: Date;
 }
@@ -215,11 +212,9 @@ export const emailChangeUndoneEmail = (
                         line('providers-removed', { providers: providerNames(facts.providers) }),
                     facts.appRemoved && line('app-removed'),
                     facts.appKept && line('app-kept'),
+                    // Backup codes a thief was shown stay good until new ones are made.
                     facts.emailedCodesKept &&
-                        [
-                            line('emailed-codes-kept'),
-                            ...(facts.codesRemoved ? [line('new-backup-codes')] : [])
-                        ].join(' '),
+                        `${line('emailed-codes-kept')} ${line('new-backup-codes')}`,
                     facts.purgeAt &&
                         line('deletion', { date: longUtcDateTime(locale, facts.purgeAt) })
                 ].filter(Boolean),

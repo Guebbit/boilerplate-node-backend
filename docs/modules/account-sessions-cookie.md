@@ -104,13 +104,14 @@ erDiagram
         Date sentAt "what a resend cooldown reads"
         Date expiresAt "also when it is deleted"
         string_array amr "MFA challenge only"
+        string address "email-change only"
     }
 ```
 
-| Collection           | One row is                         | Deleted by                                                      |
-| -------------------- | ---------------------------------- | --------------------------------------------------------------- |
-| `sessions`           | one refresh token, or one sign-in  | its own `purgeAt` (TTL index), a logout, a revoke, an erasure   |
-| `verificationtokens` | one mailed link or login challenge | its own `expiresAt` (TTL index), being spent, a password change |
+| Collection           | One row is                         | Deleted by                                                                                |
+| -------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| `sessions`           | one refresh token, or one sign-in  | its own `purgeAt` (TTL index), a logout, a revoke, an erasure                             |
+| `verificationtokens` | one mailed link or login challenge | its own `expiresAt` (TTL index), being spent, a password change, a confirmed email change |
 
 - **A date on the row, not a lifetime on the index.** Both TTL indexes are `expireAfterSeconds: 0`
   on a per-row date, so changing `NODE_SESSION_TIME_*` never rebuilds an index, and a
@@ -121,6 +122,8 @@ erDiagram
   allow one live row per account, enforced by a partial unique index on `(userId, type)` for those
   kinds only. Issuing is one upsert, so two simultaneous requests cannot leave two working links. A
   deletion confirmation and an MFA challenge may be several at once, and are not in that index.
+- **An email-change link names its address** (`address`): the click compares it with the one waiting
+  on the account, so a link proves only the mailbox it was mailed to.
 - **The kinds are a closed list** (`VERIFICATION_TOKEN_TYPES` in `token-types.ts`), the schema's
   enum: a misspelt kind is refused at the write, instead of being stored and never purged.
 - **What stays on the user:** the password, the second factors, the linked providers and the session
@@ -176,7 +179,7 @@ owner, not as a session.
 | password change                       | yes, and pending one-time tokens and MFA challenges are purged                           | survives: re-minted under the epoch the change stored                                   |
 | password reset                        | yes, and pending one-time tokens and MFA challenges are purged                           | n/a: the reset link is the credential                                                   |
 | 2FA factor armed, removed or disabled | yes                                                                                      | survives: refresh cookie re-minted, the client's next `/refresh` swaps the access token |
-| email change confirmed                | yes                                                                                      | the confirming request is usually the mailbox, not a session                            |
+| email change confirmed                | yes, and pending one-time tokens and MFA challenges are purged                           | the confirming request is usually the mailbox, not a session                            |
 | email change undone ("not me")        | yes, with the restore (alone if that fails); pending links purged, a new reset link made | n/a: the undo link is the credential                                                    |
 | refresh reuse detected                | yes                                                                                      | n/a                                                                                     |
 | admin ban or soft delete              | yes, in the same transaction as `active` / `deletedAt`; a ban also purges pending links  | n/a: an unban or a restore does not bring the old tokens back                           |

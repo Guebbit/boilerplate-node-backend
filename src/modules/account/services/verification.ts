@@ -19,7 +19,7 @@ import { accountUserService } from '@modules/users/friends/account';
 import {
     issueToken,
     tokenSentAt,
-    findLiveToken,
+    findLiveTokenEntry,
     redeemLiveToken,
     spendThen,
     refuseLink,
@@ -78,21 +78,21 @@ const VERIFICATION_TARGETS: Record<
  * @param userId - the account
  * @param type - which address the link proves
  * @param options - `session`: the transaction the link commits with; `endsAt`: the latest moment
- *   the link may work to
+ *   the link may work to; `address`: an email-change link only, where it is mailed
  * @returns the plaintext token
  * @internal Mints a link for any account; only this module's flows may, so it stays off `accountService`.
  */
 export const issueVerificationLink = (
     userId: string,
     type: VerifyLinkType,
-    { session, endsAt }: { session?: ClientSession; endsAt?: Date } = {}
+    { session, endsAt, address }: { session?: ClientSession; endsAt?: Date; address?: string } = {}
 ): Promise<string> => {
     const ttlMs = accountConfig().NODE_EMAIL_VERIFY_TTL_MS;
     return issueToken(
         userId,
         type,
         endsAt ? Math.min(ttlMs, endsAt.getTime() - Date.now()) : ttlMs,
-        { session }
+        { session, address }
     );
 };
 
@@ -211,9 +211,8 @@ const pacedSend = (
  * and asking about their own account, so an already-verified one gets an honest 409, not a
  * soothing 200 that re-sends nothing.
  *
- * The cooldown is enforced HERE, not only in the route's limiter: `credentialLimiters` carries
- * `skipSuccessfulRequests`, so a success spends no budget — right for a login guess, wrong for a
- * button whose success is the expensive part, since each press publishes mail.
+ * The cooldown is enforced HERE: no credential budget sits on the route, and a press that succeeds
+ * is the expensive one, since each publishes mail.
  */
 export const requestEmailVerificationFor = (
     userId: string,
@@ -292,7 +291,11 @@ export const resendPendingEmailVerificationFor = (
 
         // The recipient is the stored pending address.
         return pacedSend(user, EMAIL_CHANGE_TOKEN_TYPE, pendingEmail, context, () =>
-            issueVerificationLink(user.id, EMAIL_CHANGE_TOKEN_TYPE, { endsAt: user.emailUndoUntil })
+            issueVerificationLink(user.id, EMAIL_CHANGE_TOKEN_TYPE, {
+                endsAt: user.emailUndoUntil,
+                // The address the mail below goes to, not a fresh read of the account.
+                address: pendingEmail
+            })
                 .then((token) =>
                     withdrawIfSessionsEnded(user.id, context.sessionEpoch, token).then(() =>
                         mailVerificationLink(user, context, EMAIL_CHANGE_TOKEN_TYPE, token)
@@ -351,7 +354,7 @@ export const auditProvenAddress = (
 
 /**
  * The address an `email-change` link swaps in, or `undefined` when there is nothing to swap.
- * Defensive: `findLiveToken` only returns a holder of a live `email-change` token. Issuing one
+ * Defensive: `findLiveTokenEntry` only returns a holder of a live `email-change` token. Issuing one
  * always sets `pendingEmail` first, and cancelling one revokes it before clearing `pendingEmail`
  * (`cancelPendingEmailChange`) — the table refuses `confirm` outside a caller bug.
  *
@@ -394,8 +397,8 @@ export const confirmEmailVerification = (
 /**
  * `POST /account/email-change/confirm` — spend the `email-change` link and swap `pendingEmail` into
  * `email`, in one transaction. A `verify` token never matches this type: the two prove different
- * addresses and must not do each other's work. Once committed, the session rows are cleaned up and
- * the proof audited.
+ * addresses and must not do each other's work. The link proves only the address it was mailed to.
+ * Once committed, the session rows and the waiting links are cleaned up and the proof audited.
  *
  * @param token - the token from the mailed link
  * @param context - the caller
@@ -407,11 +410,20 @@ export const confirmEmailChange = (
     token: string,
     context: CallerContext
 ): Promise<ResponseSuccess<undefined> | ResponseReject> =>
-    findLiveToken(EMAIL_CHANGE_TOKEN_TYPE, token).then((user) => {
-        if (!user)
+    findLiveTokenEntry(EMAIL_CHANGE_TOKEN_TYPE, token).then((found) => {
+        if (!found)
             return refuseLink(context, 'email_change', 'account.email-change.token-not-found');
 
+        const { user, entry } = found;
         const newEmail = swappableEmail(user);
+        /**
+         * Another address is waiting than the one this link was mailed to: it proves nothing. Not
+         * spent, it ends by itself. With nothing waiting there is nothing to prove, and the click
+         * stays a harmless success.
+         */
+        if (newEmail && entry.address !== newEmail)
+            return refuseLink(context, 'email_change', 'account.email-change.token-not-found');
+
         return spendThen(EMAIL_CHANGE_TOKEN_TYPE, token, (session) =>
             newEmail
                 ? accountUserService

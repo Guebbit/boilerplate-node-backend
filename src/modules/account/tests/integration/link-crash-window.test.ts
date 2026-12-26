@@ -19,6 +19,7 @@ import { gate, gated } from '@tests/gate';
 import { armAuthenticator } from '@tests/authenticator';
 import { codeFor } from '@tests/totp';
 import { cookieHeader } from '@tests/cookies';
+import { MISSING_ID } from '@tests/ids';
 import { forgetSessionEpoch } from '@tests/session-epoch';
 import { sessionCallerContext } from '@tests/callers';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
@@ -111,7 +112,7 @@ const pendingChange = async () => {
         { $set: { pendingEmail: 'after@example.com' } }
     );
     await openUndoWindow(user.id);
-    await plantToken(user.id, 'email-change', 'confirm-me');
+    await plantToken(user.id, 'email-change', 'confirm-me', { address: 'after@example.com' });
     return user;
 };
 
@@ -226,6 +227,113 @@ describe('email change confirmation link', () => {
         });
         expect(await holds(user.id, 'email-change')).toBe(false);
         expect(await outboxEventModel.countDocuments({ name: 'user.profile_changed' })).toBe(1);
+    });
+});
+
+/** `POST /account/email-change/confirm`, with the planted link unless told: the status it answered. */
+const confirmChange = (token = 'confirm-me') =>
+    api()
+        .post('/account/email-change/confirm')
+        .send({ token })
+        .then((response) => response.status);
+
+/** Ask for `email` as the signed-in holder of `bearer`: the status it answered. */
+const requestChange = (bearer: string, email: string) =>
+    api()
+        .post('/account/email-change')
+        .set('Authorization', bearer)
+        .send({ email })
+        .then((response) => response.status);
+
+/** `POST /account/email-change/resend`: the status it answered. */
+const resendChange = (bearer: string) =>
+    api()
+        .post('/account/email-change/resend')
+        .set('Authorization', bearer)
+        .then((response) => response.status);
+
+describe('email change confirmation and the links already waiting', () => {
+    it('cancels the reset link of the old address, not the undo link', async () => {
+        const user = await pendingChange();
+        await plantToken(user.id, 'email-change-undo', 'undo-me');
+        await accountService.requestPasswordReset('before@example.com', sessionCallerContext);
+        const oldReset = tokenOfLast('account.reset-request');
+
+        expect(await confirmChange()).toBe(204);
+
+        expect(await choosePassword(oldReset)).toBe(422);
+        // No minute's wait: the pacing reads the deleted row.
+        await expect(
+            accountService.requestPasswordReset('after@example.com', sessionCallerContext)
+        ).resolves.toBe(true);
+        expect(await undoPlanted()).toBe(204);
+    });
+
+    /**
+     * The accepted miss: an undo landing between the commit and the clean-up mails a reset link the
+     * clean-up then deletes, and "Forgot password" repairs it.
+     */
+    it('kills the link of an undo that crosses its clean-up, and "Forgot password" repairs it', async () => {
+        const user = await pendingChange();
+        await plantToken(user.id, 'email-change-undo', 'undo-me');
+        const hold = gated();
+        const { removeOfTypes } = verificationTokenRepository;
+        jest.spyOn(verificationTokenRepository, 'removeOfTypes').mockImplementationOnce(
+            hold.before(removeOfTypes)
+        );
+        const confirming = confirmChange();
+        await hold.reached;
+
+        expect(await undoPlanted()).toBe(204);
+        const undoneLink = tokenOfLast('account.email-change-undone');
+        hold.release();
+        await expect(confirming).resolves.toBe(204);
+
+        expect(await choosePassword(undoneLink)).toBe(422);
+        await expect(
+            accountService.requestPasswordReset('before@example.com', sessionCallerContext)
+        ).resolves.toBe(true);
+        expect(await choosePassword(tokenOfLast('account.reset-request'))).toBe(204);
+    });
+});
+
+describe('email change confirmation link, the address it was mailed to', () => {
+    it('proves nothing with a resend that crossed a new request', async () => {
+        const user = await pendingChange();
+        await ageTokenSend(user.id, 'email-change', 61_000);
+        const bearer = await loginBearer('before@example.com');
+        const hold = gated();
+        const { issue } = verificationTokenRepository;
+        jest.spyOn(verificationTokenRepository, 'issue').mockImplementationOnce(hold.before(issue));
+        const resending = resendChange(bearer);
+        await hold.reached;
+
+        await expect(requestChange(bearer, 'stranger@example.com')).resolves.toBe(200);
+        hold.release();
+        await expect(resending).resolves.toBe(200);
+        const crossed = tokenOfLast('account.verify-request');
+        expect(mailsOf('account.verify-request').at(-1)?.to).toBe('after@example.com');
+
+        expect(await confirmChange(crossed)).toBe(422);
+        expect(await addressesOf(user.id)).toMatchObject({
+            email: 'before@example.com',
+            pendingEmail: 'stranger@example.com'
+        });
+
+        await ageTokenSend(user.id, 'email-change', 61_000);
+        await expect(resendChange(bearer)).resolves.toBe(200);
+        expect(mailsOf('account.verify-request').at(-1)?.to).toBe('stranger@example.com');
+        expect(await confirmChange(tokenOfLast('account.verify-request'))).toBe(204);
+    });
+
+    it('confirms an address typed with capitals', async () => {
+        const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
+        const bearer = await loginBearer('before@example.com');
+
+        await expect(requestChange(bearer, 'After@Example.com')).resolves.toBe(200);
+
+        expect(await confirmChange(tokenOfLast('account.verify-request'))).toBe(204);
+        expect(await addressesOf(user.id)).toMatchObject({ email: 'after@example.com' });
     });
 });
 
@@ -397,6 +505,40 @@ const heldForgotPassword = async () => {
     await hold.reached;
     return { sent, release: hold.release };
 };
+
+describe('the set-up mail of a new account', () => {
+    it('goes to the address read in the transaction that made its link', async () => {
+        const user = await createUser({ email: 'typed-wrong@example.com' });
+        const { issue } = verificationTokenRepository;
+        jest.spyOn(verificationTokenRepository, 'issue').mockImplementationOnce((...args) =>
+            issue(...args)
+                // Staff corrects the address before the transaction commits, and it runs again.
+                .then(() =>
+                    userRepository.updateMany(
+                        { _id: user.id },
+                        { $set: { email: 'corrected@example.com' } }
+                    )
+                )
+                .then(() => {
+                    throw transientFailure();
+                })
+        );
+
+        await accountService.requestAccountSetup(user.id);
+
+        expect(mailsOf('account.setup-request').map((mail) => mail.to)).toEqual([
+            'corrected@example.com'
+        ]);
+        expect(await choosePassword(tokenOfLast('account.setup-request'))).toBe(204);
+    });
+
+    it('mails nothing and stores no link for an account gone meanwhile', async () => {
+        await accountService.requestAccountSetup(MISSING_ID);
+
+        expect(mailsOf('account.setup-request')).toEqual([]);
+        expect(await tokenTypesOf(MISSING_ID)).toEqual([]);
+    });
+});
 
 describe('email change undo link racing a "Forgot password" for the refused address', () => {
     it('kills a link issued while its transaction is open', async () => {

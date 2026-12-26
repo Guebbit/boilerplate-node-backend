@@ -42,6 +42,8 @@ export interface PlantedToken {
     amr?: string[];
     /** A sign-in challenge's session epoch, ms; `0` unless pinned. */
     epoch?: number;
+    /** The address an email-change link was mailed to. */
+    address?: string;
 }
 
 /**
@@ -57,7 +59,7 @@ export const plantToken = (
     userId: string,
     type: VerificationTokenType,
     plaintext: string,
-    { ttlMs = HOUR_MS, sentAt = new Date(), amr, epoch = 0 }: PlantedToken = {}
+    { ttlMs = HOUR_MS, sentAt = new Date(), amr, epoch = 0, address }: PlantedToken = {}
 ): Promise<void> =>
     verificationTokenRepository.issue({
         userId,
@@ -65,7 +67,8 @@ export const plantToken = (
         tokenHash: hashToken(plaintext),
         sentAt,
         expiresAt: new Date(Date.now() + ttlMs),
-        ...(amr && { amr, epoch })
+        ...(amr && { amr, epoch }),
+        ...(address !== undefined && { address })
     });
 
 /** What a test may pin on a planted session row. */

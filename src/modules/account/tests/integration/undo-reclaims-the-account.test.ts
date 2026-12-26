@@ -458,16 +458,46 @@ describe('a second factor on the account', () => {
         );
     });
 
-    it('keeps emailed codes, and says nothing of new backup codes when none were removed', async () => {
-        const { user, undoToken } = await changed();
-        await armEmailedCodes(user.id);
+    it.each(['waiting', 'confirmed'] as const)(
+        'keeps emailed codes and gives them back to the owner, with the change %s',
+        async (moment) => {
+            const { user, confirmToken, undoToken } = await requested();
+            await armEmailedCodes(user.id);
+            await runUpLockout(user.id);
+            if (moment === 'confirmed') await confirm(confirmToken);
 
-        expect(await statusOf(undo(undoToken))).toBe(204);
+            expect(await statusOf(undo(undoToken))).toBe(204);
 
-        expect(await armedMethods(user.id)).toEqual(['email']);
-        expect(undoneLines()).toContain('Emailed codes are still on');
-        expect(undoneLines()).not.toContain('Make new backup codes');
-    });
+            const after = await stored(user.id);
+            expect([after.mfaFailures, after.mfaTotalFailures, after.mfaLockedUntil]).toEqual([
+                0,
+                0,
+                undefined
+            ]);
+            expect(after.twoFactorBackupCodes).toEqual(['digest']);
+            expect(await armedMethods(user.id)).toEqual(['email']);
+            expect(undoneLines()).toContain(
+                'Emailed codes are still on: we send them to this address. Make new backup codes from your profile.'
+            );
+
+            expect(await statusOf(choosePassword())).toBe(204);
+            const login = await signIn(OWNER, REPLACEMENT_PASSWORD);
+            const { challenge } = login.body as { challenge: string };
+            expect(
+                await statusOf(
+                    api().post('/account/login/2fa/send').send({ challenge, method: 'email' })
+                )
+            ).toBe(200);
+            const mail = mockOutbox.findLast(
+                (queued) => queued.template === 'account.two-factor-code'
+            );
+            expect(
+                await statusOf(
+                    api().post('/account/login/2fa').send({ challenge, code: mail?.data.code })
+                )
+            ).toBe(200);
+        }
+    );
 
     it('keeps an app the owner had before, even one replaced after the request', async () => {
         const user = await createUser({ email: OWNER, verifiedAt: new Date() });
@@ -478,12 +508,15 @@ describe('a second factor on the account', () => {
             { _id: user.id },
             { $set: { 'twoFactorMethods.0.enrolledAt': new Date() } }
         );
+        await runUpLockout(user.id);
+        const { mfaLockedUntil } = await stored(user.id);
         await confirm(confirmToken);
 
         expect(await statusOf(undo(undoToken))).toBe(204);
 
         expect(await armedMethods(user.id)).toEqual(['totp']);
         expect(undoneLines()).toContain('An authenticator app is still on.');
+        expect(await stored(user.id)).toMatchObject({ mfaTotalFailures: 100, mfaLockedUntil });
     });
 
     it('never takes a staff account’s app, only its providers', async () => {
@@ -492,6 +525,8 @@ describe('a second factor on the account', () => {
         const { undoToken, confirmToken } = await request(bearer);
         await armAuthenticator(user.id);
         await linkProvider(user.id, 'google');
+        await runUpLockout(user.id);
+        const { mfaLockedUntil } = await stored(user.id);
         await confirm(confirmToken);
 
         expect(await statusOf(undo(undoToken))).toBe(204);
@@ -499,6 +534,7 @@ describe('a second factor on the account', () => {
 
         expect(await linksOf(user.id)).toEqual([]);
         expect(await armedMethods(user.id)).toEqual(['totp']);
+        expect(await stored(user.id)).toMatchObject({ mfaTotalFailures: 100, mfaLockedUntil });
         expect(
             await outboxEventModel.countDocuments({ name: 'account.authenticator_removed' })
         ).toBe(0);

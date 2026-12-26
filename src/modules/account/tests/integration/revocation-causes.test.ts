@@ -147,7 +147,10 @@ const viaEmailConfirm: Trigger = async () => {
         { _id: user.id },
         { $set: { pendingEmail: 'confirmed@example.com' } }
     );
-    await plantToken(user.id, 'email-change', 'confirm-me', { ttlMs: 3_600_000 });
+    await plantToken(user.id, 'email-change', 'confirm-me', {
+        ttlMs: 3_600_000,
+        address: 'confirmed@example.com'
+    });
     return {
         userId: user.id,
         victim: victim.bearer,
@@ -270,7 +273,7 @@ const EXPECTED: Record<
     'password-change': { pending: true, announce: true, callerKeeps: true },
     'password-reset': { pending: true, announce: true, callerKeeps: false },
     'logout-all': { pending: false, announce: true, callerKeeps: false },
-    'email-change-confirm': { pending: false, announce: false, callerKeeps: false },
+    'email-change-confirm': { pending: true, announce: false, callerKeeps: false },
     'email-change-undo': { pending: true, announce: true, callerKeeps: false },
     'two-factor-change': { pending: false, announce: false, callerKeeps: true },
     deactivation: { pending: true, announce: false, callerKeeps: false },

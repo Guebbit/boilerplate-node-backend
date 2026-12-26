@@ -113,7 +113,6 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
         appRemoved: true,
         appKept: true,
         emailedCodesKept: true,
-        codesRemoved: true,
         purgeAt: new Date('2026-11-05T00:00:00Z')
     }),
     'account.two-factor-changed': twoFactorChangedEmail(locale, 'Ada', 'enrolled', 'email'),

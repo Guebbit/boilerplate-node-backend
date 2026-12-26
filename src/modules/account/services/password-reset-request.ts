@@ -171,9 +171,23 @@ export const requestPasswordReset = (
  * caller: `users`' `USER_SETUP_REQUESTED` event — no `CallerContext`, so nothing to audit here
  * (already recorded as `ADMIN_USER_CREATED` in `users/services/create.ts`). Reuses the reset token
  * type/TTL; only the mail copy differs, see {@link setupRequestEmail}.
+ *
+ * The mail goes to the address read when the link is made. That read does not lock the account, so a
+ * change committing at the same moment can still leave the mail with the old address. An account
+ * deleted before the event fires is dropped: nobody is left to email.
+ *
+ * @param userId - the new account
  */
-export const requestAccountSetup = (user: UserDocument): Promise<void> =>
-    issueResetToken(user).then((token) => {
+export const requestAccountSetup = (userId: string): Promise<void> =>
+    withTransaction((session) =>
+        accountUserService
+            .findByIdWithCredentials(userId, session)
+            .then((user) =>
+                user ? issueResetToken(user, session).then((token) => ({ user, token })) : undefined
+            )
+    ).then((issued) => {
+        if (!issued) return;
+        const { user, token } = issued;
         const mail = setupRequestEmail(
             recipientLocale(user.locale),
             greetableName(user, user.email),

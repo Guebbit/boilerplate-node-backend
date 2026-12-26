@@ -33,7 +33,8 @@ import { generateReject, type ResponseReject } from '@infrastructure/http/respon
  * @param type - which flow it is for
  * @param ttlMs - how long it works
  * @param options - `challenge` for a sign-in challenge only: how the first factor was proven, and
- *   the session epoch of the account document it was checked on; `session` to join a transaction
+ *   the session epoch of the account document it was checked on; `address` for an email-change link
+ *   only: where it is mailed; `session` to join a transaction
  * @returns the plaintext token
  * @internal Mints a credential for any account; only this module's flows may, so it stays off `accountService`.
  */
@@ -43,10 +44,11 @@ export const issueToken = (
     ttlMs: number,
     options: {
         challenge?: { amr: readonly string[]; epoch: number };
+        address?: string;
         session?: ClientSession;
     } = {}
 ): Promise<string> => {
-    const { challenge, session } = options;
+    const { challenge, address, session } = options;
     // 128 bits: nothing to brute-force, and the entropy `hashToken`'s plain digest relies on.
     const token = randomBytes(16).toString('hex');
     const now = new Date();
@@ -58,7 +60,8 @@ export const issueToken = (
                 tokenHash: hashToken(token),
                 sentAt: now,
                 expiresAt: new Date(now.getTime() + ttlMs),
-                ...(challenge && { amr: [...challenge.amr], epoch: challenge.epoch })
+                ...(challenge && { amr: [...challenge.amr], epoch: challenge.epoch }),
+                ...(address !== undefined && { address })
             },
             session
         )
@@ -91,8 +94,8 @@ export const tokenSentAt = (
 
 /**
  * Find the account holding a LIVE token of this type, without spending it — and the row itself,
- * for the one caller that needs more than just its holder (`verifyLoginChallenge`, which reads
- * `entry.amr` and `entry.epoch` back off a sign-in challenge). Live means: exists, right type, not expired.
+ * for the callers that need more than just its holder: `verifyLoginChallenge` reads `entry.amr` and
+ * `entry.epoch`, the email-change click `entry.address`. Live means: exists, right type, not expired.
  *
  * @param type - which kind of token the link claims to carry
  * @param token - the token value from the link the user followed

@@ -16,6 +16,7 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { sessionCallerContext, testCallerContext } from '@tests/callers';
 import {
     createUser,
+    openUndoWindow,
     PASSPHRASE_PASSWORD,
     REPLACEMENT_PASSWORD
 } from '@modules/users/tests/factories';
@@ -313,7 +314,10 @@ describe('confirmEmailChange', () => {
         const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
         await plantSession(user.id, 'live-session', { ttlMs: 60_000 });
         await accountService.requestEmailChange(user.id, 'after@example.com', sessionCallerContext);
-        await plantToken(user.id, EMAIL_CHANGE_TOKEN_TYPE, 'swap-token', { ttlMs: 3_600_000 });
+        await plantToken(user.id, EMAIL_CHANGE_TOKEN_TYPE, 'swap-token', {
+            ttlMs: 3_600_000,
+            address: 'after@example.com'
+        });
 
         const result = await confirmEmailChange('swap-token', testCallerContext);
 
@@ -331,6 +335,73 @@ describe('confirmEmailChange', () => {
                 outcome: 'success'
             })
         );
+    });
+});
+
+/** An account that asked for `waiting@example.com`, holding the planted `email-change` link. */
+const waitingWithLink = async (address: string | undefined) => {
+    const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
+    await accountService.requestEmailChange(user.id, 'waiting@example.com', sessionCallerContext);
+    await plantToken(user.id, EMAIL_CHANGE_TOKEN_TYPE, 'planted', { address });
+    return user;
+};
+
+/** The two addresses a confirmation may move, as stored. */
+const addressesStored = (userId: string) =>
+    userRepository.findByIdWithCredentials(userId).then((stored) => ({
+        email: stored?.email,
+        pendingEmail: stored?.pendingEmail
+    }));
+
+describe('confirmEmailChange with a link for another address', () => {
+    it.each([
+        ['another address', 'elsewhere@example.com'],
+        ['no address', undefined]
+    ])('refuses a link with %s, changing nothing', async (_label, address) => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        const user = await waitingWithLink(address);
+
+        const response = asReject(await confirmEmailChange('planted', testCallerContext));
+
+        expect(response.status).toBe(422);
+        expect(await addressesStored(user.id)).toEqual({
+            email: 'before@example.com',
+            pendingEmail: 'waiting@example.com'
+        });
+        // Refused, not spent: it ends by itself.
+        await expect(readTokens(user.id)).resolves.toContainEqual(
+            expect.objectContaining({ tokenHash: hashToken('planted') })
+        );
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: accountAuditActions.AUTH_ONE_TIME_TOKEN_REJECTED,
+                metadata: expect.objectContaining({ flow: 'email_change' })
+            })
+        );
+    });
+
+    it('succeeds and changes nothing when nothing is waiting', async () => {
+        const user = await createUser({ email: 'before@example.com', verifiedAt: new Date() });
+        await plantToken(user.id, EMAIL_CHANGE_TOKEN_TYPE, 'planted');
+
+        const result = await confirmEmailChange('planted', testCallerContext);
+
+        expect(result.success).toBe(true);
+        await expect(addressesStored(user.id)).resolves.toMatchObject({
+            email: 'before@example.com'
+        });
+    });
+
+    it('succeeds and changes nothing once the undo window has ended', async () => {
+        const user = await waitingWithLink(undefined);
+        await openUndoWindow(user.id, { until: new Date(Date.now() - 1000) });
+
+        const result = await confirmEmailChange('planted', testCallerContext);
+
+        expect(result.success).toBe(true);
+        await expect(addressesStored(user.id)).resolves.toMatchObject({
+            email: 'before@example.com'
+        });
     });
 });
 
@@ -632,8 +703,8 @@ describe('requestEmailVerification', () => {
 });
 
 /**
- * `credentialLimiters` carries `skipSuccessfulRequests`, so the route's own budget is never spent
- * by the presses that actually send mail — which is why the cooldown is the service's job.
+ * No credential budget sits on the route, and a press that succeeds is the expensive one: the
+ * cooldown is the service's job.
  */
 describe('requestEmailVerificationFor', () => {
     it('sends, and promises when the next send may be asked for', async () => {
@@ -977,7 +1048,7 @@ describe('one live reset link per account', () => {
         const user = await createUser();
         await plantToken(user.id, PASSWORD_RESET_TOKEN_TYPE, 'older-link', { ttlMs: 60_000 });
 
-        await accountService.requestAccountSetup(user);
+        await accountService.requestAccountSetup(user.id);
 
         const digests = await resetDigests(user.id);
         expect(digests).toHaveLength(1);

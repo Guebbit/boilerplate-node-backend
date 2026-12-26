@@ -22,6 +22,7 @@ describe('the revocation table', () => {
         expect(CAUSES.filter((cause) => REVOCATION[cause].pending).toSorted()).toEqual([
             'deactivation',
             'deletion-scheduled',
+            'email-change-confirm',
             'email-change-undo',
             'password-change',
             'password-reset'
