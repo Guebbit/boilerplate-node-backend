@@ -26,8 +26,8 @@ nothing to an existing volume.
     ```
 
 2. Write the new value into the secret file.
-3. Recreate the services that mount it: the running `app`/`worker`/`cron` containers keep the old
-   password in memory until they restart.
+3. Recreate the services that mount it: the running `app`/`worker`/`worker-heavy`/`cron` containers keep
+   the old password in memory until they restart.
 
 `mongo_root_password` is the same against the `admin` database:
 `db.getSiblingDB("admin").updateUser("<MONGO_ROOT_USER>", ...)`.

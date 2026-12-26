@@ -40,6 +40,11 @@ describe('renderZodSchemas', () => {
             { type: 'array', items: { type: 'string' }, minItems: 1 },
             'z.array(z.string()).min(1)'
         ],
+        [
+            'an array with minItems and maxItems',
+            { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 3 },
+            'z.array(z.string()).min(1).max(3)'
+        ],
         ['an enum', { type: 'string', enum: ['a', 'b'] }, 'z.enum(["a", "b"])'],
         ['a $ref', { $ref: '#/components/schemas/Other' }, 'OtherSchema'],
         [

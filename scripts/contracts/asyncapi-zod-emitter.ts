@@ -41,6 +41,8 @@ export interface JsonSchema {
     minimum?: number;
     /** The fewest elements an array may have. */
     minItems?: number;
+    /** The most elements an array may have. */
+    maxItems?: number;
 }
 
 /**
@@ -83,7 +85,7 @@ const RENDERED_BY_TYPE: Readonly<Partial<Record<string, readonly string[]>>> = {
     number: ['minimum'],
     integer: ['minimum'],
     boolean: [],
-    array: ['items', 'minItems'],
+    array: ['items', 'minItems', 'maxItems'],
     object: ['properties', 'required', 'additionalProperties']
 };
 
@@ -218,7 +220,8 @@ const zodExpression = (schema: JsonSchema, at: string, depth = 0, tolerant = fal
                 ? zodExpression(schema.items, `${at}[]`, depth, tolerant)
                 : 'z.unknown()';
             const minimum = schema.minItems === undefined ? '' : `.min(${String(schema.minItems)})`;
-            return `z.array(${element})${minimum}`;
+            const maximum = schema.maxItems === undefined ? '' : `.max(${String(schema.maxItems)})`;
+            return `z.array(${element})${minimum}${maximum}`;
         }
         case 'object': {
             /**
