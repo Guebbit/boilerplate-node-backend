@@ -116,8 +116,9 @@ atomic claim). A fork's job that hard-deletes records is where "exactly one runn
 work in `withLease` too.
 
 **Observability.** `scripts/run-script.ts` records every crontab job's outcome — `lastSuccessAt` on
-success, `lastError` on a throw — onto the same `leases` document `withLease` itself writes when a
-job also takes one. `job_last_success_timestamp_seconds{task="…"}` (`infrastructure/observability/metrics-registry.ts`)
+success, `lastError` on a throw (a database error as its name, code and our own line, any other message with its
+addresses masked as in the log) — onto the same `leases` document `withLease` itself writes when a job also takes one.
+`job_last_success_timestamp_seconds{task="…"}` (`infrastructure/observability/metrics-registry.ts`)
 exposes the same value to Prometheus, next to `job_last_run_timestamp_seconds{task="…"}` (when the row was last touched,
 success or not).
 

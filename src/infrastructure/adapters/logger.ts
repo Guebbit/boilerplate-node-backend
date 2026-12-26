@@ -11,6 +11,7 @@
  * built out of those two concepts.
  */
 import winston from 'winston';
+import { extractErrorMessage } from '@guebbit/js-toolkit';
 import { hostname } from 'node:os';
 /**
  * Relative, not the `@infrastructure` alias: this file sits on `global-setup.ts`'s own import
@@ -115,25 +116,30 @@ export const redactSensitiveFields = (input: unknown): unknown =>
 export const redactCredentials = (input: unknown): unknown =>
     redactWalk(input, new WeakSet(), false);
 
+/** What every string loses, a log line's and a stored row's: the secret part of a credential's shape. */
+const hideCredentialShapes = (text: string): string => maskCredentialShapes(text, REDACTED);
+
 /**
  * The shared walk behind {@link redactSensitiveFields} and {@link redactCredentials}.
  *
  * @param input - the value to copy
  * @param ancestors - the objects on the path to this one
  * @param scrubPersonal - also apply the personal-field mode (log line) or leave them (stored row)
+ * @param maskString - what every string loses; {@link maskText} inside a log line's `cause` or `error`
  */
 const redactWalk = (
     input: unknown,
     ancestors: WeakSet<object>,
-    scrubPersonal: boolean
+    scrubPersonal: boolean,
+    maskString: (text: string) => string = hideCredentialShapes
 ): unknown => {
     /**
      * An Error's fields are non-enumerable, so the walk below would turn one into `{}`: nested
      * anywhere (`{ cause: error }`, `{ errors: [...] }`), it is serialised first.
      */
-    if (input instanceof Error) return redactWalk(serializeError(input), ancestors, scrubPersonal);
+    if (input instanceof Error) return redactError(input, ancestors, scrubPersonal);
 
-    if (typeof input === 'string') return maskCredentialShapes(input, REDACTED);
+    if (typeof input === 'string') return maskString(input);
     if (input === null || typeof input !== 'object') return input;
 
     /**
@@ -148,8 +154,8 @@ const redactWalk = (
      * rebuilt as an object with numeric string keys.
      */
     const result = Array.isArray(input)
-        ? input.map((item) => redactWalk(item, ancestors, scrubPersonal))
-        : redactEntries(input as Record<string, unknown>, ancestors, scrubPersonal);
+        ? input.map((item) => redactWalk(item, ancestors, scrubPersonal, maskString))
+        : redactEntries(input as Record<string, unknown>, ancestors, scrubPersonal, maskString);
 
     /**
      * Only the current path counts: the same object reached twice by different routes is
@@ -160,16 +166,49 @@ const redactWalk = (
 };
 
 /**
+ * One error, serialised and walked.
+ *
+ * Its `cause` is error text whatever its type: `new Error('save failed', { cause: 'no mailbox
+ * ada@example.com' })`, or a plain object quoting the same. So in a log line every string in it loses
+ * its addresses too, like a message does. The error itself counts as an ancestor, because
+ * {@link serializeError} makes a new object each time: a `cause` that leads back to it would never end.
+ *
+ * @param error - the error to serialise
+ * @param ancestors - the objects on the path to this one
+ * @param scrubPersonal - whether personal data gets the mode treatment
+ */
+const redactError = (error: Error, ancestors: WeakSet<object>, scrubPersonal: boolean): unknown => {
+    if (ancestors.has(error)) return CIRCULAR;
+    ancestors.add(error);
+    const { cause, ...fields } = serializeError(error);
+    const result = {
+        ...redactEntries(fields, ancestors, scrubPersonal, hideCredentialShapes),
+        ...(cause !== undefined && {
+            cause: redactWalk(
+                cause,
+                ancestors,
+                scrubPersonal,
+                scrubPersonal ? maskText : hideCredentialShapes
+            )
+        })
+    };
+    ancestors.delete(error);
+    return result;
+};
+
+/**
  * One object's entries, each redacted, hashed or walked — see {@link redactWalk}.
  *
  * @param input - the object to copy
  * @param ancestors - the objects on the path to this one
  * @param scrubPersonal - whether personal fields get the mode treatment
+ * @param maskString - what every string loses
  */
 const redactEntries = (
     input: Record<string, unknown>,
     ancestors: WeakSet<object>,
-    scrubPersonal: boolean
+    scrubPersonal: boolean,
+    maskString: (text: string) => string
 ): Record<string, unknown> => {
     const result: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input)) {
@@ -186,7 +225,15 @@ const redactEntries = (
         /**
          * Otherwise recurse so nested secrets (`{ user: { credentials: { password } } }`) and
          * nested personal data are caught too.
-         */ else result[key] = redactWalk(value, ancestors, scrubPersonal);
+         * What sits under `error` is error text even when it is not an `Error` (a thrown text or
+         * object), so a log line takes its addresses out like a message's.
+         */ else
+            result[key] = redactWalk(
+                value,
+                ancestors,
+                scrubPersonal,
+                scrubPersonal && normalized === 'error' ? maskText : maskString
+            );
     }
     return result;
 };
@@ -199,7 +246,7 @@ const redactEntries = (
  * @param text - a log headline or an error message
  */
 const maskText = (text: string): string => {
-    const shapesMasked = maskCredentialShapes(text, REDACTED);
+    const shapesMasked = hideCredentialShapes(text);
     return resolvePersonalFieldMode() === 'plain'
         ? shapesMasked
         : maskMessage(shapesMasked, personalFieldStandIn);
@@ -260,6 +307,28 @@ export const serializeError = (error: unknown): Record<string, unknown> => {
     }
     // `throw 'string'` and `throw { code: 1 }` are legal JS; keep *something* readable.
     return { raw: String(error) };
+};
+
+/**
+ * An error as one line of text that may be STORED and shown: what {@link serializeError} keeps. A
+ * message has its addresses and credential shapes masked. An error that keeps no message (a database
+ * one) is its name, its code and the first line of our own code it passed through, which is where to
+ * look: `MongoServerError (11000) at src/<file>.ts:42`. To log an error, pass the error itself instead.
+ *
+ * @param error - whatever was caught
+ */
+export const errorSummary = (error: unknown): string => {
+    // js-toolkit: the message of a non-`Error` throw, `String(error)` when it has none. https://github.com/Guebbit/js-toolkit
+    if (!(error instanceof Error)) return maskText(extractErrorMessage(error, String(error)));
+    const { message, code } = serializeError(error);
+    // Empty on Node's own `AggregateError` of a refused connection, whose `code` says it.
+    if (typeof message === 'string' && message !== '') return message;
+    const kind =
+        typeof code === 'string' || typeof code === 'number'
+            ? `${error.name} (${String(code)})`
+            : error.name;
+    const frame = topAppFrame(error.stack);
+    return frame ? `${kind} at ${frame.filepath}:${String(frame.lineno)}` : kind;
 };
 
 /**
@@ -331,14 +400,6 @@ export const redactFormat = winston.format((info) => {
     if (!isRelaxedEnvironment()) {
         delete rest.stack;
         delete info.stack;
-    }
-
-    /**
-     * Turn a raw thrown Error into a serializable object *before* redaction, otherwise
-     * the walk above would return an empty `{}` for it.
-     */
-    if (rest.error && rest.error instanceof Error) {
-        rest.error = serializeError(rest.error);
     }
 
     const redacted = redactSensitiveFields(rest);

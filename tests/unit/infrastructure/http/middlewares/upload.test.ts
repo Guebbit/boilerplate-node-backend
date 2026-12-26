@@ -304,6 +304,8 @@ const runMiddleware = (
 
 describe('validateUploadedImages', () => {
     beforeEach(() => {
+        // The folder every case's file sits in: the middleware builds the path from it.
+        setEnvironment({ NODE_UPLOAD_STAGING_PATH: '/tmp' });
         mockDeleteFile.mockImplementation(() => Promise.resolve());
     });
 

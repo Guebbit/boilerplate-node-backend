@@ -63,6 +63,14 @@ describe('locale discovery', () => {
         expect(italian.notes).toMatchObject(itNotes.notes);
     });
 
+    // `../../package` would be this repository's own `package.json`: `.json` is always added.
+    it.each(['../../package', 'xx'])(
+        'opens nothing for %s, which names none of our files',
+        (tag) => {
+            expect(() => readLocaleDictionary(tag)).toThrow(/No dictionary file/);
+        }
+    );
+
     it('shapes every dictionary for i18next.init', () => {
         expect(loadLocaleResources()).toMatchObject({
             en: { translation: enTranslation },

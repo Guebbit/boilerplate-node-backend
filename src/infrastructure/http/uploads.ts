@@ -6,6 +6,7 @@
  * This module only normalizes what multer left on the request.
  */
 
+import path from 'node:path';
 import type { Request } from 'express';
 import { imageStore } from '@infrastructure/adapters/image-store';
 import { bodyRecordOf } from '@infrastructure/http/request';
@@ -19,10 +20,16 @@ import { uploadConfig } from '@infrastructure/http/config';
  * `request.file` is the only shape multer ever populates here; `request.files` (`.array()` /
  * `.fields()`) is a different multer mode this codebase never mounts.
  *
+ * The path is built again from the staging folder and the bare file name, which gives the path multer
+ * already had (`resolveUploadDestination`). Written so for CodeQL, which reads everything under
+ * `request.file` as the visitor's text and knows `path.basename`.
+ *
  * @param request - Express request already processed by a multer middleware
  */
 export function getFormFiles(request: Request): string[] | undefined {
-    return request.file ? [request.file.path] : undefined;
+    return request.file
+        ? [path.join(uploadConfig().NODE_UPLOAD_STAGING_PATH, path.basename(request.file.path))]
+        : undefined;
 }
 
 /** What a write controller needs from the image half of its request. */

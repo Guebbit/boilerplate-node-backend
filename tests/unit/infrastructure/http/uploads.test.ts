@@ -19,6 +19,7 @@ import {
     writeWithUploadedImage
 } from '@infrastructure/http/uploads';
 import { asStub } from '@tests/stub';
+import { setEnvironment } from '@tests/environment';
 
 /**
  * Image-store calls are mocked: the undo is asserted by WHICH store door it opens (`remove` for a
@@ -40,10 +41,11 @@ const requestWith = (parts: Partial<Request>): Request => asStub<Request>({ body
 
 describe('getFormFiles', () => {
     it('wraps a single-file upload (multer.single) in an array', () => {
-        const files = getFormFiles(requestWith({ file: uploaded('public/images/a.png') }));
+        setEnvironment({ NODE_UPLOAD_STAGING_PATH: '/staging' });
+        const files = getFormFiles(requestWith({ file: uploaded('/staging/a.png') }));
 
         // The uniform return type is the point: callers must never have to branch on shape.
-        expect(files).toEqual(['public/images/a.png']);
+        expect(files).toEqual(['/staging/a.png']);
     });
 
     it('returns undefined when nothing was uploaded', () => {

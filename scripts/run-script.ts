@@ -7,7 +7,8 @@
  *     raw rejection rather than anything the script chose to say.
  *   - CLEANUP ON THE FAILURE PATH. Closing the Mongo/Redis handles as the last statement of the
  *     happy path means a throw skips it, and the process hangs on an open socket.
- *   - A READABLE ERROR, logged through the same logger as everything else.
+ *   - A READABLE ERROR, logged through the same logger as everything else: the error itself, never
+ *     its text, because the logger can only clean what it is given whole.
  *   - AN OUTCOME `GET /observability/health` and `job_last_success_timestamp_seconds` can see —
  *     every crontab line (`docker/crontab`) goes through this one function, and passes its own
  *     npm script name so this records it. `reap:inactive-accounts` is the one exception: it
@@ -17,7 +18,6 @@
  * `process.exitCode` rather than `process.exit()`: setting the code lets Node drain stdout and
  * finish pending handles, where `exit()` truncates in-flight log writes.
  */
-import { extractErrorMessage } from '@guebbit/js-toolkit';
 import { logger } from '@infrastructure/adapters/logger';
 import { recordJobOutcome } from '@infrastructure/persistence/lease';
 import { loadDevelopmentDoubles } from '../src/app/development-doubles';
@@ -33,7 +33,7 @@ import { loadDevelopmentDoubles } from '../src/app/development-doubles';
 const refuseToRun = (error: unknown, cleanup: () => Promise<unknown>): Promise<void> => {
     logger.error({
         message: 'Script refused to run: invalid configuration.',
-        error: extractErrorMessage(error, String(error))
+        error
     });
     process.exitCode = 1;
     return cleanup().then(
@@ -42,7 +42,7 @@ const refuseToRun = (error: unknown, cleanup: () => Promise<unknown>): Promise<v
             // Already exiting non-zero for the configuration; a failed teardown is context, not a verdict.
             logger.warn({
                 message: 'Script cleanup failed.',
-                error: extractErrorMessage(cleanupError, String(cleanupError))
+                error: cleanupError
             });
         }
     );
@@ -66,8 +66,7 @@ const runChecked = async (
     } catch (error: unknown) {
         logger.error({
             message: 'Script failed.',
-            error: extractErrorMessage(error, String(error)),
-            stack: error instanceof Error ? error.stack : undefined
+            error
         });
         process.exitCode = 1;
         if (name) await recordJobOutcome(name, { failed: true, error });
@@ -82,7 +81,7 @@ const runChecked = async (
              */
             logger.warn({
                 message: 'Script cleanup failed.',
-                error: extractErrorMessage(error, String(error))
+                error
             });
         }
     }

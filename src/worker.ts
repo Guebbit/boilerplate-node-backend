@@ -19,7 +19,6 @@ import '@infrastructure/runtime/mongoose-boot';
 import { startTracing } from '@infrastructure/runtime/otel-sdk';
 import { logger } from '@infrastructure/adapters/logger';
 import { loadDevelopmentDoubles } from '@app/development-doubles';
-import { extractErrorMessage } from '@guebbit/js-toolkit';
 
 /** Start the OpenTelemetry SDK before the worker loads the models and http (it patches them). */
 startTracing();
@@ -46,7 +45,7 @@ loadDevelopmentDoubles()
     .catch((error: unknown) => {
         logger.error({
             message: 'Could not load the worker.',
-            error: extractErrorMessage(error, String(error))
+            error
         });
         process.exitCode = 1;
     });

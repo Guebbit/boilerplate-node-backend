@@ -22,6 +22,7 @@ import { loadSharedRules } from '../config/shared-rules/load';
 import { logRedactionSchema } from '../config/shared-rules/log-redaction';
 import { cookieData } from '../http/cookies.generated';
 import { loggingConfig } from '../runtime/config';
+import { pseudonymConfig } from '../security/config';
 import { correlationDigest } from '../security/pseudonymise';
 
 /** Replacement marker. A fixed string (rather than deletion) keeps log shape stable for parsers. */
@@ -29,7 +30,9 @@ export const REDACTED = '[REDACTED]';
 
 /**
  * What stands in for one personal value, by `NODE_LOG_PERSONAL_FIELDS`: `plain` the value itself,
- * `redact` {@link REDACTED}, otherwise (`hash`) its digest.
+ * `redact` {@link REDACTED}, otherwise (`hash`) its digest. With no `NODE_PSEUDONYM_KEY` there is
+ * no digest and `hash` gives {@link REDACTED} too: a log call must not throw, least of all the one
+ * that reports the missing key.
  *
  * `hash` is a keyed hash (`pseudonymise('log', …)`), not a bare `sha256(value)`.
  * A bare hash of an IPv4 or a common email is brute-forced in seconds (2³² addresses, or a
@@ -46,7 +49,7 @@ export const REDACTED = '[REDACTED]';
 export const personalFieldStandIn = (value: string): string => {
     const mode = loggingConfig().NODE_LOG_PERSONAL_FIELDS;
     if (mode === 'plain') return value;
-    if (mode === 'redact') return REDACTED;
+    if (mode === 'redact' || pseudonymConfig().NODE_PSEUDONYM_KEY === undefined) return REDACTED;
     return correlationDigest(value);
 };
 
