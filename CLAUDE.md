@@ -188,6 +188,8 @@ barrel may not export and a module importing its own barrel. The full rules and 
   merge-tree --write-tree -X no-renames HEAD <other side> | head -1)`; for a cherry-pick step add
   `--merge-base <picked sha>^`. It shows what you changed against git's own merge.
 - A reviewer checks a committed merge with `git show --remerge-diff <sha>`.
+- In a fork, before a batch of work: fetch the boilerplate, count the commits you lack, and tell the user
+  when a `Security:` line is among them.
 
 ## Async and error handling
 
@@ -273,6 +275,9 @@ The `commit-msg` hook checks the format and says what it refused. What it cannot
   `fix(rate-limit): log every refusal, since nothing downstream will`, not `update middleware`.
 - Small unrelated items may share one commit: the header takes the type of the largest, the body
   lists each as `- type(scope): subject`.
+- Two last lines, beside `Co-Authored-By`, only when they apply: `Fork: <what a fork must do>` and
+  `Security: <what it closes>`. No check catches a forgotten one.
+  See: `docs/understand/branches-and-forks.md#keeping-a-fork-up-to-date`
 - MUST stage explicit pathspecs. Never `git add -A` or `git add .`: another session may have
   untracked work in this worktree, and it is not yours to commit.
 - MUST commit with the pathspec, `git commit -m "…" -- <paths>`, not bare `git commit` after `git add`.
