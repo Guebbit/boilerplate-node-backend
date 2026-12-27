@@ -135,6 +135,12 @@ found and before it is spent, so the same link still works. With it, the passwor
 stamps `termsAcceptedAt` and `termsVersion`. The same rule covers "forgot password" on an account
 that never accepted. An account that already has a record ignores the field.
 
+**That link lives 7 days** (`ACCOUNT_SETUP_TTL_MS`), and the mail says so: nobody is waiting for an
+invitation when it arrives. The reset link, the one mailed after an email undo included, keeps
+`NODE_PASSWORD_RESET_TTL_MS` (an hour). Both are one token type, so only the newest works: a "forgot
+password" request replaces a setup link with a one-hour reset link. A dead one answers "This link no
+longer works.", and the page offers "Forgot password?" under it.
+
 ::: tip Both entries owe the second factor
 The OAuth callback checks `twoFactorEnabledAt` like the password login does and issues the same
 challenge — see [OAuth](./account-oauth.md#two-consequences-worth-naming).

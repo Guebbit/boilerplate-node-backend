@@ -13,6 +13,7 @@ import { withTransaction } from '@infrastructure/runtime/database';
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
+import { api } from '@tests/http';
 import { sessionCallerContext, testCallerContext } from '@tests/callers';
 import {
     createUser,
@@ -1056,6 +1057,34 @@ describe('one live reset link per account', () => {
     });
 });
 
+/** The life of the account's one password link, as stored. */
+const lifetimeOfPasswordLink = (userId: string) =>
+    readTokens(userId).then((rows) => {
+        const row = rows.find(({ type }) => type === PASSWORD_RESET_TOKEN_TYPE);
+        return row && row.expiresAt.getTime() - row.sentAt.getTime();
+    });
+
+describe('how long a password link works', () => {
+    /** One hour, in milliseconds. The lifetimes the two mails promise, pinned as literals. */
+    const HOUR_MS = 60 * 60 * 1000;
+
+    it('gives the setup link of a staff-created account 7 days', async () => {
+        const user = await createUser();
+
+        await accountService.requestAccountSetup(user.id);
+
+        expect(await lifetimeOfPasswordLink(user.id)).toBe(7 * 24 * HOUR_MS);
+    });
+
+    it('keeps one hour for the link a person asked for', async () => {
+        const user = await createUser();
+
+        await accountService.requestPasswordReset(user.email, testCallerContext);
+
+        expect(await lifetimeOfPasswordLink(user.id)).toBe(HOUR_MS);
+    });
+});
+
 describe('the reset request is paced per account, silently', () => {
     /**
      * A 429 would tell a stranger which addresses have an account — the one thing the uniform 200
@@ -1410,5 +1439,61 @@ describe('completePasswordReset', () => {
         ]);
 
         expect(results.filter((result) => result.success)).toHaveLength(1);
+    });
+});
+
+describe('what a dead mailed link says', () => {
+    /** The sentence every refused confirm link opens with, but the password one. */
+    const DEAD = {
+        en: 'This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole.',
+        it: 'Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero.'
+    };
+
+    /** The body the password confirm route takes beside its token. */
+    const PASSWORDS = { password: REPLACEMENT_PASSWORD, passwordConfirm: REPLACEMENT_PASSWORD };
+
+    it.each([
+        [
+            'password',
+            '/account/password/reset/confirm',
+            'This link no longer works.',
+            'Questo link non funziona più.'
+        ],
+        [
+            'address confirmation',
+            '/account/email-verification/confirm',
+            `${DEAD.en} Sign in: if it still needs confirming, you can ask for a new link there.`,
+            `${DEAD.it} Accedi: se l'indirizzo è ancora da confermare, lì puoi chiedere un nuovo link.`
+        ],
+        [
+            'new address',
+            '/account/email-change/confirm',
+            `${DEAD.en} Sign in: your profile shows your address, and can send a new link if one is still waiting.`,
+            `${DEAD.it} Accedi: il tuo profilo mostra il tuo indirizzo e, se uno è ancora in attesa, può inviare un nuovo link.`
+        ],
+        [
+            'undo',
+            '/account/email-change/undo',
+            `${DEAD.en} Look for a newer mail from us, or contact us.`,
+            `${DEAD.it} Cerca un'email più recente da parte nostra, oppure contattaci.`
+        ],
+        [
+            'restore',
+            '/account/restore',
+            `${DEAD.en} Sign in: if there is still time, you can keep it.`,
+            `${DEAD.it} Accedi: se c'è ancora tempo, puoi tenere l'account.`
+        ]
+    ])('says, for the %s link, why it may be dead and what to do', async (_name, route, en, it) => {
+        const body = {
+            token: 'never-issued',
+            ...(route === '/account/password/reset/confirm' && PASSWORDS)
+        };
+
+        const english = await api().post(route).set('Accept-Language', 'en').send(body);
+        const italian = await api().post(route).set('Accept-Language', 'it').send(body);
+
+        expect([english.status, italian.status]).toEqual([422, 422]);
+        expect(english.body.errors[0].message).toBe(en);
+        expect(italian.body.errors[0].message).toBe(it);
     });
 });

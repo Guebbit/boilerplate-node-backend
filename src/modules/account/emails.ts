@@ -244,8 +244,8 @@ export const resetRequestEmail = (locale: string, name: string, token: string): 
 
 /**
  * Account setup: an admin created this account with no password, and asked to have the user set
- * one themselves. Same link, same token type and TTL as {@link resetRequestEmail} — see
- * `password-reset-request.ts`'s `requestAccountSetup` — only the copy differs: the recipient did not lose a
+ * one themselves. Same link and token type as {@link resetRequestEmail}, but a longer life, which
+ * the mail states — see `password-reset-request.ts`'s `requestAccountSetup`. The recipient did not lose a
  * password, they never had one. It is also the person's first contact from us, so it links the
  * Terms and the privacy notice (GDPR Art. 14(3)(b)); the page it opens asks for the Terms tick.
  */
@@ -258,6 +258,7 @@ export const setupRequestEmail = (locale: string, name: string, token: string): 
             intro: t('account.email.setup-request.intro'),
             linkLabel: t('account.email.setup-request.link-label'),
             linkUrl: accountFrontendLink('setup', { locale, token }),
+            expiry: t('account.email.setup-request.expiry'),
             legalIntro: t('account.email.setup-request.legal-intro'),
             termsLabel: t('account.email.setup-request.terms-label'),
             termsUrl: accountTermsLink(locale),

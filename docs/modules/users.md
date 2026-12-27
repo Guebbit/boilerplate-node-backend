@@ -197,7 +197,7 @@ and `revokeUserRole`). Each is a state change with its own check and audit row, 
   `access.role.assigned` / `access.role.revoked` row is written once it has committed.
 
 **Credentials are the owner's alone.** `POST /users` takes no password: the account is created
-without one and always mails a setup link (`USER_SETUP_REQUESTED`, handled in
+without one and always mails a setup link that works for 7 days (`USER_SETUP_REQUESTED`, handled in
 [`account`](./account.md); it rides the [outbox](../understand/outbox.md) in the account's own
 transaction, so a lost mail is retried and a refused grant sends none), so no administrator ever types, sees or resets another person's
 password, second factor or sign-in email. The setup page is where its holder accepts the Terms

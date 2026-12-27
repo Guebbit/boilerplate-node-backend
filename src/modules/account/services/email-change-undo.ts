@@ -323,7 +323,7 @@ export const undoEmailChangeByToken = (
                                     refuseLink(
                                         context,
                                         'email_change_undo',
-                                        'account.email-change.token-not-found'
+                                        'account.email-change-undo.token-not-found'
                                     )
                                 ),
                       (error: unknown) =>
@@ -331,5 +331,5 @@ export const undoEmailChangeByToken = (
                               throw error;
                           })
                   )
-            : refuseLink(context, 'email_change_undo', 'account.email-change.token-not-found')
+            : refuseLink(context, 'email_change_undo', 'account.email-change-undo.token-not-found')
     );

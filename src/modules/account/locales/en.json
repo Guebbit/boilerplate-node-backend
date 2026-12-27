@@ -11,11 +11,11 @@
             "terms-not-accepted": "You must accept the Terms of Service and confirm you have read the Privacy Policy to register."
         },
         "reset": {
-            "token-not-found": "Invalid or expired token, please try again.",
+            "token-not-found": "This link no longer works.",
             "terms-not-accepted": "You must accept the Terms of Service and confirm you have read the Privacy Policy."
         },
         "delete": {
-            "token-not-found": "Invalid or expired token, please try again."
+            "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Sign in: if there is still time, you can keep it."
         },
         "password-change": {
             "wrong-current": "The current password is incorrect. If you changed it recently, use the new one."
@@ -50,7 +50,7 @@
         "verify": {
             "already-verified": "This account is already verified.",
             "resend-too-soon": "A verification email was just sent. Please wait a moment before asking for another.",
-            "token-not-found": "Invalid or expired token, please try again."
+            "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Sign in: if it still needs confirming, you can ask for a new link there."
         },
         "email-change": {
             "already-current": "This is already your email address.",
@@ -58,7 +58,10 @@
             "already-used": "Email was already used.",
             "too-soon": "An email change was just requested. Please wait a moment before requesting another.",
             "frozen": "Your email address was changed recently, so it can't be changed again until {{date}}. To change it sooner, first undo that change with the link we sent to your old address.",
-            "token-not-found": "Invalid or expired token, please try again."
+            "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Sign in: your profile shows your address, and can send a new link if one is still waiting."
+        },
+        "email-change-undo": {
+            "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Look for a newer mail from us, or contact us."
         },
         "email": {
             "greeting-anonymous": "Hello!",
@@ -85,6 +88,7 @@
                 "greeting": "Hello, {{name}}!",
                 "intro": "An administrator created an account for you. Choose a password to complete your registration.",
                 "link-label": "Set my password",
+                "expiry": "This link works for 7 days. After that, use \"Forgot password\" on the sign-in page.",
                 "legal-intro": "Before you start, read how we work and how we handle your data:",
                 "terms-label": "Terms of Service",
                 "privacy-label": "Privacy Policy",
