@@ -2,7 +2,8 @@
  * @module
  * A staff role grants nothing until an authenticator app is armed: the account keeps the customer's
  * powers and can enrol, the staff-only door says so in its own code, enrolling unlocks the role on
- * the next request, and a key created under the role keeps its fixed rule when the app is lost.
+ * the next request, taking the role from a signed-in person bites on the next request too, and a key
+ * created under the role keeps its fixed rule when the app is lost.
  */
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { settleOutboxNudges } from '@kernel/outbox';
@@ -68,6 +69,33 @@ describe('a staff role without an authenticator app', () => {
         const response = await api().get('/webhooks/subscriptions').set('Authorization', bearer);
 
         expect(response.body.errors[0].code).toBe('SECOND_FACTOR_ENROLLMENT_REQUIRED');
+    });
+
+    it('loses the role’s powers on the next request when it is taken from a signed-in manager', async () => {
+        const manager = await createUser(
+            { email: 'lost@example.com', username: 'lost', verifiedAt: new Date() },
+            'manager'
+        );
+        const boss = await createUser(
+            { email: 'boss@example.com', username: 'boss', verifiedAt: new Date() },
+            'admin'
+        );
+        const bearer = await loginBearer(manager.email);
+        const before = await api().get('/account').set('Authorization', bearer);
+        await api().get('/webhooks/subscriptions').set('Authorization', bearer).expect(200);
+
+        await api()
+            .post(`/users/${manager.id}/revoke-role`)
+            .set('Authorization', await loginBearer(boss.email))
+            .expect(200);
+        const staff = await api().get('/webhooks/subscriptions').set('Authorization', bearer);
+        const account = await api().get('/account').set('Authorization', bearer);
+
+        expect(staff.status).toBe(403);
+        expect(account.status).toBe(200);
+        // The manager's own rules were listed, and are not any more.
+        expect(JSON.stringify(before.body.abilities.tenant)).toContain('WebhookSubscription');
+        expect(JSON.stringify(account.body.abilities.tenant)).not.toContain('WebhookSubscription');
     });
 
     it('gates an operator’s platform door the same way', async () => {
