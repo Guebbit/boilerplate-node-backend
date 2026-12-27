@@ -414,6 +414,8 @@ run --rm --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp:mode=1777,size
         run_job "$job" "$job" || code=$?
         [ "$code" -eq 137 ] || { log "$job: exit $code, not the 137 of a forced stop"; exit 1; }
     done
+    # Without this, an image with no pgrep would pass the line below.
+    command -v pgrep >/dev/null || { log "no pgrep in the image: surviving child programs cannot be seen"; exit 1; }
     ! pgrep -a sleep || { log "child programs survived the forced stop"; exit 1; }
     [ -z "$(ls /tmp/repo/locks)" ] || { log "the lock of the killed restic is still there"; exit 1; }
 ' || die "a forced stop left something behind"

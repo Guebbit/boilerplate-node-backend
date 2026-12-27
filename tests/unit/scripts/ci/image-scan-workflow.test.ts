@@ -1,6 +1,6 @@
 /**
- * `.github/workflows/image-scan.yml` — the two pieces of it that decide what a red Friday says: the end date
- * of the accepted holes, and the text of the issue. Both are read out of the workflow and run as GitHub does.
+ * `.github/workflows/image-scan.yml` — the two pieces of it that decide what a red scheduled scan says: the
+ * end date of the accepted holes, and the text of the issue. Both are read out of the workflow and run as GitHub does.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
