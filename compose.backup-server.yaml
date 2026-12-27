@@ -108,6 +108,7 @@ services:
             BACKUP_KEEP_WEEKLY: '${BACKUP_KEEP_WEEKLY:-4}'
             BACKUP_KEEP_MONTHLY: '${BACKUP_KEEP_MONTHLY:-6}'
             BACKUP_CHECK_SUBSET: '${BACKUP_CHECK_SUBSET:-5%}'
+            BACKUP_STEP_TIMEOUT: '${BACKUP_STEP_TIMEOUT:-24h}'
             # This machine's own freshness check (a second Gatus endpoint). An empty URL = off.
             # The token is a file, like every other secret here; an empty file sends no bearer header.
             BACKUP_HEARTBEAT_URL: '${BACKUP_HEARTBEAT_URL:-}'

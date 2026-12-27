@@ -7,6 +7,7 @@
 #   BACKUP_DATABASE        true | false. false when the database is not in this stack.
 #   BACKUP_PRUNE           true | false. false when the repository is append-only (no `forget`).
 #   BACKUP_KEEP_HOURLY / _DAILY / _WEEKLY / _MONTHLY   snapshots to keep.
+#   BACKUP_STEP_TIMEOUT    how long one step of a scheduled job may run (24h, 90m; 0 = no limit).
 #   BACKUP_HEARTBEAT_URL / _TOKEN                      off-host freshness check (Gatus external endpoint).
 #                          BACKUP_HEARTBEAT_TOKEN_FILE names a file with the token and wins over it (an
 #                          empty file is unset; a missing or unreadable one stops the job).
@@ -93,10 +94,32 @@ if [ -n "${BACKUP_HEARTBEAT_TOKEN_FILE:-}" ]; then
     if [ -n "$SECRET_FROM_FILE" ]; then HEARTBEAT_TOKEN="$SECRET_FROM_FILE"; fi
 fi
 
+# How long one step may run. Empty = no limit: only `run_job` sets it, so a restore is never stopped.
+STEP_TIMEOUT=""
+
+# Runs one step: `$@` is a program with its arguments, never a shell function. Over the limit it is
+# asked to stop, and forced to 30 seconds later: exit 124 or 137, and `set -e` ends the job there.
+#   gnutimeout  GNU's `timeout`. Ubuntu's `timeout` is the Rust one, whose forced stop reaches the
+#               program alone and leaves its child programs (`mongodump`) running.
+#               https://www.gnu.org/software/coreutils/manual/html_node/timeout-invocation.html
+#   unlock      a forced stop leaves restic's lock behind. `unlock` removes dead ones only, and here, in the
+#               same container, this one is known dead at once. It opens the same repository, so it can
+#               hang too: one minute. https://restic.readthedocs.io/en/stable/manual_rest.html
+run_step() {
+    if [ -z "$STEP_TIMEOUT" ]; then "$@"; return; fi
+    local code=0
+    gnutimeout --kill-after=30s "$STEP_TIMEOUT" "$@" || code=$?
+    if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+        log "$1 stopped (exit $code): over the limit of $STEP_TIMEOUT, or killed from outside" >&2
+        gnutimeout --signal=KILL 1m restic unlock >&2 || log "restic unlock failed: a lock may be left" >&2
+    fi
+    return "$code"
+}
+
 # restic with the repository lock wait applied.
 # https://restic.readthedocs.io/en/stable/manual_rest.html (--retry-lock)
 restic_run() {
-    restic --retry-lock "$LOCK_WAIT" "$@"
+    run_step restic --retry-lock "$LOCK_WAIT" "$@"
 }
 
 # Creates the repository on the very first run. restic exits 10 when it does not exist; any other
@@ -104,13 +127,13 @@ restic_run() {
 # https://restic.readthedocs.io/en/stable/075_scripting.html#exit-codes
 ensure_repository() {
     local code=0
-    restic cat config >/dev/null 2>&1 || code=$?
+    run_step restic cat config >/dev/null || code=$?
     if [ "$code" -eq 10 ]; then
         log "repository does not exist yet, creating it"
-        restic init
+        run_step restic init
     elif [ "$code" -ne 0 ]; then
         log "cannot open the repository (restic exit $code)"
-        restic cat config >/dev/null
+        return "$code"
     fi
 }
 
@@ -139,9 +162,11 @@ heartbeat() {
 # success green. `$1` names the job. The body runs as a background job and is waited for: bash
 # switches `set -e` OFF for a function called inside `if`/`||`, which would let a failed `restic`
 # step slide into the next one. In a background subshell `set -e` stays on.
+# Turns the time limit of the steps on (`run_step`).
 run_job() {
     local name="$1" code=0 started
     shift
+    STEP_TIMEOUT="${BACKUP_STEP_TIMEOUT:-24h}"
     started=$(date +%s)
     log "$name: start"
     "$@" &
@@ -168,7 +193,7 @@ s3_rclone() {
     (
         export RCLONE_S3_PROVIDER=Other RCLONE_S3_ENDPOINT="$endpoint" RCLONE_S3_REGION="$MEDIA_REGION" \
             RCLONE_S3_ACCESS_KEY_ID="$key_id" RCLONE_S3_SECRET_ACCESS_KEY="$SECRET_FROM_FILE" RCLONE_S3_ENV_AUTH=false
-        rclone "$@"
+        run_step rclone "$@"
     )
 }
 

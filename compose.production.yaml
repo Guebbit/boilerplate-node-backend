@@ -167,6 +167,7 @@ x-backup-env: &backup-env
     BACKUP_KEEP_MONTHLY: '${BACKUP_KEEP_MONTHLY:-6}'
     BACKUP_CHECK_SCHEDULE: '${BACKUP_CHECK_SCHEDULE:-30 3 * * 0}'
     BACKUP_CHECK_SUBSET: '${BACKUP_CHECK_SUBSET:-5%}'
+    BACKUP_STEP_TIMEOUT: '${BACKUP_STEP_TIMEOUT:-24h}'
     BACKUP_HEARTBEAT_URL: '${BACKUP_HEARTBEAT_URL:-}'
     MONGO_BACKUP_USER: '${MONGO_BACKUP_USER:-backup}'
     # The media bucket the backup mirrors into restic (docker/backup/common.sh); the same key the app uses,
