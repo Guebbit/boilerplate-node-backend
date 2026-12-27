@@ -141,6 +141,74 @@ host the bucket starts empty and `setup` (the next deploy) switches its website 
 stack serves traffic.
 Skipping this looks fine until a customer clicks a broken image.
 
+### 3 · The repository does not open {#repository-does-not-open}
+
+Every `restic` command, a restore included, first reads the repository's key files. A bad one that is listed before
+the good one stops it, or keeps it busy without end. Whoever holds a client's repository login can add such a file, and the
+[append-only server](./backup-server.md) then lets no client delete it. The snapshots are untouched. The weekly job on the second machine gives up on a client that hangs and names it
+in its log ([Backup server](./backup-server.md)). What you see, one of these:
+
+```text
+Fatal: LoadRaw(<key/0123456789>): invalid data returned
+Fatal: Unmarshal: invalid character ...
+Fatal: only supported KDF is scrypt()
+```
+
+Or nothing at all: restic runs for minutes, uses a whole processor and does not react to Ctrl-C.
+
+The hint (`--key-hint <file name>`) makes restic try that key file first. It only helps when your password opens
+that key: a wrong name, and a second key with another password, give the same error as no hint. A repository may hold
+several good keys (`restic key add`, [Backup server](./backup-server.md#what-the-maintenance-password-means),
+[key rotation](./key-rotation.md)), so never remove a key file only because it is not the one you know.
+
+1. **List the key files**, on the second machine. The oldest is normally a good one:
+
+    ```bash
+    docker compose -f compose.backup-server.yaml exec maintenance ls -ltr /data/repos/acme/keys
+    ```
+
+2. **Find a good one and list all readable keys:**
+
+    ```bash
+    docker compose -f compose.backup-server.yaml exec -e RESTIC_PASSWORD_FILE=/clients/acme/password maintenance \
+        timeout -s KILL 60 restic --no-cache -r /data/repos/acme --key-hint <good file name> key list
+    ```
+
+    If you do not know which name is good, run it once per file name from step 1, until one prints a table; `timeout`
+    ends a name that hangs after a minute. The `*` marks the key that opened. A `LoadKey() failed` line is a file
+    restic cannot read. A file in the table can still be a bad one (step 4).
+
+    **To restore now**, keep the hint: `--key-hint <good file name>` by hand, `export RESTIC_KEY_HINT=<good file name>`,
+    or `-e RESTIC_KEY_HINT=<good file name>` after `run --rm` in the commands of this page and of the
+    [restore drill](./backups-restore-drill.md).
+
+3. **Move the other files out of `keys/`.** A file whose name starts with an ID in the table is a readable key: **never
+   delete it**. Move every other file, with `mv`, not `rm`, so a mistake can be undone. Only the second machine can:
+
+    ```bash
+    docker compose -f compose.backup-server.yaml exec maintenance mkdir -p /data/repos/acme.removed-keys
+    docker compose -f compose.backup-server.yaml exec maintenance \
+        mv /data/repos/acme/keys/<bad file name> /data/repos/acme.removed-keys/
+    ```
+
+4. **Check the repository**, now without a hint:
+
+    ```bash
+    docker compose -f compose.backup-server.yaml exec -e RESTIC_PASSWORD_FILE=/clients/acme/password maintenance \
+        restic --no-cache -r /data/repos/acme check
+    ```
+
+    Then run the command that failed again, the same way: the second machine may read the key files in another order
+    than a client gets them.
+
+    **Still an error, or restic never ends, and every file left is in the table?** One of them is the bad one. Never
+    move the `*` file. Move all the others to `acme.removed-keys` as in step 3, and run the command that failed again.
+    Then put them back one at a time, running it after each: a file that brings the error back goes out again and
+    stays out.
+
+5. **Change that client's repository login**: somebody had it. Replace the client's line in `backup-server/htpasswd`, a restart of `rest`, and the
+   same password in the client's `restic_repository_env` ([Backup server](./backup-server.md#set-it-up)).
+
 ## Read next
 
 - [Backups](./backups.md)

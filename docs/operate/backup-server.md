@@ -145,7 +145,8 @@ restic snapshots                         # find the snapshot
 restic dump <db snapshot> mongodump.archive | mongorestore --archive --oplogReplay ...
 ```
 
-The runbook, including re-applying erasures, is [Restoring](./backups.md#restoring).
+The runbook, including re-applying erasures, is [Restoring](./backups.md#restoring). When restic stops with `invalid data returned`
+or `Unmarshal`: [The repository does not open](./backups-restoring.md#repository-does-not-open).
 
 ## What it does not cover
 

@@ -43,7 +43,7 @@ flowchart LR
 | Image          | `docker/Dockerfile.backup`: restic, the [MongoDB Database Tools](./mongodb-database-tools.md), the PostgreSQL 17 client, supercronic. Non-root, read-only |
 | Service        | `backup` in `compose.production.yaml`, `profiles: [backup]`. One per client stack                                                                         |
 | Mounts         | `storage` **read-only**, the Mongo CA certificate, `backup-media` (the bucket mirror, writable). **No Docker socket**                                     |
-| Secrets        | `restic_password`, `mongo_backup_password`, `restic_repository_env`: this container holds them, the app and `cron` do not                                 |
+| Secrets        | `restic_password`, `mongo_backup_password`, `restic_repository_env`: this container holds them; the app, the workers and `cron` do not                    |
 | Scheduler      | supercronic builds its crontab at start from the knobs below (`docker/backup/entrypoint.sh`). It serves `/health` for the check                           |
 | Why not `cron` | the `cron` container runs the app image with the app's keys. Backups need other secrets, and each secret lives in one container                           |
 
