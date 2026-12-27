@@ -3,8 +3,8 @@
 #
 #   k8s/rig.sh up      build the image, create a kind cluster, install the Gateway controller, deploy
 #   k8s/rig.sh drill   a rolling restart under steady traffic, the drain of a held stream and a frame across pods, then the network-policy checks
-#   k8s/rig.sh down    delete the cluster
-#   k8s/rig.sh run     up, then drill, then down: the cluster is deleted however it ends
+#   k8s/rig.sh down    delete the cluster, the image `up` built and the layers that build added
+#   k8s/rig.sh run     up, then drill, then down: all of it is deleted however it ends
 #
 # kind runs Kubernetes inside one container: rootless podman here, Docker on a GitHub runner
 # (CONTAINER_ENGINE=docker, .github/workflows/k8s-rig.yml). The cluster is `boilerplate-rig`;
@@ -14,6 +14,8 @@
 # `npm run k8s:rig -- up` etc. A cluster outlives the command that made it, so `run` is the form to
 # use unattended: its trap deletes the cluster after a failed step or a Ctrl-C. A bare `up` that
 # fails leaves the cluster for you to inspect; `down` removes it.
+# `down` also removes what the image build added, so the next `up` builds it again: about 3 minutes
+# instead of 7 seconds. An image or layer that was there before `up` is not one the build added: it stays.
 # Setup, the reasons for each step and how to undo it: docs/build/kubernetes-testing.md
 set -euo pipefail
 
@@ -33,6 +35,11 @@ esac
 # Delegate=yes".
 # https://kind.sigs.k8s.io/docs/user/rootless/
 export KIND_EXPERIMENTAL_PROVIDER="$ENGINE"
+# shellcheck source=docker/drill-lib.sh
+. docker/drill-lib.sh
+# A Ctrl-C, a closed terminal or a TERM ends the script through its EXIT trap, after a build in progress
+# (`drill_build`).
+trap 'exit 130' HUP INT TERM
 CLUSTER=boilerplate-rig
 CONTEXT="kind-$CLUSTER"
 NAMESPACE=boilerplate
@@ -95,7 +102,10 @@ need_tools() {
 # https://kind.sigs.k8s.io/docs/user/quick-start/#loading-an-image-into-your-cluster
 load_image() {
     step "build $IMAGE and load it into the cluster"
-    $ENGINE build -q -f docker/Dockerfile --target runtime -t "$IMAGE" . >/dev/null
+    # The label makes the image this run's own; `down` reads it back from the state directory.
+    local label="$$-$SECONDS-$RANDOM"
+    echo "$label" >"$STATE/label"
+    drill_build "$STATE/build.log" $ENGINE build -f docker/Dockerfile --target runtime --label "rig=$label" -t "$IMAGE" .
     if [ "$ENGINE" = docker ]; then
         kind load docker-image "$IMAGE" --name "$CLUSTER"
         return
@@ -227,21 +237,28 @@ drill() {
         npx tsx k8s/drill.ts
 }
 
-# The `down` subcommand: deletes the cluster and its state, and leaves nothing behind. Safe to run twice.
+# The `down` subcommand: deletes the cluster, its state, the image `up` built and the layers that build
+# added. Kind's node image and its `kind` network stay: other clusters share them. Safe to run twice.
 down() {
     command -v kind >/dev/null || die "kind is not installed"
     kind delete cluster --name "$CLUSTER" >/dev/null 2>&1 || true
-    $ENGINE rm -f "$CLUSTER-control-plane" >/dev/null 2>&1 || true
+    $ENGINE rm -f -v "$CLUSTER-control-plane" >/dev/null 2>&1 || true
+    # The tag is shared by every checkout: it goes only when this one's build made the image under it.
+    if [ -s "$STATE/label" ] && [ "$($ENGINE image inspect --format '{{index .Config.Labels "rig"}}' "$IMAGE" 2>/dev/null)" = "$(cat "$STATE/label")" ]; then
+        $ENGINE rmi --no-prune "$IMAGE" >/dev/null 2>&1 || true
+    fi
+    drill_remove_built "$STATE/build.log"
     rm -rf "$STATE"
     echo "$CLUSTER removed"
 }
 
 # The `run` subcommand: up and drill, then down on the way out whatever happened (a failed step,
-# Ctrl-C, a kill), but only once `preflight` has passed. `exit 130` turns the signal into an exit, which fires the EXIT trap once.
+# Ctrl-C, a kill), but only once `preflight` has passed. The signal trap at the top turns a signal into an
+# exit, which fires the EXIT trap once.
 run() {
     preflight
-    trap down EXIT
-    trap 'exit 130' INT TERM
+    # A second signal must not cut `down` short.
+    trap "trap '' HUP INT TERM; drill_apart down" EXIT
     provision
     drill
 }
