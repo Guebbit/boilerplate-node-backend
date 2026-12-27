@@ -6,6 +6,7 @@
  * throws. So these assert the built content itself, including that interpolation ran.
  */
 
+import ejs from 'ejs';
 import {
     verifyRequestEmail,
     resetRequestEmail,
@@ -29,7 +30,12 @@ import {
 } from '@modules/account/emails';
 import { accountExportLink, accountFrontendLink, accountTermsLink } from '@modules/account/config';
 import { privacyFrontendLink } from '@modules/users';
+import { registerTemplateDirectories, templateFile } from '@infrastructure/adapters/mailer';
+import { enabledModuleDirectories } from '../../../../modules';
 import { setEnvironment } from '@tests/environment';
+
+// The collection `app.ts` builds at boot, for the case that renders a mail.
+registerTemplateDirectories(enabledModuleDirectories('templates'));
 
 /** The recipient name the templates are rendered with. */
 const NAME = 'Ada Lovelace';
@@ -146,7 +152,13 @@ describe('account emails — the action links', () => {
             'Questo link funziona per 7 giorni. Dopo, usa "Password dimenticata" nella pagina di accesso.'
         ]
     ])('says in the %s setup mail how long its link works and what to do then', (locale, line) => {
-        expect(setupRequestEmail(locale, NAME, TOKEN).data.expiry).toBe(line);
+        const { data } = setupRequestEmail(locale, NAME, TOKEN);
+
+        expect(data.expiry).toBe(line);
+        // Rendered too: the line reaches the reader only while the template prints it.
+        return expect(
+            ejs.renderFile(templateFile('account.setup-request'), data, { root: process.cwd() })
+        ).resolves.toContain(ejs.escapeXML(line));
     });
 
     it('carries the recipient"s own locale into the link, not just the copy', () => {

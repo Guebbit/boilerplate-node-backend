@@ -1065,7 +1065,10 @@ const lifetimeOfPasswordLink = (userId: string) =>
     });
 
 describe('how long a password link works', () => {
-    /** One hour, in milliseconds. The lifetimes the two mails promise, pinned as literals. */
+    /**
+     * One hour, in milliseconds. Literals on purpose: the setup mail promises its 7 days in words,
+     * so a changed constant has to fail here.
+     */
     const HOUR_MS = 60 * 60 * 1000;
 
     it('gives the setup link of a staff-created account 7 days', async () => {

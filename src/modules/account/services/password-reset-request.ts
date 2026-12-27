@@ -196,7 +196,7 @@ export const requestAccountSetup = (userId: string): Promise<void> =>
             greetableName(user, user.email),
             token
         );
-        // Urgent: a token-bearing link the user is actively waiting on, not a notification.
+        // Urgent: the new user cannot sign in without this link, so it is not a notification.
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- sendAccountMail never rejects (enqueueEmail logs its own failure)
         void sendAccountMail(user.email, mail, { urgent: true });
     });

@@ -1515,6 +1515,7 @@ describe('replacing the authenticator app', () => {
         const { user, bearer } = await authenticateVerified();
         const { secret, backupCodes } = await enrollTotp(bearer);
         const next = await startReplace(bearer, backupCodes[0]);
+        mockOutbox.length = 0;
 
         const confirm = await api()
             .post('/account/2fa/methods/totp/confirm')
@@ -1522,6 +1523,8 @@ describe('replacing the authenticator app', () => {
             .send({ code: await codeFor(next.secret, 0) });
 
         expect(confirm.status).toBe(200);
+        // A thief swapping the app must not do it silently: the owner is mailed.
+        expect(mailsOf('account.two-factor-changed')[0]?.data.body).toContain('added or replaced');
         // The account still held codes (nine, one was spent): none are minted again.
         expect(confirm.body.backupCodes).toBeUndefined();
         // The swap ended every other session: the epoch moved.

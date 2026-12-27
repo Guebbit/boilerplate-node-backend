@@ -10,7 +10,8 @@ import { registerModules } from '@kernel/registry';
 import accountModule from '@modules/account/module';
 import usersModule from '@modules/users/module';
 import { resetDomainEvents } from '@kernel/events';
-import { createUser, userRepository } from '@modules/users/tests/factories';
+import { createUser, PLAIN_PASSWORD, userRepository } from '@modules/users/tests/factories';
+import { testCallerContext } from '@tests/callers';
 import { accountService } from '@modules/account/services';
 import { plantSession, plantToken, sessionRowsOf, tokenRowsOf } from '../factories';
 import { accountAuditActions } from '../../audit';
@@ -80,6 +81,26 @@ describe('purgeScheduledDeletions', () => {
         for (const kept of [early, adminDeleted, reaped])
             expect(await userRepository.findById(kept.id)).not.toBeNull();
         expect(await tokenRowsOf(early.id)).toHaveLength(1);
+    });
+
+    it('refuses a sign-up with the address until the account is erased, and takes it after', async () => {
+        await scheduled('again@example.com', daysFromNow(-1));
+        const signup = () =>
+            accountService.signup(
+                {
+                    email: 'again@example.com',
+                    username: 'again',
+                    password: PLAIN_PASSWORD,
+                    passwordConfirm: PLAIN_PASSWORD,
+                    termsAccepted: true
+                },
+                testCallerContext
+            );
+
+        await expect(signup()).resolves.toMatchObject({ success: false, status: 409 });
+        await accountService.purgeScheduledDeletions();
+
+        await expect(signup()).resolves.toMatchObject({ success: true });
     });
 
     it('does nothing on a second run', async () => {

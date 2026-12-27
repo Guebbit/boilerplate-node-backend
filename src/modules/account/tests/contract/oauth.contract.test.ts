@@ -133,9 +133,13 @@ describe('GET /account/oauth/:provider/callback', () => {
     });
 
     it('answers 400 when the state cookie is missing entirely', async () => {
-        const response = await api().get(
-            '/account/oauth/fake/callback?code=fake-oauth-code&state=x'
-        );
+        const start = await api().get('/account/oauth/fake');
+        const callbackUrl = new URL(start.headers.location);
+
+        // The verifier rides along: without it the PKCE check answers the same 400 by itself.
+        const response = await api()
+            .get(callbackUrl.pathname + callbackUrl.search)
+            .set('Cookie', cookieHeader(start, '__Host-oauth_verifier'));
 
         expect(response.status).toBe(400);
     });

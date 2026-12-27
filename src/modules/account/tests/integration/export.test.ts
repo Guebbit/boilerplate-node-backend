@@ -474,6 +474,11 @@ describe('one live export per account', () => {
         await settleInlineExports();
 
         expect(second.data?.id).not.toBe(first.data.id);
+        // Asking again mails again: one link for the first export, one for the second.
+        expect(mockOutbox.map(({ template }) => template)).toEqual([
+            'account.export-ready',
+            'account.export-ready'
+        ]);
         expect(await readdir(root)).toEqual([`${String(second.data?.id)}.json`]);
         await expect(accountExportRepository.findById(first.data.id)).resolves.toBeNull();
     });
