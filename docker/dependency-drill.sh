@@ -49,14 +49,21 @@ finding() {
     printf 'FINDING: %s\n' "$*" >&2
 }
 
+# Removes what the drill made.
+remove_drill() {
+    compose down -v --remove-orphans >/dev/null 2>&1 || true
+    drill_remove_project "$PROJECT"
+    $ENGINE rmi -f --no-prune "$IMAGE" >/dev/null 2>&1 || true
+    rm -rf "$TMP"
+}
+
 # Removes the stack, its volumes, the drill image and the client directory, whatever happened.
 cleanup() {
     local code=$?
+    # A second signal must not cut the removal short.
+    trap '' HUP INT TERM
     if [ -n "${DEPENDENCY_DRILL_KEEP:-}" ]; then echo "kept: project $PROJECT, tmp $TMP"; return; fi
-    compose down -v --remove-orphans >/dev/null 2>&1 || true
-    drill_remove_project "$PROJECT"
-    $ENGINE rmi -f "$IMAGE" >/dev/null 2>&1 || true
-    rm -rf "$TMP"
+    drill_apart remove_drill
     if [ "$code" -eq 0 ] && [ "$PASS" -eq 1 ]; then
         echo "DEPENDENCY DRILL PASSED"
     elif [ "${#FINDINGS[@]}" -gt 0 ]; then
@@ -68,6 +75,7 @@ cleanup() {
     exit "$code"
 }
 trap cleanup EXIT
+trap 'exit 130' HUP INT TERM
 
 # Compose for this project, with the overlay (labels) layered last.
 compose() {

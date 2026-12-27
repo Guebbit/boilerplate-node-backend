@@ -39,6 +39,9 @@ spec:
                   image: docker.io/dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
                   args: [/garage, server, --single-node, --default-bucket]
                   env:
+                      # Warnings and errors only: no line per image opened, so no visitor's address.
+                      - name: RUST_LOG
+                        value: garage=warn
                       - name: GARAGE_DEFAULT_BUCKET
                         value: media
                       # The key id is not a secret; app.env names the same one.

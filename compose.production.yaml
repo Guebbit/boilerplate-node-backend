@@ -662,6 +662,9 @@ services:
             GARAGE_RPC_SECRET_FILE: '/run/secrets/media_rpc_secret'
             # The secret files are mode 0644 here, as every other service reads them.
             GARAGE_ALLOW_WORLD_READABLE_SECRETS: 'true'
+            # Warnings and errors only: at its normal level Garage writes a line per image opened, with
+            # the visitor's address. What that costs: docs/operate/garage.md.
+            RUST_LOG: 'garage=warn'
             GARAGE_DEFAULT_BUCKET: 'media'
             GARAGE_DEFAULT_ACCESS_KEY: '${MEDIA_ACCESS_KEY_ID:-GK6d6564696100000000000000}'
             GARAGE_DEFAULT_SECRET_KEY: '${MEDIA_SECRET_KEY:?set MEDIA_SECRET_KEY in the client .env to the content of secrets/media_secret_key}'
