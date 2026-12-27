@@ -19,12 +19,14 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 ROOT="$PWD"
+# Plain `docker` here, as below; `drill-lib.sh` takes it from `ENGINE`.
+ENGINE=docker
+# shellcheck source=docker/drill-lib.sh
+. docker/drill-lib.sh
 ID="boilerplate-bdrill$$"
 NET="$ID"
 TMP="$(mktemp -d)"
 IMAGE="${BACKUP_DRILL_IMAGE:-boilerplate-backup:drill}"
-# Removed at the end only when this drill built it.
-BUILT_IMAGE=""
 # The same pinned images the compose files use.
 MEDIA_IMAGE="$(sed -n -E 's/^ +image: (docker.io\/dxflrs\/garage:[^ ]+).*/\1/p' compose.yaml | head -1)"
 # The drill's own bucket and key, on its private network; the live ones are never read.
@@ -45,16 +47,24 @@ die() { printf 'BACKUP DRILL FAILED: %s\n' "$*" >&2; exit 1; }
 # Removes every container, volume and the network, whatever happened.
 cleanup() {
     local code=$?
+    # A second signal must not cut the removal short.
+    trap '' HUP INT TERM
     if [ -n "${BACKUP_DRILL_KEEP:-}" ]; then echo "kept: label $ID, tmp $TMP"; return; fi
     docker ps -aq --filter "label=$ID" | xargs -r docker rm -f -v >/dev/null 2>&1 || true
     docker volume ls -q --filter "label=$ID" | xargs -r docker volume rm -f >/dev/null 2>&1 || true
     docker network rm "$NET" >/dev/null 2>&1 || true
-    if [ -n "$BUILT_IMAGE" ]; then docker rmi -f "$BUILT_IMAGE" >/dev/null 2>&1 || true; fi
+    # `--iidfile` is written only by a build that succeeded, so a failed one leaves an older tag alone.
+    # `--no-prune`: a plain `rmi` also takes unnamed parents, however old. The build's own layers
+    # are the ones `drill_remove_built` reads from the log.
+    if [ -s "$TMP/image.id" ]; then docker rmi -f --no-prune "$IMAGE" >/dev/null 2>&1 || true; fi
+    drill_remove_built "$TMP/built.log"
     rm -rf "$TMP"
     if [ "$code" -eq 0 ] && [ "$PASS" -eq 1 ]; then echo "BACKUP DRILL PASSED"; else echo "BACKUP DRILL DID NOT PASS (exit $code)" >&2; fi
     exit "$code"
 }
 trap cleanup EXIT
+# A signal ends the script through `cleanup`, after a build in progress (`drill_build`).
+trap 'exit 130' HUP INT TERM
 
 # `docker run` with this drill's label (so `cleanup` finds it) and the crew's.
 run() { docker run --label "$ID" --label crew=boilerplate "$@"; }
@@ -108,8 +118,8 @@ wait_for_garage() {
 }
 
 step "build the backup image"
-docker build -q -f docker/Dockerfile.backup -t "$IMAGE" . >/dev/null
-BUILT_IMAGE="$IMAGE"
+# Not `-q`: the `--> <id>` lines in the log are what the cleanup removes.
+drill_build "$TMP/built.log" docker build --iidfile "$TMP/image.id" -f docker/Dockerfile.backup -t "$IMAGE" .
 
 step "secrets and network"
 mkdir -p "$TMP/secrets"

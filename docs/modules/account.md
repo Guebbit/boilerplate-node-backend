@@ -561,7 +561,7 @@ The config slice carries its own `check` (the session and OAuth settings) and fi
 
 ## Analytics consent
 
-The consent is the stored `users.analyticsConsent`, once the account has answered (`analyticsConsentAt` records when), read fresh on every request through `AuthContext` and settable through `PUT /account`. A sign-up, a login and a restore are gated on the account's own answer, the one the sign-up form just gave included; the banner header counts only for an account that never answered. An OAuth sign-up after a guest's decline is counted once with the setting off; its first `PATCH` of the no then deletes it under PostHog. See [Analytics](../understand/analytics.md#consent).
+The consent is the stored `users.analyticsConsent`, once the account has answered (`analyticsConsentAt` records when), read fresh on every request through `AuthContext` and settable through `PUT /account`. A sign-up, a login and a restore are gated on the account's own answer, the one the sign-up form just gave included; the banner header counts only for an account that never answered. An OAuth sign-up after a guest's decline is counted once with the setting off: that redirect carries no header, and a guest's no is not copied onto the account. Under PostHog, a later first no on the account deletes it. See [Analytics](../understand/analytics.md#consent).
 
 ## Whose rows a caller is shown {#ownership-sweeps}
 
