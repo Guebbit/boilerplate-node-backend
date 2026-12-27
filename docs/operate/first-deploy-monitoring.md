@@ -38,7 +38,7 @@ flowchart LR
     alloy -. "audit lines only,<br/>if you configure it" .-> offhost[("off-host store")]
 ```
 
-On a tier that has the observability module, Prometheus also scrapes `app` and the worker, behind the
+On a tier that has the observability module, Prometheus also scrapes `app` and both workers, behind the
 `metrics_token` secret, and evaluates the app's rules.
 
 - **No host ports.** Prometheus and Alertmanager have web UIs with no login, so none of these
@@ -92,8 +92,9 @@ Alloy is the one container in the `logs` profile that reaches past its own files
   the image's own group (`group_add: ['473']`), not through root's power to override permissions.
 - **What it can read:** every container's log on the host, and each container's config file
   (Docker keeps it as config.v2.json, Podman as userdata/config.json). That file holds the container's
-  environment, which here means `_FILE` paths and no secret value (bar `OTEL_EXPORTER_OTLP_HEADERS`, if
-  you set it: [OpenTelemetry](opentelemetry.md#configuration)): the secrets are
+  environment, which here means `_FILE` paths and, as secret values, only `MEDIA_SECRET_KEY` (in `media` and every
+  service that reads the client's `.env`), `NODE_ADMIN_KEY` on a tier that has it (the same services) and
+  `OTEL_EXPORTER_OTLP_HEADERS` if you set it ([OpenTelemetry](opentelemetry.md#configuration)). The other secrets are
   [files in `clients/<name>/secrets/`](first-deploy.md#secrets), bind-mounted, and never under that
   directory. `docker/deploy-drill.sh` inspects `app`, `worker`, `worker-heavy`, `cron` and `setup` for a plain value.
 - **So:** it sits inside the client's trust domain, like the host's root. **One client per machine** is

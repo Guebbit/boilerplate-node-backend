@@ -73,11 +73,14 @@ npm run k8s:rig -- up                                                # or step b
 | Command                     | What it does                                                                                                                                                                                                                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `up`                        | Builds `localhost/boilerplate-app:rig`, loads it into the node (podman: `podman save` + `kind load image-archive`; Docker: `kind load docker-image`), makes random secrets, applies the data tier and `setup`, then `app` and `cron` (the kind overlay runs no `worker` or `worker-heavy`: the rig has no broker) |
-| `run`                       | `up`, `drill`, then `down` through an exit trap: the cluster is deleted after a failed step or a Ctrl-C                                                                                                                                                                                                           |
+| `run`                       | `up`, `drill`, then `down` through an exit trap: `down` runs after a failure or a Ctrl-C                                                                                                                                                                                                                          |
 | `drill`                     | A rolling restart under steady traffic, then the NetworkPolicy checks (below)                                                                                                                                                                                                                                     |
-| `down`                      | Deletes the cluster and `tmp/k8s-rig`. Leaves nothing in `podman ps -a`                                                                                                                                                                                                                                           |
+| `down`                      | Deletes the cluster, `tmp/k8s-rig`, the image `up` built and the layers that build added. Kind's node image and `kind` network stay                                                                                                                                                                               |
 | `CONTAINER_ENGINE=docker …` | `podman` (default) or `docker`: the engine kind runs its node on, and the way the image is loaded. CI uses `docker`                                                                                                                                                                                               |
 | `K8S_RIG_PORT=3099 …`       | A different host port. Default `3072`, inside this repo's block ([ports](./pairing-and-ports.md#host-port-map))                                                                                                                                                                                                   |
+
+`down` leaves no image or layer of the rig's on your machine, so the next `up` builds the image again: about
+3 minutes here, against 7 seconds with the layers cached. A layer that was there before `up` stays.
 
 **The rig keeps its own kubeconfig** (`tmp/k8s-rig/kubeconfig`) and every `kubectl` also names
 `--context kind-boilerplate-rig`. `kind create` would otherwise add the context to `~/.kube/config` and make it
@@ -90,8 +93,9 @@ To poke at the cluster yourself: `kubectl --kubeconfig tmp/k8s-rig/kubeconfig --
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Mongo `StatefulSet`   | `--replSet rs0`, one member; a Job initiates it. Transactions need a replica set. No TLS and no auth on the rig                                                                                                                                                                          |
 | Redis `Deployment`    | `noeviction`, one instance for both Redis URLs                                                                                                                                                                                                                                           |
+| `media` `StatefulSet` | Garage, the image bucket, one member. It makes the bucket and its key on first start; `setup` then switches its website on and carries the fixture images in                                                                                                                             |
 | `setup` Job           | Indexes, the access bootstrap and the media bucket, once, **before** the app: compose's `depends_on: service_completed_successfully`                                                                                                                                                     |
-| `NetworkPolicy` × 4   | Default-deny ingress; Mongo, Redis and `app` open only to the pods that need them ([recipe 6](../operate/deployment-hardening.md#on-kubernetes)). In place before any workload, so `setup` and `mongo-init` are on the Mongo allow list                                                  |
+| `NetworkPolicy` × 6   | Default-deny ingress; Mongo, Redis, `media` and `app` open only to the pods that need them ([recipe 6](../operate/deployment-hardening.md#on-kubernetes)). In place before any workload, so `setup` and `mongo-init` are on the Mongo allow list                                         |
 | `Namespace`           | Labelled `pod-security.kubernetes.io/enforce: restricted`: the cluster refuses any pod that runs as root, keeps a capability, lacks a seccomp profile or mounts a host path. Every workload here already complies; the drill's throwaway probe pods set the same fields (`k8s/probe.ts`) |
 | `app` × 3 + `Service` | The probes, grace period and hardening are commented in `k8s/base/app.yaml`                                                                                                                                                                                                              |
 | `cron` × 1            | supercronic, `Recreate`, the crontab generated into `k8s/base/crontab` by `npm run regenerate`                                                                                                                                                                                           |
@@ -149,7 +153,7 @@ Two tiers, because the cluster is too heavy for every PR and the drift it would 
 ```mermaid
 flowchart LR
     PR["every PR\nci.yml, the fast suites"] --> T1["tier 1\nsecret-file parity test"]
-    Weekly["Tuesday, a PR touching k8s/** or the Dockerfile,\nor by hand"] --> T2["tier 2\nk8s-rig.yml"]
+    Weekly["Tuesday, a PR touching k8s/**, the Dockerfile\nor drill-lib.sh, or by hand"] --> T2["tier 2\nk8s-rig.yml"]
     T2 --> Rig["k8s/rig.sh run\n(Docker engine)"]
     T2 -. failed on a schedule .-> Issue["one tracking issue"]
 ```
@@ -164,7 +168,7 @@ flowchart LR
 Tier 1 does not need a cluster, so a renamed variable fails the PR that renames it. Tier 2 is the only thing that
 shows the manifests schedule, the probes pass and the rollout drops nothing.
 
-**Tier 2 runs when:** every Tuesday (01:07 UTC; core's own run at 01:47), on a pull request that touches `k8s/**`, `docker/Dockerfile` or the
+**Tier 2 runs when:** every Tuesday (01:07 UTC; core's own run at 01:47), on a pull request that touches `k8s/**`, `docker/Dockerfile`, `docker/drill-lib.sh` or the
 workflow, and by hand (`Actions` → `Kubernetes rig` → `Run workflow`). A failed scheduled run opens or updates one issue,
 and a green one closes it, through the shared `notify-failure` action ([how](../reference/ops.md#the-red-run-alarm));
 a PR run shows its own red square instead.
@@ -187,7 +191,7 @@ podman branch is what the local rig runs; neither the Docker branch nor `k8s-rig
 | What                                 | How                                                                                     |
 | ------------------------------------ | --------------------------------------------------------------------------------------- |
 | The cluster                          | `k8s/rig.sh down` (or `kind delete cluster --name boilerplate-rig`)                     |
-| The image                            | `podman rmi localhost/boilerplate-app:rig`                                              |
+| The image                            | `k8s/rig.sh down` removes it and the layers its build added                             |
 | The node image                       | `podman rmi docker.io/kindest/node` (about 1 GB)                                        |
 | The fallback files, if you made them | iptables.conf under modules-load.d, podman's containers.conf, the delegate.conf drop-in |
 | kind itself                          | `sudo pacman -R kind`                                                                   |

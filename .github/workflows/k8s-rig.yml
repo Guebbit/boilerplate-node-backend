@@ -26,6 +26,7 @@ on:
         paths:
             - 'k8s/**'
             - 'docker/Dockerfile'
+            - 'docker/drill-lib.sh'
             - '.github/workflows/k8s-rig.yml'
     workflow_dispatch:
 

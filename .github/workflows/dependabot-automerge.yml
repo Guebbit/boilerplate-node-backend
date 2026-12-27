@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
 # Merges a Dependabot pull request by itself once `ci` and `pr-title` are green, when it holds only small updates of
-# dev tools, or of images a job in `ci` starts: the two groups named in `automerge` below (`.github/dependabot.yml`).
+# dev tools, or of images a job in `ci` starts: the groups named in `automerge` below (`.github/dependabot.yml`).
 # Everything else waits for a person: the app's own packages, build tools, majors, Actions, security updates.
 #
 # Asleep until the repository variable `DEPENDABOT_AUTOMERGE` is `true`, set last, after the ruleset on `main`: with no

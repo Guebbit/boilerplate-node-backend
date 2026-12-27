@@ -7,7 +7,9 @@
 # In 1 and 3 the `worker` is also healthy, is the broker's one consumer of the mail queue and serves
 # its Prometheus scrape behind the token, and the `worker-heavy` is the one consumer of the image queue.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes,
-# the drill images and the client directory are all removed at the end, whatever happened.
+# the drill images, the layers its builds added and the client directory are all removed at the end,
+# whatever happened. Images that were there before, or that the run only pulled, stay. A Ctrl-C, a
+# closed terminal or a TERM during a build takes effect when that build ends.
 # Every container carries `crew=boilerplate` (so a leftover is traced to its owner), from the overlay deploy.sh layers on.
 # Run it: `npm run deploy:drill`. Docs: docs/operate/deploy-and-rollback.md#the-drill
 set -euo pipefail
@@ -30,20 +32,30 @@ step() { printf '\n=== %s\n' "$*"; }
 # Fails the drill with a message.
 die() { printf 'DEPLOY DRILL FAILED: %s\n' "$*" >&2; exit 1; }
 
-# Removes the stack, its volumes, the drill images and the client directory, whatever happened.
-cleanup() {
-    local code=$?
-    if [ -n "${DEPLOY_DRILL_KEEP:-}" ]; then echo "kept: client $CLIENT, tmp $TMP"; return; fi
+# Removes what the drill made. `--no-prune`: the only images to go are the drill's tags and what
+# `drill_remove_built` reads from the log.
+remove_drill() {
     COMPOSE_PROJECT_NAME="$CLIENT" APP_IMAGE=unused \
         $ENGINE compose --env-file "$DIR/.env" -f compose.yaml -f compose.production.yaml down -v --remove-orphans >/dev/null 2>&1 || true
     drill_remove_project "$CLIENT"
-    for tag in "${DRILL_TAGS[@]:-}"; do [ -n "$tag" ] && $ENGINE rmi -f "$tag" >/dev/null 2>&1 || true; done
+    for tag in "${DRILL_TAGS[@]:-}"; do [ -n "$tag" ] && $ENGINE rmi -f --no-prune "$tag" >/dev/null 2>&1 || true; done
+    drill_remove_built "$TMP/built.log"
     rm -rf "$TMP"
+}
+
+# Removes the stack, its volumes, the drill images and the client directory, whatever happened.
+cleanup() {
+    local code=$?
+    # A second signal must not cut the removal short.
+    trap '' HUP INT TERM
+    if [ -n "${DEPLOY_DRILL_KEEP:-}" ]; then echo "kept: client $CLIENT, tmp $TMP"; return; fi
+    drill_apart remove_drill
     if [ "$code" -eq 0 ] && [ "$PASS" -eq 1 ]; then echo "DEPLOY DRILL PASSED"; else echo "DEPLOY DRILL DID NOT PASS (exit $code)" >&2; fi
     exit "$code"
 }
 DRILL_TAGS=()
 trap cleanup EXIT
+trap 'exit 130' HUP INT TERM
 
 # Runs docker/deploy.sh and keeps its exit code in $deploy_code instead of aborting the drill.
 deploy() {
@@ -132,8 +144,10 @@ assert_prune_scoped() {
     # The prunes' inputs, as deploy.sh sets them for client A: the last good image, one kept.
     local ENGINE="$ENGINE" KEEP=1 IMAGE_REPO="$a" BACKUP_REPO="$backup_a" BACKUP_IMAGE="$backup_a:current" log_file="$TMP/prune-deploys.log"
     printf '2026-01-01T00:00:00Z deploy %s:old\n2026-01-02T00:00:00Z deploy %s:good\n' "$a" "$a" >"$log_file"
-    printf 'FROM scratch\nLABEL purpose=deploy-drill-prune\n' >"$TMP/prune.Dockerfile"
-    $ENGINE build -q -f "$TMP/prune.Dockerfile" -t "$a:good" "$TMP" >/dev/null
+    # The client name makes the image this run's own, so removing its tags can take no older one.
+    printf 'FROM scratch\nLABEL purpose=deploy-drill-prune client=%s\n' "$CLIENT" >"$TMP/prune.Dockerfile"
+    DRILL_TAGS+=("$a:good")
+    drill_build "$TMP/built.log" $ENGINE build -f "$TMP/prune.Dockerfile" -t "$a:good" "$TMP"
     for tag in "${survivors[@]}" "${gone[@]}"; do
         $ENGINE tag "$a:good" "$tag"
         DRILL_TAGS+=("$tag")
@@ -150,8 +164,8 @@ assert_prune_scoped() {
 # Builds a derived image: the first image plus the Dockerfile lines in $2, tagged $1.
 derive() {
     printf 'FROM %s\n%s\n' "$FIRST_IMAGE" "$2" >"$TMP/Dockerfile"
-    $ENGINE build -q -f "$TMP/Dockerfile" -t "$1" "$TMP" >/dev/null
     DRILL_TAGS+=("$1")
+    drill_build "$TMP/built.log" $ENGINE build -f "$TMP/Dockerfile" -t "$1" "$TMP"
 }
 
 step "the prunes touch only their own client's images"
@@ -167,8 +181,9 @@ step "deploy 1: build the image here and start the stack"
 # machine may use, and a deploy with no image prunes its client's old boilerplate-api-<client> tags.
 FIRST_IMAGE="boilerplate-api:deploy-drill-$$"
 DRILL_TAGS+=("$FIRST_IMAGE")
-COMPOSE_PROJECT_NAME="$CLIENT" APP_IMAGE="$FIRST_IMAGE" \
-    $ENGINE compose --env-file "$DIR/.env" -f compose.yaml -f compose.production.yaml build app
+# `$ENGINE build`, not `compose build`: compose hands the build to the engine's service, which keeps the
+# build container of a failed step. The label makes the image this run's own, as in the prune step.
+drill_build "$TMP/built.log" $ENGINE build -f docker/Dockerfile --target runtime --label "drill=$CLIENT" -t "$FIRST_IMAGE" .
 deploy "$FIRST_IMAGE"
 [ "$deploy_code" -eq 0 ] || die "the first deploy exited $deploy_code"
 assert_log_tail deploy "${FIRST_IMAGE##*:}"

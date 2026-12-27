@@ -58,7 +58,8 @@ run a second client on the same host, repeat with a different name and a differe
 nothing is shared between them.
 
 Then edit `clients/acme/.env` and set real values. The credentials and keys are **not** in this file
-(see [Secrets](#secrets)); delete their lines from your copy. Delete the `NODE_SEED_*` demo
+(see [Secrets](#secrets)); delete their lines from your copy. Two stay in it, on a line of their own: `MEDIA_SECRET_KEY`
+(Garage reads its key from the environment only) and, on a tier that has it, `NODE_ADMIN_KEY`. Delete the `NODE_SEED_*` demo
 passwords too: they only feed a generated API client collection, and would sit in the app's environment for nothing. Rather than a hand-copied list here —
 which goes stale the moment a new setting is added — boot itself tells you what it needs: start the
 stack with the shipped placeholders still in place and it refuses, naming the first one it hit.
@@ -253,7 +254,8 @@ docker compose --env-file "clients/acme/.env" -f compose.yaml -f compose.product
 
 - `ps`: every service `healthy`, or `exited (0)` for the one-shot `setup` and `mongo-rs-init`.
 - `env | grep`: **only `_FILE` paths** (`NODE_TOKEN_ACCESS_FILE=/run/secrets/token_access`), plus
-  public values such as the OAuth client IDs. A secret value here was put straight into the client's
+  public values such as the OAuth client IDs, and the secrets that stay in the client's `.env`
+  (`MEDIA_SECRET_KEY` and, on a tier that has it, `NODE_ADMIN_KEY`). Any other secret value here was put straight into that
   `.env`: move it into its file. `OTEL_EXPORTER_OTLP_HEADERS` is the same trap if you set it: use
   `NODE_OTEL_EXPORTER_OTLP_HEADERS_FILE` ([OpenTelemetry](opentelemetry.md#configuration)). A test checks the compose file, but only this sees the `.env`.
 

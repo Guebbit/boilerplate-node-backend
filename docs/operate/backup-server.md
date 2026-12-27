@@ -117,9 +117,12 @@ in a compose override file). A public CA needs nothing.
 1. `restic forget --group-by host,paths --prune` with the `BACKUP_KEEP_*` knobs (24 / 7 / 4 / 6 by default),
 2. `restic check --read-data-subset=5%` (`BACKUP_CHECK_SUBSET`).
 
-One failing client never skips the others. With `BACKUP_HEARTBEAT_URL` set (a Gatus external endpoint,
+One failing client never skips the others; one that hangs is [stopped after a day](./backups.md#a-step-that-hangs)
+(`BACKUP_STEP_TIMEOUT`), and the next one is cleaned. With `BACKUP_HEARTBEAT_URL` set (a Gatus external endpoint,
 [the same shape as the clients'](./backups.md#the-heartbeat)) the run pings green or red, so a
-maintenance that stopped is an alert too. The endpoint's token is the `backup-server/heartbeat_token`
+maintenance that stopped is an alert too. Give this endpoint a waiting time of **8 days** (`interval: 192h`), not the
+clients' 2 hours: the job runs once a week. Gatus looks once per waiting time, so a machine that is off
+rings after 8 to 16 days. The endpoint's token is the `backup-server/heartbeat_token`
 file (`BACKUP_HEARTBEAT_TOKEN_FILE` inside the container); an empty file sends no bearer header.
 
 ### What the maintenance password means
@@ -145,7 +148,8 @@ restic snapshots                         # find the snapshot
 restic dump <db snapshot> mongodump.archive | mongorestore --archive --oplogReplay ...
 ```
 
-The runbook, including re-applying erasures, is [Restoring](./backups.md#restoring).
+The runbook, including re-applying erasures, is [Restoring](./backups.md#restoring). When restic stops with `invalid data returned`
+or `Unmarshal`: [The repository does not open](./backups-restoring.md#repository-does-not-open).
 
 ## What it does not cover
 

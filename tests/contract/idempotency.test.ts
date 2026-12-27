@@ -77,6 +77,10 @@ describe('Idempotency-Key — POST /notes', () => {
 
         expect(response.status).toBe(422);
         expect(response.body.errors[0].code).toBe('IDEMPOTENCY_KEY_MISMATCH');
+        // The person's words: the first write may be done, and a new key would make a second one.
+        expect(response.body.errors[0].message).toBe(
+            'Your first try may already be saved. Check before you send it again.'
+        );
     });
 
     it('answers 409 while a request with the same key is still in flight', async () => {

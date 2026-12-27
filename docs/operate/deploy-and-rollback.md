@@ -163,8 +163,11 @@ Before any of that, with no stack at all, it puts two clients' tiny images on th
 deploys all pass an image). Its stale images go; the other client's images (its rollback tag too) and the unscoped
 `boilerplate-backup:drill` and `boilerplate-api:dependency-drill-*` stay.
 
-The stack, its volumes, the drill images and the client directory are removed at the end, whatever
-happened. Needs Docker or Podman; set `DEPLOY_DRILL_PORT` if 3996 is taken.
+The stack, its volumes, the drill images, the layers its builds added and the client directory are removed at
+the end, whatever happened. An image that was there before, or that the run only pulled, stays. Nothing is pruned:
+each build's log names the layers it made, and only those go (`docker/drill-lib.sh`). So the next drill builds them
+again. A Ctrl-C, a closed terminal or a TERM during a build takes effect when that build ends, since a build cut
+half way leaves a container behind that nothing names. A second one does not cut the removal short. Needs Docker or Podman; set `DEPLOY_DRILL_PORT` if 3996 is taken.
 
 The project and its containers are named `boilerplate-deploy-drill-<pid>` and every container carries
 `crew=boilerplate`, so a leftover is traced to its owner. The throwaway client (its secrets are read from

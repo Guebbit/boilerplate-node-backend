@@ -219,6 +219,8 @@ export const maskMessage = (text: string, pseudonym: (address: string) => string
  * - `{43,}` and no word boundary: a key glued to other text is hidden too. The price is that any
  *   word ending in `ses_` followed by 43 or more such characters is masked; a UUID or an ObjectId
  *   is too short to be.
+ * - The frontend cuts keys and tokens of this shape out of its addresses: `WHOLE_KEY` in
+ *   `<paired-frontend>/src/app/router/index.ts`. Change both.
  */
 const CREDENTIAL_SHAPE = /((?:sk|pat)_[\w-]{8}_|ses_)[\w-]{43,}/g;
 

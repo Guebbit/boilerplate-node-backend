@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The part every production-compose drill shares: a throwaway client with generated secrets, a
-# `crew: boilerplate` label on every container it starts, and a way to find a service's container.
-# Sourced, never run: `docker/deploy-drill.sh` and `docker/dependency-drill.sh` start with
+# `crew: boilerplate` label on every container it starts, a way to find a service's container, and a
+# build whose images can be removed again (`k8s/rig.sh` uses that one too).
+# Sourced, never run: `docker/deploy-drill.sh`, `docker/dependency-drill.sh` and `k8s/rig.sh` start with
 #   . docker/drill-lib.sh
 # after they have `cd`'d to the repo root and set `ENGINE`.
 # Docs: docs/operate/deploy-and-rollback.md#the-drill
@@ -95,4 +96,42 @@ drill_assert_labelled() {
     total="$($ENGINE ps -aq --filter "label=com.docker.compose.project=$1" | wc -l)"
     labelled="$($ENGINE ps -aq --filter "label=com.docker.compose.project=$1" --filter label=crew=boilerplate | wc -l)"
     [ "$total" -gt 0 ] && [ "$total" -eq "$labelled" ]
+}
+
+# Runs the build command after `$1`, showing its output and adding a copy to the log `$1`, which
+# `drill_remove_built` reads. A Ctrl-C, a closed terminal or a TERM must not reach the engine (`setsid`)
+# or cut the log (`tee` ignores them): a build cut half way leaves a working container that nothing
+# names. It runs to its end; the caller, which traps those signals, exits after it.
+drill_build() {
+    local log="$1"
+    shift
+    setsid -w "$@" 2>&1 | (trap '' HUP INT TERM; exec tee -a "$log")
+}
+
+# Runs function `$1`, a removal, as a job of its own: a process group of its own, which a Ctrl-C does not
+# reach. Ignoring the signal is not enough, since podman and kind listen for SIGINT again and stop half
+# way. `</dev/null`: a background job that reads the terminal is stopped.
+drill_apart() {
+    set -m
+    "$1" </dev/null &
+    wait "$!" || true
+    set +m
+}
+
+# Removes the images the builds in log `$1` committed, children first, and no other. Podman prints
+# `--> <id>` per step, after `--> Using cache <id>` when that image was there already: not made here.
+# An id with a name, tag or digest, stays: a `FROM`-only stage prints its base image, and another run
+# may have tagged a layer since. `--no-prune`: a plain `rmi` also takes unnamed parents, however old.
+# Another image built on a removed layer keeps working: only the record goes, shared layers stay.
+# Docker's BuildKit commits no step images and prints no such line.
+# https://docs.podman.io/en/latest/markdown/podman-rmi.1.html
+drill_remove_built() {
+    local log="$1" id
+    [ -f "$log" ] || return 0
+    for id in $(awk '$1 == "-->" && $2 == "Using" { cached = substr($4, 1, 12); next }
+        $1 == "-->" && NF == 2 && length($2) == 12 && $2 !~ /[^0-9a-f]/ { if ($2 != cached) print $2; cached = "" }' \
+        "$log" | tac); do
+        [ -n "$($ENGINE image inspect --format '{{range .RepoTags}}{{.}}{{end}}{{range .RepoDigests}}{{.}}{{end}}' "$id" 2>/dev/null)" ] ||
+            $ENGINE rmi --no-prune "$id" >/dev/null 2>&1 || true
+    done
 }

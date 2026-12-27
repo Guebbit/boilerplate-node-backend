@@ -70,6 +70,7 @@ builds the backup image and then, on one private network with no published port:
 | an every-minute schedule, and an empty repository                  | the scheduler really runs the job, and a dormant container idles healthy                                                                              |
 | a repository with a data file deleted                              | the drill **fails**: it can say no                                                                                                                    |
 | the second machine's append-only server                            | a backup is accepted, `forget` is **refused** (403), the upkeep prunes on its own disk, and the drill restores from it                                |
+| a client whose key file keeps restic busy for hours                | it is stopped by force and named, the next client is cleaned and the next run is green; no child program and no lock is left; a restore has no limit  |
 
 Backup **and** restore are tested end to end, not just the config.
 

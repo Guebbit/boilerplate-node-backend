@@ -38,11 +38,11 @@ static binary that writes **encrypted, deduplicated snapshots** to a repository.
 
 ## Where it runs
 
-| Where              | Command                                                        |
-| ------------------ | -------------------------------------------------------------- |
-| `backup` container | `restic backup`, `forget`, `prune`, `check`, `init`            |
-| `restore-drill`    | `restic dump`, `restore --verify`, `check`                     |
-| the second machine | `restic forget --prune`, `check`, on the repository's own disk |
+| Where              | Command                                                       |
+| ------------------ | ------------------------------------------------------------- |
+| `backup` container | `restic backup`, `forget`, `prune`, `check`, `init`, `unlock` |
+| `restore-drill`    | `restic dump`, `restore --verify`, `check`                    |
+| the second machine | `restic forget --prune`, `check`, `unlock`, on its own disk   |
 
 ## External references
 

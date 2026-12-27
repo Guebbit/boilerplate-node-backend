@@ -98,6 +98,30 @@ in a single shard.
 it solves: jest finds every worker over budget the moment it goes idle and restarts it after every
 single file. The limit belongs above the baseline, as a backstop for a leak, not as a routine.
 
+## When a shard fails
+
+The other shards still run, so one run finds every fault in the layer. The run is red, and its
+last line names the shards that failed or crashed:
+
+```
+[test] integration: 2 of 6 shard(s) FAILED: 2 (crashed, incomplete), 5
+```
+
+| How the shard ended                                                           | Reads as                                                       | Its files                  |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------- |
+| exit 1                                                                        | failed: a red test, a killed parallel worker or a failed setup | see the shard's own output |
+| out of heap (SIGABRT, 134), OOM killer (SIGKILL, 137), any other, never began | crashed, incomplete                                            | some may never have run    |
+| SIGINT or SIGTERM (130, 143), as on Ctrl-C                                    | interrupted                                                    | no further shard starts    |
+
+With `JEST_SHARD` the line counts the slice this run had:
+`1 of 2 shard(s) in this slice of 6 FAILED: 4`. A layer with fewer shards than slices leaves some
+slices empty: they pass, and say `no shard for slice 4/4`.
+
+If jest cannot even list the layer's files, the run is red before any shard starts.
+
+This is inside one layer. `npm test` still chains the layers with `&&`, so the layers after a red
+one do not start. `--unsharded` is one process and has no shards to report.
+
 ## The depth knobs
 
 All three are read in `tests/support/knobs.ts` (`TEST_RACE_SIZE` in `tests/support/race.ts`) and promoted from `.env` by `jest.config.js` — an

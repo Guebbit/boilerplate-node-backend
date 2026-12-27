@@ -131,8 +131,7 @@ same wire protocol:
   specific index type) are the risk, not a certainty; check the specific feature against the
   vendor's own compatibility page before relying on it.
 - Switching from bundled to managed is already a config change, not a code one —
-  `COMPOSE_PROFILES` and three `NODE_*_URL` variables are the whole switch. See
-  [Two Client Stacks](./two-client-stacks.md).
+  [Bundled or managed backing services](./first-deploy.md#secrets) lists what to set.
 
 ## 6 · The data-protection lens
 

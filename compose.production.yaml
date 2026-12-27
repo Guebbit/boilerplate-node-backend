@@ -3,8 +3,9 @@
 # The stack is three files. `compose.yaml` holds what both stacks share (service names, how `app` is
 # built, the image pins that are identical). `compose.override.yaml` is the DEVELOPMENT stack: it
 # bind-mounts the working tree, runs the dev server with hot reload, and brings up the observability
-# profile (Prometheus, Alertmanager, Loki, Alloy and, on a tier that has them, Tempo and Grafana) and the
-# optional analytics (Umami) because being able to see everything is the point of a development box.
+# profile (Prometheus, Alertmanager, ntfy, Gatus, Loki, Alloy and, on a tier that has them, the OpenTelemetry
+# Collector, Tempo and Grafana) and the optional analytics (Umami) because being able to see everything is the
+# point of a development box.
 # This file is production.
 #
 # Always run it with BOTH files, `-f compose.yaml -f compose.production.yaml`. An explicit `-f` turns
@@ -83,7 +84,8 @@ x-hardening: &hardening
         - /tmp:mode=1777,size=64m,noexec,nosuid
 
 # ── DATA-SERVICE HARDENING, ONCE ────────────────────────────────────────────────────────────────
-# Merged into `database`, `mongo-rs-init`, `cache`, `limits` and `queue` with `<<: *data-hardening`.
+# Merged into `database`, `mongo-rs-init`, `cache`, `limits`, `queue` and `restore-drill-db` with
+# `<<: *data-hardening`.
 # A SEPARATE block from `x-hardening`: the app containers run our own code and can afford `read_only`, but
 # the official data images start as root, `chown` their data directory and then drop to their own
 # user, so their entrypoints need a few capabilities and a writable root.
@@ -179,6 +181,7 @@ x-backup-env: &backup-env
     BACKUP_KEEP_MONTHLY: '${BACKUP_KEEP_MONTHLY:-6}'
     BACKUP_CHECK_SCHEDULE: '${BACKUP_CHECK_SCHEDULE:-30 3 * * 0}'
     BACKUP_CHECK_SUBSET: '${BACKUP_CHECK_SUBSET:-5%}'
+    BACKUP_STEP_TIMEOUT: '${BACKUP_STEP_TIMEOUT:-24h}'
     BACKUP_HEARTBEAT_URL: '${BACKUP_HEARTBEAT_URL:-}'
     MONGO_BACKUP_USER: '${MONGO_BACKUP_USER:-backup}'
     # The media bucket the backup mirrors into restic (docker/backup/common.sh); the same key the app uses,

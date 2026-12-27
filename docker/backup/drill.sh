@@ -9,6 +9,8 @@
 #   5. a damaged repository makes the drill fail
 #   6. the second-machine kit (rclone append-only server): backup accepted, `forget` refused,
 #      the maintenance job prunes on the server's own disk
+#   7. a hang: a client whose key file keeps restic busy for hours is stopped, the next client is cleaned,
+#      a forced stop leaves no child program and no lock, and a restore has no limit
 # Everything runs on one private `--internal` network; nothing publishes a port. Leaves nothing behind.
 # Containers are named `boilerplate-bdrill<pid>-*` and labelled `crew=boilerplate`, so a leftover is traced to its owner;
 # the image built here is removed at the end.
@@ -44,7 +46,7 @@ die() { printf 'BACKUP DRILL FAILED: %s\n' "$*" >&2; exit 1; }
 cleanup() {
     local code=$?
     if [ -n "${BACKUP_DRILL_KEEP:-}" ]; then echo "kept: label $ID, tmp $TMP"; return; fi
-    docker ps -aq --filter "label=$ID" | xargs -r docker rm -f >/dev/null 2>&1 || true
+    docker ps -aq --filter "label=$ID" | xargs -r docker rm -f -v >/dev/null 2>&1 || true
     docker volume ls -q --filter "label=$ID" | xargs -r docker volume rm -f >/dev/null 2>&1 || true
     docker network rm "$NET" >/dev/null 2>&1 || true
     if [ -n "$BUILT_IMAGE" ]; then docker rmi -f "$BUILT_IMAGE" >/dev/null 2>&1 || true; fi
@@ -202,7 +204,7 @@ echo "raw data after run 3: $raw3 bytes (nothing changed, added $((raw3 - raw2))
 
 # A fresh throwaway Mongo (a restored one cannot be restored into twice).
 throwaway() {
-    docker rm -f "$ID-throwaway" >/dev/null 2>&1 || true
+    docker rm -f -v "$ID-throwaway" >/dev/null 2>&1 || true
     run -d --name "$ID-throwaway" --network "$NET" --network-alias restore-drill-db --tmpfs /data/db:size=2g \
         "$MONGO_IMAGE" mongod --bind_ip_all --noauth >/dev/null
     # And a fresh throwaway bucket, as compose's `restore-drill-media`: the restored images are loaded into it.
@@ -361,18 +363,67 @@ grep -i -E "forbidden|403|not allowed|refus" "$TMP/forget.log" | head -2 || true
 tail -n 3 "$TMP/forget.log"
 EXTRA=("${CLIENT_ENV[@]}")
 echo "snapshots after the refused forget: $(snapshots) (was $before plus one new backup)"
-# The upkeep, on the server's own disk: keep only the newest of each kind.
-run --rm --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp:mode=1777,size=64m \
-    -v "$ID-data:/data" -v "$TMP/server/clients:/clients:ro" -v "$ID-cache:/cache" \
-    -e BACKUP_SERVER_DATA_DIR=/data/repos -e BACKUP_KEEP_HOURLY=1 -e BACKUP_KEEP_DAILY=0 -e BACKUP_KEEP_WEEKLY=0 -e BACKUP_KEEP_MONTHLY=0 \
-    -e BACKUP_CHECK_SUBSET=100% --entrypoint backup-server-maintenance "$IMAGE" >"$TMP/upkeep.log" 2>&1 || { cat "$TMP/upkeep.log"; die "the server's upkeep failed"; }
+# The upkeep, on the server's own disk: keep only the newest of each kind. Extra `docker run` flags as arguments.
+upkeep() {
+    run --rm "$@" --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp:mode=1777,size=64m \
+        -v "$ID-data:/data" -v "$TMP/server/clients:/clients:ro" -v "$ID-cache:/cache" \
+        -e BACKUP_SERVER_DATA_DIR=/data/repos -e BACKUP_KEEP_HOURLY=1 -e BACKUP_KEEP_DAILY=0 -e BACKUP_KEEP_WEEKLY=0 -e BACKUP_KEEP_MONTHLY=0 \
+        -e BACKUP_CHECK_SUBSET=100% --entrypoint backup-server-maintenance "$IMAGE" >"$TMP/upkeep.log" 2>&1
+}
+upkeep || { cat "$TMP/upkeep.log"; die "the server's upkeep failed"; }
 tail -n 4 "$TMP/upkeep.log"
 after="$(snapshots)"
 echo "snapshots after the upkeep: $after"
 [ "$after" -eq 3 ] || die "the upkeep should leave one snapshot per kind (3), found $after"
+
+step "a client that hangs the upkeep is stopped, and the next client is cleaned"
+# A key file says how much work opening it takes: with `p` this high restic computes for hours, deaf to a
+# polite stop. The file is named after its own SHA-256. `aaa-stuck` comes before `acme`.
+# https://restic.readthedocs.io/en/stable/100_references.html#keys-encryption-and-mac
+run --rm --user 1000:1000 --cap-drop ALL --entrypoint bash -v "$ID-data:/data" "$IMAGE" -euc '
+    cp -r /data/repos/acme /data/repos/aaa-stuck
+    cd /data/repos/aaa-stuck/keys
+    for key in *; do
+        jq -c ".p = 100000" "$key" >/tmp/key
+        rm -f "$key"
+        mv /tmp/key "$(sha256sum </tmp/key | cut -d " " -f 1)"
+    done'
+cp -r "$TMP/server/clients/acme" "$TMP/server/clients/aaa-stuck"
+if upkeep -e BACKUP_STEP_TIMEOUT=20s; then cat "$TMP/upkeep.log"; die "the upkeep passed with a client that hangs"; fi
+cat "$TMP/upkeep.log"
+grep 'restic stopped (exit 137)' "$TMP/upkeep.log" >/dev/null || die "the hanging client was not stopped by force"
+grep 'no errors were found' "$TMP/upkeep.log" >/dev/null || die "the client after the hanging one was not cleaned"
+grep 'failed: aaa-stuck$' "$TMP/upkeep.log" >/dev/null || die "the upkeep did not name the hanging client, and it alone"
+# The same run once the bad client is gone: nothing of the stopped one is in the way.
+rm -rf "$TMP/server/clients/aaa-stuck"
+upkeep || { cat "$TMP/upkeep.log"; die "the upkeep after a stopped one failed"; }
+echo "stopped by force, the next client cleaned, the next run green"
+
+step "a forced stop leaves no child program and no lock"
+# In a repository of its own. First a program and its children, all deaf to a polite stop; then a restic killed
+# while it holds the lock (its own child kills it), which is what a forced stop leaves behind.
+run --rm --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp:mode=1777,size=64m --entrypoint bash \
+    -v "$TMP/secrets/restic_password:/run/secrets/restic_password:ro" \
+    -e RESTIC_CACHE_DIR=/tmp/cache -e BACKUP_REPOSITORY=/tmp/repo -e BACKUP_STEP_TIMEOUT=10s "$IMAGE" -c '
+    source /usr/local/lib/backup/common.sh
+    deaf() { run_step bash -c "trap \"\" TERM; sleep 1001 & sleep 1002; true"; }
+    killed() { run_step restic backup --stdin-from-command --stdin-filename x -- bash -c "kill -KILL \$PPID"; }
+    restic init
+    for job in deaf killed; do
+        code=0
+        run_job "$job" "$job" || code=$?
+        [ "$code" -eq 137 ] || { log "$job: exit $code, not the 137 of a forced stop"; exit 1; }
+    done
+    # Without this, an image with no pgrep would pass the line below.
+    command -v pgrep >/dev/null || { log "no pgrep in the image: surviving child programs cannot be seen"; exit 1; }
+    ! pgrep -a sleep || { log "child programs survived the forced stop"; exit 1; }
+    [ -z "$(ls /tmp/repo/locks)" ] || { log "the lock of the killed restic is still there"; exit 1; }
+' || die "a forced stop left something behind"
+
 throwaway
-EXTRA=("${CLIENT_ENV[@]}")
-step "restore from the second machine"
+# A limit no step could meet: the drill passes because a restore has none.
+EXTRA=("${CLIENT_ENV[@]}" -e BACKUP_STEP_TIMEOUT=0.001s)
+step "restore from the second machine, with no time limit"
 drill
 unset BACKUP_REPOSITORY
 EXTRA=()

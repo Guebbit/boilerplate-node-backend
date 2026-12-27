@@ -146,8 +146,8 @@ critical=""
 read_reports=0
 no_report=""
 
-# The newest recent Friday scan that left third-party reports, `main`'s or core's: both read the same pins. The newest
-# run alone is not enough: in a repository without `SCHEDULE_CORE`, core's cron leaves a run with every scan skipped.
+# The newest recent scheduled scan that left third-party reports, `main`'s or core's: both read the same pins. The
+# newest run alone is not enough: in a repository without `SCHEDULE_CORE`, core's cron leaves a run with every scan skipped.
 runs="$(gh run list --repo "$backend_repo" --workflow image-scan.yml --event schedule --status completed --limit 5 \
     --json databaseId,url,createdAt --jq '.[] | "\(.databaseId) \(.url) \(.createdAt | split("T")[0])"')"
 scan_id=""
@@ -200,7 +200,9 @@ if [ -n "$scan_id" ]; then
         holes="$(grep '^| Critical |' "$report" || true)"
         [ -n "$holes" ] || continue
         image="$(sed -n 's/^### //p' "$report")"
-        name="${image#docker.io/}"
+        # Dependabot names an image without its registry: a first part with a dot or a port (Docker's own rule).
+        name="$image"
+        [[ $name =~ ^[^/]*[.:][^/]*/ ]] && name="${name#*/}"
         if update="$(grep -m 1 "^${name%:*} " <<< "$updates")"; then
             read -r _ version number url <<< "$update"
             waiting="An update is waiting: [#$number]($url), to $version."
@@ -215,8 +217,9 @@ fi
 
 # ---- the open Dependabot pull requests of both repositories ----
 
-# One bullet per PR, under up to three headings: the groups that merge by themselves (still open means their checks are
-# red or still running), the security updates, the rest. The title is Dependabot's, so it goes in as text, never as a command.
+# One bullet per PR, under up to three headings: the groups that merge by themselves, the security updates, the rest.
+# The first one is conditional: each repository switches merging on by itself, and the other's switch cannot be read.
+# The title is Dependabot's, so it goes in as text, never as a command.
 # A security update is known by a sentence Dependabot writes in its body; nothing else in the list tells it apart.
 # https://cli.github.com/manual/gh_pr_list
 dependabot_prs() {
@@ -227,7 +230,7 @@ dependabot_prs() {
             def security: .body | contains("disable automated security fix PRs");
             def list($heading): if length == 0 then empty
                 else "", "**\($heading)**", "", (.[] | "- [\(.title)](\(.url)) · `\(.baseRefName)`") end;
-            (map(select(self_merging)) | list("Merge by themselves once `ci` and `pr-title` are green: still here, so look why")),
+            (map(select(self_merging)) | list("Merge by themselves where `DEPENDABOT_AUTOMERGE` is `true` (there, look why one is still here), else wait for you")),
             (map(select(self_merging | not) | select(security)) | list("Security updates: they wait for you, with no delay of their own")),
             (map(select((self_merging or security) | not)) | list("Wait for you"))'
 }
@@ -246,7 +249,7 @@ body="$(
         echo "## Critical holes in other people's images"
         echo
         if [ -z "$runs" ]; then
-            echo "No Friday image scan has finished yet."
+            echo "No scheduled image scan has finished yet."
         elif [ -z "$scan_id" ]; then
             echo "⚠ Not known: none of the last scheduled image scans left reports."
         elif [ "$read_reports" -eq 0 ]; then
