@@ -166,19 +166,31 @@ describe('a drill cleanup', () => {
     });
 });
 
-/** Runs a copy of `rig.sh down` in the sandbox, so its state directory is not this checkout's. */
-const rigDown = (imageLabel: string) => {
+/**
+ * Runs a copy of `rig.sh down` in the sandbox, so its state directory is not this checkout's.
+ *
+ * @param imageLabel - the `rig` label under the tag
+ * @param stayed - what `kind` and the engine still list afterwards; `silent`: `kind` answers nothing
+ */
+const rigDown = (
+    imageLabel: string,
+    stayed: { cluster?: string; container?: string; silent?: boolean } = {}
+) => {
     for (const script of ['k8s/rig.sh', 'docker/drill-lib.sh'])
         cpSync(path.resolve(__dirname, '../../../..', script), path.join(sandbox, script));
     mkdirSync(path.join(sandbox, 'tmp/k8s-rig'), { recursive: true });
     writeFileSync(path.join(sandbox, 'tmp/k8s-rig/label'), 'mine\n');
-    // The engine reports `imageLabel` as the `rig` label under the tag; `kind` does nothing.
+    // The engine reports `imageLabel` as the `rig` label under the tag; `kind` deletes nothing.
     const engine = `#!/usr/bin/env bash
 echo "$*" >>"$CALLS"
 if [ "$1 $2" = 'image inspect' ]; then echo ${imageLabel}; fi
+if [ "$1" = ps ]; then echo '${stayed.container ?? ''}'; fi
 `;
     writeFileSync(path.join(sandbox, 'podman'), engine, { mode: 0o755 });
-    writeFileSync(path.join(sandbox, 'kind'), '#!/usr/bin/env bash\n', { mode: 0o755 });
+    const kind = `#!/usr/bin/env bash
+if [ "$1 $2" = 'get clusters' ]; then echo '${stayed.cluster ?? ''}'; exit ${stayed.silent ? 1 : 0}; fi
+`;
+    writeFileSync(path.join(sandbox, 'kind'), kind, { mode: 0o755 });
     return spawnSync('bash', [path.join(sandbox, 'k8s/rig.sh'), 'down'], {
         env: {
             ...env(),
@@ -198,5 +210,28 @@ describe('the rig going down', () => {
     it("leaves the tag when another checkout's build is under it", () => {
         expect(rigDown('theirs').status).toBe(0);
         expect(removals()).toEqual([]);
+    });
+
+    it('says removed once neither the cluster nor its node container is listed', () => {
+        expect(rigDown('mine').stdout).toContain('boilerplate-rig removed');
+    });
+
+    it.each([
+        [{ cluster: 'boilerplate-rig' }, 'cluster boilerplate-rig'],
+        [{ container: 'boilerplate-rig-control-plane' }, 'container boilerplate-rig-control-plane']
+    ])('names what stayed, and does not say removed: %o', (stayed, named) => {
+        const result = rigDown('mine', stayed);
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(`still there: ${named}`);
+        expect(result.stdout).not.toContain('removed');
+    });
+
+    it('says it cannot tell, and not removed, when kind does not answer', () => {
+        const result = rigDown('mine', { silent: true });
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('cannot tell whether');
+        expect(result.stdout).not.toContain('removed');
     });
 });

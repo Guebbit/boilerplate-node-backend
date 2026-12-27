@@ -249,6 +249,13 @@ down() {
     fi
     drill_remove_built "$STATE/build.log"
     rm -rf "$STATE"
+    # The removals above are silent: look before saying it is gone.
+    local clusters nodes left=''
+    clusters="$(kind get clusters 2>/dev/null)" && nodes="$($ENGINE ps -a --format '{{.Names}}')" ||
+        die "cannot tell whether $CLUSTER is gone: kind or $ENGINE does not answer"
+    grep -qx "$CLUSTER" <<<"$clusters" && left="cluster $CLUSTER"
+    grep -qx "$CLUSTER-control-plane" <<<"$nodes" && left="${left:+$left, }container $CLUSTER-control-plane"
+    [ -z "$left" ] || die "still there: $left"
     echo "$CLUSTER removed"
 }
 

@@ -35,7 +35,7 @@ ignore:
     - vulnerability: GO-2026-7038
       package:
           location: /usr/local/bin/restic
-      reason: 'Present and reachable: somebody with the repository login of one client (an installation that backs up to the second machine), and no restic password, can add a bad key file. The weekly clean-up of that machine and a restore read it. Worst case either is slow or stops, the clean-up for every client there. No data is read or changed.'
+      reason: 'Present and reachable: somebody with the repository login of one client (an installation that backs up to the second machine), and no restic password, can add a bad key file. The weekly clean-up of that machine and a restore read it. Worst case the restore is slow or stops until the file is moved away (docs/operate/backups-restoring.md#repository-does-not-open), and the clean-up gives up on that client after BACKUP_STEP_TIMEOUT (a day), then goes on to the next. No data is read or changed.'
     # mongodump: copies the database.
     - vulnerability: GO-2026-7051
       package:

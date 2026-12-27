@@ -2,7 +2,7 @@
 # The part every production-compose drill shares: a throwaway client with generated secrets, a
 # `crew: boilerplate` label on every container it starts, a way to find a service's container, and a
 # build whose images can be removed again (`k8s/rig.sh` uses that one too).
-# Sourced, never run: `docker/deploy-drill.sh`, `docker/dependency-drill.sh` and `k8s/rig.sh` start with
+# Sourced, never run: the deploy, dependency and backup drills and `k8s/rig.sh` start with
 #   . docker/drill-lib.sh
 # after they have `cd`'d to the repo root and set `ENGINE`.
 # Docs: docs/operate/deploy-and-rollback.md#the-drill
