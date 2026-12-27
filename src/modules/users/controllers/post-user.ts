@@ -7,6 +7,8 @@
 
 import type { Request, Response } from 'express';
 import { userService } from '../services';
+import { EmailTakenError } from '../services/lookups';
+import { t } from '@infrastructure/i18n';
 import { rejectResponse, createdResponse } from '@infrastructure/http/response';
 import { answerAsResource } from '@infrastructure/http/preconditions';
 import { rejectDatabaseError } from '@infrastructure/http/errors';
@@ -14,6 +16,7 @@ import { parseBody } from '@infrastructure/http/controller';
 import { readInput, callerContextOf } from '@infrastructure/http/request';
 import { writeWithUploadedImage } from '@infrastructure/http/uploads';
 import { CreateUserBody } from '@api/schemas.zod';
+import { ERROR_CODES } from '@api/error-codes';
 import type { CreateUserRequest, CreateUserRequestMultipart, User } from '@types';
 import { wellFormedLocale } from '@infrastructure/http/schemas';
 
@@ -78,6 +81,13 @@ export const createUser = (
                 });
         })
         .catch((error: unknown) => {
+            // The one refusal staff can act on gets its own sentence; status and code stay.
+            if (error instanceof EmailTakenError) {
+                rejectResponse(response, 409, [
+                    { code: ERROR_CODES.CONFLICT, message: t('users.email-already-used') }
+                ]);
+                return;
+            }
             rejectDatabaseError(response, 'createUser', error);
         });
 };

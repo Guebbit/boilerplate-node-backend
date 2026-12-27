@@ -1,6 +1,7 @@
 {
     "users": {
         "not-found": "The requested user was not found.",
+        "email-already-used": "This email address is already used or reserved.",
         "not-deleted": "This user is not deleted.",
         "already-active": "This user is already active.",
         "already-inactive": "This user is already deactivated.",

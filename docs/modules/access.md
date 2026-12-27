@@ -103,8 +103,8 @@ system actor or holds `assign:Role` (audited as a failed revoke). A seeder or a 
 has nobody to escalate from, writes its membership through `tests/factories.ts`'s `seedMembership`
 instead, so an omitted argument can never mean "no check".
 
-Every invariant here is a refusal, not a comment: a granter cannot hand over a role they do not
-themselves hold, and `customer`, `unverified` and `guest` are not roles at all — an audience is
+Every invariant here is a refusal, not a comment: a granter without `assign:Role` cannot hand out a
+role, and `customer`, `unverified` and `guest` are not roles at all — an audience is
 computed from the session and `verifiedAt` (see
 [the audience roles](access.md#everyone-is-a-customer-first)), so there is nothing
 to grant and a signup has no role to assign.

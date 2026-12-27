@@ -272,6 +272,21 @@ describe('POST /users', () => {
         expect(await userRepository.findOne({ email })).toBeNull();
     });
 
+    it('answers a 409 that names the address when it is already used', async () => {
+        const { bearer } = await authenticateAs('admin');
+        await createUser({ username: 'holder', email: 'held@example.com' }, 'customer');
+
+        const response = await api()
+            .post('/users')
+            .set('Authorization', bearer)
+            .send({ email: 'held@example.com', username: 'second' });
+
+        expect(response.status).toBe(409);
+        expect(response.body.errors).toMatchObject([
+            { code: 'CONFLICT', message: 'This email address is already used or reserved.' }
+        ]);
+    });
+
     /**
      * The paths that can set a password are listed, with their breach checks, in
      * `tests/contract/password-set-paths.test.ts`: `POST /users` is not one of them.
