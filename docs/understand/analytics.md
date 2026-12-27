@@ -113,11 +113,12 @@ it is the stored `analyticsConsent` of whatever account module is installed — 
 answer, yes or no, always wins: a header never overrides a withdrawal. Anonymous traffic has no
 account to read, so the frontend forwards the visitor's own banner choice on the
 `Analytics-Consent` request header — which also applies to a logged-in caller whose account was
-never asked, so a choice made before login counts until an account records it. A header-borne
-grant is a client assertion with no server-side record behind it; the stored field is what you can
-produce under Art. 7(1), so record it as soon as you have an account to record it against. The header
-carries the three answers: `true`, `false`, or absent (never asked, as is any word it does not
-recognise). A background job asks nothing of anyone, so its context carries no answer.
+never asked, so a choice made before login counts until the account holds an answer of its own. A
+header-borne grant is a client assertion with no server-side record behind it; the stored field is
+what you can produce under Art. 7(1). Never copy a guest's answer onto an account: ask the signed-in
+person, and record what they answer. The header carries the three answers: `true`, `false`, or absent
+(never asked, as is any word it does not recognise). A background job asks nothing of anyone, so its
+context carries no answer.
 
 Two rules follow from consent being the data subject's own. An event about another person is sent
 as the actor, never as the subject: an admin creating or deactivating an account emits under the
