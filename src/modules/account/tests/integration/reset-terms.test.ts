@@ -60,7 +60,7 @@ describe('completePasswordReset, an account with no Terms record', () => {
 
         expect(fieldsOf(refused.errors)).not.toContain('termsAccepted');
         expect(refused.errors.map(({ message }) => message)).toEqual([
-            'Invalid or expired token, please try again.'
+            'This link no longer works.'
         ]);
     });
 });

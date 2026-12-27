@@ -29,7 +29,7 @@ import { accessService } from '@modules/access';
 import { accountService } from '../../services';
 import { sessionRepository } from '../../repository';
 import { accountAuditActions } from '../../audit';
-import { mintSession, sessionRowsOf, SESSION_MODES } from '../factories';
+import { mintSession, sessionRowsOf, tokenRowsOf, SESSION_MODES } from '../factories';
 import { OAUTH_ENVIRONMENT, STUB_GITHUB_ID, STUB_GOOGLE_ID, federatedSignIn } from '../federated';
 
 /* Replaced, not spied on — see `tests/support/ports.ts` for why. */
@@ -279,6 +279,16 @@ describe('the mailed link', () => {
 
         await expect(second).resolves.toBe(422);
         expect(await statusOf(choosePassword())).toBe(204);
+    });
+
+    it('keeps the hour of a reset link, not the life of a setup link', async () => {
+        const { user, undoToken } = await changed();
+
+        expect(await statusOf(undo(undoToken))).toBe(204);
+
+        const rows = await tokenRowsOf(user.id);
+        const link = rows.find(({ type }) => type === 'password');
+        expect(link && link.expiresAt.getTime() - link.sentAt.getTime()).toBe(DAY / 24);
     });
 
     it('replaces a "Forgot password" link mailed to the thief seconds before', async () => {

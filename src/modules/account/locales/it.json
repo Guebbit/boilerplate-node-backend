@@ -11,11 +11,11 @@
             "terms-not-accepted": "Devi accettare i Termini di Servizio e confermare di aver letto l'Informativa sulla Privacy per registrarti."
         },
         "reset": {
-            "token-not-found": "Token non valido o scaduto, riprova.",
+            "token-not-found": "Questo link non funziona più.",
             "terms-not-accepted": "Devi accettare i Termini di Servizio e confermare di aver letto l'Informativa sulla Privacy."
         },
         "delete": {
-            "token-not-found": "Token non valido o scaduto, riprova."
+            "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Accedi: se c'è ancora tempo, puoi tenere l'account."
         },
         "password-change": {
             "wrong-current": "La password attuale non è corretta. Se l'hai cambiata di recente, usa quella nuova."
@@ -50,7 +50,7 @@
         "verify": {
             "already-verified": "Questo account è già verificato.",
             "resend-too-soon": "Un'email di verifica è stata appena inviata. Attendi un momento prima di richiederne un'altra.",
-            "token-not-found": "Token non valido o scaduto, riprova."
+            "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Accedi: se l'indirizzo è ancora da confermare, lì puoi chiedere un nuovo link."
         },
         "email-change": {
             "already-current": "Questo è già il tuo indirizzo email.",
@@ -58,7 +58,10 @@
             "already-used": "L'email è già stata utilizzata.",
             "too-soon": "Una modifica dell'email è appena stata richiesta. Attendi un momento prima di richiederne un'altra.",
             "frozen": "Il tuo indirizzo email è stato modificato di recente, quindi non può essere modificato di nuovo fino al {{date}}. Per farlo prima, annulla quella modifica con il link che abbiamo inviato al tuo vecchio indirizzo.",
-            "token-not-found": "Token non valido o scaduto, riprova."
+            "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Accedi: il tuo profilo mostra il tuo indirizzo e, se uno è ancora in attesa, può inviare un nuovo link."
+        },
+        "email-change-undo": {
+            "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Cerca un'email più recente da parte nostra, oppure contattaci."
         },
         "email": {
             "greeting-anonymous": "Ciao!",
@@ -85,6 +88,7 @@
                 "greeting": "Ciao, {{name}}!",
                 "intro": "Un amministratore ha creato un account per te. Scegli una password per completare la registrazione.",
                 "link-label": "Imposta la mia password",
+                "expiry": "Questo link funziona per 7 giorni. Dopo, usa \"Password dimenticata\" nella pagina di accesso.",
                 "legal-intro": "Prima di iniziare, leggi come lavoriamo e come trattiamo i tuoi dati:",
                 "terms-label": "Termini di Servizio",
                 "privacy-label": "Informativa sulla Privacy",

@@ -8,7 +8,7 @@ import { accountConfig } from '../config';
 import { cooldownRemaining } from '../cooldown';
 import { resetRequestEmail, setupRequestEmail, greetableName, recipientLocale } from '../emails';
 import { sendAccountMail } from './mail';
-import { PASSWORD_RESET_TOKEN_TYPE } from '../token-types';
+import { PASSWORD_RESET_TOKEN_TYPE, ACCOUNT_SETUP_TTL_MS } from '../token-types';
 import { type UserDocument } from '@modules/users';
 import { accountUserService } from '@modules/users/friends/account';
 import type { CallerContext } from '@types';
@@ -169,8 +169,9 @@ export const requestPasswordReset = (
 /**
  * Issue a password-set token for an admin-created user with no password, and deliver it. Only
  * caller: `users`' `USER_SETUP_REQUESTED` event — no `CallerContext`, so nothing to audit here
- * (already recorded as `ADMIN_USER_CREATED` in `users/services/create.ts`). Reuses the reset token
- * type/TTL; only the mail copy differs, see {@link setupRequestEmail}.
+ * (already recorded as `ADMIN_USER_CREATED` in `users/services/create.ts`). Same token type as the
+ * reset, so one live link stays the rule, but it lives {@link ACCOUNT_SETUP_TTL_MS}. The mail copy
+ * differs too, see {@link setupRequestEmail}.
  *
  * The mail goes to the address read when the link is made. That read does not lock the account, so a
  * change committing at the same moment can still leave the mail with the old address. An account
@@ -180,11 +181,13 @@ export const requestPasswordReset = (
  */
 export const requestAccountSetup = (userId: string): Promise<void> =>
     withTransaction((session) =>
-        accountUserService
-            .findByIdWithCredentials(userId, session)
-            .then((user) =>
-                user ? issueResetToken(user, session).then((token) => ({ user, token })) : undefined
-            )
+        accountUserService.findByIdWithCredentials(userId, session).then((user) =>
+            user
+                ? issueToken(user.id, PASSWORD_RESET_TOKEN_TYPE, ACCOUNT_SETUP_TTL_MS, {
+                      session
+                  }).then((token) => ({ user, token }))
+                : undefined
+        )
     ).then((issued) => {
         if (!issued) return;
         const { user, token } = issued;

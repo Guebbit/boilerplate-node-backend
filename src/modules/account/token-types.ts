@@ -65,6 +65,9 @@ export const OAUTH_LINK_TTL_MS = 5 * MINUTE_MS;
 /** How long the undo link works — 7 days, long enough for someone who reads their mail weekly. */
 export const EMAIL_CHANGE_UNDO_TTL_MS = 7 * DAY_MS;
 
+/** How long the setup link of a staff-created account works: its reader was not waiting for the mail. */
+export const ACCOUNT_SETUP_TTL_MS = 7 * DAY_MS;
+
 /**
  * Every kind `verificationtokens.type` may hold — the schema's closed `enum`. A kind added later
  * is added here, in the one place that names them all.

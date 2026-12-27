@@ -136,6 +136,19 @@ describe('account emails — the action links', () => {
         expect(new URL(data.privacyUrl as string).pathname).toBe('/it/privacy');
     });
 
+    it.each([
+        [
+            'en',
+            'This link works for 7 days. After that, use "Forgot password" on the sign-in page.'
+        ],
+        [
+            'it',
+            'Questo link funziona per 7 giorni. Dopo, usa "Password dimenticata" nella pagina di accesso.'
+        ]
+    ])('says in the %s setup mail how long its link works and what to do then', (locale, line) => {
+        expect(setupRequestEmail(locale, NAME, TOKEN).data.expiry).toBe(line);
+    });
+
     it('carries the recipient"s own locale into the link, not just the copy', () => {
         const english = verifyRequestEmail('en', NAME, TOKEN).data.linkUrl as string;
         const italian = verifyRequestEmail('it', NAME, TOKEN).data.linkUrl as string;
