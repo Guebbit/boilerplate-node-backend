@@ -201,10 +201,17 @@ several good keys (`restic key add`, [Backup server](./backup-server.md#what-the
     Then run the command that failed again, the same way: the second machine may read the key files in another order
     than a client gets them.
 
+    A `check` that hangs has no limit and ignores Ctrl-C. This ends it:
+
+    ```bash
+    docker compose -f compose.backup-server.yaml restart maintenance
+    ```
+
     **Still an error, or restic never ends, and every file left is in the table?** One of them is the bad one. Never
     move the `*` file. Move all the others to `acme.removed-keys` as in step 3, and run the command that failed again.
     Then put them back one at a time, running it after each: a file that brings the error back goes out again and
-    stays out.
+    stays out. When the second machine has a key of its own, that is the `*` file, and with all the others out the
+    client's command says `wrong password or no key found` until the client's own key is back.
 
 5. **Change that client's repository login**: somebody had it. Replace the client's line in `backup-server/htpasswd`, a restart of `rest`, and the
    same password in the client's `restic_repository_env` ([Backup server](./backup-server.md#set-it-up)).

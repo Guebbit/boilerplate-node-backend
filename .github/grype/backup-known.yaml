@@ -1,4 +1,4 @@
-# The accepted holes of the `backup` image: the Friday gate of `image-scan.yml` ignores them until `known-until`.
+# The accepted holes of the `backup` image: the scheduled scan of `image-scan.yml` ignores them until `known-until`.
 # Only for this image, never for the app.
 #
 # One rule = one hole in one program, by its id and the program's path. A NEW hole, or a listed one in another
@@ -12,8 +12,8 @@
 #   mongodump, mongorestore 100.20.1       Go 1.27.3   x/net 0.61.0
 #   rclone 1.76.1                          Go 1.27.5   x/net 0.62.0
 #
-# A new line, or a later date, needs the owner's yes. Once the date has passed the Friday scan fails, and so does
-# `npm run check:expiry` in the commit check, which warns 14 days ahead. grype has no expiry field of its own.
+# A new line, or a later date, needs the owner's yes. Once the date has passed the scheduled scan fails, and so
+# does `npm run check:expiry` in the commit check, which warns 14 days ahead. grype has no expiry field of its own.
 # The same exceptions, for people: docs/build/dependency-vetting.md#exceptions-with-no-fix-yet
 # https://github.com/anchore/grype#specifying-matches-to-ignore
 # known-until: 2027-02-14

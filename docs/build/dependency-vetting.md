@@ -318,11 +318,12 @@ tool beyond Dependabot and `gh`:
 The workflow keeps **one** issue, labelled `pending-updates`, in this repository. It starts with the critical holes the
 last Friday [image scan](./image-scan.md#the-report) found in other people's images, and says for each image if an update
 is waiting: nothing else tells you, because those images never turn the scan red. What it cannot tell is written as "Not
-known", never as none: an image the scan left no report for, or a pull request whose text it cannot read. Then it lists the open Dependabot
-pull requests of both repositories, first the ones that merge by themselves (still open means a check is red), then the
-security updates that wait for a person, then the rest; and the binaries that are behind, with the release date. It is rewritten
-every Friday (02:52 UTC; core's run follows at 02:57) and never closed: a quiet week reads `Nothing pending (checked YYYY-MM-DD)`. It lands in GitHub
-notifications, not in mail.
+known", never as none: an image the scan left no report for, or a pull request whose text it cannot read. Then it
+lists the open Dependabot pull requests of both repositories, first the groups that merge by themselves where
+[automatic merging is on](#dependabot-automerge-switch) (there, one still open has a red or running check; elsewhere
+they wait for a person), then the security updates that wait for a person, then the rest; and the binaries that are
+behind, with the release date. It is rewritten every Friday (02:52 UTC; core's run follows at 02:57) and never
+closed: a quiet week reads `Nothing pending (checked YYYY-MM-DD)`. It lands in GitHub notifications, not in mail.
 
 The issue also carries a table of the CI jobs that run at 50 % of their `timeout-minutes` or more, over the
 last 10 successful runs of this repository and the paired frontend, the 75 % ones flagged

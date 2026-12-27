@@ -5,7 +5,7 @@
  *   node scripts/ci/image-scan-report.mts <title> <grype.json> > grype-report.md
  *
  * Grype's own table names the Go library, not the program that carries it. Listed: High or worse, with a
- * fix, critical first: what turns the Friday scan red. A push scans more; the rest is in the SARIF.
+ * fix, critical first: what turns the scheduled scan red. A push scans more; the rest is in the SARIF.
  *
  * Read by `image-scan.yml` (the issue) and `scripts/security/pending-updates.sh` (the critical rows).
  * `.mts` and Node's built-ins only: the workflow runs it with plain `node`, with no install.
@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** The severities that turn the Friday scan red. */
+/** The severities that turn the scheduled scan red. */
 const SEVERITIES = new Set(['Critical', 'High']);
 
 /** The part of Grype's `-o json` document that is read. Accepted holes are already out of `matches`. */

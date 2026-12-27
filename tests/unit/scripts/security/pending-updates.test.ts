@@ -12,10 +12,11 @@ import { REPO_ROOT } from '../../../support/paths';
 /**
  * The stand-in `gh`. What it answers is set by the test:
  *
- * - `SCAN`: the finished Friday scans, newest first, one per line (empty: none yet).
+ * - `SCAN`: the finished scheduled scans, newest first, one per line (empty: none yet).
  * - `WITH_REPORTS`: the ids of those that left third-party reports. The others have them expired.
  * - `REPORTS`: `all`, `gone` (the download fails), `one-broken` or `all-broken` (a scan that wrote nothing).
  * - `PRS`: a file with the open Dependabot pull requests, as the script's filter prints them.
+ * - `EXTRA_IMAGE`: one more scanned image with a critical hole (absent: none).
  *
  * Every upstream release and tag it names is older than our pins, so no binary is behind.
  */
@@ -37,6 +38,10 @@ case "$*" in
         row='| Critical | \`zlib\` | CVE-2026-4738 | \`zlib\` 1.4-r0 |'
         printf '### docker.io/library/redis:8.10.3-alpine\\n\\n%s\\n' "$row" > "$cell-redis/grype-report.md"
         printf '### docker.io/library/rabbitmq:4-alpine\\n\\n%s\\n' "$row" > "$cell-rabbitmq/grype-report.md"
+        if [ -n "\${EXTRA_IMAGE:-}" ]; then
+            mkdir "$cell-extra"
+            printf '### %s\\n\\n%s\\n' "$EXTRA_IMAGE" "$row" > "$cell-extra/grype-report.md"
+        fi
         printf '### docker.io/dxflrs/garage:v2\\n\\n| High | \`garage\` | CVE-2026-9 | \`garage\` 3 |\\n' > "$cell-garage/grype-report.md"
         if [ "$REPORTS" = one-broken ]; then
             : > "$cell-rabbitmq/grype-report.md"
@@ -142,6 +147,21 @@ describe('pending-updates: other people’s images', () => {
         expect(text).toContain('An update is waiting: [#9](https://github.com/o/r/pull/9), to 2.');
     });
 
+    it.each([
+        ['ghcr.io/umami-software/umami:3.5.0', 'umami-software/umami'],
+        ['registry.example.test:5000/team/app:1', 'team/app'],
+        ['nginx:1', 'nginx'],
+        ['grafana/loki:3.7.10', 'grafana/loki']
+    ])('finds the waiting update of %s, which Dependabot names %s', (image, name) => {
+        const text = print({ ...ONE_SCAN, EXTRA_IMAGE: image }, [
+            pull(9, `Updates \`${name}\` from 1 to 2`)
+        ]);
+
+        expect(text).toContain(
+            `**${image}** · An update is waiting: [#9](https://github.com/o/r/pull/9), to 2.`
+        );
+    });
+
     it('says "not known", never "no update", when Dependabot words a pull request another way', () => {
         const text = print(ONE_SCAN, [pull(273, 'Upgrades library/redis: 8.10.3 → 8.12.2')]);
 
@@ -207,7 +227,7 @@ describe('pending-updates: other people’s images', () => {
 
     it('says that no scan has finished yet in a new repository', () => {
         expect(print({ SCAN: '', WITH_REPORTS: '' })).toContain(
-            'No Friday image scan has finished yet.'
+            'No scheduled image scan has finished yet.'
         );
     });
 });
