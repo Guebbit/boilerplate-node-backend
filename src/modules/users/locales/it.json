@@ -1,6 +1,7 @@
 {
     "users": {
         "not-found": "L'utente richiesto non è stato trovato.",
+        "email-already-used": "Questo indirizzo email è già usato o riservato.",
         "not-deleted": "Questo utente non è eliminato.",
         "already-active": "Questo utente è già attivo.",
         "already-inactive": "Questo utente è già disattivato.",
