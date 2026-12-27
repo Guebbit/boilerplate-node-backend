@@ -177,7 +177,7 @@ export const shardCount = (fileCount: number, perShard: number): number => {
  * Jest splits `fileCount` files evenly across `--shard=i/N`; an override above the file count
  * leaves at least one shard empty, and an empty shard prints "No tests found" and exits non-zero —
  * so a request for MORE parallelism than a small layer has files must not turn into a failing run.
- * `fileCount <= 0` (jest could not be asked) clamps to 1 for the same reason {@link shardCount}
+ * `fileCount <= 0` (no file listed) clamps to 1 for the same reason {@link shardCount}
  * does: one shard runs whatever is really there instead of dividing by zero.
  *
  * @param override the raw `JEST_SHARDS` value

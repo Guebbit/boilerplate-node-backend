@@ -10,6 +10,7 @@
  *               layer dies on Node's heap ceiling. `--max-old-space-size` only moves the ceiling;
  *               a process that exits every N files stops the climb, and `--shard` is jest's way to
  *               say which N.
+ * Bad shard:    does not stop the run; the last line names each one. Ctrl-C does stop it.
  * In band:      layers marked `serialized` below, and any layer narrowed to one worker
  *               (`JEST_WORKERS=1`), run `--runInBand` inside each shard; only those are sharded.
  *               `--workerIdleMemoryLimit` under a worker's baseline restarts it every file, which
@@ -41,6 +42,7 @@ import {
 } from './machine-budget';
 import { REPO_ROOT } from '../modules-on-disk';
 import { commitSeed } from './order-seed';
+import { runReport, shardOutcome, type ShardResult } from './shard-report';
 import { SUITES } from './suites';
 
 /**
@@ -179,7 +181,8 @@ const suite = SUITES[suiteName];
  * Asked of jest rather than counted with a glob, so the answer comes from the same resolver that
  * will run them — `testPathIgnorePatterns` included, which is what keeps `tests/replicas` out.
  *
- * @returns the file count, or 0 when jest could not answer
+ * @returns the file count. A jest that cannot answer ends the run red: counted as 0, a
+ *  `JEST_SHARD` slice would get no shard and pass with nothing run.
  */
 const countTestFiles = (): number => {
     /**
@@ -193,11 +196,12 @@ const countTestFiles = (): number => {
         encoding: 'utf8'
     });
 
-    /**
-     * A spawn that never started reports through `error` and has no usable stdout — the 0 this
-     * returns for that case is the documented answer above, not a count of zero files.
-     */
-    if (listed.error) return 0;
+    // `error`: the spawn never started. A status but 0: jest refused, and said why on stderr.
+    if (listed.error || listed.status !== 0) {
+        console.error(listed.error ?? listed.stderr);
+        console.error(`[test] ${suiteName}: FAILED, jest could not list the test files`);
+        process.exit(1);
+    }
 
     return listed.stdout.split('\n').filter((line) => line.trimEnd().endsWith('.test.ts')).length;
 };
@@ -297,9 +301,10 @@ const boundingFlags = inBand ? ['--runInBand'] : workerFlags(workers, RECYCLE_LI
  * Runs one shard to completion.
  *
  * @param shard the 1-based shard number
- * @returns that jest's exit code, with 1 standing in for a signal death
+ * @returns how that jest ended: its exit code, or the signal that killed it. Both are null when it
+ *  never started, which prints why.
  */
-const runShard = (shard: number): Promise<number> =>
+const runShard = (shard: number): Promise<{ code: number | null; signal: NodeJS.Signals | null }> =>
     new Promise((resolve) => {
         const shardFlags = shards > 1 ? [`--shard=${shard}/${shards}`] : [];
 
@@ -334,10 +339,18 @@ const runShard = (shard: number): Promise<number> =>
             }
         );
 
-        child.on('close', (code) => resolve(code ?? 1));
+        child.on('error', (error) => {
+            console.error(`[test] ${suiteName}: shard ${shard}/${shards} could not start:`, error);
+            resolve({ code: null, signal: null });
+        });
+        child.on('close', (code, signal) => resolve({ code, signal }));
     });
 
-/** Runs every shard for this layer in turn. A bad exit fails the whole run at once. */
+/**
+ * Runs every shard of this run in turn, a red or crashed one included, then reports them all.
+ * Only an interrupt stops early. No signal handler is needed for Ctrl-C: it reaches this process
+ * too, which exits before another shard starts.
+ */
 const main = async () => {
     console.log(
         `[test] ${suiteName}: ${fileCount} files in ${shards} shard(s) — ` +
@@ -348,6 +361,8 @@ const main = async () => {
             `${availableMemoryMb()} MB available`
     );
 
+    const results: ShardResult[] = [];
+
     for (const shard of plan.mine) {
         if (shards > 1) console.log(`\n[test] ${suiteName}: shard ${shard}/${shards}`);
 
@@ -355,17 +370,25 @@ const main = async () => {
          * Sequential on purpose: the whole point is that only one shard's memory is live at a time,
          * so this await inside a loop is the feature rather than an oversight.
          */
-        const code = await runShard(shard);
+        const { code, signal } = await runShard(shard);
+        const outcome = shardOutcome(code, signal);
+        results.push({ shard, outcome });
 
-        if (code === 0) {
-            continue;
-        }
+        // A child that never started (no code, no signal) has already said so.
+        if (outcome === 'passed' || (code ?? signal) === null) continue;
 
-        console.error(`\n[test] ${suiteName}: shard ${shard}/${shards} failed (exit ${code})`);
-        process.exit(code);
+        // Said here as well as in the last line, where the shard's own output still is.
+        console.error(
+            `\n[test] ${suiteName}: shard ${shard}/${shards} ${outcome} ` +
+                `(${signal ?? `exit ${String(code)}`})`
+        );
+
+        if (outcome === 'interrupted') break;
     }
 
-    console.log(`\n[test] ${suiteName}: ${plan.mine.length} of ${shards} shard(s) passed`);
+    const { exitCode, line } = runReport(suiteName, shards, results, selector);
+    console.log(`\n${line}`);
+    process.exitCode = exitCode;
 };
 
 // Entry point: a rejection prints the error and exits 1.
