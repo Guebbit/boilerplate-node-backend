@@ -992,7 +992,8 @@ jobs:
         # as compose.production.yaml starts it, the backup image dumping it through the
         # `backup` role into a local repository, deduplication, the restore drill into a throwaway
         # Mongo, the Gatus heartbeat going green and red, a damaged repository failing the drill,
-        # and the second machine's append-only server (a delete is refused, its upkeep prunes).
+        # the second machine's append-only server (a delete is refused, its upkeep prunes), and a
+        # client that hangs that upkeep (stopped by force, the next client cleaned).
         # The same script runs on a laptop: `npm run backup:drill`. Plain `docker run` on one
         # private network, no published port.
         runs-on: ubuntu-latest

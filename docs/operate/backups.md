@@ -92,6 +92,20 @@ All snapshots of one run share a `run:<timestamp>` tag. Each stack labels its sn
 The first run creates the repository (`restic init`) when it does not exist yet; any other failure
 to open it (wrong password, unreachable server) stays a failure.
 
+### A step that hangs
+
+A step is one command of a scheduled job: the dump, the copy of the images, the clean-up of one client. A
+step still running after `BACKUP_STEP_TIMEOUT` (24 hours) is asked to stop, and forced to 30 seconds later.
+`restic unlock` then removes the lock it left, and the run fails: the heartbeat goes red. On the second
+machine the next client is cleaned all the same.
+
+- **Raise it when a step really needs longer.** A dump that always takes more than the limit never
+  finishes, and the images after it are not saved. `0` means no limit.
+- **Being stopped harms no backup.** restic [continues a stopped backup](https://restic.readthedocs.io/en/stable/faq.html)
+  at the next run, and a stopped clean-up [leaves the snapshots usable](https://restic.readthedocs.io/en/stable/060_forget.html).
+  A clean-up between two runs may delete the unfinished part: the next run then uploads it again.
+- **A restore has no limit**, the restore drill included.
+
 ### Why the dump is one stream
 
 `mongodump --oplog` is the only way to a copy that is **consistent across collections** while writes
@@ -143,6 +157,7 @@ to the container; none reaches the app.
 | `BACKUP_KEEP_HOURLY` / `_DAILY` / `_WEEKLY` / `_MONTHLY` | 24 / 7 / 4 / 6                       | How many snapshots to keep. The only "size" control restic has; a hard cap is the storage's quota                                              |
 | `BACKUP_PRUNE`                                           | `true`                               | `false` when the repository is append-only: that side deletes, this one only adds                                                              |
 | `BACKUP_CHECK_SCHEDULE` / `BACKUP_CHECK_SUBSET`          | `30 3 * * 0` / `5%`                  | The [weekly upkeep](#integrity-check)                                                                                                          |
+| `BACKUP_STEP_TIMEOUT`                                    | `24h`                                | How long one step of a scheduled job may run (`90m`, `24h`; `0` = no limit): [a step that hangs](#a-step-that-hangs)                           |
 | `BACKUP_DATABASE`                                        | `true`                               | `false` when the database is not in this stack (a managed Mongo): the files are still backed up                                                |
 | `BACKUP_HEARTBEAT_URL` / `_TOKEN`                        | empty                                | The [off-host freshness check](#the-heartbeat); the token is the `backup_heartbeat_token` secret file in production, on the second machine too |
 | `MONGO_BACKUP_USER`                                      | `backup`                             | The database account name                                                                                                                      |
