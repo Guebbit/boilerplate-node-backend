@@ -50,7 +50,3 @@ exceptions:
       licence: OFL-1.1
       reason: the font itself; allowed for this package only
       reviewBy: 2027-06-20
-    - package: '@guebbit/js-toolkit'
-      licence: AGPLv3.0
-      reason: our own package, AGPL-3.0 spelled the old way; 2.3.1 fixes it, drop this with the bump
-      reviewBy: 2027-06-20

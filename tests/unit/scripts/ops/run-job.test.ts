@@ -1,13 +1,16 @@
 /**
  * @module
- * `scripts/ops/run-job.ts` through its real entry point: a job that used the cache must leave no
- * connection open, or its process never ends. The cache adapter is the real one, over a stub Redis
- * client; the job is a stub too, because no job of this tier reads the cache.
+ * `scripts/ops/run-job.ts` through its real entry point: a job that used a Redis must leave no
+ * connection open, or its process never ends. The adapters are the real ones, over a stub Redis
+ * client; the job is a stub too, because no job of this tier reads the cache or charges a budget.
  */
 import { setEnvironment } from '@tests/environment';
 
-/** The stub client's `close`. */
-const mockClose = jest.fn().mockResolvedValue(undefined);
+/** The cache client's `close`. */
+const mockCacheClose = jest.fn().mockResolvedValue(undefined);
+
+/** The rate-limit client's `close`. */
+const mockLimitsClose = jest.fn().mockResolvedValue(undefined);
 
 /** The stub job's work, set by each case before the script is loaded. */
 let mockRun: () => Promise<unknown>;
@@ -21,11 +24,13 @@ jest.mock('node:util', () => {
     };
 });
 jest.mock('redis', () => ({
-    createClient: () => ({
+    createClient: ({ url }: { url: string }) => ({
         on: jest.fn(),
         connect: jest.fn().mockResolvedValue(undefined),
         get: jest.fn().mockResolvedValue(null),
-        close: mockClose,
+        sendCommand: jest.fn().mockResolvedValue('OK'),
+        // One `close` per instance, told apart by the port `beforeEach` gives the limits one.
+        close: url.endsWith(':6380') ? mockLimitsClose : mockCacheClose,
         isReady: true
     })
 }));
@@ -56,7 +61,11 @@ const ORIGINAL_EXIT_CODE = process.exitCode;
 const ORIGINAL_ARGV = process.argv;
 
 beforeEach(() => {
-    setEnvironment({ NODE_REDIS_URL: 'redis://localhost:6379', NODE_REDIS_CACHE_ENABLED: '1' });
+    setEnvironment({
+        NODE_REDIS_URL: 'redis://localhost:6379',
+        NODE_REDIS_CACHE_ENABLED: '1',
+        NODE_RATE_LIMIT_REDIS_URL: 'redis://localhost:6380'
+    });
 });
 
 afterEach(() => {
@@ -67,20 +76,18 @@ afterEach(() => {
 
 /**
  * Loads the script as `npm run job read:cache` would, in a fresh module registry, and waits for the
- * Redis client to be closed.
+ * client the case is about to be closed.
  *
- * @param outcome - what the job does once it has read the cache
+ * @param work - what the job does
+ * @param close - the `close` that must be called
  */
-const runJob = (outcome: () => Promise<unknown>): Promise<void> => {
+const runJob = (work: () => Promise<unknown>, close: jest.Mock): Promise<void> => {
     process.argv = [...ORIGINAL_ARGV.slice(0, 2), 'read:cache'];
-    mockRun = () =>
-        import('@infrastructure/adapters/cache')
-            .then(({ getCacheValue }) => getCacheValue('any'))
-            .then(outcome);
+    mockRun = work;
     return jest.isolateModulesAsync(async () => {
         await import('../../../../scripts/ops/run-job');
-        for (let waited = 0; mockClose.mock.calls.length === 0; waited += 1) {
-            if (waited > 200) throw new Error('the job never closed its cache connection');
+        for (let waited = 0; close.mock.calls.length === 0; waited += 1) {
+            if (waited > 200) throw new Error('the job never closed its Redis connection');
             await new Promise((resolve) => {
                 setImmediate(resolve);
             });
@@ -88,18 +95,47 @@ const runJob = (outcome: () => Promise<unknown>): Promise<void> => {
     });
 };
 
+/**
+ * A job's work that reads the cache.
+ *
+ * @param outcome - what it does once it has read
+ */
+const readingTheCache = (outcome: () => Promise<unknown>) => () =>
+    import('@infrastructure/adapters/cache')
+        .then(({ getCacheValue }) => getCacheValue('any'))
+        .then(outcome);
+
 describe('scripts/ops/run-job.ts, a job that used the cache', () => {
     it('closes the cache connection after a success', async () => {
-        await runJob(() => Promise.resolve());
+        await runJob(
+            readingTheCache(() => Promise.resolve()),
+            mockCacheClose
+        );
 
-        expect(mockClose).toHaveBeenCalledTimes(1);
+        expect(mockCacheClose).toHaveBeenCalledTimes(1);
         expect(process.exitCode).toBe(ORIGINAL_EXIT_CODE);
     });
 
     it('closes it after a failure too, and exits 1', async () => {
-        await runJob(() => Promise.reject(new Error('the work failed')));
+        const failing = readingTheCache(() => Promise.reject(new Error('the work failed')));
+        await runJob(failing, mockCacheClose);
 
-        expect(mockClose).toHaveBeenCalledTimes(1);
+        expect(mockCacheClose).toHaveBeenCalledTimes(1);
         expect(process.exitCode).toBe(1);
+    });
+});
+
+describe('scripts/ops/run-job.ts, a job that used the rate-limit Redis', () => {
+    it('closes that connection too', async () => {
+        await runJob(
+            () =>
+                import('@infrastructure/adapters/limits-redis').then(({ claimLimitsKey }) =>
+                    claimLimitsKey('any', 1)
+                ),
+            mockLimitsClose
+        );
+
+        expect(mockLimitsClose).toHaveBeenCalledTimes(1);
+        expect(process.exitCode).toBe(ORIGINAL_EXIT_CODE);
     });
 });

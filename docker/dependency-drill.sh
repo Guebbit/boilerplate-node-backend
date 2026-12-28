@@ -54,6 +54,7 @@ remove_drill() {
     compose down -v --remove-orphans >/dev/null 2>&1 || true
     drill_remove_project "$PROJECT"
     $ENGINE rmi -f --no-prune "$IMAGE" >/dev/null 2>&1 || true
+    drill_remove_built "$TMP/built.log"
     rm -rf "$TMP"
 }
 
@@ -199,7 +200,9 @@ if curl -sS -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then die "port $
 drill_make_client "$PROJECT" "$PORT" smtp.invalid 587
 echo "NODE_ADMIN_KEY=$ADMIN_KEY" >>"clients/$PROJECT/.env"
 drill_overlay "$PROJECT" "$TMP/overlay.yaml"
-compose build app
+# `$ENGINE build`, not `compose build`: its log names the unnamed images to remove, and the engine's
+# own service would keep the build container of a failed step.
+drill_build "$TMP/built.log" $ENGINE build -f docker/Dockerfile --target runtime --label "drill=$PROJECT" -t "$IMAGE" .
 
 step "boot the stack"
 DEPLOY_COMPOSE_OVERLAY="$TMP/overlay.yaml" DEPLOY_TIMEOUT="${DEPLOY_TIMEOUT:-300}" docker/deploy.sh "$PROJECT" "$IMAGE" ||
