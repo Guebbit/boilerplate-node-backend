@@ -101,7 +101,8 @@ derives from the contract's paths and mounted twice in `src/app/routes.ts`: befo
 | 422  | the body breaks the contract or a domain rule                                                                                                 |
 
 An action endpoint (`POST …/activate`) whose target state is already reached is refused, not
-answered with a silent 200: **409** with `<RESOURCE>_ALREADY_<STATE>` and a plain message, as
+answered with a silent 200: **409** with `<RESOURCE>_ALREADY_<STATE>` or `<RESOURCE>_NOT_<STATE>`
+and a plain message, as
 Google AIP-216 asks for a state that cannot be moved to, kept at 409 because RFC 9110 §15.5.10
 defines it as a conflict with the current state. `DELETE` stays idempotent: [DELETE — remove](./write-methods.md#delete-—-remove).
 

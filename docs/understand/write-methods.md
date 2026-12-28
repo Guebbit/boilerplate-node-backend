@@ -77,7 +77,11 @@ the line. One value is the exception, a webhook secret's:
 ### A child created under its parent
 
 A **child** with a life of its own (an id, a status, actions of its own) may be created at
-`POST /parent/{id}/children` with no `GET` on that path (it answers 405 with `Allow: OPTIONS, POST`), when.
+`POST /parent/{id}/children` with no `GET` on that path (it answers 405 with `Allow: OPTIONS, POST`), when:
+
+1. each child has its own `GET` by id;
+2. all of a parent's children come back from one **named read**;
+3. the POST's `description` names that read.
 
 ### Repeating an action (409)
 
@@ -88,6 +92,7 @@ An action whose target state is already reached is **refused**, not answered wit
 `POST …/publish` on a published note, `POST …/archive` on an archived one: **409**, with
 the resource's own code (`NOTE_NOT_PUBLISHABLE`, `NOTE_NOT_ARCHIVABLE`) and a plain message. Not
 200, because an action may carry an effect a repeat must not re-run (publishing stamps `publishedAt`). Not 400, which Google's [AIP-216](https://google.aip.dev/216) uses: the lifecycle rule is
+"a refusal that depends on the current state is 409 + code" (RFC 9110 §15.5.10).
 
 ### An item write has an item read
 
@@ -108,6 +113,7 @@ write again accepts an optional `Idempotency-Key`, unless its class is named in
 [Named exceptions](idempotency.md#named-exceptions). Where a repeat would move money or stock twice (the do-not-retry class) the key is
 required (400 without it), and a key whose first attempt never reported an outcome answers a stored
 409 `IDEMPOTENCY_OUTCOME_UNKNOWN` instead of running again. See
+[Do-not-retry operations](idempotency.md#do-not-retry-operations).
 
 Full detail: [POST](./write-methods-post.md).
 
@@ -247,9 +253,8 @@ value", and the only form allowed is `{ deletedAt: null }`. The client never eva
 other response carrying the same shape, is still refused.
 
 The same spelling is the house query rule for a soft delete: `deletedAt: null`, never
-`deletedAt: { $exists: false }`, so a permission rule and a repository filter read alike
-. The rule is limited to `deletedAt` and permission
-conditions: other fields legitimately ask `$exists` (`lockedUntil`, `supersededAt`, `trackingCode`).
+`deletedAt: { $exists: false }`, so a permission rule and a repository filter read alike. The rule is limited to `deletedAt` and
+permission conditions: other fields legitimately ask `$exists` (`lockedUntil`, `supersededAt`, `trackingCode`).
 
 A stored `null` that means something (a limit field where `null` means no cap) is mapped in the
 presenter, so the wire still says "absent". RFC 7396 §1 is why: a `GET` that served `"x": null`,
@@ -300,7 +305,8 @@ The edit counter is a **version number**, the pattern called _optimistic locking
 ### What the tag is
 
 - **`ETag: "<editRevision>.<digest>"`** — strong, quoted, opaque to the client: compare it, never
-  parse it. Two parts, one for each job.
+  parse it. Two parts, one for each job: the edit part, which a write's `If-Match` compares, and the
+  digest, which changes with the bytes, so a read can answer `304`.
 
 ### What the server does with `If-Match`
 
@@ -310,12 +316,14 @@ A stale tag is refused with 412 and nothing is written (one exception,
 ### For a client
 
 1. Keep the `ETag` of the record the form loaded.
+2. Send it back as `If-Match` on the save.
+3. On 412 the record changed under you: re-read it, show the user what is different, resend.
 
 Full detail: [Conditional writes: ETag and If-Match](./write-methods-conditional.md).
 
 ## Date filters
 
-A date filter on a read has one of three spellings. Each means one thing.
+A date filter on a read has a fixed spelling. Each means one thing.
 
 | Spelling                    | Meaning                                                       | Where                             |
 | --------------------------- | ------------------------------------------------------------- | --------------------------------- |
@@ -323,7 +331,7 @@ A date filter on a read has one of three spellings. Each means one thing.
 | `from` / `to`               | A report period in calendar days, required                    | the modules that report by period |
 | `since` / `until`           | A log's "strictly after" and "up to and including", date-time | `audit-logs`, `observability`     |
 
-A new date filter picks one of the three; a fourth spelling needs a card.
+A new date filter picks one of these; another spelling needs a card.
 
 ## Deliberate exceptions
 

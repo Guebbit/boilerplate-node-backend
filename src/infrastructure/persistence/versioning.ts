@@ -87,11 +87,12 @@ export const versionOf = (row: unknown): number | undefined => {
 };
 
 /**
- * The strong entity-tag for one answer: `"<version>.<digest>"`, quoted as RFC 9110 §8.8.3 writes
- * one. The digest makes it change with every byte; the version is the part a write compares.
+ * An entity-tag in the strong form, `"<version>.<digest>"`, quoted as RFC 9110 §8.8.3 writes one.
+ * A write compares the version; the digest makes a read's tag change with every byte.
  *
  * @param version - a {@link versionOf} result
- * @param digest - a digest of the exact body sent (URL-safe characters only)
+ * @param digest - a digest of the body the tag goes out with (URL-safe characters only), or `''`
+ *  for a tag that is a field of that body: it cannot digest itself, and only a write compares it
  */
 export const etagOf = (version: number, digest: string): string =>
     `"${version.toString()}.${digest}"`;
