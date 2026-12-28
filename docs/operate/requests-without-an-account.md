@@ -48,7 +48,7 @@ account is not shown. An account found there was opened with this address.
 
 In the notes list, type into **Search**: it reads the title and the text of every note, drafts and archived ones too. A title
 translated into another language is found only while the app is in that language. For each other language in the language
-menu, those marked **(draft)** too: press **Reset**, reload the page, choose the language, then search again.
+menu, those marked **(draft)** too: choose the language, then search again.
 
 - A note found by name alone is theirs only if its text, or a detail they give before you tell them what it says, shows
   it is about them. If you cannot tell, neither send nor delete that note: say so in your answer, with the reason and

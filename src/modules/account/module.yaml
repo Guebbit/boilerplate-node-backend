@@ -12,9 +12,9 @@ rateLimits:
         environmentVariable: NODE_MAIL_RECIPIENT_RATE_LIMIT_MAX
         defaultMax: 10
         windowMs: 86400000
-        bounds: Mails to ONE mailbox from signup, reset, email change, both resends and a data
-            export, over a day — bounds the VICTIM of a mail bomb, which a budget on the
-            caller cannot.
+        bounds: Mails to ONE mailbox from signup, reset, email change, both resends, a data
+            export and the reminder to an unconfirmed address, over a day — bounds the VICTIM of
+            a mail bomb, which a budget on the caller cannot.
         audited: true
     # Every credential-guess budget is windowed to 15 minutes, its own rather than the shared browsing
     # window (a minute by default): a guess budget that refills each minute bounds nothing. The
