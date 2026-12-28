@@ -432,9 +432,8 @@ export const disable = (
         });
 
 /**
- * Add a new secret to the ring, alongside the newest existing one — the ring then carries both
- * until {@link removeSecret} drops the old one, or the overlap window ends. A ring holds at most
- * two: adding a third drops the oldest.
+ * Add a new secret to the ring. Every superseded secret keeps signing until its own overlap window
+ * ends, or until {@link removeSecret} drops it.
  *
  * @returns a 404 outside this tenant's subscriptions; a 403 `WEBHOOK_EVENT_READ_REQUIRED` when the
  *   caller may not read an event of the stored filter
@@ -453,14 +452,8 @@ export const createSecret = (
             if (unreadable) return unreadable;
 
             const minted = mintRingSecret();
-            /**
-             * Prune what has expired, and keep only the newest survivor beside the new secret:
-             * the ring never holds more than two, however often it is rotated.
-             */
-            subscription.secrets = [
-                ...liveRingEntries(subscription.secrets).slice(-1),
-                minted.entry
-            ];
+            // Only ended entries are pruned here.
+            subscription.secrets = [...liveRingEntries(subscription.secrets), minted.entry];
 
             return webhookSubscriptionRepository.save(subscription).then((saved) => {
                 recordAudit(context, {
@@ -477,8 +470,8 @@ export const createSecret = (
  * Drop one entry from the ring by id — the other half of a rotation, once every consumer has
  * switched.
  *
- * @returns a 404 outside this tenant's subscriptions, or when `secretId` isn't in this ring; a
- *   422 if removing it would empty the ring
+ * @returns a 404 outside this tenant's subscriptions, or when `secretId` names no living entry of
+ *   this ring; a 422 if removing it would leave no living secret
  */
 export const removeSecret = (
     id: string,
@@ -490,12 +483,15 @@ export const removeSecret = (
         .then((subscription) => {
             if (!subscription) return generateReject(404, [t('generic.error-item-gone')]);
 
-            const remaining = removeRingSecret(subscription.secrets, secretId);
+            // Pruned first: an ended entry takes its end from the one after it, and would sign again
+            // once that one is gone.
+            const live = liveRingEntries(subscription.secrets);
+            const remaining = removeRingSecret(live, secretId);
             /**
-             * An id the ring doesn't carry filters out nothing — same length back. Nothing was
+             * An id with no living entry filters out nothing — same length back. Nothing was
              * removed, so this is a 404, not a silent success.
              */
-            if (remaining.length === subscription.secrets.length)
+            if (remaining.length === live.length)
                 return generateReject(404, [t('generic.error-item-gone')]);
             /**
              * Never let this empty the ring — a subscription with no secret can never sign a
@@ -504,7 +500,7 @@ export const removeSecret = (
              */
             if (remaining.length === 0)
                 return generateReject(422, [t('webhooks.ring-cannot-be-empty')]);
-            subscription.secrets = liveRingEntries(remaining);
+            subscription.secrets = remaining;
 
             return webhookSubscriptionRepository.save(subscription).then((saved) => {
                 recordAudit(context, {

@@ -116,13 +116,20 @@ silently acknowledged without ever being sent. So:
 `webhook-id`/`webhook-timestamp`/`webhook-signature` headers a growing set of the ecosystem already
 verifies with no custom code — the format is the interoperable part; the ~30 lines of `node:crypto`
 around it are not worth a dependency. A subscription's secret ring is a list, not one value, so
-`POST .../subscriptions/:id/secrets` can rotate without downtime: two active secrets sign
-two space-separated `v1,...` values in one header during the overlap, until
-`DELETE .../secrets/:secretId` drops the old one or `NODE_WEBHOOK_SECRET_OVERLAP_HOURS` (default 24)
-has passed — the Standard Webhooks bounded overlap. A ring holds at most two, and an expired entry
-stops signing and is pruned on the next add or remove. A secret is a line of the subscription, so it is added with a
-`POST` on its `/secrets` collection, not a flag on the update body. The add answers the whole subscription
-with its new tag; the removal answers 204, and the ring is one read of the subscription away.
+`POST .../subscriptions/:id/secrets` can rotate without downtime: every living secret signs, one
+space-separated `v1,...` value each in one header. A superseded secret lives until
+`DELETE .../secrets/:secretId` drops it or `NODE_WEBHOOK_SECRET_OVERLAP_HOURS` (default 24) has passed
+since the secret after it was made — the Standard Webhooks bounded overlap. There is no maximum number
+of living secrets.
+
+An ended secret stops signing and is pruned on the next add or remove; a removal prunes the ended
+ones first, so removing the secret after it cannot make it sign again. Removing a living secret in the
+middle of the ring can move the end of the one before it later, because that one now counts from the
+next secret still there; the subscription's page shows the new time.
+
+A secret is a line of the subscription, so it is added with a `POST` on its `/secrets` collection, not
+a flag on the update body. The add answers the whole subscription with its new tag; the removal answers
+204, and the ring is one read of the subscription away.
 
 **The body is the Standard Webhooks envelope too.** `{ type, timestamp, data }` — `type` is the
 event name (`note.published`, `user.erased`, …), `timestamp` is when the event occurred (fixed

@@ -110,6 +110,18 @@ const stored = (id: string) => webhookSubscriptionRepository.findById(id);
 const ringIds = (id: string) =>
     stored(id).then((row) => row?.secrets.map((entry) => entry.id) ?? []);
 
+/** Replace the stored ring with secrets minted that many hours ago, oldest first; answers their ids. */
+const ringAged = async (id: string, ...hoursAgo: number[]) => {
+    const row = await stored(id);
+    if (!row) throw new Error('setup failed: no subscription');
+    row.secrets = hoursAgo.map((hours) => ({
+        ...mintRingSecret().entry,
+        createdAt: new Date(Date.now() - hours * 3_600_000)
+    }));
+    await webhookSubscriptionRepository.save(row);
+    return row.secrets.map((entry) => entry.id);
+};
+
 /** One field of the stored row, or `undefined` when the row is gone. */
 const read = <TKey extends keyof WebhookSubscriptionDocument>(id: string, key: TKey) =>
     stored(id).then((row) => row?.[key]);
@@ -587,7 +599,7 @@ describe('the secret ring', () => {
         ]);
     });
 
-    it('never holds more than two: rotating again drops the oldest', async () => {
+    it('rotating again keeps the ones before it', async () => {
         const created = await subscribe();
         const [original] = await ringIds(String(created._id));
         await createSecret(String(created._id), context);
@@ -595,10 +607,36 @@ describe('the secret ring', () => {
 
         await createSecret(String(created._id), context);
 
-        const ring = (await read(String(created._id), 'secrets')) ?? [];
-        expect(ring).toHaveLength(2);
-        expect(ring.map(({ id }) => id)).not.toContain(original);
-        expect(ring[0].id).toBe(second);
+        expect(await ringIds(String(created._id))).toEqual([original, second, expect.any(String)]);
+    });
+
+    it('removing a middle secret never wakes an ended one', async () => {
+        const created = await subscribe();
+        // The first has ended (its successor is 25 h old); the second still signs.
+        const [, middle, newest] = await ringAged(String(created._id), 25, 25, 5);
+
+        const removed = await removeSecret(String(created._id), middle, context);
+
+        expect(removed.success).toBe(true);
+        expect(await ringIds(String(created._id))).toEqual([newest]);
+    });
+
+    it('an ended secret cannot be removed: it is not there any more', async () => {
+        const created = await subscribe();
+        const [ended] = await ringAged(String(created._id), 25, 25, 5);
+
+        const result = await removeSecret(String(created._id), ended, context);
+
+        expect(!result.success && result.status).toBe(404);
+    });
+
+    it('refuses to remove the last living secret while an ended one is stored', async () => {
+        const created = await subscribe();
+        const [, current] = await ringAged(String(created._id), 50, 25);
+
+        const result = await removeSecret(String(created._id), current, context);
+
+        expect(!result.success && result.status).toBe(422);
     });
 
     it('removes one entry by id and audits it', async () => {

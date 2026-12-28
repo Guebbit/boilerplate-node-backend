@@ -452,7 +452,7 @@ describe('POST /webhooks/subscriptions/:id/secrets', () => {
         expect(created.body.retiringSecrets).toEqual([]);
     });
 
-    it('keeps at most two secrets, dropping the oldest on a second rotation', async () => {
+    it('keeps every replaced secret, each with its own end time', async () => {
         const { bearer } = await authenticateAsRole('admin');
         const created = await api()
             .post('/webhooks/subscriptions')
@@ -463,10 +463,14 @@ describe('POST /webhooks/subscriptions/:id/secrets', () => {
         const first = await api().post(url).set('Authorization', bearer);
         const second = await api().post(url).set('Authorization', bearer);
 
-        expect(second.body.secretIds).toHaveLength(2);
-        // The oldest is gone; the one the first rotation minted survives beside the new one.
-        expect(second.body.secretIds).toContain(first.body.secretIds[1]);
-        expect(second.body.secretIds).not.toContain(first.body.secretIds[0]);
+        const [original] = created.body.secretIds as string[];
+        const [, replacement] = first.body.secretIds as string[];
+        expect(second.body.secretIds).toEqual([original, replacement, expect.any(String)]);
+        // The second rotation leaves the first secret's end where the first one set it.
+        expect(second.body.retiringSecrets).toEqual([
+            first.body.retiringSecrets[0],
+            { id: replacement, retiresAt: expect.any(String) }
+        ]);
     });
 
     it('404s an id from outside this admin’s reach', async () => {

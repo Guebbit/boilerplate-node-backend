@@ -172,7 +172,7 @@ describe('verifyWebhookSignatureForTest — round-tripping signWebhookPayload', 
     });
 });
 
-describe('a secret ring rotation — two active secrets, one header', () => {
+describe('a secret ring rotation — every active secret, one header', () => {
     const oldSecret = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
     const newSecret = 'whsec_c2NyYXRjaC1wb3N0LW91dC1vZi1zdG9jay1zZWNyZXQ=';
 
@@ -211,6 +211,29 @@ describe('a secret ring rotation — two active secrets, one header', () => {
                 secrets: [oldSecret]
             })
         ).toBe(true);
+    });
+
+    it('signs with three living secrets, one value each, oldest first', () => {
+        const id = 'msg_rotate_twice';
+        const timestamp = Math.floor(Date.now() / 1000);
+        const body = '{"rotate":"twice"}';
+        const thirdSecret = 'whsec_dGhpcmQtcmluZy1zZWNyZXQtZm9yLXRlc3Rz';
+        const secrets = [oldSecret, newSecret, thirdSecret];
+
+        const { headers } = signWebhookPayload({ id, timestamp, body, secrets });
+
+        const values = headers['webhook-signature'].split(' ');
+        expect(values).toHaveLength(3);
+        for (const [index, signatureHeader] of values.entries())
+            expect(
+                verifyWebhookSignatureForTest({
+                    id,
+                    timestamp,
+                    body,
+                    signatureHeader,
+                    secrets: [secrets[index]]
+                })
+            ).toBe(true);
     });
 
     it('fails once the old secret is fully removed from the ring', () => {

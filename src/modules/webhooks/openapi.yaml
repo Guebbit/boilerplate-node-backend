@@ -301,15 +301,15 @@ paths:
             tags: [Webhooks]
             summary: Add a secret to a webhook subscription's ring (rotate)
             description: |
-                Adds a new secret to the ring and returns its plaintext once, in `newSecret` — the
-                ring then carries two active secrets, and deliveries sign with both (two
-                space-separated `v1,` values in `webhook-signature`) until the old one is dropped
-                through `DELETE .../secrets/{secretId}` or its overlap window ends (24 hours by
-                default, `NODE_WEBHOOK_SECRET_OVERLAP_HOURS`; `retiringSecrets` names the exact
-                instant), after which it stops signing and disappears from `secretIds`. A ring holds at
-                most two: adding a third drops the oldest, which is already superseded. A secret is a
-                line of the subscription, so adding one is a `POST` on the line collection and answers
-                200 with the whole subscription (docs/understand/write-methods.md).
+                Adds a new secret to the ring and returns its plaintext once, in `newSecret`. Every
+                superseded secret goes on signing until its `retiresAt` in `retiringSecrets` (24
+                hours after the secret that replaced it, by default,
+                `NODE_WEBHOOK_SECRET_OVERLAP_HOURS`), so deliveries carry one space-separated `v1,`
+                value for each living secret in `webhook-signature`. A secret stops signing earlier
+                when dropped through `DELETE .../secrets/{secretId}`; once it has stopped, it
+                disappears from `secretIds`. A secret is a line of the subscription, so adding one is
+                a `POST` on the line collection and answers 200 with the whole subscription
+                (docs/understand/write-methods.md).
 
                 A secret signs for the subscription's stored filter, so the caller needs the read rule
                 of every event in it (`actions.createSecret` is false otherwise): 403

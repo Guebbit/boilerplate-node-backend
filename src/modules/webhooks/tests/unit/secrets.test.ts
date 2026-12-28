@@ -123,6 +123,22 @@ describe('retiringRingSecrets', () => {
             retiringRingSecrets([old.entry, fresh.entry], new Date(t0.getTime() + 25 * hour))
         ).toEqual([]);
     });
+
+    it('works out every end in one pass, for a long ring', () => {
+        // Made one second apart, all within the window; the ciphertext is never read.
+        const ring = Array.from({ length: 2000 }, (_, index) => ({
+            id: `entry-${index}`,
+            ciphertext: 'unread',
+            createdAt: new Date(t0.getTime() + index * 1000)
+        }));
+
+        expect(retiringRingSecrets(ring, new Date(t0.getTime() + hour))).toEqual(
+            Array.from({ length: 1999 }, (_, index) => ({
+                id: `entry-${index}`,
+                retiresAt: new Date(t0.getTime() + (index + 1) * 1000 + 24 * hour)
+            }))
+        );
+    });
 });
 
 describe('removeRingSecret', () => {

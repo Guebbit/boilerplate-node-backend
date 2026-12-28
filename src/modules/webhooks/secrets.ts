@@ -106,15 +106,11 @@ export const retiringRingSecrets = (
     now: Date = new Date()
 ): { id: string; retiresAt: Date }[] => {
     const overlapMs = getWebhookSecretOverlapMs();
-    return liveRingEntries(ring, now)
-        .slice(0, -1)
-        .map((entry) => ({
-            id: entry.id,
-            retiresAt: new Date(
-                ring[ring.findIndex(({ id }) => id === entry.id) + 1].createdAt.getTime() +
-                    overlapMs
-            )
-        }));
+    // The newest is cut off first, so every entry here has a successor, one index on.
+    return ring.slice(0, -1).flatMap((entry, index) => {
+        const retiresAt = new Date(ring[index + 1].createdAt.getTime() + overlapMs);
+        return now.getTime() < retiresAt.getTime() ? [{ id: entry.id, retiresAt }] : [];
+    });
 };
 
 /**
