@@ -31,6 +31,11 @@ an `sk_` API key, or the first outside subscriber receives a webhook, bump `info
 on a change that breaks a client goes through a deprecation window. See
 [Versioning and retiring an endpoint](../build/versioning.md).
 
+### 4 · Requests about personal data {#requests-about-personal-data}
+
+Anybody may write to your support address to ask what you hold about them, or to delete it, and the answer has a
+deadline. Read [A request without an account](./requests-without-an-account.md) before the first one arrives.
+
 ## Read next
 
 - [Getting Started — Production](./first-deploy.md)

@@ -585,7 +585,11 @@ export default defineConfig({
                     items: [
                         { text: 'Configuration', link: '/operate/configuration' },
                         { text: 'Rotate keys and credentials', link: '/operate/key-rotation' },
-                        { text: 'Free a locked-out account', link: '/operate/locked-out-account' }
+                        { text: 'Free a locked-out account', link: '/operate/locked-out-account' },
+                        {
+                            text: 'A request without an account',
+                            link: '/operate/requests-without-an-account'
+                        }
                     ]
                 },
                 {

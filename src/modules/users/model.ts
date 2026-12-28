@@ -46,15 +46,16 @@ export interface UserRecord extends Omit<
 
     /**
      * Stamped by `reap:inactive-accounts` when it warns this account about
-     * impending removal — never set anywhere else. Absent means "never warned". The soft-delete
+     * impending removal, and cleared by a staff restore. Absent means "never warned". The soft-delete
      * stage counts its grace from this date; an account active again since is warned afresh.
      */
     inactivityWarnedAt?: Date;
 
     /**
      * The account's last proof of life: stamped (at most once a day) on every session mint and every
-     * refresh. Never on the wire. `LAST_ACTIVE_EXPR` in `./repository` reads it, with `createdAt`
-     * as the fallback for an account that never signed in.
+     * refresh, and by a staff restore, so the quiet clock starts again. Never on the wire.
+     * `LAST_ACTIVE_EXPR` in `./repository` reads it, with `createdAt` as the fallback for an account
+     * that never signed in.
      */
     lastActiveAt?: Date;
 

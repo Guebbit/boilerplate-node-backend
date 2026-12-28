@@ -63,7 +63,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 2. **Restore the database**, then the files: the images back into the bucket (see
    [step 2 below](#uploaded-images)). The keys come first: the ring must still hold every key the
    backup's rows were written under (the old entries of a rotation included), or step 4e finds them unreadable.
-3. **Re-apply erasures, if your modules keep an erasure ledger.** A stack with no ledger has nothing to re-apply; one whose modules erase personal data does this step here, before anything starts (see [Erasures after a restore](#erasures-after-a-restore)).
+3. **Re-apply erasures, if your modules keep an erasure ledger.** A stack with no ledger, and nothing to delete on the owner's own list of [requests](./requests-without-an-account.md), has nothing to re-apply; one whose modules erase personal data does this step here, before anything starts (see [Erasures after a restore](#erasures-after-a-restore)).
 4. **Before anything starts**, steps 4b to 4e run with the stack still stopped.
 
     ```sh
@@ -171,7 +171,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 
 #### Erasures after a restore
 
-A backup kept for six months holds whatever was erased since. The duty to **re-apply every erasure after a restore, before use** is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and comply with them on restored systems. A stack whose modules keep no erasure ledger has nothing to re-apply; a module that erases personal data brings its ledger, its re-application script and the step above. The promise is stated at [Data retention](../understand/data-retention.md#backups-and-erasure).
+A backup kept for six months holds whatever was erased since. The duty to **re-apply every erasure after a restore, before use** is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and comply with them on restored systems. A stack whose modules keep no erasure ledger has nothing to re-apply but the owner's own list: what was deleted by hand for a [request](./requests-without-an-account.md) is deleted again, once step 5 has started the app, over its loopback port and before the normal proxy block goes back. A module that erases personal data brings its ledger, its re-application script and the step above. The ledger records accounts only: what else was deleted by hand for a [request](./requests-without-an-account.md) (a note, a waiting address, an unsent mail) is repeated from that list too. The promise is stated at [Data retention](../understand/data-retention.md#backups-and-erasure).
 
 ### 2 · Uploaded images {#uploaded-images}
 

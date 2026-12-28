@@ -39,6 +39,8 @@ export interface TestGarage {
     region: string;
     accessKeyId: string;
     secretAccessKey: string;
+    /** Everything the server has written so far, stdout and stderr together. */
+    logs: () => Promise<string>;
     /** Removes the container; never rejects. */
     stop: () => Promise<void>;
 }
@@ -60,14 +62,26 @@ const ready = (name: string, deadline: number): Promise<void> =>
         return sleep(500).then(() => ready(name, deadline));
     });
 
+/** The container's output so far: `logs` prints the server's stdout and stderr on the same two. */
+const logsOf = (name: string): Promise<string> =>
+    new Promise((resolve, reject) => {
+        execFile(containerEngine, ['logs', name], (error, stdout, stderr) => {
+            if (error) reject(new Error(`logs: ${error.message}`));
+            else resolve(stdout + stderr);
+        });
+    });
+
 /**
  * Starts a single-node Garage with a `media` bucket and a read-write key.
  *
+ * @param environment - extra variables for the server (`RUST_LOG`)
  * @returns the connection settings and a `stop`
  * @throws when no container engine answers. The suite refuses to skip: it is the only thing that
  *   checks the S3 image store against a real server.
  */
-export const startGarage = (): Promise<TestGarage> => {
+export const startGarage = (
+    environment: Readonly<Record<string, string>> = {}
+): Promise<TestGarage> => {
     if (!containerEngineAvailable())
         return Promise.reject(
             new Error(
@@ -92,7 +106,8 @@ export const startGarage = (): Promise<TestGarage> => {
             GARAGE_RPC_SECRET: randomBytes(32).toString('hex'),
             GARAGE_DEFAULT_BUCKET: BUCKET,
             GARAGE_DEFAULT_ACCESS_KEY: accessKeyId,
-            GARAGE_DEFAULT_SECRET_KEY: secretAccessKey
+            GARAGE_DEFAULT_SECRET_KEY: secretAccessKey,
+            ...environment
         },
         // `Z`: relabel for SELinux hosts; a no-op elsewhere.
         mounts: [`${path.join(REPO_ROOT, 'docker/garage.toml')}:/etc/garage.toml:ro,Z`],
@@ -106,6 +121,7 @@ export const startGarage = (): Promise<TestGarage> => {
                 region: 'garage',
                 accessKeyId,
                 secretAccessKey,
+                logs: () => logsOf(started.name),
                 stop: started.stop
             }),
             (error: unknown) =>

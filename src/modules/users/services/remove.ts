@@ -249,6 +249,9 @@ export const restoreById = (
 
         user.deletedAt = undefined;
         user.deletedBy = undefined;
+        // Else the reaper's next run finds the old warning, or the old quiet stretch, and locks it again.
+        user.inactivityWarnedAt = undefined;
+        user.lastActiveAt = new Date();
         return userRepository.save(user).then((saved) => {
             recordAudit(context, {
                 action: usersAuditActions.ADMIN_USER_RESTORED,

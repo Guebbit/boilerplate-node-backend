@@ -44,12 +44,8 @@ step() { printf '\n=== %s\n' "$*"; }
 # Fails the drill with a message.
 die() { printf 'BACKUP DRILL FAILED: %s\n' "$*" >&2; exit 1; }
 
-# Removes every container, volume and the network, whatever happened.
-cleanup() {
-    local code=$?
-    # A second signal must not cut the removal short.
-    trap '' HUP INT TERM
-    if [ -n "${BACKUP_DRILL_KEEP:-}" ]; then echo "kept: label $ID, tmp $TMP"; return; fi
+# Removes what the drill made.
+remove_drill() {
     docker ps -aq --filter "label=$ID" | xargs -r docker rm -f -v >/dev/null 2>&1 || true
     docker volume ls -q --filter "label=$ID" | xargs -r docker volume rm -f >/dev/null 2>&1 || true
     docker network rm "$NET" >/dev/null 2>&1 || true
@@ -59,6 +55,15 @@ cleanup() {
     if [ -s "$TMP/image.id" ]; then docker rmi -f --no-prune "$IMAGE" >/dev/null 2>&1 || true; fi
     drill_remove_built "$TMP/built.log"
     rm -rf "$TMP"
+}
+
+# Removes every container, volume, the network and the drill image, whatever happened.
+cleanup() {
+    local code=$?
+    # A second signal must not cut the removal short.
+    trap '' HUP INT TERM
+    if [ -n "${BACKUP_DRILL_KEEP:-}" ]; then echo "kept: label $ID, tmp $TMP"; return; fi
+    drill_apart remove_drill
     if [ "$code" -eq 0 ] && [ "$PASS" -eq 1 ]; then echo "BACKUP DRILL PASSED"; else echo "BACKUP DRILL DID NOT PASS (exit $code)" >&2; fi
     exit "$code"
 }

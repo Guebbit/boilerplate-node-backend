@@ -35,6 +35,21 @@ of both compose stacks and of `k8s/base`: the bucket that holds every promoted i
 | `k8s/base/media.yaml`      | a `StatefulSet` and a `Service`; the Gateway route sends `/images/*` to its web port                           |
 | `scripts/db/sync-media.ts` | run by `setup`: switches the bucket's website on and carries the fixture images (`seed`, `system`) in          |
 
+## No line per visit {#no-line-per-visit}
+
+At its normal level Garage writes one line per image opened, with the visitor's address (`X-Forwarded-For`), and nothing
+here reads those lines. `compose.production.yaml` and `k8s/base/media.yaml` set `RUST_LOG=garage=warn`.
+
+| Still written                  | Not written any more                                          |
+| ------------------------------ | ------------------------------------------------------------- |
+| warnings and errors            | the line per request on the web endpoint                      |
+| a damaged block, a failed fix  | the web endpoint's own error line, a 5xx included             |
+| an S3 API 5xx (the app's call) | a fault that was over before anybody looked: it left no trace |
+
+**A fault that is still there:** open the broken image, and Garage's answer names the cause. That does not work when the
+image breaks off half-way: Garage says nothing then, with any setting. An outside check of one image
+([Gatus](./gatus.md#production-the-second-machine)) says when images stop.
+
 ## What it is used for here, and not
 
 | Used                                                     | Not used                                  |

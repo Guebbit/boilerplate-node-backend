@@ -19,6 +19,7 @@ import '@infrastructure/config/dotenv';
 import '@infrastructure/runtime/mongoose-boot';
 import { parseArgs } from 'node:util';
 import { stopCache } from '@infrastructure/adapters/cache';
+import { stopLimitsRedis } from '@infrastructure/adapters/limits-redis';
 import { boundQueueRetries, stopQueue } from '@infrastructure/adapters/queue';
 import { startJob, stopDatabase } from '@infrastructure/runtime/database';
 import { resolveJobs, type JobDeclaration } from '@kernel/registry';
@@ -75,5 +76,5 @@ boundQueueRetries();
 void runScript(
     job.lease ? undefined : job.name,
     () => execute(job),
-    () => Promise.all([stopDatabase(), stopQueue(), stopCache()])
+    () => Promise.all([stopDatabase(), stopQueue(), stopCache(), stopLimitsRedis()])
 );

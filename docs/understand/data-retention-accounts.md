@@ -32,6 +32,7 @@ passive in `cookie` mode; `jwt` mode stamps it at login and refresh only). An AP
 activity: a key acts as itself and is the key's own concern, and a personal token's use is not activity either: it never stamps its owner, so an account driven only through the keys it
 created is warned, minimised or deleted on the normal schedule. The key keeps working, and the key managers
 are mailed to replace it when its creator is removed or erased.
+A staff restore counts as activity too: it clears the warning and starts the quiet period again.
 
 | Data on an inactive account | Its purpose                  | On inactivity |
 | --------------------------- | ---------------------------- | ------------- |

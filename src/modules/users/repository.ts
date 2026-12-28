@@ -54,7 +54,8 @@ const CREDENTIAL_FIELDS =
 
 /**
  * A user's last proof of life, as an aggregation `$expr`: `lastActiveAt` (stamped on every session
- * mint and refresh, see `touchLastActive`), or `createdAt` for an account that never signed in.
+ * mint and refresh, see `touchLastActive`, and by a staff restore), or `createdAt` for an account
+ * that never signed in.
  * An API key's use is nobody's activity: a key acts as itself.
  * `$max` ignores a missing field. Shared by every `findInactive*` query below so "how recently was
  * this account used" is answered once rather than reimplemented per query and drifting.

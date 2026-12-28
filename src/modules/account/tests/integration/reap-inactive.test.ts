@@ -8,7 +8,9 @@
 
 import { setupTestDb } from '@tests/setup-test-db';
 import { setEnvironment } from '@tests/environment';
+import { callerContextAs } from '@tests/callers';
 import { accessService } from '@modules/access';
+import { userService } from '@modules/users';
 import { createUser } from '@modules/users/tests/factories';
 import mongoose, { Types } from 'mongoose';
 import { reapInactiveAccounts } from '../../services/reap-inactive';
@@ -74,6 +76,25 @@ describe('reapInactiveAccounts', () => {
         const state = await stateOf(user.id);
         expect(state?.deletedAt).toBeDefined();
         expect(state?.deletedBy).toBe('reaper');
+    });
+
+    it('does not lock a restored account again, neither that night nor after the warning grace', async () => {
+        const user = await createUser({ email: 'restored@reaper.test' }, 'customer');
+        await backdate(user.id, { inactivityWarnedAt: daysAgo(31) });
+        const dials = { inactiveDays: 365, minimiseDays: 0 };
+        await reapInactiveAccounts(dials);
+        await userService.restoreById(user.id, callerContextAs('admin'));
+
+        const thatNight = await reapInactiveAccounts(dials);
+        // Past the grace a warning would give: a warning repeated that night would lock it now.
+        const later = Date.now() + 31 * 24 * 60 * 60 * 1000;
+        jest.spyOn(Date, 'now').mockReturnValue(later);
+        const afterGrace = await reapInactiveAccounts(dials);
+
+        expect(thatNight).toEqual({ minimised: 0, warned: 0, softDeleted: 0, hardDeleted: 0 });
+        expect(afterGrace).toEqual({ minimised: 0, warned: 0, softDeleted: 0, hardDeleted: 0 });
+        const state = await stateOf(user.id);
+        expect(state?.deletedAt).toBeUndefined();
     });
 
     it('leaves out of its count an account that gained a staff role after the read', async () => {

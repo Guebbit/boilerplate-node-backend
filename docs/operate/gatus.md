@@ -109,6 +109,16 @@ endpoints:
           - '[STATUS] == 200'
       alerts:
           - type: ntfy
+    # An image, out of the bucket: the image storage writes no line per visit, so this says when images stop.
+    - name: acme-image
+      group: clients
+      url: https://app.acme.example/images/system/pending.png
+      interval: 5m
+      conditions:
+          - '[STATUS] == 200'
+          - '[BODY] == pat(*PNG*)' # the status is 200 even when the file cannot be read
+      alerts:
+          - type: ntfy
     # The real read path a visitor hits first, with no login.
     - name: acme-config
       group: clients
@@ -119,6 +129,10 @@ endpoints:
       alerts:
           - type: ntfy
 ```
+
+Why `pending.png`: every installation has it (`setup` carries it into the bucket), and it is large enough for Garage to
+keep it in its data folder, so a fault there shows. A small thumbnail sits in Garage's database instead. The body is
+checked too, because Garage sends the status before it reads the file; Gatus reads a body only when a condition names it.
 
 No login check: that would need a user's password stored on the watcher, for a path
 the staging walk already covers.
