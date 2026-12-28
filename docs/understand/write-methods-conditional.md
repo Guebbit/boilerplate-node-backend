@@ -84,7 +84,7 @@ On a versioned `DELETE`, `If-Match` is optional: without it the delete runs, wit
 nothing and answers 412 (RFC 9110 §13.1.1). Our frontend sends none, so staff deleting from its screens
 are never refused for a stale version.
 
-Not versioned: a resource with one owner or one field, no item read to take a tag from, or its own
+Not versioned: a resource with one owner, no item read to take a tag from, or its own
 concurrency rule. A `PUT` or
 `DELETE` with `If-Match` on one of those is simply not declared; the reasons are in
 [`unversioned-writes`](api-standards.md#where-we-differ-and-why).
