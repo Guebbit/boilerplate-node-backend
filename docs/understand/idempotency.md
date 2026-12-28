@@ -196,8 +196,8 @@ code), and a replay sends that tag with the shortened body.
 The one answer the ledger stores that no handler wrote is `IDEMPOTENCY_OUTCOME_UNKNOWN`: it
 spends the key like any other stored answer.
 
-The ledger never sees a 429. Every budget refuses before the key is claimed (a limiter is mounted
-before `idempotencyKey` on every keyed route, walked by
+The ledger never sees a 429. Every budget refuses before the key is claimed (every limiter a keyed
+route has is mounted before `idempotencyKey`, walked by
 `tests/cross-cutting/limiters-before-the-idempotency-key.test.ts`), so a retry after the wait runs
 for real. Stripe's rule: errors before execution begins, rate limiting among them, don't cache a
 result ([verified](https://docs.stripe.com/error-low-level)). A handler must not answer 429 after
