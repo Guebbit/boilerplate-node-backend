@@ -16,8 +16,10 @@ export interface Answered {
     resource: string;
     /** The bearer that wrote it, which can also edit what it named. */
     bearer: string;
-    /** A PATCH body the resource accepts, to put the tag to the test. */
+    /** A body the resource's edit accepts, to put the tag to the test. */
     edit: Record<string, unknown>;
+    /** The edit's method, where the resource takes no PATCH. */
+    verb?: 'put';
 }
 
 /** One write: how to make it, and the resource family whose edit proves the tag. */
@@ -28,13 +30,14 @@ export interface Door {
     run: () => Promise<Answered>;
 }
 
-/** An edit of a user (`username`), a note (`title`), a subscription, a language or the caller's account. */
+/** An edit of a user (`username`), a note (`title`), a subscription, a language, a word or an account. */
 export const EDITS = {
     user: { username: 'afterwards' },
     note: { title: 'Afterwards' },
     subscription: { description: 'afterwards' },
     language: { nativeName: 'Afterwards' },
-    account: { username: 'afterwards' }
+    account: { username: 'afterwards' },
+    entry: { value: 'Afterwards' }
 } as const;
 
 /** Posts `path` as `bearer`, with an optional body. */

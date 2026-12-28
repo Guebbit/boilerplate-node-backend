@@ -76,21 +76,22 @@ sequenceDiagram
   `ETag` and `Content-Location` (both required) to its 2xx, and no `If-Match` or 412. The optional
   app-level `ETag` is left off every write answer.
 
-| Resource                        | Read that sends `ETag`                                                      | Writes that take `If-Match`                                                                              |
-| ------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| user                            | `GET /users/{id}`                                                           | `PUT`, `PATCH`, `DELETE /users/{id}`, `DELETE /users/{id}/hard`                                          |
-| the caller's account            | `GET /account`                                                              | `PUT`, `PATCH /account`                                                                                  |
-| notes                           | `GET /notes/{id}`                                                           | `PUT`, `PATCH`, `DELETE /notes/{id}`                                                                     |
-| webhook subscription            | `GET /webhooks/subscriptions/{id}`                                          | `PUT`, `PATCH`, `DELETE /webhooks/subscriptions/{id}`                                                    |
-| language                        | `GET /locales/{locale}`; `POST /locales` answers its tag                    | `PUT`, `PATCH /locales/{locale}` (not the `DELETE`: removing a language is unconditional)                |
-| a language's dictionary entries | `GET /locales/{locale}/entries`, `GET /locales/{locale}/apps/{app}/entries` | the two imports, `PUT`, `PATCH /locales/{locale}/apps/{app}/entries` (the single-entry writes take none) |
-| translations of an entity       | `GET /locales/translations/{entityType}/{id}`                               | `PUT`, `PATCH /locales/translations/{entityType}/{id}`                                                   |
+| Resource                        | Read that sends `ETag`                                                                                                                          | Writes that take `If-Match`                                                               |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| user                            | `GET /users/{id}`                                                                                                                               | `PUT`, `PATCH`, `DELETE /users/{id}`, `DELETE /users/{id}/hard`                           |
+| the caller's account            | `GET /account`                                                                                                                                  | `PUT`, `PATCH /account`                                                                   |
+| notes                           | `GET /notes/{id}`                                                                                                                               | `PUT`, `PATCH`, `DELETE /notes/{id}`                                                      |
+| webhook subscription            | `GET /webhooks/subscriptions/{id}`                                                                                                              | `PUT`, `PATCH`, `DELETE /webhooks/subscriptions/{id}`                                     |
+| language                        | `GET /locales/{locale}`; `POST /locales` answers its tag                                                                                        | `PUT`, `PATCH /locales/{locale}` (not the `DELETE`: removing a language is unconditional) |
+| a language's dictionary entries | `GET /locales/{locale}/entries`, `GET /locales/{locale}/apps/{app}/entries`                                                                     | the two imports, `PUT`, `PATCH /locales/{locale}/apps/{app}/entries`                      |
+| one dictionary entry            | `GET /locales/{locale}/apps/{app}/entries/{entryId}`; `POST …/entries` answers its tag; every answer that carries an entry repeats it in `etag` | `PUT /locales/{locale}/apps/{app}/entries/{entryId}` (not the `DELETE`)                   |
+| translations of an entity       | `GET /locales/translations/{entityType}/{id}`                                                                                                   | `PUT`, `PATCH /locales/translations/{entityType}/{id}`                                    |
 
 On a versioned `DELETE`, `If-Match` is optional: without it the delete runs, with it a mismatch deletes
 nothing and answers 412 (RFC 9110 §13.1.1). Our frontend sends none, so staff deleting from its screens
 are never refused for a stale version.
 
-Not versioned: a resource with one owner or one field, no item read to take a tag from, or its own
+Not versioned: a resource with one owner, no item read to take a tag from, or its own
 concurrency rule. A `PUT` or
 `DELETE` with `If-Match` on one of those is simply not declared; the reasons are in
 [`unversioned-writes`](api-standards.md#where-we-differ-and-why).
@@ -132,9 +133,9 @@ Three rules keep it honest. Break any one and a lost update gets through:
 
 - **`ETag: "<editRevision>.<digest>"`** — strong, quoted, opaque to the client: compare it, never
   parse it. Two parts, one for each job:
-    - **The edit part** (`editRevision`): an integer stored on the row (never in the representation)
-      that every edit moves by one, in the same atomic update as the edit itself (`$inc`). A write's
-      `If-Match` compares only this.
+    - **The edit part** (`editRevision`): an integer stored on the row (not in the representation;
+      a dictionary entry is the one exception, below) that every edit moves by one, in the same
+      atomic update as the edit itself (`$inc`). A write's `If-Match` compares only this.
     - **The digest**: a short sha256 of the exact body sent, so the whole tag changes whenever the
       bytes do (price, language, the caller's `actions`, a translation save) and a read can safely
       answer `304` on a match. A write never compares it, so a non-edit write never refuses an
@@ -155,7 +156,9 @@ Three rules keep it honest. Break any one and a lost update gets through:
   other bookkeeping write. A status move stays an edit.
 - **Where the counter lives.** It is the schema's Mongoose version key (`editRevision`, replacing
   `__v` on every versioned schema). It is not called `revision`, a name a wire field may carry with another meaning. It is stripped from every response and carried beside
-  the shaped object (`carryVersion`) so a presenter can reshape a row without losing its tag.
+  the shaped object (`carryVersion`) so a presenter can reshape a row without losing its tag. A
+  dictionary entry repeats its version in a body field, `etag` (`"<editRevision>."`, no digest),
+  because it is edited from a list and its PUT answers no header.
 - **One private Mongoose touch.** `save()` has no public door for "increment, but add no version
   filter" (`Document#increment()` does both, which would turn every unconditional save into a
   failure when the row moved), so the plugin sets Mongoose's own `VERSION_INC` bit. A Mongoose
@@ -172,6 +175,9 @@ Three rules keep it honest. Break any one and a lost update gets through:
 | `*`                                                  | matches any row that exists                                                         |
 | weak (`W/"…"`), or anything that is not a quoted tag | never matches → 412 (`If-Match` compares strongly)                                  |
 
+- **One old tag is not refused.** A dictionary entry's `PUT` with the text already stored answers
+  200 whatever tag it carries, because the change is already made
+  ([locales](../modules/locales.md#conditional-writes)).
 - **The check and the write are one atomic step for `PUT`/`PATCH`/`DELETE`, hard or soft.** The version the
   service loaded is compared with the header, and the same version becomes part of the update's
   filter (Mongoose `$where`, on `editRevision`) — two editors holding the same tag cannot both win. A hard `DELETE`
@@ -204,7 +210,8 @@ Three rules keep it honest. Break any one and a lost update gets through:
 1. Keep the `ETag` of the record the form loaded.
 2. Send it back as `If-Match` on the save; take the new `ETag` from a PATCH's 200, or from a create's
    or an action's answer (its `Content-Location` says which resource it is for). After a PUT, re-read
-   with GET: a PUT answer carries no `ETag` or `Last-Modified` (RFC 9110 §9.3.4).
+   with GET: a PUT answer carries no `ETag` or `Last-Modified` (RFC 9110 §9.3.4). A dictionary
+   entry needs no re-read: the answer's `etag` field is the next tag.
 3. On 412 the record changed under you: re-read it, show the user what is different, resend.
 
 ## Read next

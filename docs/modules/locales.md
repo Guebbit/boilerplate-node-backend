@@ -182,15 +182,24 @@ the export reads, answer it as the version of their `ETag`, so the tag of the ex
 the import. The cost is one retry: a write to app X refuses an open import into app Y once, and
 that is safe, where a per-app counter could not describe the all-apps list at all.
 
-The imports and the single-entry writes differ in what they fence:
+The imports check the language's counter; the single-entry `PUT` checks the entry's own:
 
 - **The imports take it.** `PUT` and `PATCH /locales/{locale}/apps/{app}/entries` send the tag of a
   list read as `If-Match`; a language whose `revision` moved since is a 412 and nothing is written.
   An import that would change nothing is checked too (RFC 9110 §13.1.1 evaluates the condition
   before the method). The `PATCH` answers the new tag.
-- **The single-entry writes do not take it**, as the edit of one string is not an overwrite of a
-  list. They move the same counter, and the row and the bump are one transaction, so an import
-  cannot land between the two and pass a fence that has not moved yet.
+- **The single-entry `PUT` takes the entry's.** Each entry answers its version as `etag` in its
+  body (both lists, the create, the item read, the `PUT`'s answer). The item read and the create
+  also send it as `ETag`, the create with `Content-Location`. A save whose `If-Match` names an
+  older version is a 412 and writes nothing. The header is optional. A value equal to the stored one
+  is answered 200 before the check (RFC 9110 §13.1.1), which is also what the retry of a save with
+  a lost answer gets. The row, its counter and the language's `revision` move in one transaction,
+  so an import cannot land between them and pass a fence that has not moved yet.
+- **The tag is in the body** because a `PUT` answers no `ETag` (RFC 9110 §9.3.4) and a word is
+  edited from a list.
+- **An import moves the counter of each word it changes**, and of none it leaves as it was. It does
+  so by hand, since `bulkWrite` runs no hook.
+- **The single-entry `POST` and `DELETE` take no check.**
 - **An import's check and its bump are inside its own transaction** too: the fence is a read of
   the language row, so a bump that lands afterwards conflicts with the import's own and re-runs
   the whole attempt against the new counter.

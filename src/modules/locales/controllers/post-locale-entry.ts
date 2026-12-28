@@ -9,6 +9,7 @@ import type { CreateLocaleEntryRequest, LocaleEntry } from '@types';
 import { createdResponse } from '@infrastructure/http/response';
 import { callerContextOf } from '@infrastructure/http/request';
 import { trimmedInto } from '@infrastructure/http/schemas';
+import { answerAsResource } from '@infrastructure/http/preconditions';
 import { localeService } from '../services';
 import { presentLocaleEntry } from '../presenters';
 import { catchAs, parseBody, refused } from '@infrastructure/http/controller';
@@ -35,11 +36,9 @@ export const createLocaleEntry = (
             if (refused(response, result)) return;
 
             const entry = presentLocaleEntry(result.data);
-            return createdResponse<LocaleEntry>(
-                response,
-                entry,
-                `/locales/${request.params.locale}/apps/${request.params.app}/entries/${entry.id}`
-            );
+            const location = `/locales/${entry.locale}/apps/${request.params.app}/entries/${entry.id}`;
+            answerAsResource(response, entry, location);
+            return createdResponse<LocaleEntry>(response, entry, location);
         })
         .catch(catchAs(response, 'createLocaleEntry'));
 };

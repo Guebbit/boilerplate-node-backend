@@ -13,8 +13,9 @@ import { LocaleDirection, TranslationOrigin } from '@types';
 import type { Language, LocaleEntry, Translation } from '@types';
 import { CreateLocaleBody } from '@api/schemas.zod';
 import { trimmedInto } from '@infrastructure/http/schemas';
-import { revisionPlugin } from '@infrastructure/persistence/revision-plugin';
+import { EDIT_REVISION, revisionPlugin } from '@infrastructure/persistence/revision-plugin';
 import { applySerialization } from '@infrastructure/persistence/serialize';
+import { carryVersion, etagOf, versionOf } from '@infrastructure/persistence/versioning';
 import { baseLanguage, canonicalLocale, canonicalLocaleSetter } from '@infrastructure/i18n';
 import type { TranslationOrigin as KernelTranslationOrigin } from '@kernel/translation';
 import type { SameMembers } from '@types';
@@ -65,7 +66,7 @@ export interface LocaleDocument
 
 /** Mongoose document type for one translated string. */
 export interface LocaleEntryDocument
-    extends Omit<LocaleEntry, 'id' | 'createdAt' | 'updatedAt'>, Document {
+    extends Omit<LocaleEntry, 'id' | 'createdAt' | 'updatedAt' | 'etag'>, Document {
     createdAt?: Date;
     updatedAt?: Date;
 }
@@ -236,6 +237,9 @@ export const localeEntrySchema = new Schema<LocaleEntryDocument, LocaleEntryMode
     }
 );
 
+/** The edit counter behind the entry's `etag` and its PUT's `If-Match`. */
+localeEntrySchema.plugin(revisionPlugin);
+
 /**
  * UNIQUE, so a duplicate key is a database guarantee, not a service-layer hope: two concurrent
  * imports of the same key would otherwise both read "absent".
@@ -316,7 +320,18 @@ translationSchema.index(
 export const applyLocaleTransform = applySerialization(localeSchema);
 
 /** Normalizes a serialized entry, for the lean results `search()` returns. */
-export const applyLocaleEntryTransform = applySerialization(localeEntrySchema);
+export const applyLocaleEntryTransform = applySerialization(localeEntrySchema, {
+    after: (serialized) => {
+        /**
+         * The version as a tag with no digest: a tag inside a body cannot digest that body, and
+         * `If-Match` compares the version only. A row stored before entries had a counter reads as
+         * 0, as the check reads it, and carries it, so the header can be built from this object.
+         */
+        const version = versionOf(serialized) ?? 0;
+        carryVersion({ [EDIT_REVISION]: version }, serialized);
+        serialized.etag = etagOf(version, '');
+    }
+});
 
 /** Normalizes a serialized translation row. */
 export const applyTranslationTransform = applySerialization(translationSchema);

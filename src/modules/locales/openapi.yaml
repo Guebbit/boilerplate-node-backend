@@ -558,9 +558,10 @@ paths:
     /locales/{locale}/apps/{app}/entries:
         # Bundler: adds `ETag` to the GET and the PATCH answer, and `If-Match` plus 412 to the two
         # imports. The version is the language's `revision`, moved by a write to ANY of its apps.
-        # The single-entry writes below take no `If-Match`: they move the same counter, in one
-        # transaction with their row, so the imports are the only writes that need fencing.
-        x-versioned: [get, put, patch]
+        # The single-entry PUT takes its own `If-Match`, the entry's; it still moves this counter,
+        # in one transaction with its row. The POST's `ETag` and `Content-Location` are the new
+        # entry's own, not the language's.
+        x-versioned: [get, put, patch, post]
         get:
             tags: [Locales]
             summary: List one app's translation entries
@@ -742,6 +743,9 @@ paths:
     # It lives under its app's collection, the one a POST answers with in `Location`; an id that
     # belongs to another language or app is a 404 here.
     /locales/{locale}/apps/{app}/entries/{entryId}:
+        # Bundler: adds `ETag` to the GET's 200, and `If-Match` plus 412 to the PUT. The version is
+        # the entry's own counter, which the body also carries as `etag`; the DELETE takes none.
+        x-versioned: [get, put]
         get:
             tags: [Locales]
             summary: Get one translation entry
@@ -780,6 +784,11 @@ paths:
                 Updates the value of one entry. The key is not editable — a key is the identity a
                 client looks the string up by, so changing it is a delete plus an add, and the two
                 collision checks that go with them.
+
+                Send the entry's `etag` as `If-Match` to have the save refused when the value changed
+                meanwhile (412); without the header the write runs. A value equal to the stored one
+                answers 200 whatever the header says, because the change asked for is already made
+                (RFC 9110 §13.1.1).
             operationId: replaceLocaleEntry
             x-error-codes:
                 '422': [LOCALE_APP_UNKNOWN]
@@ -1301,7 +1310,7 @@ components:
         LocaleEntry:
             type: object
             additionalProperties: false
-            required: [id, locale, app, key, value]
+            required: [id, locale, app, key, value, etag]
             description: >-
                 One translated string: one row per (language, app, key). That shape makes every
                 operation this feature needs a single indexed query — add is an insert, edit is an
@@ -1330,6 +1339,13 @@ components:
                 value:
                     type: string
                     example: Catálogo
+                etag:
+                    type: string
+                    description: >-
+                        The entry's version, as an entity-tag. Opaque: send it back unchanged as
+                        `If-Match` on the PUT of this entry. It moves with every change of the value,
+                        an import's included.
+                    example: '"3."'
                 createdAt:
                     type: string
                     format: date-time

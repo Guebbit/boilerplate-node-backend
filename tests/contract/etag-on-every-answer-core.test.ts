@@ -2,8 +2,8 @@
  * @module
  * A create, a restore or an action answers the resource's REAL tag and names it in
  * `Content-Location` (RFC 9110 §8.8.3, §15.3.2, §6.4.2 rule 7), so the next edit needs no read —
- * proved on the core resources: users, notes, webhook subscriptions, languages and the
- * caller's own account.
+ * proved on the core resources: users, notes, webhook subscriptions, languages, dictionary entries
+ * and the caller's own account.
  *
  * The shared census is `@tests/etag-answers`.
  */
@@ -223,12 +223,35 @@ const CORE_DOORS: Door[] = [
                 edit: EDITS.language
             };
         }
+    },
+    {
+        name: 'POST /locales/{locale}/apps/{app}/entries (a create)',
+        run: async () => {
+            const { bearer } = await authenticateAs('admin');
+            await post('/locales', bearer, {
+                tag: 'pt',
+                name: 'Portuguese',
+                nativeName: 'Português'
+            }).expect(201);
+            const answer = await post('/locales/pt/apps/demo-fe/entries', bearer, {
+                key: 'cart.title',
+                value: 'Carrinho'
+            });
+            return {
+                answer,
+                resource: answer.headers['content-location'],
+                bearer,
+                edit: EDITS.entry,
+                verb: 'put'
+            };
+        }
     }
 ];
 
 /** The operation each core door exercises, which the contract walk holds the spec to. */
 const CORE_DOOR_OPERATIONS: Record<string, string> = {
     'POST /users (a create)': 'createUser',
+    'POST /locales/{locale}/apps/{app}/entries (a create)': 'createLocaleEntry',
     'POST /users/{id}/assign-role': 'assignUserRole',
     'POST /users/{id}/deactivate': 'deactivateUserById',
     'POST /users/{id}/activate': 'activateUserById',
@@ -250,7 +273,7 @@ const CORE_DOOR_OPERATIONS: Record<string, string> = {
 
 describe('a create, a restore or an action answers the real tag of the resource it names', () => {
     it.each(CORE_DOORS)('$name', async ({ run }) => {
-        const { answer, resource, bearer, edit } = await run();
+        const { answer, resource, bearer, edit, verb } = await run();
 
         expect(answer.status).toBeLessThan(300);
         expect(answer.headers['content-location']).toBe(resource);
@@ -258,7 +281,7 @@ describe('a create, a restore or an action answers the real tag of the resource 
 
         // The tag is accepted as If-Match on the resource it names: Express's byte-hash would 412.
         await api()
-            .patch(resource)
+            [verb ?? 'patch'](resource)
             .set('Authorization', bearer)
             .set('If-Match', tag)
             .send(edit)

@@ -14,6 +14,8 @@ import { credentialHolding } from '@tests/credentials';
 import { listSupportedLocales, getDefaultLocale, getFallbackLocale } from '@infrastructure/i18n';
 import { translator } from '@infrastructure/i18n';
 import { MISSING_ID } from '@tests/ids';
+import { Types } from 'mongoose';
+import { localeEntryModel } from '../../model';
 import { createLanguage, PORTUGUESE } from './support';
 import itTranslation from '../../../../../shared/locales/it.json';
 
@@ -1051,6 +1053,21 @@ const seedTwoKeys = async (bearer: string) => {
  * ignores the distinction. Together they cannot.
  */
 describe('the app is the path', () => {
+    it('names the stored language in Content-Location, however the path spelled it', async () => {
+        const { bearer } = await authenticateAs('admin');
+        await createLanguage(bearer);
+
+        const response = await api()
+            .post('/locales/pt%0A/apps/demo-fe/entries')
+            .set('Authorization', bearer)
+            .send({ key: 'cart.title', value: 'Carrinho' });
+
+        expect(response.status).toBe(201);
+        expect(response.headers['content-location']).toBe(
+            `/locales/pt/apps/demo-fe/entries/${String(response.body.id)}`
+        );
+    });
+
     it('sends the created entry Location, addressed by its id', async () => {
         const { bearer } = await authenticateAs('admin');
         await createLanguage(bearer);
@@ -1526,5 +1543,206 @@ describe('the dictionary version: one tag per language, any app', () => {
             .send({ entries: { 'generic.cancel': 'Cancelar' } });
 
         expect(write.status).toBe(200);
+    });
+});
+
+/** A language with one word, as an admin: the bearer and the word's own URL. */
+const seedWord = async () => {
+    const { bearer } = await authenticateAs('admin');
+    await createLanguage(bearer);
+    const entryId = await createEntry(bearer, 'pt', 'cart.title', 'Carrinho');
+    return { bearer, entryId, url: `/locales/pt/apps/demo-fe/entries/${entryId}` };
+};
+
+/** The word as the item read answers it now. */
+const readWord = async (bearer: string, url: string) => {
+    const response = await api().get(url).set('Authorization', bearer);
+    return response.body as { value: string; etag: string };
+};
+
+/** The tags a list of the app's words hands out, by key. */
+const listedTags = async (bearer: string) => {
+    const response = await api()
+        .get('/locales/pt/apps/demo-fe/entries')
+        .set('Authorization', bearer);
+    return Object.fromEntries(
+        response.body.items.map(({ key, etag }: { key: string; etag: string }) => [key, etag])
+    ) as Record<string, string>;
+};
+
+/** Saves one word, with `ifMatch` as the header when given. */
+const saveWord = (bearer: string, url: string, value: string, ifMatch?: string) => {
+    const request = api().put(url).set('Authorization', bearer);
+    return (ifMatch === undefined ? request : request.set('If-Match', ifMatch)).send({ value });
+};
+
+describe('the version of one entry: etag in the body, If-Match on its PUT', () => {
+    it('answers one tag for one entry on the create, the item read and both lists', async () => {
+        const { bearer } = await authenticateAs('admin');
+        await createLanguage(bearer);
+        const created = await api()
+            .post('/locales/pt/apps/demo-fe/entries')
+            .set('Authorization', bearer)
+            .send({ key: 'cart.title', value: 'Carrinho' });
+        const url = `/locales/pt/apps/demo-fe/entries/${String(created.body.id)}`;
+
+        const read = await readWord(bearer, url);
+        const all = await api().get('/locales/pt/entries').set('Authorization', bearer);
+        const listed = await listedTags(bearer);
+
+        expect(typeof created.body.etag).toBe('string');
+        expect([read.etag, all.body.items[0].etag, listed['cart.title']]).toEqual([
+            created.body.etag,
+            created.body.etag,
+            created.body.etag
+        ]);
+    });
+
+    it('sends the same version as the ETag of the item read', async () => {
+        const { bearer, url } = await seedWord();
+
+        const read = await api().get(url).set('Authorization', bearer);
+        const saved = await saveWord(bearer, url, 'A');
+        const reread = await api().get(url).set('Authorization', bearer);
+
+        expect(saved.status).toBe(200);
+        expect([versionOfTag(read.headers.etag), versionOfTag(read.body.etag)]).toEqual([0, 0]);
+        expect([versionOfTag(reread.headers.etag), versionOfTag(reread.body.etag)]).toEqual([1, 1]);
+    });
+
+    it('saves when If-Match is the tag a list handed out, and answers a newer tag', async () => {
+        const { bearer, url } = await seedWord();
+        const { 'cart.title': tag } = await listedTags(bearer);
+
+        const saved = await saveWord(bearer, url, 'Novo', tag);
+
+        expect(saved.status).toBe(200);
+        expect(versionOfTag(saved.body.etag)).toBe(versionOfTag(tag) + 1);
+    });
+
+    it('refuses a save whose tag is older than the stored word, and writes nothing', async () => {
+        const { bearer, url } = await seedWord();
+        const { etag: kept } = await readWord(bearer, url);
+        const first = await saveWord(bearer, url, 'A');
+        expect(first.status).toBe(200);
+
+        const refused = await saveWord(bearer, url, 'B', kept);
+
+        expect(refused.status).toBe(412);
+        expect(refused.body.errors[0].code).toBe('PRECONDITION_FAILED');
+        const stored = await readWord(bearer, url);
+        expect(stored.value).toBe('A');
+    });
+
+    it('refuses a header that is not a tag', async () => {
+        const { bearer, url } = await seedWord();
+
+        const refused = await saveWord(bearer, url, 'A', 'nonsense');
+
+        expect(refused.status).toBe(412);
+    });
+
+    it('lets exactly one of two concurrent saves through when both carry the same tag', async () => {
+        const { bearer, url } = await seedWord();
+        const { etag } = await readWord(bearer, url);
+
+        const responses = await Promise.all(
+            ['A', 'B'].map((value) => saveWord(bearer, url, value, etag))
+        );
+        const stored = await readWord(bearer, url);
+
+        expect(responses.map(({ status }) => status).toSorted()).toEqual([200, 412]);
+        expect(stored.value).toBe(responses.find(({ status }) => status === 200)?.body.value);
+    });
+
+    it('answers 200 to the same text sent again under an old tag', async () => {
+        const { bearer, url } = await seedWord();
+        const { etag: old } = await readWord(bearer, url);
+        const first = await saveWord(bearer, url, 'A');
+        expect(first.status).toBe(200);
+
+        const again = await saveWord(bearer, url, 'A', old);
+
+        expect(again.status).toBe(200);
+        expect(again.body.value).toBe('A');
+    });
+
+    it('removes the word whatever tag the delete carries', async () => {
+        const { bearer, url } = await seedWord();
+        const { etag: old } = await readWord(bearer, url);
+        const first = await saveWord(bearer, url, 'A');
+        expect(first.status).toBe(200);
+
+        const removed = await api().delete(url).set('Authorization', bearer).set('If-Match', old);
+
+        expect(removed.status).toBe(204);
+    });
+
+    /** A row stored before entries had a counter reads as version 0, in the header and the body. */
+    it('accepts the header tag and the body tag of a word stored with no counter', async () => {
+        const { bearer, entryId, url } = await seedWord();
+        const dropCounter = () =>
+            localeEntryModel.collection.updateOne(
+                { _id: new Types.ObjectId(entryId) },
+                { $unset: { editRevision: '' } }
+            );
+        await dropCounter();
+        const read = await api().get(url).set('Authorization', bearer);
+
+        const byHeader = await saveWord(bearer, url, 'A', read.headers.etag);
+        await dropCounter();
+        const reread = await readWord(bearer, url);
+        const byBody = await saveWord(bearer, url, 'B', reread.etag);
+
+        expect(read.headers.etag).toMatch(/^"0\./);
+        expect(byHeader.status).toBe(200);
+        expect(byBody.status).toBe(200);
+    });
+
+    it.each([
+        ['merge', 'patch'],
+        ['replace', 'put']
+    ] as const)(
+        'a %s import moves the tag of a word it changes, so a save holding the old one is refused',
+        async (_mode, method) => {
+            const { bearer } = await authenticateAs('admin');
+            await seedTwoKeys(bearer);
+            const before = await listedTags(bearer);
+            const all = await api().get('/locales/pt/entries').set('Authorization', bearer);
+            const changed = all.body.items.find(({ key }: { key: string }) => key === 'cart.title');
+            const url = `/locales/pt/apps/demo-fe/entries/${String(changed.id)}`;
+
+            await api()
+                [method]('/locales/pt/apps/demo-fe/entries')
+                .set('Authorization', bearer)
+                .send({ entries: { 'cart.title': 'Novo', 'cart.empty': 'Vazio' } });
+            const refused = await saveWord(bearer, url, 'Antigo', before['cart.title']);
+
+            expect(refused.status).toBe(412);
+            const stored = await readWord(bearer, url);
+            const after = await listedTags(bearer);
+            expect(stored.value).toBe('Novo');
+            expect(after['cart.empty']).toBe(before['cart.empty']);
+        }
+    );
+
+    it('a word an import created is saved with the tag it is listed with', async () => {
+        const { bearer } = await authenticateAs('admin');
+        await createLanguage(bearer);
+        await api()
+            .patch('/locales/pt/apps/demo-fe/entries')
+            .set('Authorization', bearer)
+            .send({ entries: { 'cart.new': 'Novo' } });
+        const all = await api().get('/locales/pt/entries').set('Authorization', bearer);
+        const created = all.body.items[0];
+
+        const saved = await saveWord(
+            bearer,
+            `/locales/pt/apps/demo-fe/entries/${String(created.id)}`,
+            'Outro',
+            created.etag
+        );
+
+        expect(saved.status).toBe(200);
     });
 });

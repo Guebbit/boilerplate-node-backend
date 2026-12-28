@@ -27,6 +27,7 @@ import {
 } from '@infrastructure/persistence/versioning';
 import { createRepository, type Repository } from '@infrastructure/persistence/create-repository';
 import { setAndUnset } from '@infrastructure/persistence/changes';
+import { EDIT_REVISION } from '@infrastructure/persistence/revision-plugin';
 import type {
     Language,
     LocaleEntry,
@@ -264,6 +265,10 @@ const createEntry = (
  * transaction. A query update rather than `save()`: the driver re-runs the callback on a transient
  * conflict (the language row is the hot spot), and a document already saved by the first run
  * would make the retry's `save()` a silent no-op that still bumps.
+ *
+ * The same value is answered before the `If-Match` check: the change asked for is already made.
+ *
+ * @throws {PreconditionFailedError} when the open `If-Match` no longer names the entry's version
  */
 const saveEntryValue = (
     entry: LocaleEntryDocument,
@@ -272,26 +277,35 @@ const saveEntryValue = (
     if (entry.value === value)
         return currentRevision(entry.locale).then((revision) => ({ entry, revision }));
 
-    return withTransaction((session) =>
-        localeEntryModel
-            /**
-             * Mongoose: `returnDocument: 'after'` answers the updated row; `runValidators` keeps
-             * the schema's rules on a query update, which `save()` ran by default.
-             */
-            .findOneAndUpdate(
-                { _id: entry._id },
-                { $set: { value } },
-                { returnDocument: 'after', runValidators: true, session }
-            )
-            .exec()
-            .then((saved) => {
-                if (!saved) throw new Error(`locale entry ${String(entry._id)} no longer exists`);
-                return bumpRevision(entry.locale, session).then((revision) => ({
-                    entry: saved,
-                    revision
-                }));
-            })
-    );
+    return withTransaction((session) => {
+        // The driver may run this twice, and each run must compare the caller's `If-Match` again.
+        rearmPrecondition();
+        const fence = preconditionFilter(String(entry._id), EDIT_REVISION);
+
+        return (
+            localeEntryModel
+                /**
+                 * Mongoose: `returnDocument: 'after'` answers the updated row; `runValidators`
+                 * keeps the schema's rules on a query update, which `save()` ran by default.
+                 */
+                .findOneAndUpdate(
+                    { _id: entry._id, ...fence },
+                    { $set: { value } },
+                    { returnDocument: 'after', runValidators: true, session }
+                )
+                .exec()
+                .then((saved) => {
+                    if (!saved) {
+                        if (Object.keys(fence).length > 0) throw new PreconditionFailedError();
+                        throw new Error(`locale entry ${String(entry._id)} no longer exists`);
+                    }
+                    return bumpRevision(entry.locale, session).then((revision) => ({
+                        entry: saved,
+                        revision
+                    }));
+                })
+        );
+    });
 };
 
 /** Remove one entry, and bump — in one transaction. */
@@ -357,7 +371,16 @@ const importEntries = (
                 changedEntries.map(([key, value]) => ({
                     updateOne: {
                         filter: { locale, app, key },
-                        update: { $set: { value }, $setOnInsert: { locale, app, key } },
+                        /**
+                         * `bulkWrite` runs no query hook, so the word's version is moved here; a
+                         * word the import creates starts at 1.
+                         * https://mongoosejs.com/docs/api/model.html#Model.bulkWrite()
+                         */
+                        update: {
+                            $set: { value },
+                            $setOnInsert: { locale, app, key },
+                            $inc: { [EDIT_REVISION]: 1 }
+                        },
                         upsert: true
                     }
                 })),

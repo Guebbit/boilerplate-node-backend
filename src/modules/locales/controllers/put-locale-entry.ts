@@ -10,6 +10,7 @@ import type { LocaleEntry, ReplaceLocaleEntryRequest } from '@types';
 import { successResponse } from '@infrastructure/http/response';
 import { callerContextOf } from '@infrastructure/http/request';
 import { requireId } from '@infrastructure/http/ids';
+import { withIfMatch } from '@infrastructure/http/preconditions';
 import { localeService } from '../services';
 import { presentLocaleEntry } from '../presenters';
 import { catchAs, parseBody, refused } from '@infrastructure/http/controller';
@@ -18,7 +19,7 @@ import { catchAs, parseBody, refused } from '@infrastructure/http/controller';
  * PUT /locales/:locale/apps/:app/entries/:entryId (admin)
  * Edit one value. The key is not editable — it's the identity a client looks the string
  * up by, so changing it is a delete plus an add, not an update.
- * No `If-Match`: one string, edited from the list.
+ * `If-Match` is optional; it names the entry's version and the repository checks it.
  */
 export const replaceLocaleEntry = (
     request: Request<
@@ -37,14 +38,15 @@ export const replaceLocaleEntry = (
     const body = parseBody(ReplaceLocaleEntryBody, request.body, response);
     if (!body) return;
 
-    return localeService
-        .updateEntry(
+    return withIfMatch(request, entryId, () =>
+        localeService.updateEntry(
             request.params.locale,
             request.params.app,
             entryId,
             body,
             callerContextOf(request)
         )
+    )
         .then((result) => {
             if (refused(response, result)) return;
 

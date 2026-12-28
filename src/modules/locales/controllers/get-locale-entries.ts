@@ -123,7 +123,9 @@ export const getLocaleEntry = (
         .getEntry(request.params.locale, request.params.app, entryId)
         .then((result) => {
             if (refused(response, result)) return;
-            successResponse<LocaleEntry>(response, presentLocaleEntry(result.data));
+            const entry = presentLocaleEntry(result.data);
+            setEtag(response, entry);
+            successResponse<LocaleEntry>(response, entry);
         })
         .catch(catchAs(response, 'getLocaleEntry'));
 };

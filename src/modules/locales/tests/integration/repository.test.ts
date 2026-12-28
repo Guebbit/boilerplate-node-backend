@@ -6,8 +6,16 @@
  * collections, an import's effect on rows it was not given.
  */
 
+import { MongoServerError } from 'mongodb';
+import { Types } from 'mongoose';
 import { BACKEND, FRONTEND } from '../unit/apps.fixture';
 import { setupTestDb } from '@tests/setup-test-db';
+import { asStub } from '@tests/stub';
+import {
+    etagOf,
+    PreconditionFailedError,
+    runWithPrecondition
+} from '@infrastructure/persistence/versioning';
 import { makeLocale, makeLocaleEntry } from '@modules/locales/factories';
 import {
     localeEntryRepository,
@@ -205,6 +213,40 @@ describe('the revision counter', () => {
         });
 
         expect(await revisionOf('it')).toBe(0);
+    });
+});
+
+describe('a save the driver runs again after a transient conflict', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('checks the caller tag again, and leaves the colleague text', async () => {
+        await givenLanguage('es', { 'cart.title': 'Carrito' });
+        const entry = await localeEntryRepository.findOne({ locale: 'es' });
+        // The first run: a colleague writes outside its session, then the transaction aborts.
+        jest.spyOn(localeEntryModel, 'findOneAndUpdate').mockImplementationOnce(() =>
+            asStub<ReturnType<typeof localeEntryModel.findOneAndUpdate>>({
+                exec: () =>
+                    localeEntryModel.collection
+                        .updateOne(
+                            { _id: new Types.ObjectId(String(entry!._id)) },
+                            { $set: { value: 'Colega' }, $inc: { editRevision: 1 } }
+                        )
+                        .then(() => {
+                            throw new MongoServerError({
+                                message: 'write conflict, transaction aborted',
+                                errorLabels: ['TransientTransactionError']
+                            });
+                        })
+            })
+        );
+
+        const save = runWithPrecondition({ id: String(entry!._id), etags: [etagOf(0, '')] }, () =>
+            localeEntryRepository.saveEntryValue(entry!, 'Carro')
+        );
+
+        await expect(save).rejects.toBeInstanceOf(PreconditionFailedError);
+        const values = await valuesOf('es');
+        expect(values.get('cart.title')).toBe('Colega');
     });
 });
 

@@ -48,7 +48,7 @@ export const makeLocale = ({
 });
 
 /** The fields `makeLocaleEntry` accepts, overriding what the schema would otherwise default. */
-export type LocaleEntryOverrides = OverridesFor<LocaleEntry> & {
+export type LocaleEntryOverrides = OverridesFor<Omit<LocaleEntry, 'etag'>> & {
     locale: string;
     key: string;
 };
