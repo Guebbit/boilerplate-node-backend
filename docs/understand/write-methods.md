@@ -102,8 +102,9 @@ never a 403 that confirms it exists), and answers the same shape the list rows c
 
 ### Retrying a POST
 
-A POST is not idempotent: sent twice, it may create twice. Every POST or PATCH whose repeat would
-write again accepts an optional `Idempotency-Key`. Where a repeat would move money or stock twice (the do-not-retry class) the key is
+A POST is not idempotent: sent twice, it may create twice. A POST or PATCH whose repeat would
+write again accepts an optional `Idempotency-Key`, unless its class is named in
+[Named exceptions](idempotency.md#named-exceptions). Where a repeat would move money or stock twice (the do-not-retry class) the key is
 required (400 without it), and a key whose first attempt never reported an outcome answers a stored
 409 `IDEMPOTENCY_OUTCOME_UNKNOWN` instead of running again. See
 
