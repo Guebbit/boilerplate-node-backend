@@ -6,15 +6,16 @@
  * template into a URL; it does not know these kinds exist, or that `account` does; infrastructure
  * may not know a module by name.
  *
- * Also here: where a built data export is kept (`NODE_ACCOUNT_EXPORT_STORE_PATH`) and the
- * breached-password switches (`NODE_PASSWORD_BREACH_*`), each read only by this module.
+ * Also here: the dates of an account whose address nobody confirms (`NODE_UNVERIFIED_*`), where a
+ * built data export is kept (`NODE_ACCOUNT_EXPORT_STORE_PATH`) and the breached-password switches
+ * (`NODE_PASSWORD_BREACH_*`), each read only by this module.
  *
  * @see docs/understand/layers.md#layer-stack-inside-one-module
  */
 
 import path from 'node:path';
 import { defineConfig } from '@infrastructure/config/define';
-import { flag, int, text } from '@infrastructure/config/fields';
+import { flag, int, ints, text } from '@infrastructure/config/fields';
 import { frontendLink, linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 import { DAY_MS, HOUR_MS, oneCalendarMonthLaterUtc } from '@domain-primitives/time';
 
@@ -35,8 +36,8 @@ const LINKS = ownLinkRows('links', {
 });
 
 /**
- * The frontend link templates, the two mail-link lifetimes, how long a data export is kept and the
- * Terms version.
+ * The frontend link templates, the two mail-link lifetimes, the days of an unconfirmed account,
+ * how long a data export is kept and the Terms version.
  *
  * Each template defaults to the paired frontend's own route
  * (`<paired-frontend>/src/modules/account/routes.ts`). `{token}` is filled in by
@@ -59,6 +60,9 @@ export const accountConfig = defineConfig({
         NODE_INACTIVE_ACCOUNT_DAYS: int({ default: 0, min: 0 }),
         NODE_INACTIVE_MINIMISE_DAYS: int({ default: 1095, min: 0 }),
         NODE_EMAIL_VERIFY_TTL_MS: int({ default: DAY_MS, min: 1 }),
+        NODE_UNVERIFIED_REMINDER_DAYS: ints({ default: [3, 6] }),
+        NODE_UNVERIFIED_DELETE_DAYS: int({ default: 7, min: 0 }),
+        NODE_UNVERIFIED_ERASE_DAYS: int({ default: 30, min: 0 }),
         NODE_ACCOUNT_EXPORT_TTL_DAYS: int({ default: 7, min: 1 }),
         /**
          * Ceiling in code, not in the contract: nothing on the wire is bounded by it. 31 is the
@@ -69,7 +73,16 @@ export const accountConfig = defineConfig({
         // 220 days: the default backup keep (6 monthly snapshots, up to ~7 months back) plus a margin.
         NODE_ERASURE_LEDGER_RETENTION_DAYS: int({ default: 220, min: 1 }),
         NODE_TERMS_VERSION: text({ default: '1' })
-    }
+    },
+    check: ({ NODE_UNVERIFIED_REMINDER_DAYS: reminders, NODE_UNVERIFIED_DELETE_DAYS: lockDay }) =>
+        lockDay === 0
+            ? []
+            : reminders
+                  .filter((day) => day >= lockDay)
+                  .map(
+                      (day) =>
+                          `NODE_UNVERIFIED_REMINDER_DAYS has ${String(day)}, which is not below NODE_UNVERIFIED_DELETE_DAYS (${String(lockDay)})`
+                  )
 });
 
 /** The private store a built personal-data export is kept in until it is downloaded or expires. */
@@ -150,6 +163,46 @@ export const deletionPurgeAt = (requestedAt: Date): Date =>
             oneCalendarMonthLaterUtc(requestedAt).getTime()
         )
     );
+
+/** The two dates an unconfirmed account carries: its next step, and the reminders still to send. */
+export interface UnverifiedClock {
+    unverifiedDueAt?: Date;
+    unverifiedRemindersDue?: Date[];
+}
+
+/**
+ * The clock of an account whose address nobody has confirmed, started at `from`: the lock date and
+ * the reminder dates. Empty with `NODE_UNVERIFIED_DELETE_DAYS` at 0, which switches it off.
+ *
+ * @param from - the start: the sign-up, or the first run that found the account
+ */
+export const unverifiedClock = (from: Date): UnverifiedClock => {
+    const { NODE_UNVERIFIED_DELETE_DAYS: lockDay, NODE_UNVERIFIED_REMINDER_DAYS: reminderDays } =
+        accountConfig();
+    if (lockDay === 0) return {};
+    const after = (days: number): Date => new Date(from.getTime() + days * DAY_MS);
+    return {
+        unverifiedDueAt: after(lockDay),
+        unverifiedRemindersDue: reminderDays.map((days) => after(days))
+    };
+};
+
+/**
+ * When a locked, unconfirmed account is erased.
+ *
+ * @param lockAt - when it was, or will be, locked
+ */
+export const unverifiedEraseAt = (lockAt: Date): Date =>
+    new Date(lockAt.getTime() + accountConfig().NODE_UNVERIFIED_ERASE_DAYS * DAY_MS);
+
+/**
+ * How long the link of an unconfirmed account works: 7 days past the planned erasure, to cover a
+ * job that stood still. The erasure removes the link itself.
+ *
+ * @param lockAt - when the account was, or will be, locked
+ */
+export const unverifiedLinkEndsAt = (lockAt: Date): Date =>
+    new Date(unverifiedEraseAt(lockAt).getTime() + 7 * DAY_MS);
 
 /**
  * How long a built export is kept, in milliseconds. Read at use, so changing it applies to the

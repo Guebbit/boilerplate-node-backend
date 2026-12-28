@@ -18,6 +18,7 @@ import {
 import { rejectDatabaseEnvelope } from '@infrastructure/http/errors';
 import { assertPasswordNotBreached } from './breached-passwords';
 import { type UserDocument } from '@modules/users';
+import { accountUserService } from '@modules/users/friends/account';
 import type { CallerContext } from '@types';
 import { accountAuditActions } from '../audit';
 import { recordAccountAudit } from './caller';
@@ -148,10 +149,10 @@ const resetWith = (
          * One transaction: the spend and the new password commit together, so a failing write
          * leaves the link live for a retry.
          */
-        return spendThen(
-            PASSWORD_RESET_TOKEN_TYPE,
-            token,
-            passwordWrite(user, password, markResetCompleted, 'password-reset')
+        const write = passwordWrite(user, password, markResetCompleted, 'password-reset');
+        return spendThen(PASSWORD_RESET_TOKEN_TYPE, token, (session) =>
+            // A finished reset proves the address, so it opens an account locked for lacking that.
+            write(session).then((saved) => accountUserService.endUnverifiedClock(saved, session))
         ).then((saved) =>
             saved
                 ? afterPasswordWrite(saved, 'password-reset').then((result) =>

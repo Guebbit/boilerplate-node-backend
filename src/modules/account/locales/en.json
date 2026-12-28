@@ -72,7 +72,10 @@
                 "greeting": "Hello, {{name}}!",
                 "intro": "Please confirm that this email address is yours.",
                 "link-label": "Verify my email",
-                "ignore": "If you did not create this account, you can safely ignore this email."
+                "ignore": "If you did not create this account, you can safely ignore this email.",
+                "deadline": "Without it, the account is locked on {{lockDate}} and deleted on {{eraseDate}}.",
+                "deadline-no-lock": "Without it, the account is deleted on {{lockDate}}.",
+                "ignore-deadline": "If you did not create this account, do not use the link: the account is then deleted by itself."
             },
             "reset-request": {
                 "subject": "Password reset",
@@ -137,6 +140,15 @@
                 "meta-title": "Inactivity warning",
                 "greeting": "Hello, {{name}}!",
                 "body": "We haven't seen you sign in for a while. To keep your account, sign in within the next {{days}} days — after that it will be deactivated, and eventually permanently deleted."
+            },
+            "unverified-reminder": {
+                "subject": "Confirm your email address to keep your account",
+                "meta-title": "Email verification",
+                "greeting": "Hello!",
+                "intro": "Nobody has confirmed this email address yet. The account is locked {{when}}, on {{lockDate}}. If it is still not confirmed on {{eraseDate}}, the account and everything in it are deleted for good. Until then this link opens it again, or write to us.",
+                "intro-no-lock": "Nobody has confirmed this email address yet. The account and everything in it are deleted for good {{when}}, on {{lockDate}}.",
+                "link-label": "Verify my email",
+                "ignore": "If you did not create this account, do not use the link: the account is then deleted by itself."
             },
             "export-failed": {
                 "subject": "We couldn't prepare your data export",

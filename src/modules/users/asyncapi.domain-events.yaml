@@ -74,9 +74,10 @@ channels:
     domain.user.removed:
         address: user.removed
         description:
-            'An account was soft-deleted by staff or by the inactivity reaper, committed with the save
-            that stamped it. `api-keys` is the subscriber: the keys keep working, and the people who
-            manage them are told the owner is gone.'
+            'An account was soft-deleted by staff, by the inactivity reaper or by the lock of an
+            address never confirmed, committed with the save that stamped it. `api-keys` is the
+            subscriber: the keys keep working, and the people who manage them are told the owner is
+            gone.'
         x-transport: outbox
         messages:
             UserRemovedDomainEvent:

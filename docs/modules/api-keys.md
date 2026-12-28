@@ -224,7 +224,7 @@ After an email-change undo, the owner's `api-keys.revoked` list goes to the rest
 | `user.role_changed`        | `users`   | For each live key of that owner holding a rule the owner no longer holds (their role plus audience, the authenticator ignored): asks the key managers to replace it. A change that keeps every rule mails nobody |
 | `user.deactivated`         | `users`   | Asks the key managers to replace each live key of the banned owner (the ban itself suspends the keys)                                                                                                            |
 | `user.deletion_scheduled`  | `users`   | The same, for an owner who asked for deletion: the keys keep working                                                                                                                                             |
-| `user.removed`             | `users`   | The same, for an owner soft-deleted by staff or by the inactivity reaper                                                                                                                                         |
+| `user.removed`             | `users`   | The same, for an owner soft-deleted by staff or the inactivity reaper, or locked for an address never confirmed                                                                                                  |
 
 **Erasure.** A hard-deleted account takes its personal data with it, not the program that uses its keys: the keys lose their owner (`createdByUserId` is unset) and keep working, and the key managers are mailed. A **banned** owner is the exception: their live keys are revoked in the erasure transaction and audited as `system.api_keys.revoked_on_erasure`.
 

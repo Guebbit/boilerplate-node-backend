@@ -10,6 +10,7 @@
 import { supportEmail } from '@infrastructure/adapters/config';
 import type { EmailContent } from '@infrastructure/adapters/mailer';
 import { getDefaultLocale, longUtcDateTime, translator } from '@infrastructure/i18n';
+import { DAY_MS } from '@domain-primitives/time';
 import {
     accountExportLink,
     accountFrontendLink,
@@ -99,29 +100,100 @@ const accountMail = ({
     };
 };
 
+/** The two dates an unconfirmed account's mails tell; equal when it is erased without a lock. */
+export interface UnverifiedDeadline {
+    lockAt: Date;
+    eraseAt: Date;
+}
+
 /**
  * Email verification: the email carrying the one-time confirmation link. Shared by both
  * verification tokens (`account/services/verification.ts`) — only `kind` differs, so a
  * signup/re-send link lands on the frontend's verify-email page and an email-change link on its
  * email-change page; the copy makes no claim about which address it is.
  * @param kind - `'verify'` or `'email-change'`, matching the frontend page the token confirms
+ * @param deadline - when an unconfirmed account ends; a confirmed account's mail has none
  */
 export const verifyRequestEmail = (
     locale: string,
     name: string,
     token: string,
-    kind: Extract<AccountLinkKind, 'verify' | 'email-change'> = 'verify'
+    kind: Extract<AccountLinkKind, 'verify' | 'email-change'> = 'verify',
+    deadline?: UnverifiedDeadline
 ): EmailContent => {
     return accountMail({
         template: 'account.verify-request',
         locale,
         name,
-        body: (t) => ({
-            intro: t('account.email.verify-request.intro'),
-            linkLabel: t('account.email.verify-request.link-label'),
-            linkUrl: accountFrontendLink(kind, { locale, token }),
-            ignore: t('account.email.verify-request.ignore')
-        })
+        body: (t) => {
+            const copy = 'account.email.verify-request';
+            const link = {
+                linkLabel: t(`${copy}.link-label`),
+                linkUrl: accountFrontendLink(kind, { locale, token })
+            };
+            if (!deadline)
+                return { ...link, intro: t(`${copy}.intro`), ignore: t(`${copy}.ignore`) };
+
+            const { lockAt, eraseAt } = deadline;
+            const told = t(`${copy}.${eraseAt > lockAt ? 'deadline' : 'deadline-no-lock'}`, {
+                lockDate: longUtcDateTime(locale, lockAt),
+                eraseDate: longUtcDateTime(locale, eraseAt)
+            });
+            return {
+                ...link,
+                intro: `${t(`${copy}.intro`)} ${told}`,
+                ignore: t(`${copy}.ignore-deadline`)
+            };
+        }
+    });
+};
+
+/**
+ * The reminder `reap:unverified-accounts` sends to an address nobody confirmed: how long is left
+ * before the lock, both dates and a new link. It names nobody, since nobody proved the mailbox.
+ *
+ * @see docs/understand/data-retention-accounts.md#never-confirmed-locked-then-erased
+ *
+ * @param token - the plaintext verification token, for the link only
+ * @param kind - `'email-change'` when the account waits for a new address
+ * @param lockAt - when the account is locked
+ * @param eraseAt - when it is erased; equal to `lockAt` when there is no lock first
+ * @param now - the moment the days left are counted from
+ */
+export const unverifiedReminderEmail = (
+    locale: string,
+    token: string,
+    kind: Extract<AccountLinkKind, 'verify' | 'email-change'>,
+    lockAt: Date,
+    eraseAt: Date,
+    now: Date
+): EmailContent => {
+    const days = Math.max(1, Math.round((lockAt.getTime() - now.getTime()) / DAY_MS));
+    return accountMail({
+        template: 'account.unverified-reminder',
+        locale,
+        name: '',
+        body: (t) => {
+            const copy = 'account.email.unverified-reminder';
+            return {
+                intro: t(`${copy}.${eraseAt > lockAt ? 'intro' : 'intro-no-lock'}`, {
+                    /**
+                     * `numeric: 'always'`: "in 1 day", never "tomorrow".
+                     * https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat
+                     */
+                    when: new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(
+                        days,
+                        'day'
+                    ),
+                    lockDate: longUtcDateTime(locale, lockAt),
+                    eraseDate: longUtcDateTime(locale, eraseAt)
+                }),
+                linkLabel: t(`${copy}.link-label`),
+                linkUrl: accountFrontendLink(kind, { locale, token }),
+                ignore: t(`${copy}.ignore`)
+            };
+        },
+        security: true
     });
 };
 

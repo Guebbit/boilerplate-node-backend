@@ -39,8 +39,11 @@ named doors instead, each narrower than the write beneath it:
 | `eraseScheduledDeletion` | the purge job                     | erase a row not yet due: its first write is a claim on `purgeAt <= now`, else `false`  |
 | `softDeleteInactive`     | the inactivity reaper             | take an account never warned (rejects), or one that holds a staff role (`false`)       |
 | `eraseInactive`          | the inactivity reaper             | erase a row the reaper did not soft-delete itself (rejects)                            |
+| `lockUnverified`         | the unconfirmed-account job       | lock an account confirmed or closed meanwhile, or one holding a staff role (`false`)   |
+| `eraseUnverified`        | the unconfirmed-account job       | erase a row the job did not lock itself: its first write is a claim (`false`)          |
+| `endUnverifiedClock`     | a proof of the address            | open any lock but the job's own                                                        |
 
-These three are job steps, not routes: a refusal they can reach by a race resolves `false`, and one only
+The purge, inactivity and unconfirmed-account rows are job steps, not routes: a refusal they can reach by a race resolves `false`, and one only
 misuse can reach rejects, so none of them answers an HTTP error and none has an error code.
 
 The state itself is the proof: an owner-scheduled row carries `deletedBy: 'owner'` and a `purgeAt`,
@@ -98,6 +101,14 @@ Staff see it in the list (`User.purgeAt`, "erases on {date}") and may restore it
 it the answer is 409 `USER_ERASURE_DUE` and `actions.restore` is false. The restore commits with the
 outbox event `user.deletion_canceled`; `account` drops the restore link and tells the owner staff did
 it. There is no reason field: the audit row records who.
+
+A fourth kind is the lock of an **address nobody confirmed**: `deletedBy: 'unverified'`, made by
+`reap:unverified-accounts`, which erases it later
+([the rule](../understand/data-retention-accounts.md#never-confirmed-locked-then-erased)). The
+confirm link, a corrected address and a finished "Forgot password" open it, and only it. A staff
+restore opens it like any other and forgets its dates, so the next run starts a fresh week. Staff see
+a deleted account with the Restore button; the security history says who locked it
+(`system.user.soft_deleted`, reason `unverified`).
 
 ## What this module adds to the data export {#what-this-module-adds-to-the-data-export}
 

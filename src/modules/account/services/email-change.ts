@@ -6,6 +6,7 @@
 
 import { emailChangeNoticeEmail, greetableName, recipientLocale } from '../emails';
 import { sendAccountMail } from './mail';
+import { DAY_MS } from '@domain-primitives/time';
 import { emailChangeNext, emailChangeStateOf, undoWindow } from '../domain';
 import {
     issueVerificationLink,
@@ -50,7 +51,8 @@ import { getCurrentLocale, longUtcDateTime, t } from '@infrastructure/i18n';
  * - PENDING address: 409 `EMAIL_CHANGE_ALREADY_PENDING`, nothing mailed (`/resend` mails again).
  * - Held by ANOTHER account (its `email`, `pendingEmail` or reserved address): 409
  *   `EMAIL_ALREADY_USED` — the REQUEST-TIME half of the collision rule. The unique indexes and
- *   `refuseTakenEmail` are the swap-time half, since the two are up to 24 hours apart.
+ *   `refuseTakenEmail` are the swap-time half. The two are up to 24 hours apart for a confirmed
+ *   account, up to seven days past the planned erasure for one never confirmed.
  * - Inside the minute after the last request: 429 `EMAIL_CHANGE_TOO_SOON`. A genuine change mails
  *   two addresses, so it is paced like the resend button. Answered before the mailbox budget is
  *   touched, so a paced request spends nothing.
@@ -265,11 +267,21 @@ const storeRequestedEmail = (
         current.previousEmail = undefined;
         const undoToken = await openUndoLink(current, session);
         const saved = await accountUserService.setPendingEmail(current, requestedEmail, session);
+        // An unconfirmed account gets a day to confirm the new address before its lock.
+        const unverifiedDueAt = await accountUserService.postponeUnverified(
+            userId,
+            new Date(Date.now() + DAY_MS),
+            session
+        );
+        // The mail tells this date; the write above already stored it.
+        saved.unverifiedDueAt = unverifiedDueAt;
+        saved.unmarkModified('unverifiedDueAt');
         const confirmToken = await issueVerificationLink(userId, EMAIL_CHANGE_TOKEN_TYPE, {
             session,
             endsAt: saved.emailUndoUntil,
             // As stored: the typed address may differ by case, and the click compares.
-            address: saved.pendingEmail
+            address: saved.pendingEmail,
+            unverifiedDueAt
         });
         return { saved, undoToken, confirmToken };
     });

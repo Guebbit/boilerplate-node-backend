@@ -78,6 +78,13 @@ in two independent steps:
 Why minimise and not delete: [Data Retention](../understand/data-retention-accounts.md#inactive-accounts-minimise-don-t-delete).
 See [Scheduled jobs](../reference/ops.md#scheduled-jobs) for the full mechanism.
 
+An account whose address **nobody confirmed** ends by itself, and this is on by default.
+`npm run job reap:unverified-accounts` (hourly) mails a reminder with a new link on each day of
+`NODE_UNVERIFIED_REMINDER_DAYS` (3,6), locks the account on day `NODE_UNVERIFIED_DELETE_DAYS` (7) and
+erases it `NODE_UNVERIFIED_ERASE_DAYS` (30) later, through the same `personalData.erase` hooks. Who is
+skipped, what opens it again and what `0` does:
+[Never confirmed](../understand/data-retention-accounts.md#never-confirmed-locked-then-erased).
+
 ::: tip The barrel is one line wide, and that is the story
 `session/`, `two-factor/` and `oauth/` are three folders and not one exported symbol between them.
 They might look like something authorization would need. It does not: `kernel/authentication.ts`
@@ -123,7 +130,8 @@ flowchart LR
 **A signup writes the account and nothing else.** It grants no role: a self-service account has no
 `verifiedAt`, so it is an `unverified` audience, and an OAuth signup sets `verifiedAt` (the provider
 vouches for the address), so it is a `customer` from its first request. Verifying an address later
-is one field written on the account, with no role to promote. An admin create is the one signup that
+is one field written on the account, with no role to promote. A sign-up also starts the clock of an
+address nobody confirms, and its verification mail names both dates. An admin create is the one signup that
 may also grant a staff role, see [`users`](./users.md#creating-with-a-role).
 
 **The first password of a staff-created account is its holder's first screen, so it carries the
@@ -185,6 +193,11 @@ proves the address a `POST /account/email-change` request has **asked for**. The
 token that could swap in a `pendingEmail` would be an account takeover with an extra step.
 
 Full detail: [Proving an address, deletion and data export](./account-proof-and-export.md#proving-an-address).
+
+On an account not yet confirmed, a link of either kind lasts until seven days past its planned
+erasure, not the usual 24 hours, so it still opens a locked account. A corrected address moves the lock
+to at least a day after the request. A finished "Forgot password" proves the mailbox too and opens it
+as well.
 
 A staff-created account's first mail, the setup link, links the Terms and the privacy notice: that
 mail is the first communication with a person whose data came from someone else (Art. 14(3)(b)).
@@ -429,6 +442,7 @@ The revision counter moves wherever `updatedAt` moves, so a write that is not an
 - a session token
 - a password change
 - the reaper's warning on an inactive account
+- the dates, the lock and the unlock of an account that never confirmed its address
 
 See [Conditional writes](../understand/write-methods-conditional.md).
 
@@ -463,7 +477,7 @@ OAuth handshake was would be holding a business rule.
 
 ## Its mail and the broker
 
-`account/services/mail.ts` is the caller of `enqueueEmail` for the reset, verification and restore links. The few mails a person is sitting on a screen waiting for go to the urgent queue, `worker.email.urgent`: the verification link, the password-reset link, a two-factor code, the export-ready link, the account-deletion link and the link mailed after an email change was undone ([what the undo takes away](./account-proof-and-export.md#undo-reclaims)), sent to the restored address. Security notices (a password changed, an email-change undo link) stay on the ordinary queue. While the broker is down, a reset token or a two-factor code sits in the database only while undelivered, and an account export is held like any other job, because its pending marker only says "not done", not "queued". See [RabbitMQ](../understand/rabbitmq.md).
+`account/services/mail.ts` is the caller of `enqueueEmail` for the reset, verification and restore links. The few mails a person is sitting on a screen waiting for go to the urgent queue, `worker.email.urgent`: the verification link, the password-reset link, a two-factor code, the export-ready link, the account-deletion link and the link mailed after an email change was undone ([what the undo takes away](./account-proof-and-export.md#undo-reclaims)), sent to the restored address. Security notices (a password changed, an email-change undo link) stay on the ordinary queue, and so does the reminder to confirm an address (`account.unverified-reminder`), which the hourly job queues for somebody who is not waiting. While the broker is down, a reset token or a two-factor code sits in the database only while undelivered, and an account export is held like any other job, because its pending marker only says "not done", not "queued". See [RabbitMQ](../understand/rabbitmq.md).
 
 ## Two endpoints that do not parse a generated schema
 
@@ -733,7 +747,7 @@ Rows of [Email](../understand/defences/email.md) that only a tier with sign-in h
 
 | Attack                       | How it works                                                   | This boilerplate                                                                                                                                                                                                                                                                                                                                                             |
 | ---------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unverified email at signup   | an address typed at signup is not yet proof the person owns it | An unproven address holds no more than a guest does. It is proven by `POST /account/email-verification/confirm`, or by spending a password-reset token, which proves the mailbox too (`completePasswordReset` calls `markVerified`) — `account/services/`                                                                                                                    |
+| Unverified email at signup   | an address typed at signup is not yet proof the person owns it | An unproven address holds no more than a guest does. One never proven is locked, then erased. It is proven by `POST /account/email-verification/confirm`, or by spending a password-reset token, which proves the mailbox too (`completePasswordReset` calls `markVerified`) — `account/services/`                                                                           |
 | Link poisoning               | links built from the `Host` header point at the attacker       | Every link in an email is `NODE_FRONTEND_URL` plus a route and a token in the URL fragment (`#token=`) — the `Host` header is never used to build a link; analytics (`analytics/index.ts`) and OTel (`otel-sdk.ts`) read it for their own records — `account/emails.ts`. Same answer as [Host header injection](../understand/defences/injection.md#into-a-path-or-a-model). |
 | Notification content leakage | order details or codes in a plaintext preview                  | The secrets an email carries are a delivered 2FA code and the token in a reset, setup, verify or restore link; each is single-use, time-boxed and spent or deleted the moment it is used — `account/two-factor/delivered-codes.ts`, `account/services/tokens.ts#spendLiveToken`                                                                                              |
 

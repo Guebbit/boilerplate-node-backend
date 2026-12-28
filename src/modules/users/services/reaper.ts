@@ -15,8 +15,9 @@ import type { UserDocument } from '../model';
  * tenant's only administrator is exactly who a long holiday would otherwise erase.
  *
  * @param accounts - the reaper's candidates for one stage
+ * @internal Shared with `./unverified`; a filter of job candidates, not a door for a sibling.
  */
-const customersOnly = (accounts: UserDocument[]): Promise<UserDocument[]> =>
+export const customersOnly = (accounts: UserDocument[]): Promise<UserDocument[]> =>
     accessService
         .staffHoldersAmong(accounts.map((account) => String(account._id)))
         .then((staff) => accounts.filter((account) => !staff.has(String(account._id))));

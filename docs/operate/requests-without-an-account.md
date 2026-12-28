@@ -63,8 +63,9 @@ In the webhooks list, read the URL and the description of each subscription: som
 
 No screen shows these, so the technician searches the database:
 
-- The address waiting as the **new address** of somebody else's account: 7 days, or with no end if that account never
-  confirmed its own address. The link mailed for it keeps a copy for 24 hours.
+- The address waiting as the **new address** of somebody else's account: 7 days, or, if that account never confirmed
+  its own address, until it is erased (day 37 with the defaults). The link mailed for it keeps a copy for 24 hours, or
+  until that erasure.
 - The **old address** of an account, kept 7 days so that the change can be undone.
 - A **mail** to the person, or naming them, that waits to be sent: until it is sent, or 7 days once it has failed for good.
 
@@ -145,6 +146,9 @@ list, and say "deleted" only after it.
 they write before the last day, restore it: they sign in with the address as they typed it, and correct it. Never tell
 them that address. If their browser did not save it, they cannot get in: the account is lost.
 
+An account whose address nobody confirms [ends by itself](../understand/data-retention-accounts.md#never-confirmed-locked-then-erased),
+by day 37 with the defaults. Delete one by hand only when somebody asks sooner.
+
 #### Notes {#delete-notes}
 
 **Delete** in the notes list. It is for good: there is no undo, and the cover image goes with it.
@@ -169,7 +173,7 @@ db.verificationtokens.deleteMany({ address });
 db.jobs.deleteMany({ _id: { $in: mails.map((job) => job._id) } });
 ```
 
-The list of deletions does not record these. Write them into your own list: after a restore, do them again.
+The list of deletions does not record these. Write them into your own list: after a restore, do them again before the app starts.
 
 Rehearsed on 2026-12-28: both blocks as written here, fed line by line into `mongosh` on `mongo:9.0.8` (the stack's own
 image), on a test database with a planted address. The search found the waiting address, the old address, the link and

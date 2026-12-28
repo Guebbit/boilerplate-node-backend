@@ -1,8 +1,8 @@
 /**
  * @module
  * The field builders a configuration slice is written with: `int`, `decimal`, `flag`, `choice`,
- * `text`, `email`, `timeZone`, `currency`, `country`, `countries`, `locale`, `locales`, `secret`, `csv`, `keyRing`,
- * `versionedKeyRing`.
+ * `text`, `email`, `timeZone`, `currency`, `country`, `countries`, `locale`, `locales`, `secret`, `csv`, `ints`,
+ * `keyRing`, `versionedKeyRing`.
  *
  * One rule for all of them: a value is trimmed, and a blank one counts as unset (the same
  * "empty string is not a value" rule t3-env calls `emptyStringAsUndefined`). A value that is set
@@ -532,6 +532,32 @@ export const csv = (options: CsvOptions = {}): Field<string[]> =>
     build(
         listRule((member) => applyCase(member, options.case)),
         { ...options, default: [...(options.default ?? [])] }
+    );
+
+/** Refusal text of {@link ints}. */
+const INTS_MESSAGE =
+    'whole numbers of at least 1, separated by commas, each higher than the one before, or 0 for none';
+
+/**
+ * A comma-separated list of whole numbers of at least 1, each higher than the one before. `0` alone
+ * is the empty list: an empty value means "use the default".
+ *
+ * @param options - `default` for an unset value
+ */
+export const ints = (options: CommonOptions & { default: number[] }): Field<number[]> =>
+    build(
+        listRule((member) => member).transform((members, context) => {
+            if (members.length === 1 && members[0] === '0') return [];
+            const numbers = members.map(Number);
+            const rising = members.every(
+                (member, index) =>
+                    INTEGER.test(member) && numbers[index] > (numbers[index - 1] ?? 0)
+            );
+            if (rising) return numbers;
+            context.addIssue({ code: 'custom', message: INTS_MESSAGE });
+            return z.NEVER;
+        }),
+        options
     );
 
 /**

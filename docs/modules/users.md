@@ -232,7 +232,7 @@ The directory search and the item read of `users` answer something specific to t
 
 `users/index.ts` states the case in its header: `userRepository` and the model's runtime stay inside even so. A sibling goes through `userService`; `account`'s own steps sit behind `friends/account.ts` (`accountUserService`, everything `account` calls), which the barrel does not publish. A second lint policy refuses `account` the public `userService`, so a new `account`-only function can only be added to `accountUserService`.
 
-Where a sibling has to change a record the barrel cannot hand over as a loaded document, the module names a narrower door for it: `users` serves `account` through `updateOwnProfile`, `scheduleOwnDeletion`, `restoreOwnAccount`, `eraseScheduledDeletion`, `softDeleteInactive` and `eraseInactive`. `userService.toAccount` is `users/presenter.ts`'s `presentAccount`, reached this way by `account`.
+Where a sibling has to change a record the barrel cannot hand over as a loaded document, the module names a narrower door for it: `users` serves `account` through `updateOwnProfile`, `scheduleOwnDeletion`, `restoreOwnAccount`, `eraseScheduledDeletion`, `softDeleteInactive`, `eraseInactive` and the steps of the unconfirmed-account job. `userService.toAccount` is `users/presenter.ts`'s `presentAccount`, reached this way by `account`.
 
 The widest barrel in the repo is `users`' because it is one end of the repo's one shared-kernel relationship: `account` authenticates the record `users` administers, and the credentials stay on that record deliberately. See [what the user document carries](account-two-factor.md#what-the-user-document-carries).
 
@@ -312,7 +312,7 @@ the people who manage keys are mailed to replace it ([who is told](./api-keys.md
 | ------------------------- | ----------------------------------------------------------------------- |
 | `user.role_changed`       | a role granted or taken away (`writeRole`, with the account's stamp)    |
 | `user.deletion_scheduled` | the owner's own deletion request (`scheduleOwnDeletion`, with the lock) |
-| `user.removed`            | a soft delete, by staff or by the inactivity reaper                     |
+| `user.removed`            | a soft delete: staff, the inactivity reaper or the unconfirmed lock     |
 
 ## The doors a sibling module may use {#the-doors-a-sibling-module-may-use}
 
@@ -346,7 +346,7 @@ a value, so the delivery log never holds a fresh copy of the person's data.
 
 | Webhook        | `data`                  | Fires on                                                                                                                               | Does not fire on                                                                                                                                                                      |
 | -------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user.erased`  | `{ userId }`            | admin hard delete, the purge after the grace, the inactivity erase (same commit)                                                       | the lock, the grace starting, a soft delete, a restore that wins the claim                                                                                                            |
+| `user.erased`  | `{ userId }`            | admin hard delete, the purge after the grace, the inactivity and unconfirmed erases (same commit)                                      | the lock, the grace starting, a soft delete, a restore that wins the claim                                                                                                            |
 | `user.updated` | `{ userId, changed[] }` | a username, phone, website or picture that really moved (admin or owner edit); an email-change confirmation and its undo (`['email']`) | a resent value, an email-change request not yet confirmed, locale or consent, the address book, a role change at the door. A phone is compared as plaintext, not as stored ciphertext |
 
 `user.updated` is projected from the outbox event `user.profile_changed`, written in the save's own

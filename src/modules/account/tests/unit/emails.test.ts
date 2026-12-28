@@ -26,6 +26,7 @@ import {
     exportReadyEmail,
     greetableName,
     emailChangeUndoneEmail,
+    unverifiedReminderEmail,
     type EmailUndoFacts
 } from '@modules/account/emails';
 import { accountExportLink, accountFrontendLink, accountTermsLink } from '@modules/account/config';
@@ -611,5 +612,119 @@ describe('account emails — the support address in a security notice', () => {
         setEnvironment({ NODE_SUPPORT_EMAIL: SUPPORT });
 
         expect(verifyRequestEmail('en', NAME, TOKEN).data.footer).toBe('Sent by our team.');
+    });
+});
+
+/** The reminder to an account locked on 8 January and erased 30 days later, read on the 4th. */
+const reminder = (
+    locale: string,
+    { lockAt = LOCK_AT, eraseAt = ERASE_AT, now = DAY_3, kind = 'verify' as const } = {}
+) => unverifiedReminderEmail(locale, TOKEN, kind, lockAt, eraseAt, now);
+
+/** The day-3 reminder's moment, its lock date and its erasure date. */
+const DAY_3 = new Date('2026-01-04T12:00:00Z');
+
+/** Four days after it. */
+const LOCK_AT = new Date('2026-01-08T12:00:00Z');
+
+/** Thirty days after the lock. */
+const ERASE_AT = new Date('2026-02-07T12:00:00Z');
+
+describe('account emails — the reminder to an address nobody confirmed', () => {
+    it.each([
+        ['en', 'in 4 days', 'in 1 day', 'January 8, 2026', 'February 7, 2026'],
+        ['it', 'tra 4 giorni', 'tra 1 giorno', '8 gennaio 2026', '7 febbraio 2026']
+    ])('tells in %s how long is left and both dates', (locale, fourDays, oneDay, lock, erase) => {
+        const { data, template } = reminder(locale);
+        const last = reminder(locale, { now: new Date('2026-01-07T12:00:00Z') });
+
+        expect(template).toBe('account.unverified-reminder');
+        expect(data.intro).toContain(fourDays);
+        expect(data.intro).toContain(lock);
+        expect(data.intro).toContain(erase);
+        // Italian takes no article before a date: "il 8" and "il 11" are wrong.
+        expect(data.intro).not.toMatch(/\bil \d/i);
+        expect(last.data.intro).toContain(oneDay);
+    });
+
+    it.each(['en', 'it'])('has real copy in every slot in %s', (locale) => {
+        for (const [, value] of copySlots(reminder(locale))) {
+            expect(value).not.toContain('account.email.');
+            expect(value).not.toContain('{{');
+        }
+    });
+
+    it('never says fewer than one day is left', () => {
+        const late = reminder('en', { now: new Date('2026-01-08T11:00:00Z') });
+
+        expect(late.data.intro).toContain('in 1 day');
+    });
+
+    it.each([
+        ['en', 'deleted for good'],
+        ['it', 'eliminati per sempre']
+    ])('does not speak of a lock in %s when the account is erased at once', (locale, words) => {
+        const { data } = reminder(locale, { eraseAt: LOCK_AT });
+
+        expect(data.intro).toContain(words);
+        expect(data.intro).not.toMatch(/locked|bloccato|\bil \d/i);
+    });
+
+    it('greets nobody by name, names support, and links to the kind it was asked for', () => {
+        setEnvironment({ NODE_SUPPORT_EMAIL: 'help@shop.test' });
+
+        const { data } = unverifiedReminderEmail(
+            'en',
+            TOKEN,
+            'email-change',
+            LOCK_AT,
+            ERASE_AT,
+            DAY_3
+        );
+
+        expect(data.greeting).toBe('Hello!');
+        expect(data.footer).toContain('help@shop.test');
+        expect(data.linkUrl).toBe(
+            accountFrontendLink('email-change', { locale: 'en', token: TOKEN })
+        );
+    });
+});
+
+describe('account emails — the deadline in the sign-up mail', () => {
+    const deadline = { lockAt: LOCK_AT, eraseAt: ERASE_AT };
+
+    it.each([
+        ['en', 'locked on January 8, 2026', 'deleted on February 7, 2026', 'deleted by itself'],
+        ['it', 'bloccato in data 8 gennaio', 'eliminato in data 7 febbraio', 'eliminato da solo']
+    ])('tells both dates in %s, and what a stranger should do', (locale, lock, erase, ignore) => {
+        const plain = verifyRequestEmail(locale, NAME, TOKEN);
+        const { data } = verifyRequestEmail(locale, NAME, TOKEN, 'verify', deadline);
+
+        expect(data.intro).toContain(String(plain.data.intro));
+        expect(data.intro).toContain(lock);
+        expect(data.intro).toContain(erase);
+        expect(data.ignore).toContain(ignore);
+    });
+
+    it.each([
+        ['en', 'deleted on', 'locked'],
+        ['it', 'eliminato in data', 'bloccato']
+    ])('speaks of the deletion alone in %s with erase days 0', (locale, words, lock) => {
+        const { data } = verifyRequestEmail(locale, NAME, TOKEN, 'verify', {
+            lockAt: LOCK_AT,
+            eraseAt: LOCK_AT
+        });
+
+        expect(data.intro).toContain(words);
+        expect(data.intro).not.toContain(lock);
+    });
+
+    it('is unchanged without a deadline', () => {
+        const { data } = verifyRequestEmail('en', NAME, TOKEN);
+
+        expect(data.intro).toBe('Please confirm that this email address is yours.');
+        expect(data.ignore).toBe(
+            'If you did not create this account, you can safely ignore this email.'
+        );
     });
 });

@@ -15,6 +15,7 @@ import {
     email,
     flag,
     int,
+    ints,
     keyRing,
     locale,
     locales,
@@ -269,6 +270,27 @@ describe('countries', () => {
 
     it('reads an unset value as the empty list', () => {
         expect(countries().schema.parse(undefined)).toEqual([]);
+    });
+});
+
+describe('ints', () => {
+    const field = ints({ default: [3, 6] });
+
+    it('reads every member as a number', () => {
+        expect(field.schema.parse(' 3, 6 ')).toEqual([3, 6]);
+    });
+
+    it('takes the default when unset or blank', () => {
+        expect(field.schema.parse(undefined)).toEqual([3, 6]);
+        expect(field.schema.parse('  ')).toEqual([3, 6]);
+    });
+
+    it('reads 0 alone as the empty list', () => {
+        expect(field.schema.parse('0')).toEqual([]);
+    });
+
+    it.each(['6,3', '3,3', '3,x', '0,3', '-1', '1.5'])('refuses %s', (raw) => {
+        expect(field.schema.safeParse(raw).success).toBe(false);
     });
 });
 

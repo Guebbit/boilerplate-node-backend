@@ -1,7 +1,8 @@
 /**
  * @module
  * The scheduled jobs `account` owns: the inactivity reaper, the previous-email sweep, the
- * expired-export sweep and the purge of accounts whose self-deletion grace has run out.
+ * expired-export sweep, the purge of accounts whose self-deletion grace has run out and the end of
+ * accounts whose address nobody confirmed.
  *
  * @see docs/reference/ops.md#scheduled-jobs
  */
@@ -14,6 +15,7 @@ import { reapInactiveAccounts, type InactiveReapCounts } from './services/reap-i
 import { reapLapsedPreviousEmails } from './services/previous-email-cleanup';
 import { reapExpiredExports } from './services/export-rows';
 import { purgeScheduledDeletions } from './services/purge-deletions';
+import { reapUnverifiedAccounts } from './services/reap-unverified';
 import { MINUTE_MS } from '@domain-primitives/time';
 
 /**
@@ -33,7 +35,7 @@ const reapInactive = (): Promise<InactiveReapCounts> => {
     return reapInactiveAccounts({ inactiveDays, minimiseDays });
 };
 
-/** The jobs `account` owns: the nightly sweeps in the order they run, then the hourly purge. */
+/** The jobs `account` owns: the nightly sweeps in the order they run, then the two hourly ones. */
 export const accountJobs: readonly JobDeclaration[] = [
     {
         ...accountJobData.reapInactiveAccounts,
@@ -62,6 +64,12 @@ export const accountJobs: readonly JobDeclaration[] = [
         ...accountJobData.reapScheduledDeletions,
         run: purgeScheduledDeletions,
         // Leased: it hard-deletes accounts, so "exactly one runner" earns its keep.
+        lease: { ttlMs: 15 * MINUTE_MS }
+    },
+    {
+        ...accountJobData.reapUnverifiedAccounts,
+        run: reapUnverifiedAccounts,
+        // Leased: it mails and hard-deletes, so "exactly one runner" earns its keep.
         lease: { ttlMs: 15 * MINUTE_MS }
     }
 ];

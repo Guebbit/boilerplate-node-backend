@@ -14,6 +14,7 @@ import { enabledModuleDirectories } from '../../../../src/modules';
 import { listSupportedLocales } from '@infrastructure/i18n';
 import {
     verifyRequestEmail,
+    unverifiedReminderEmail,
     resetRequestEmail,
     setupRequestEmail,
     resetConfirmEmail,
@@ -86,6 +87,14 @@ describe('the template collection', () => {
  */
 const contentFor = (locale: string): Record<string, EmailContent> => ({
     'account.verify-request': verifyRequestEmail(locale, 'Ada', 'a-token'),
+    'account.unverified-reminder': unverifiedReminderEmail(
+        locale,
+        'a-token',
+        'verify',
+        new Date('2026-01-08T12:00:00Z'),
+        new Date('2026-02-07T12:00:00Z'),
+        new Date('2026-01-04T12:00:00Z')
+    ),
     'account.reset-request': resetRequestEmail(locale, 'Ada', 'a-token'),
     'account.setup-request': setupRequestEmail(locale, 'Ada', 'a-token'),
     'account.reset-confirm': resetConfirmEmail(locale, 'Ada'),

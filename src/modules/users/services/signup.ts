@@ -45,6 +45,8 @@ export type SelfServiceSignupFields = Pick<
     | 'termsAcceptedAt'
     | 'termsVersion'
     | 'locale'
+    | 'unverifiedDueAt'
+    | 'unverifiedRemindersDue'
 >;
 
 /**

@@ -1,5 +1,6 @@
 /**
- * Concurrency: a scheduled self-deletion at the edge of its grace.
+ * Concurrency: a scheduled self-deletion at the edge of its grace, and a confirmation link used in
+ * the same moment the job locks or erases the account.
  *
  * The purge claims a row with `purgeAt <= now` as the first write of its erase transaction; a
  * restore matches only `purgeAt > now`. With one clock the two can never both match. The worst
@@ -15,6 +16,9 @@ import { resetDomainEvents } from '@kernel/events';
 import { systemCallerContext } from '@kernel/permissions';
 import { createUser, userRepository } from '@modules/users/tests/factories';
 import { accountUserService } from '@modules/users/friends/account';
+import { accountService, EMAIL_VERIFY_TOKEN_TYPE } from '@modules/account/services';
+import { plantToken } from '@modules/account/tests/factories';
+import { testCallerContext } from '@tests/callers';
 import { RACE_SIZE } from '@tests/race';
 import { withTransaction } from '@infrastructure/runtime/database';
 
@@ -72,6 +76,84 @@ describe('restore against the purge at the boundary', () => {
 
             expect(erasedOk !== restoredOk).toBe(true);
             expect(stored === null).toBe(erasedOk);
+        }
+    });
+});
+
+/** An unconfirmed account whose date has come, holding a live confirmation link. */
+const dueWithLink = (index: number, stored: Parameters<typeof createUser>[0] = {}) =>
+    createUser({
+        email: `unproven-${String(index)}@example.com`,
+        unverifiedDueAt: new Date(Date.now() - 1000),
+        ...stored
+    }).then((user) =>
+        plantToken(user.id, EMAIL_VERIFY_TOKEN_TYPE, `link-${String(index)}`, {
+            ttlMs: 60_000
+        }).then(() => user)
+    );
+
+/** Every account of the round, raced against its own confirmation link. */
+const raceConfirmation = async (
+    stored: Parameters<typeof createUser>[0],
+    job: (user: Awaited<ReturnType<typeof createUser>>) => Promise<boolean>
+) => {
+    const users = await Promise.all(
+        Array.from({ length: RACE_SIZE }, (_, index) => dueWithLink(index, stored))
+    );
+    const outcomes = await Promise.all(
+        users.map((user, index) =>
+            Promise.allSettled([
+                job(user),
+                accountService.confirmEmailVerification(`link-${String(index)}`, testCallerContext)
+            ])
+        )
+    );
+    return Promise.all(
+        outcomes.map(async ([done, confirmed], index) => ({
+            done,
+            confirmed,
+            stored: await userRepository.findById(users[index].id)
+        }))
+    );
+};
+
+describe('a confirmation against the job that ends an unconfirmed account', () => {
+    it('leaves every account confirmed and open, whether the lock or the link came first', async () => {
+        const rounds = await raceConfirmation({}, (user) =>
+            accountUserService.lockUnverified(
+                user,
+                new Date(Date.now() + 86_400_000),
+                systemCallerContext('User'),
+                new Date()
+            )
+        );
+
+        for (const { done, confirmed, stored } of rounds) {
+            expect(done.status).toBe('fulfilled');
+            expect(confirmed.status).toBe('fulfilled');
+            expect(stored?.verifiedAt).toBeTruthy();
+            expect(stored?.deletedAt).toBeUndefined();
+        }
+    });
+
+    it('erases an account or opens it, never leaves it confirmed and locked', async () => {
+        const rounds = await raceConfirmation(
+            { deletedAt: new Date(Date.now() - 86_400_000), deletedBy: 'unverified' },
+            (user) =>
+                accountUserService.eraseUnverified(user, systemCallerContext('User'), new Date())
+        );
+
+        for (const { done, confirmed, stored } of rounds) {
+            expect(done.status).toBe('fulfilled');
+            expect(confirmed.status).toBe('fulfilled');
+            const erased = done.status === 'fulfilled' && done.value;
+            expect(stored === null).toBe(erased);
+            if (!stored) {
+                continue;
+            }
+
+            expect(stored.verifiedAt).toBeTruthy();
+            expect(stored.deletedAt).toBeUndefined();
         }
     });
 });

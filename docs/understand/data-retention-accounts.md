@@ -16,16 +16,21 @@ Inactive accounts and self-deletion.
 | WooCommerce        | inactive-account cleanup exists, off by default                                                  |
 | CNIL               | fined Carrefour and Spartoo (2020), partly for keeping long-inactive customers' data with no end |
 
-Deleting a real person's account is the controller's call, so full deletion here is opt-in
-(`NODE_INACTIVE_ACCOUNT_DAYS`, disabled by default — see
-[`reap:inactive-accounts`](../reference/ops.md#scheduled-jobs)). Keeping everything forever is
+Deleting a real person's account is the controller's call, so full deletion of a **confirmed**
+account is opt-in here (`NODE_INACTIVE_ACCOUNT_DAYS`, disabled by default — see
+[`reap:inactive-accounts`](../reference/ops.md#scheduled-jobs)). An account whose address was never
+confirmed ends by default
+([never confirmed](#never-confirmed-locked-then-erased)). Keeping everything forever is
 the CNIL risk. The middle road is to **minimise**: after a long silence, drop what serves no
 purpose any more, and keep the login. That step is on by default.
 
-| Dial                          | Default       | Past it                                |
-| ----------------------------- | ------------- | -------------------------------------- |
-| `NODE_INACTIVE_MINIMISE_DAYS` | 1095 days, on | the account is minimised (table below) |
-| `NODE_INACTIVE_ACCOUNT_DAYS`  | 0, disabled   | warned, then soft-, then hard-deleted  |
+| Dial                            | Default       | Past it                                             |
+| ------------------------------- | ------------- | --------------------------------------------------- |
+| `NODE_INACTIVE_MINIMISE_DAYS`   | 1095 days, on | the account is minimised (table below)              |
+| `NODE_INACTIVE_ACCOUNT_DAYS`    | 0, disabled   | warned, then soft-, then hard-deleted               |
+| `NODE_UNVERIFIED_REMINDER_DAYS` | 3,6, on       | never confirmed: a reminder mail on each day        |
+| `NODE_UNVERIFIED_DELETE_DAYS`   | 7, on         | never confirmed: locked                             |
+| `NODE_UNVERIFIED_ERASE_DAYS`    | 30, on        | never confirmed: erased this many days after a lock |
 
 **Activity** is the latest signed-in session use (a login, a refresh, any request not marked
 passive in `cookie` mode; `jwt` mode stamps it at login and refresh only). An API key's use is not
@@ -47,6 +52,47 @@ An account that comes back and goes quiet again is minimised again.
 
 What this leaves forever: an email and a password hash, for an account nobody uses. Small, with a
 clear purpose, and what Amazon does. A controller who wants more turns full deletion on.
+
+## Never confirmed: locked, then erased
+
+An account whose address nobody confirmed may belong to nobody, or to somebody who never asked for
+it. It ends by itself, run hourly by
+[`reap:unverified-accounts`](../reference/ops.md#scheduled-jobs). Days count from the sign-up, or
+from the job's first run for an account that existed before it.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Unconfirmed: sign-up, or the first run on an older account
+  Unconfirmed --> Unconfirmed: day 3 and day 6 · reminder mail with a new link
+  Unconfirmed --> Confirmed: confirm link · corrected address · "Forgot password" finished
+  Unconfirmed --> Locked: day 7 · sessions end
+  Locked --> Confirmed: the same three ways
+  Locked --> Unconfirmed: staff restore · a fresh week
+  Locked --> Erased: 30 days after the lock
+  Erased --> [*]
+```
+
+| Question                        | Answer                                                                                                                                                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who is never touched?           | a confirmed address; anyone with a staff role; a banned account; one already deleted by staff, its owner or the quiet-accounts job. Accounts staff or a sign-in provider made are confirmed when made      |
+| What is the person told?        | the sign-up mail names both dates, each reminder repeats them, and the banner says it can happen. No mail at the lock or at the erasure                                                                    |
+| What opens it again?            | the confirm link, a corrected address, or a finished "Forgot password". It opens only this lock, and the person signs in again                                                                             |
+| How long does a link work?      | until seven days past the erasure date, also after the lock                                                                                                                                                |
+| What moves the date?            | a reminder leaves at least a day before the lock; a new address gives at least a day from the request; a ban, a deletion or a restore forgets the dates, and the account that comes back gets a fresh week |
+| A job that stood still          | missed reminders become one mail, and a late lock moves the erasure by the same time                                                                                                                       |
+| `NODE_UNVERIFIED_DELETE_DAYS=0` | switched off: the dates of open accounts are forgotten. An account already locked stays locked; its link and staff still open it                                                                           |
+| `NODE_UNVERIFIED_ERASE_DAYS=0`  | no lock to speak of: erased on day 7                                                                                                                                                                       |
+
+A new address entered every day keeps putting the lock off. That is accepted: a limit would change
+who is deleted, and when.
+
+The [mail budget of one mailbox](./security-auth.md#mail-to-one-mailbox-—-the-victim-s-budget) applies to the reminder: when it is spent, the
+next run tries again and the clock goes on. The reminder is marked sent before the mail is queued, so
+it is never sent twice. If queueing fails, that reminder is lost and the older link is already dead;
+the next reminder, or a resend from the banner, makes a new one.
+
+A staff account reads it as any deleted account with a Restore button; the security history says who
+locked it (`system.user.soft_deleted`, reason `unverified`).
 
 ## Self-deletion: a grace under one month
 

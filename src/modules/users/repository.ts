@@ -71,6 +71,9 @@ const reservedBy = (email: string) => ({
     emailUndoUntil: trusted({ $gt: new Date() })
 });
 
+/** The two dates of an account `reap:unverified-accounts` follows. */
+export type UnverifiedDates = Pick<UserDocument, 'unverifiedDueAt' | 'unverifiedRemindersDue'>;
+
 /** What decides when and for how long the wrong-code window locks — `account`'s call, passed on every reservation. */
 export interface MfaLockPolicy {
     /** Reservations a window may hand out before it locks. */
@@ -190,6 +193,23 @@ const TRUSTED_AUTHENTICATABLE_FILTER = {
 };
 
 /**
+ * An account `reap:unverified-accounts` may still warn or lock: it can sign in and nobody has
+ * proven its address.
+ */
+const OPEN_UNCONFIRMED_FILTER = { ...AUTHENTICATABLE_FILTER, verifiedAt: null } as const;
+
+/** An account that job locked and may erase: our lock, still unconfirmed and not banned. */
+const lockedUnverified = (now: Date) => ({
+    active: { $ne: false },
+    deletedBy: 'unverified' as const,
+    verifiedAt: null,
+    unverifiedDueAt: { $lte: now }
+});
+
+/** Unsets the two dates of that job. */
+const UNSET_UNVERIFIED_DATES = { unverifiedDueAt: '', unverifiedRemindersDue: '' } as const;
+
+/**
  * Who may be offered a sign-in: {@link TRUSTED_AUTHENTICATABLE_FILTER}'s accounts, plus an
  * owner-scheduled deletion still inside its grace (it is offered the restore, never a session).
  * The `$or` operators are ours, so they are marked `trusted()` like the filter above.
@@ -304,6 +324,30 @@ export const userRepository: Repository<UserDocument, UserWire> & {
         schedule: { requestedAt: Date; purgeAt: Date } | null
     ) => Promise<boolean>;
     claimScheduledErasure: (id: string, now: Date, session: ClientSession) => Promise<boolean>;
+    forgetUnverifiedClocks: (all: boolean) => Promise<void>;
+    dropUnverifiedClock: (id: string, session?: ClientSession) => Promise<void>;
+    findUnverifiedWithoutClock: () => Promise<UserDocument[]>;
+    startUnverifiedClock: (id: string, clock: UnverifiedDates) => Promise<void>;
+    findUnverifiedReminderDue: (now: Date) => Promise<UserDocument[]>;
+    claimUnverifiedReminder: (
+        id: string,
+        now: Date,
+        session: ClientSession
+    ) => Promise<UserDocument | null>;
+    findUnverifiedToLock: (now: Date) => Promise<UserDocument[]>;
+    claimUnverifiedLock: (
+        id: string,
+        dates: { now: Date; eraseAt: Date },
+        session: ClientSession
+    ) => Promise<boolean>;
+    findUnverifiedToErase: (now: Date) => Promise<UserDocument[]>;
+    claimUnverifiedErasure: (id: string, now: Date, session: ClientSession) => Promise<boolean>;
+    postponeUnverified: (
+        id: string,
+        until: Date,
+        session: ClientSession
+    ) => Promise<Date | undefined>;
+    endUnverifiedClock: (id: string, session: ClientSession) => Promise<void>;
 } = {
     reencrypt: reencryptOf(userModel),
     ...createRepository<UserDocument, UserWire>(userModel, {
@@ -374,7 +418,8 @@ export const userRepository: Repository<UserDocument, UserWire> & {
      * Whether `email` already backs another account: its proven `email`, its `pendingEmail` in
      * flight, or an address reserved for its undo ({@link reservedBy}). The REQUEST-TIME half of
      * the collision rule; `users_pending_email` and `users_email` (both unique) are the swap-time
-     * half, since the swap is up to 24 hours later and only the indexes are still there for both.
+     * half, since the swap comes later and only the indexes are still there for both: up to 24 hours
+     * for a confirmed account, up to seven days past the planned erasure for one never confirmed.
      *
      * @see docs/modules/account.md#proving-an-address
      * @param email - the address being requested
@@ -1148,5 +1193,178 @@ export const userRepository: Repository<UserDocument, UserWire> & {
                 { timestamps: false, session }
             )
             .exec()
-            .then(({ modifiedCount }) => modifiedCount === 1)
+            .then(({ modifiedCount }) => modifiedCount === 1),
+
+    /**
+     * Let go of the clocks `reap:unverified-accounts` may no longer act on. `$exists` on every
+     * filter keeps each one on the partial index.
+     *
+     * @param all - `true` when the job is switched off: every account that is not deleted, banned
+     *   included. `false` otherwise: one that is banned, or locked by anyone else; our own lock on
+     *   an account banned since loses its `deletedBy` too, and becomes staff's
+     */
+    forgetUnverifiedClocks: (all: boolean) => {
+        const clocked = { unverifiedDueAt: { $exists: true } };
+
+        if (all)
+            return unsetOnEvery({ ...clocked, deletedAt: null }, UNSET_UNVERIFIED_DATES).then(
+                () => undefined
+            );
+
+        return Promise.all([
+            unsetOnEvery({ ...clocked, deletedAt: null, active: false }, UNSET_UNVERIFIED_DATES),
+            unsetOnEvery(
+                { ...clocked, deletedAt: { $ne: null }, deletedBy: { $ne: 'unverified' } },
+                UNSET_UNVERIFIED_DATES
+            ),
+            unsetOnEvery(
+                { ...clocked, deletedBy: 'unverified', active: false },
+                { ...UNSET_UNVERIFIED_DATES, deletedBy: '' }
+            )
+        ]).then(() => undefined);
+    },
+
+    /** Take one account off the job's clock, whatever state it is in. */
+    dropUnverifiedClock: (id: string, session?: ClientSession) =>
+        userModel
+            .updateOne(
+                { _id: toObjectId(id) },
+                { $unset: UNSET_UNVERIFIED_DATES },
+                { timestamps: false, session }
+            )
+            .exec()
+            .then(() => undefined),
+
+    /** Open, unconfirmed accounts the job does not follow yet. Reads the whole collection. */
+    findUnverifiedWithoutClock: () =>
+        userModel.find({ ...OPEN_UNCONFIRMED_FILTER, unverifiedDueAt: { $exists: false } }).exec(),
+
+    /** Start the clock, only while the account is still one of those. */
+    startUnverifiedClock: (id: string, clock: UnverifiedDates) =>
+        userModel
+            .updateOne(
+                {
+                    _id: toObjectId(id),
+                    ...OPEN_UNCONFIRMED_FILTER,
+                    unverifiedDueAt: { $exists: false }
+                },
+                { $set: clock },
+                { timestamps: false }
+            )
+            .exec()
+            .then(() => undefined),
+
+    /** Open, unconfirmed accounts with a reminder that has come. */
+    findUnverifiedReminderDue: (now: Date) =>
+        userModel
+            .find({
+                ...OPEN_UNCONFIRMED_FILTER,
+                unverifiedDueAt: { $exists: true },
+                unverifiedRemindersDue: { $lte: now }
+            })
+            .exec(),
+
+    /**
+     * Take every reminder that has come off the list, so one mail covers them all, and keep the
+     * lock at least a day away (`$max`: never earlier).
+     *
+     * @returns the account after the write, with `pendingEmail`; `null` when there is nothing to send
+     */
+    claimUnverifiedReminder: (id: string, now: Date, session: ClientSession) =>
+        userModel
+            .findOneAndUpdate(
+                {
+                    _id: toObjectId(id),
+                    ...OPEN_UNCONFIRMED_FILTER,
+                    unverifiedDueAt: { $exists: true },
+                    unverifiedRemindersDue: { $lte: now }
+                },
+                {
+                    $pull: { unverifiedRemindersDue: { $lte: now } },
+                    $max: { unverifiedDueAt: new Date(now.getTime() + DAY_MS) }
+                },
+                { timestamps: false, session, returnDocument: 'after' }
+            )
+            .select('+pendingEmail')
+            .exec(),
+
+    /** Open, unconfirmed accounts whose lock date has come. */
+    findUnverifiedToLock: (now: Date) =>
+        userModel.find({ ...OPEN_UNCONFIRMED_FILTER, unverifiedDueAt: { $lte: now } }).exec(),
+
+    /**
+     * Lock the account, only while the lock is still due: the date becomes the erasure's.
+     *
+     * @returns whether THIS call locked it
+     */
+    claimUnverifiedLock: (
+        id: string,
+        { now, eraseAt }: { now: Date; eraseAt: Date },
+        session: ClientSession
+    ) =>
+        userModel
+            .updateOne(
+                {
+                    _id: toObjectId(id),
+                    ...OPEN_UNCONFIRMED_FILTER,
+                    unverifiedDueAt: { $lte: now }
+                },
+                {
+                    $set: { deletedAt: now, deletedBy: 'unverified', unverifiedDueAt: eraseAt },
+                    $unset: { unverifiedRemindersDue: '' }
+                },
+                { timestamps: false, session }
+            )
+            .exec()
+            .then(({ modifiedCount }) => modifiedCount === 1),
+
+    /** Accounts this job locked whose erasure date has come. */
+    findUnverifiedToErase: (now: Date) => userModel.find(lockedUnverified(now)).exec(),
+
+    /**
+     * The first write of the erasure transaction, as {@link claimScheduledErasure}: a confirm that
+     * committed first leaves nothing to match. It unsets the date, a write even when the date is
+     * already `now` (erase days 0).
+     *
+     * @returns whether THIS transaction holds the row
+     */
+    claimUnverifiedErasure: (id: string, now: Date, session: ClientSession) =>
+        userModel
+            .updateOne(
+                { _id: toObjectId(id), ...lockedUnverified(now) },
+                { $unset: { unverifiedDueAt: '' } },
+                { timestamps: false, session }
+            )
+            .exec()
+            .then(({ modifiedCount }) => modifiedCount === 1),
+
+    /**
+     * Move an open account's lock no earlier than `until`.
+     *
+     * @returns the stored date, or `undefined` for an account without a clock
+     */
+    postponeUnverified: (id: string, until: Date, session: ClientSession) =>
+        userModel
+            .findOneAndUpdate(
+                {
+                    _id: toObjectId(id),
+                    ...AUTHENTICATABLE_FILTER,
+                    unverifiedDueAt: { $exists: true }
+                },
+                { $max: { unverifiedDueAt: until } },
+                { timestamps: false, session, returnDocument: 'after' }
+            )
+            .exec()
+            .then((user) => user?.unverifiedDueAt),
+
+    /** Open the lock this job made, and no other, then drop both of its dates. */
+    endUnverifiedClock: (id: string, session: ClientSession) =>
+        userModel
+            .updateOne(
+                { _id: toObjectId(id), deletedBy: 'unverified' },
+                { $unset: { deletedAt: '', deletedBy: '' } },
+                { timestamps: false, session }
+            )
+            .exec()
+            .then(() => userRepository.dropUnverifiedClock(id, session))
 };

@@ -43,6 +43,9 @@ import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { logger } from '@infrastructure/adapters/logger';
 import { imageStore } from '@infrastructure/adapters/image-store';
 import { ageTokenSend, plantSession, plantToken, sessionRowsOf, tokenRowsOf } from '../factories';
+import { advanceDate, freezeDate } from '@tests/clock';
+import * as mailerPort from '@infrastructure/adapters/mailer';
+import { setEnvironment } from '@tests/environment';
 
 /**
  * The audit port is REPLACED, not spied on: `jest.spyOn` cannot redefine the non-configurable
@@ -58,6 +61,13 @@ jest.mock('@infrastructure/observability/analytics', () => ({
     __esModule: true,
     ...jest.requireActual('@infrastructure/observability/analytics'),
     emitAnalyticsEvent: jest.fn()
+}));
+
+// The queue, not the copy: the sign-up mail is read back from here.
+jest.mock('@infrastructure/adapters/mailer', () => ({
+    __esModule: true,
+    ...jest.requireActual('@infrastructure/adapters/mailer'),
+    enqueueEmail: jest.fn(() => Promise.resolve())
 }));
 
 setupTestDb();
@@ -1498,5 +1508,85 @@ describe('what a dead mailed link says', () => {
         expect([english.status, italian.status]).toEqual([422, 422]);
         expect(english.body.errors[0].message).toBe(en);
         expect(italian.body.errors[0].message).toBe(it);
+    });
+});
+
+/** A sign-up through the service, as `POST /account/signup` parses it. */
+const signUp = (email: string) =>
+    accountService.signup(
+        {
+            email,
+            username: 'newcomer',
+            password: PASSPHRASE_PASSWORD,
+            passwordConfirm: PASSPHRASE_PASSWORD,
+            termsAccepted: true
+        },
+        testCallerContext
+    );
+
+/** The token of the link in the last mail queued. */
+const lastMailedToken = (): string => {
+    const calls = (mailerPort.enqueueEmail as jest.Mock).mock.calls as [
+        unknown,
+        string,
+        { linkUrl: string }
+    ][];
+    return calls.at(-1)?.[2].linkUrl.split('#token=', 2)[1] ?? '';
+};
+
+/** What a sign-up stored on the account. */
+const storedFor = (email: string) => userRepository.findOne({ email });
+
+describe('the clock of a new sign-up', () => {
+    // Far ahead: the database's own TTL index would delete a link dated before today.
+    beforeEach(() => freezeDate(new Date('2030-01-01T09:00:00Z')));
+
+    afterEach(() => jest.useRealTimers());
+
+    it('stores the lock on day 7 and the reminders on days 3 and 6', async () => {
+        await signUp('clock@example.com');
+
+        const stored = await storedFor('clock@example.com');
+        expect(stored?.unverifiedDueAt).toEqual(new Date('2030-01-08T09:00:00Z'));
+        expect(stored?.unverifiedRemindersDue).toEqual([
+            new Date('2030-01-04T09:00:00Z'),
+            new Date('2030-01-07T09:00:00Z')
+        ]);
+    });
+
+    it('mails a link that still works on day 36, long past the 24 hours', async () => {
+        const signedUp = asSuccess(await signUp('patient@example.com'));
+        // What `POST /account/signup` does with the account it made.
+        await accountService.sendVerificationEmail(signedUp.data, testCallerContext);
+        const token = lastMailedToken();
+
+        advanceDate(36 * 24 * 60 * 60 * 1000);
+        const response = await confirmEmailVerification(token, testCallerContext);
+
+        expect(response.success).toBe(true);
+    });
+
+    it('tells both dates in the sign-up mail', async () => {
+        const signedUp = asSuccess(await signUp('told@example.com'));
+
+        await accountService.sendVerificationEmail(signedUp.data, testCallerContext);
+
+        const mail = (mailerPort.enqueueEmail as jest.Mock).mock.calls.at(-1) as [
+            unknown,
+            string,
+            { intro: string }
+        ];
+        expect(mail[2].intro).toContain('January 8, 2030');
+        expect(mail[2].intro).toContain('February 7, 2030');
+    });
+
+    it('stores neither date with delete days 0', async () => {
+        setEnvironment({ NODE_UNVERIFIED_DELETE_DAYS: '0' });
+
+        await signUp('off@example.com');
+
+        const stored = await storedFor('off@example.com');
+        expect(stored?.unverifiedDueAt).toBeUndefined();
+        expect(stored?.unverifiedRemindersDue).toBeUndefined();
     });
 });

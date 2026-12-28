@@ -71,7 +71,8 @@ import {
     bumpSessionEpoch,
     touchLastActive,
     clearLapsedPreviousEmail,
-    clearDeliveredCode
+    clearDeliveredCode,
+    endUnverifiedClock
 } from '../services/credentials';
 import { reencryptTwoFactorSecrets } from '../services/reencrypt';
 import { deleteJobsMentioning } from '@infrastructure/persistence/job-store';
@@ -81,6 +82,18 @@ import {
     findWarnedStillInactive,
     findReaperSoftDeletedPastGrace
 } from '../services/reaper';
+import {
+    forgetUnverifiedClocks,
+    findUnverifiedWithoutClock,
+    startUnverifiedClock,
+    findUnverifiedReminderDue,
+    claimUnverifiedReminder,
+    findUnverifiedToLock,
+    lockUnverified,
+    findUnverifiedToErase,
+    eraseUnverified,
+    postponeUnverified
+} from '../services/unverified';
 
 /**
  * Everything `account` calls on the User document. Two separate objects with no spread: a spread
@@ -144,6 +157,17 @@ export const accountUserService = {
     minimiseInactiveBefore,
     findWarnedStillInactive,
     findReaperSoftDeletedPastGrace,
+    forgetUnverifiedClocks,
+    findUnverifiedWithoutClock,
+    startUnverifiedClock,
+    findUnverifiedReminderDue,
+    claimUnverifiedReminder,
+    findUnverifiedToLock,
+    lockUnverified,
+    findUnverifiedToErase,
+    eraseUnverified,
+    postponeUnverified,
+    endUnverifiedClock,
     hashPasswordSync,
     verifyPassword,
     /** Not published on the barrel; the friend reaches the presenter through here. */

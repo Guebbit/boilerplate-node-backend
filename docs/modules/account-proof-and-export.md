@@ -119,7 +119,7 @@ flowchart TB
     C -->|"taken by another account"| R["409 EMAIL_ALREADY_USED<br/><i>email, pendingEmail or reserved</i>"]
     C -->|"any other"| W["pendingEmail set<br/><i>replaces a pending one</i>"]
     W --> N["notice → OLD address<br/><i>proved: with the 7-day undo link</i>"]
-    W --> V["verification link → NEW address<br/><i>email-change token · 24h at most</i>"]
+    W --> V["verification link → NEW address<br/><i>email-change token · 24h at most once confirmed</i>"]
     V --> F["POST /account/email-change/confirm<br/><i>422 when another address is waiting than the link's</i>"]
     F --> S["pendingEmail → email<br/>verified = true<br/>sessions ended, waiting links purged"]
     N --> U["POST /account/email-change/undo<br/><i>cancels, or restores, ends every session, removes the password and mails a new link</i>"]
@@ -207,18 +207,20 @@ Three things in the flow above are decisions rather than mechanics:
 
 Collision is checked twice, because the two checks catch different things. At **request time**,
 the requested address is compared against every account's `email` _and_ `pendingEmail`. At **swap
-time**, the `users_email` and `users_pending_email` unique indexes catch whatever changed in the
-up-to-24-hours between the two. The third check is the [reservation](#undo-window), a
+time**, the `users_email` and `users_pending_email` unique indexes catch whatever changed between
+the two: up to 24 hours (`NODE_EMAIL_VERIFY_TTL_MS`) for a confirmed account, up to seven days past
+the planned erasure for one never confirmed. The third check is the [reservation](#undo-window), a
 `previousEmail` inside its window, read at both times through the `users_previous_email` index.
 
 ### How long each link and challenge lives
 
-| What                                | Lives                                                                                                                      |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| the new address's confirmation link | 24 hours, or until the undo link ends if that is sooner                                                                    |
-| the old address's undo link         | 7 days                                                                                                                     |
-| the account restore link            | until `purgeAt` (`account-deletion.ts`)                                                                                    |
-| a login's two-factor challenge      | 5 minutes, 10 when a delivered factor (email) is armed, since the code must cross a mail queue (`two-factor-challenge.ts`) |
+| What                                               | Lives                                                                                                                                         |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| the new address's confirmation link                | 24 hours, or until the undo link ends if that is sooner                                                                                       |
+| either link while the account is not yet confirmed | until seven days past the [planned erasure](../understand/data-retention-accounts.md#never-confirmed-locked-then-erased), also after the lock |
+| the old address's undo link                        | 7 days                                                                                                                                        |
+| the account restore link                           | until `purgeAt` (`account-deletion.ts`)                                                                                                       |
+| a login's two-factor challenge                     | 5 minutes, 10 when a delivered factor (email) is armed, since the code must cross a mail queue (`two-factor-challenge.ts`)                    |
 
 ## Scheduled deletion {#scheduled-deletion}
 

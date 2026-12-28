@@ -9,6 +9,7 @@
  * `src/infrastructure/persistence/versioning.ts`).
  */
 import { Types, connection } from 'mongoose';
+import { DAY_MS } from '@domain-primitives/time';
 import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { createUser } from '@modules/users/tests/factories';
@@ -18,6 +19,8 @@ import { userModel } from '@modules/users/model';
 import { noteModel } from '@modules/notes/model';
 import { userRepository } from '@modules/users/repository';
 import { setPassword } from '@modules/users/services/credentials';
+import { accountUserService } from '@modules/users/friends/account';
+import { withTransaction } from '@infrastructure/runtime/database';
 import type { UserDocument } from '@modules/users/model';
 import {
     PreconditionFailedError,
@@ -462,6 +465,9 @@ describe('a user whose role is handed out at the door', () => {
     });
 });
 
+/** `days` days from now. */
+const inDays = (days: number) => new Date(Date.now() + days * DAY_MS);
+
 /** Loads a fresh target, reads its tag, applies `change`, then PATCHes with the old tag. */
 const patchAfter = async (change: (id: string) => Promise<unknown>) => {
     const { bearer } = await authenticateAs('admin');
@@ -508,6 +514,26 @@ describe('writes that are not an edit leave the tag alone', () => {
             const write = await patchAfter((id) =>
                 userRepository.markInactivityWarned(id, new Date())
             );
+
+            expect(write.status).toBe(200);
+        });
+
+        it('keeps the tag through an unconfirmed account’s clock: start, reminder, postponement', async () => {
+            const write = await patchAfter(async (id) => {
+                await accountUserService.startUnverifiedClock(id, {
+                    unverifiedDueAt: inDays(1),
+                    unverifiedRemindersDue: [inDays(-1)]
+                });
+                const claimed = await withTransaction((session) =>
+                    accountUserService.claimUnverifiedReminder(id, new Date(), session)
+                );
+                // The three writes really landed: a refused one would pass this case for nothing.
+                expect(claimed).not.toBeNull();
+                const moved = await withTransaction((session) =>
+                    accountUserService.postponeUnverified(id, inDays(3), session)
+                );
+                expect(moved).toBeInstanceOf(Date);
+            });
 
             expect(write.status).toBe(200);
         });

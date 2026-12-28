@@ -99,6 +99,7 @@ its own supercronic, so the backup secrets stay out of the `cron` container. See
 | `npm run job reap:previous-emails`     | 02:07 nightly  | Yes    | Forgets the previous email and undo dates of an account whose undo window ended, and a change still waiting then (sessions and one-time tokens delete themselves at their own expiry date). |
 | `npm run job reap:account-exports`     | 02:09 nightly  | No     | Deletes built data exports (file and row) past NODE_ACCOUNT_EXPORT_TTL_DAYS; the account can ask again.                                                                                     |
 | `npm run job reap:scheduled-deletions` | `13 * * * *`   | Yes    | Erases, cascade included, every account whose owner asked to delete it and whose grace (NODE_ACCOUNT_DELETION_GRACE_DAYS) has run out, then mails the goodbye.                              |
+| `npm run job reap:unverified-accounts` | `17 * * * *`   | Yes    | Reminds, then locks, then erases an account whose address nobody confirmed, on the days of NODE_UNVERIFIED_REMINDER_DAYS, NODE_UNVERIFIED_DELETE_DAYS and NODE_UNVERIFIED_ERASE_DAYS.       |
 | `npm run job sweep:webhook-retries`    | every minute   | No     | Re-enqueues a webhook delivery whose `nextAttemptAt` has come — the delayed-retry story's other half.                                                                                       |
 
 <!-- jobs:end -->

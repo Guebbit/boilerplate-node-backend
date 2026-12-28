@@ -72,7 +72,10 @@
                 "greeting": "Ciao, {{name}}!",
                 "intro": "Conferma che questo indirizzo email è tuo.",
                 "link-label": "Verifica la mia email",
-                "ignore": "Se non hai creato questo account, puoi ignorare questa email."
+                "ignore": "Se non hai creato questo account, puoi ignorare questa email.",
+                "deadline": "Altrimenti l'account viene bloccato in data {{lockDate}} ed eliminato in data {{eraseDate}}.",
+                "deadline-no-lock": "Altrimenti l'account viene eliminato in data {{lockDate}}.",
+                "ignore-deadline": "Se non hai creato questo account, non usare il link: l'account verrà eliminato da solo."
             },
             "reset-request": {
                 "subject": "Reimpostazione della password",
@@ -137,6 +140,15 @@
                 "meta-title": "Avviso di inattività",
                 "greeting": "Ciao, {{name}}!",
                 "body": "Non ti vediamo accedere da un po'. Per mantenere il tuo account, accedi entro i prossimi {{days}} giorni — trascorsi i quali verrà disattivato e, in seguito, eliminato definitivamente."
+            },
+            "unverified-reminder": {
+                "subject": "Conferma il tuo indirizzo email per tenere l'account",
+                "meta-title": "Verifica email",
+                "greeting": "Ciao!",
+                "intro": "Nessuno ha ancora confermato questo indirizzo email. L'account viene bloccato {{when}}, in data {{lockDate}}. Se in data {{eraseDate}} non è ancora confermato, l'account e tutto il suo contenuto vengono eliminati per sempre. Fino ad allora questo link lo riapre, oppure scrivici.",
+                "intro-no-lock": "Nessuno ha ancora confermato questo indirizzo email. L'account e tutto il suo contenuto vengono eliminati per sempre {{when}}, in data {{lockDate}}.",
+                "link-label": "Verifica la mia email",
+                "ignore": "Se non hai creato questo account, non usare il link: l'account verrà eliminato da solo."
             },
             "export-failed": {
                 "subject": "Non siamo riusciti a preparare l'esportazione dei tuoi dati",

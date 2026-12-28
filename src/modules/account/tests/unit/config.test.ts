@@ -7,8 +7,12 @@ import {
     accountConfig,
     accountFrontendLink,
     accountTermsLink,
-    deletionPurgeAt
+    deletionPurgeAt,
+    unverifiedClock,
+    unverifiedEraseAt,
+    unverifiedLinkEndsAt
 } from '@modules/account/config';
+import { assertConfigIn } from '@infrastructure/config/define';
 import { withoutEnvironmentInThisFile, setEnvironment } from '@tests/environment';
 
 withoutEnvironmentInThisFile([
@@ -17,7 +21,10 @@ withoutEnvironmentInThisFile([
     'NODE_FRONTEND_LINK_RESET',
     'NODE_FRONTEND_LINK_RESTORE',
     'NODE_ACCOUNT_DELETION_GRACE_DAYS',
-    'NODE_FRONTEND_LINK_EMAIL_CHANGE'
+    'NODE_FRONTEND_LINK_EMAIL_CHANGE',
+    'NODE_UNVERIFIED_REMINDER_DAYS',
+    'NODE_UNVERIFIED_DELETE_DAYS',
+    'NODE_UNVERIFIED_ERASE_DAYS'
 ]);
 
 /** A fixed opaque token, so an expectation can name it. */
@@ -111,6 +118,63 @@ describe('deletionPurgeAt', () => {
         );
         expect(deletionPurgeAt(new Date('2026-03-05T10:00:00Z')).toISOString()).toBe(
             '2026-04-05T00:00:00.000Z'
+        );
+    });
+});
+
+/** The settings as a boot reads them: the cross-field check does not run under `test`. */
+const boot = (environment: Record<string, string>) => () =>
+    assertConfigIn([accountConfig.slice], { NODE_ENV: 'development', ...environment });
+
+describe('the settings of an account nobody confirms', () => {
+    it('are on by default: reminders on days 3 and 6, locked on 7, erased 30 days later', () => {
+        expect(accountConfig().NODE_UNVERIFIED_REMINDER_DAYS).toEqual([3, 6]);
+        expect(accountConfig().NODE_UNVERIFIED_DELETE_DAYS).toBe(7);
+        expect(accountConfig().NODE_UNVERIFIED_ERASE_DAYS).toBe(30);
+    });
+
+    it('refuses a reminder that is not before the lock', () => {
+        expect(
+            boot({ NODE_UNVERIFIED_REMINDER_DAYS: '3,7', NODE_UNVERIFIED_DELETE_DAYS: '7' })
+        ).toThrow(
+            /NODE_UNVERIFIED_REMINDER_DAYS has 7, which is not below NODE_UNVERIFIED_DELETE_DAYS \(7\)/
+        );
+    });
+
+    it('takes any reminder days once the feature is off', () => {
+        expect(
+            boot({ NODE_UNVERIFIED_REMINDER_DAYS: '3,7', NODE_UNVERIFIED_DELETE_DAYS: '0' })
+        ).not.toThrow();
+    });
+});
+
+describe('the dates of an account nobody confirms', () => {
+    const signedUp = new Date('2026-01-01T12:00:00Z');
+
+    it('sets the lock and both reminders from the start of the clock', () => {
+        expect(unverifiedClock(signedUp)).toEqual({
+            unverifiedDueAt: new Date('2026-01-08T12:00:00Z'),
+            unverifiedRemindersDue: [
+                new Date('2026-01-04T12:00:00Z'),
+                new Date('2026-01-07T12:00:00Z')
+            ]
+        });
+    });
+
+    it('sets no date at all with delete days 0', () => {
+        setEnvironment({ NODE_UNVERIFIED_DELETE_DAYS: '0' });
+        expect(unverifiedClock(signedUp)).toEqual({});
+    });
+
+    it('erases 30 days after the lock', () => {
+        expect(unverifiedEraseAt(new Date('2026-01-08T12:00:00Z'))).toEqual(
+            new Date('2026-02-07T12:00:00Z')
+        );
+    });
+
+    it('keeps the link alive 7 days past the erasure', () => {
+        expect(unverifiedLinkEndsAt(new Date('2026-01-08T12:00:00Z'))).toEqual(
+            new Date('2026-02-14T12:00:00Z')
         );
     });
 });

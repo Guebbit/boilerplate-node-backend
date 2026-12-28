@@ -82,7 +82,7 @@ A build failure mid-restore answers a `500` problem document with the real cause
 
 ### The clock
 
-`Date` alone is faked (`@sinonjs/fake-timers`, `toFake: ['Date']`, `shouldAdvanceTime`), installed by `scenarios/run-server.ts` before the app loads. Timers, the Mongo driver's heartbeats and `performance` stay real, so nothing freezes. The interface and the slot the routes read it from are in `scenarios/support/demo-clock.ts`, with the fake; the package is a dev dependency and a production image never loads it.
+`Date` alone is faked (`@sinonjs/fake-timers`, `toFake: ['Date']`, `shouldAdvanceTime`), installed by `scenarios/run-server.ts` before the app loads. Timers, the Mongo driver's heartbeats and `performance` stay real, so nothing freezes. The interface and the slot the routes read it from are in `scenarios/support/demo-clock.ts`, with the fake; the package is a dev dependency and a production image never loads it. One trap: a model compiled after the fake has no date caster for a bare `[Date]`, so a list of dates is declared `[Schema.Types.Date]`.
 
 ```mermaid
 flowchart LR

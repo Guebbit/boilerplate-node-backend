@@ -126,8 +126,13 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
         -u "$MONGO_ROOT_USER" -p --authenticationDatabase admin "<MONGO_DB>" --eval '
           db.sessions.deleteMany({});
           db.verificationtokens.deleteMany({ type: { $nin: ["account-restore", "email-change-undo"] } });
+          db.users.updateMany({ deletedBy: "unverified" }, { $unset: { deletedAt: "", deletedBy: "" } });
+          db.users.updateMany({ unverifiedDueAt: { $exists: true } }, { $unset: { unverifiedDueAt: "", unverifiedRemindersDue: "" } });
         '
     ```
+
+    The last two lines open what the unconfirmed-account job locked and drop every one of its dates, so everyone not yet
+    confirmed gets a fresh week, two reminders and new links: nobody is erased on the strength of an old snapshot.
 
     Everyone signs in again. In `jwt` mode an access token already issued still works until it expires (10
     minutes). Then give staff the **post-snapshot security list**: what the restore undid that no script can redo.
@@ -171,7 +176,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 
 #### Erasures after a restore
 
-A backup kept for six months holds whatever was erased since. The duty to **re-apply every erasure after a restore, before use** is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and comply with them on restored systems. A stack whose modules keep no erasure ledger has nothing to re-apply but the owner's own list: what was deleted by hand for a [request](./requests-without-an-account.md) is deleted again, once step 5 has started the app, over its loopback port and before the normal proxy block goes back. A module that erases personal data brings its ledger, its re-application script and the step above. The ledger records accounts only: what else was deleted by hand for a [request](./requests-without-an-account.md) (a note, a waiting address, an unsent mail) is repeated from that list too. The promise is stated at [Data retention](../understand/data-retention.md#backups-and-erasure).
+A backup kept for six months holds whatever was erased since. The duty to **re-apply every erasure after a restore, before use** is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and comply with them on restored systems. A stack whose modules keep no erasure ledger has nothing to re-apply but the owner's own list: what was deleted on the screens for a [request](./requests-without-an-account.md) is deleted again, once step 5 has started the app, over its loopback port and before the normal proxy block goes back. A module that erases personal data brings its ledger, its re-application script and the step above. The ledger records accounts only: what else was deleted by hand for a [request](./requests-without-an-account.md) is repeated from that list too. A waiting address and an unsent mail are repeated in step 4, before anything starts, because a worker sends a restored mail at once: run the [search block](./requests-without-an-account.md#search-by-hand), then the [delete block](./requests-without-an-account.md#delete-by-hand) (the database is up then, as in 4c). A note is repeated once step 5 has started the app. The promise is stated at [Data retention](../understand/data-retention.md#backups-and-erasure).
 
 ### 2 · Uploaded images {#uploaded-images}
 

@@ -36,9 +36,13 @@ export type UserOverrides = Omit<
     'verifiedAt' | 'analyticsConsentAt' | 'purgeAt' | 'role'
 > & {
     /** Who locked the account when it was not an admin; with `owner`, `purgeAt` says when it is erased. */
-    deletedBy?: 'reaper' | 'owner';
+    deletedBy?: 'reaper' | 'owner' | 'unverified';
     /** When an owner-scheduled erasure falls due. Never on the wire. */
     purgeAt?: Date;
+    /** An unconfirmed account's next step: the lock, then the erasure. Never on the wire. */
+    unverifiedDueAt?: Date;
+    /** The reminder mails still to queue. Never on the wire. */
+    unverifiedRemindersDue?: Date[];
     /** Plaintext. Hashed by the model's pre-save hook, never by a fixture. */
     password?: string;
     /** Enrolled second factors — the contract exposes only `twoFactorEnabledAt`. */

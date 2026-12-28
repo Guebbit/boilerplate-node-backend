@@ -252,6 +252,9 @@ export const restoreById = (
         // Else the reaper's next run finds the old warning, or the old quiet stretch, and locks it again.
         user.inactivityWarnedAt = undefined;
         user.lastActiveAt = new Date();
+        // Likewise `reap:unverified-accounts`: without its dates the next run starts a fresh week.
+        user.unverifiedDueAt = undefined;
+        user.unverifiedRemindersDue = undefined;
         return userRepository.save(user).then((saved) => {
             recordAudit(context, {
                 action: usersAuditActions.ADMIN_USER_RESTORED,

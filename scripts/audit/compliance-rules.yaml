@@ -410,6 +410,10 @@ rules:
           (account/services/two-factor-lockout.ts, account/two-factor/lockout.ts). The inactivity
           reaper warns by mail; any sign-in before the deletion resets it; after the soft delete
           only staff can restore the account within the grace (account/services/reap-inactive.ts).
+          An account whose address nobody confirmed is reminded by mail, locked on day 7 and erased
+          30 days later, with no person in the loop; the mailed link, a corrected address and a
+          finished password reset open it, and staff can restore it
+          (account/services/reap-unverified.ts).
           [Legal judgement needed: whether automated-decision rules apply on core given the two-factor lockout and the inactivity reaper; provided by the user]
       evidence:
           backend:
@@ -417,6 +421,7 @@ rules:
               - src/infrastructure/adapters/antibot.ts, src/modules/account/services/signup.ts
               - src/modules/account/services/two-factor-lockout.ts
               - src/modules/account/jobs.ts, src/modules/account/services/reap-inactive.ts
+              - src/modules/account/services/reap-unverified.ts
           frontend: []
       references:
           - GDPR Art. 22(1) and 22(3), Recital 71

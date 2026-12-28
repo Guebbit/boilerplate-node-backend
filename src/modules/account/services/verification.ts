@@ -13,7 +13,7 @@
 
 import type { ClientSession } from 'mongoose';
 import { t } from '@infrastructure/i18n';
-import { accountConfig } from '../config';
+import { accountConfig, unverifiedEraseAt, unverifiedLinkEndsAt } from '../config';
 import { type UserDocument } from '@modules/users';
 import { accountUserService } from '@modules/users/friends/account';
 import {
@@ -49,7 +49,8 @@ import { sessionEnded } from '../domain/epoch';
 /**
  * Seconds between two verification emails for one account — what the client counts down before
  * re-enabling its Resend button. Longer than the 2FA code's 30 s: that one is a six-digit code
- * someone is typing right now, this one is a link that stays good for `NODE_EMAIL_VERIFY_TTL_MS`.
+ * someone is typing right now, this one is a link that stays good for `NODE_EMAIL_VERIFY_TTL_MS`,
+ * or for an account never confirmed until seven days past its planned erasure.
  */
 export const VERIFY_RESEND_SECONDS = 60;
 
@@ -73,21 +74,31 @@ const VERIFICATION_TARGETS: Record<
  * is the one that works". Both kinds share a lifetime, tunable because the safe direction is
  * SHORTER and how long an unclaimed mailbox stays trustworthy is a deployment's call.
  *
- * A waiting email change ends with its undo link, so its confirmation link never outlives that.
+ * An account nobody has confirmed gets a link that lasts until its erasure instead, so the link
+ * still opens it after the lock. A waiting email change ends with its undo link, so its
+ * confirmation link never outlives that.
  *
  * @param userId - the account
  * @param type - which address the link proves
  * @param options - `session`: the transaction the link commits with; `endsAt`: the latest moment
- *   the link may work to; `address`: an email-change link only, where it is mailed
+ *   the link may work to; `address`: an email-change link only, where it is mailed;
+ *   `unverifiedDueAt`: the account's own date, when it has one
  * @returns the plaintext token
  * @internal Mints a link for any account; only this module's flows may, so it stays off `accountService`.
  */
 export const issueVerificationLink = (
     userId: string,
     type: VerifyLinkType,
-    { session, endsAt, address }: { session?: ClientSession; endsAt?: Date; address?: string } = {}
+    {
+        session,
+        endsAt,
+        address,
+        unverifiedDueAt
+    }: { session?: ClientSession; endsAt?: Date; address?: string; unverifiedDueAt?: Date } = {}
 ): Promise<string> => {
-    const ttlMs = accountConfig().NODE_EMAIL_VERIFY_TTL_MS;
+    const ttlMs = unverifiedDueAt
+        ? unverifiedLinkEndsAt(unverifiedDueAt).getTime() - Date.now()
+        : accountConfig().NODE_EMAIL_VERIFY_TTL_MS;
     return issueToken(
         userId,
         type,
@@ -119,11 +130,13 @@ export const mailVerificationLink = (
      * The recipient's OWN language, exactly as the reset and delete emails choose theirs: the copy
      * is finished before the job is published, so the worker needs no locale at all.
      */
+    const { unverifiedDueAt: lockAt } = user;
     const mail = verifyRequestEmail(
         recipientLocale(user.locale, context),
         greetableName(user, address),
         token,
-        target.route
+        target.route,
+        lockAt && { lockAt, eraseAt: unverifiedEraseAt(lockAt) }
     );
     // Urgent: a token-bearing link the user is actively waiting on, not a notification.
     return sendAccountMail(address, mail, { urgent: true });
@@ -136,9 +149,9 @@ export const mailVerificationLink = (
  * @returns resolves when the job is queued
  */
 export const sendVerificationEmail = (user: UserDocument, context: CallerContext): Promise<void> =>
-    issueVerificationLink(user.id, EMAIL_VERIFY_TOKEN_TYPE).then((token) =>
-        mailVerificationLink(user, context, EMAIL_VERIFY_TOKEN_TYPE, token)
-    );
+    issueVerificationLink(user.id, EMAIL_VERIFY_TOKEN_TYPE, {
+        unverifiedDueAt: user.unverifiedDueAt
+    }).then((token) => mailVerificationLink(user, context, EMAIL_VERIFY_TOKEN_TYPE, token));
 
 /**
  * The explicit re-send, `POST /account/email-verification/resend`: a user asking for the mail.
@@ -294,7 +307,8 @@ export const resendPendingEmailVerificationFor = (
             issueVerificationLink(user.id, EMAIL_CHANGE_TOKEN_TYPE, {
                 endsAt: user.emailUndoUntil,
                 // The address the mail below goes to, not a fresh read of the account.
-                address: pendingEmail
+                address: pendingEmail,
+                unverifiedDueAt: user.unverifiedDueAt
             })
                 .then((token) =>
                     withdrawIfSessionsEnded(user.id, context.sessionEpoch, token).then(() =>

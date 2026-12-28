@@ -62,6 +62,34 @@ export const setPassword = (
 };
 
 /**
+ * The address was proven: open the lock `reap:unverified-accounts` made and drop its dates. A lock
+ * by staff, the owner or the quiet-accounts job stays. It writes the database, not the loaded copy:
+ * that copy can be older than the lock, and saving it would leave a confirmed account locked.
+ *
+ * @param user - the account as just saved; the four fields are cleared on it too
+ * @param session - the transaction that saved the proof
+ * @returns `user`, unmarked, so no later save writes those fields again
+ * @internal Opens a locked account; only a proof of the address may call it.
+ */
+export const endUnverifiedClock = (
+    user: UserDocument,
+    session: ClientSession
+): Promise<UserDocument> =>
+    userRepository.endUnverifiedClock(user.id, session).then(() => {
+        if (user.deletedBy === 'unverified') {
+            user.deletedAt = undefined;
+            user.deletedBy = undefined;
+            user.unmarkModified('deletedAt');
+            user.unmarkModified('deletedBy');
+        }
+        user.unverifiedDueAt = undefined;
+        user.unverifiedRemindersDue = undefined;
+        user.unmarkModified('unverifiedDueAt');
+        user.unmarkModified('unverifiedRemindersDue');
+        return user;
+    });
+
+/**
  * Prove an account's email: stamp `verifiedAt` and save — document-only, per this file's own
  * module docblock. No role moves: `verifiedAt` is what turns the computed `unverified` audience
  * into `customer` (`markVerified` in `account/services/verification.ts` is the password-reset
@@ -76,7 +104,7 @@ export const markEmailVerified = (
     session: ClientSession
 ): Promise<UserDocument> => {
     user.verifiedAt = new Date();
-    return userRepository.save(user, session);
+    return userRepository.save(user, session).then((saved) => endUnverifiedClock(saved, session));
 };
 
 /**
@@ -129,7 +157,9 @@ export const applyEmailChange = (
         // The address is the recovery channel: whoever held the account under the old one is out now.
         return userRepository.bumpSessionEpoch(user.id, new Date(), session).then((epoch) => {
             if (!epoch) throw new MongooseError.DocumentNotFoundError(user.id);
-            return saveAnnouncingEmail(user, session);
+            return saveAnnouncingEmail(user, session).then((saved) =>
+                endUnverifiedClock(saved, session)
+            );
         });
     });
 

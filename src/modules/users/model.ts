@@ -52,6 +52,15 @@ export interface UserRecord extends Omit<
     inactivityWarnedAt?: Date;
 
     /**
+     * The next step's date of an account whose address nobody confirmed: the lock while it is open,
+     * the erasure once `reap:unverified-accounts` locked it. Never on the wire.
+     */
+    unverifiedDueAt?: Date;
+
+    /** The reminder mails still to queue; one leaves the list when it is queued. */
+    unverifiedRemindersDue?: Date[];
+
+    /**
      * The account's last proof of life: stamped (at most once a day) on every session mint and every
      * refresh, and by a staff restore, so the quiet clock starts again. Never on the wire.
      * `LAST_ACTIVE_EXPR` in `./repository` reads it, with `createdAt` as the fallback for an account
@@ -70,9 +79,10 @@ export interface UserRecord extends Omit<
      * Who soft-deleted the account, when it was not an admin: `reaper` marks
      * `reap:inactive-accounts`'s own soft delete, the only thing its hard-delete stage may later
      * erase; `owner` marks the account holder's own `DELETE /account`, which carries a
-     * {@link purgeAt}. Cleared by a restore. Never on the wire.
+     * {@link purgeAt}; `unverified` marks `reap:unverified-accounts`'s lock, which confirming the
+     * address opens. Cleared by a restore. Never on the wire.
      */
-    deletedBy?: 'reaper' | 'owner';
+    deletedBy?: 'reaper' | 'owner' | 'unverified';
 
     /**
      * When the owner-scheduled erasure falls due. Stored, not derived, so changing the grace knob
@@ -146,8 +156,8 @@ export interface UserRecord extends Omit<
     authenticatorEnabledAt?: Date;
 
     /**
-     * When the address was proven, or absent until it is — informational only, see the schema
-     * field's own doc comment. Same ISO-string-vs-`Date` redeclaration as `createdAt`/`updatedAt`.
+     * When the address was proven, or absent until it is — no route refuses for lack of it, see the
+     * schema field's own doc comment. Same ISO-string-vs-`Date` redeclaration as `createdAt`/`updatedAt`.
      */
     verifiedAt?: Date | null;
 
@@ -458,8 +468,8 @@ export const userSchema = new Schema<UserDocument, UserModel>(
          * the role can be reassigned: the moment an operator grants a staff role to an unproven
          * address, that grant would otherwise be the only evidence the address was never proven.
          * Set by `confirmEmailVerification`/`confirmEmailChange`/`completePasswordReset` — every
-         * route that proves the mailbox — and read by the OAuth link path, which refuses to link
-         * onto an account that never proved its own address.
+         * route that proves the mailbox. Read by the OAuth link path, which refuses to link onto an
+         * account that never proved its own address, and by `reap:unverified-accounts`, which ends one.
          */
         verifiedAt: {
             type: Date,
@@ -503,6 +513,16 @@ export const userSchema = new Schema<UserDocument, UserModel>(
         inactivityWarnedAt: {
             type: Date
         },
+        unverifiedDueAt: {
+            type: Date
+        },
+        /* `default: undefined`: an account the job does not follow stores no empty list. */
+        unverifiedRemindersDue: {
+            // Mongoose 9: for a list it keeps the raw `Date` constructor, so under the demo's fake
+            // clock a bare `[Date]` compiles without a date caster and refuses every write.
+            type: [Schema.Types.Date],
+            default: undefined
+        },
         lastActiveAt: {
             type: Date
         },
@@ -511,7 +531,7 @@ export const userSchema = new Schema<UserDocument, UserModel>(
         },
         deletedBy: {
             type: String,
-            enum: ['reaper', 'owner']
+            enum: ['reaper', 'owner', 'unverified']
         },
         purgeAt: {
             type: Date
@@ -708,9 +728,9 @@ userSchema.index(
 /**
  * A pending email change is claimed by at most one account at a time — same UNIQUE reasoning as
  * `users_email`, and load-bearing for the same reason: the request-time collision check
- * (`account/services/email-change.ts`) and the confirm-time swap into `email` are up to 24 hours
- * apart, so this index, not the request-time read, is what actually stops two accounts racing to
- * claim one address. `partialFilterExpression` restricts it to documents that HOLD one — most
+ * (`account/services/email-change.ts`) and the confirm-time swap into `email` are apart by up to 24
+ * hours (a confirmed account) or seven days past the planned erasure (one never confirmed), so this
+ * index, not the request-time read, is what stops two accounts racing to claim one address. `partialFilterExpression` restricts it to documents that HOLD one — most
  * users never have `pendingEmail` set, and an unfiltered unique index would index every absent
  * value as an equal `null`, colliding on the second such account.
  */
@@ -740,6 +760,14 @@ userSchema.index(
 userSchema.index(
     { purgeAt: 1 },
     { name: 'users_purge_at', partialFilterExpression: { purgeAt: { $exists: true } } }
+);
+/** `reap:unverified-accounts`'s reads: only the accounts whose address is still unconfirmed. */
+userSchema.index(
+    { unverifiedDueAt: 1 },
+    {
+        name: 'users_unverified_due_at',
+        partialFilterExpression: { unverifiedDueAt: { $exists: true } }
+    }
 );
 /**
  * `deletedAt` is deliberately not indexed. The admin listing filters `active` instead, and the one
@@ -777,6 +805,8 @@ const WIRE_OMITTED_FIELDS = [
     'lastActiveAt',
     'inactivityMinimisedAt',
     'deletedBy',
+    'unverifiedDueAt',
+    'unverifiedRemindersDue',
     'twoFactorMethods',
     'pendingAuthenticator',
     'authenticatorEnabledAt',
@@ -816,7 +846,8 @@ export const applyUserTransform = applySerialization(userSchema, {
     /**
      * `password` is a secret; `pendingImageKey` is document-only bookkeeping for the
      * image digest pipeline, never part of the `User` contract — same reasoning as every image-bearing model.
-     * `inactivityWarnedAt`, `lastActiveAt`, `inactivityMinimisedAt` and `deletedBy` are the reaper's own bookkeeping, same treatment.
+     * `inactivityWarnedAt`, `lastActiveAt`, `inactivityMinimisedAt`, `deletedBy` and the two
+     * `unverified*` dates are the scheduled jobs' own bookkeeping, same treatment.
      * `twoFactorMethods`/`twoFactorBackupCodes`/`twoFactorBackupCodeSalt` are 2FA credential material —
      * `twoFactorEnabledAt` alone is the `User` contract's business, same asymmetry as
      * the schema's own `select: false` split above. `oauthAccounts` gets the same treatment: not

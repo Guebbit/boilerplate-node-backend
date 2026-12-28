@@ -22,9 +22,15 @@ export const usersAuditActions = {
     ADMIN_USER_SOFT_DELETED: 'admin.user.soft_deleted',
     ADMIN_USER_ERASED: 'admin.user.erased',
     ADMIN_USER_RESTORED: 'admin.user.restored',
-    /** The inactivity reaper's own soft delete — the trail for the account it takes offline. */
+    /**
+     * A job's own soft delete, the trail for the account it takes offline: the inactivity reaper's,
+     * or the lock of an address never confirmed (`metadata.reason: 'unverified'`).
+     */
     SYSTEM_USER_SOFT_DELETED: 'system.user.soft_deleted',
-    /** The inactivity reaper's own hard delete — nobody at the keyboard, so not `admin.*`. */
+    /**
+     * A hard delete with nobody at the keyboard, so not `admin.*`: the inactivity reaper's, or the
+     * erasure of an address never confirmed.
+     */
     SYSTEM_USER_ERASED: 'system.user.erased',
     /** `ops:reapply-erasures` set or cleared an owner's deletion lock on a restored database. */
     SYSTEM_USER_DELETION_LOCK_RESTORED: 'system.user.deletion_lock_restored',

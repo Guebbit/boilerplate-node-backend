@@ -83,6 +83,7 @@ export const notesConfig = defineConfig({
 | `currency`                     | An ISO-4217 code, stored upper-case; an unknown code is refused       |
 | `locale` / `locales`           | A BCP 47 tag (or list), stored canonical (`pt-BR`); malformed refused |
 | `csv`                          | A comma-separated list, blank members dropped                         |
+| `ints`                         | Rising whole numbers from 1, comma-separated; `0` is the empty list   |
 | `keyRing` / `versionedKeyRing` | A rotation ring, newest first; `version:key` for the second           |
 
 ## `.env-example`

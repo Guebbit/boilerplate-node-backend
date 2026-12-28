@@ -28,6 +28,7 @@ import { recordAudit } from '@infrastructure/observability/audit';
 import { accountAnalyticsEvents } from '../analytics';
 import { accountAuditActions } from '../audit';
 import { analyticsAnswer, termsAcceptance } from '../consent-record';
+import { unverifiedClock } from '../config';
 
 /**
  * The body `POST /account/signup` accepts, once parsed: the contract's `SignupBody` (strict, so an
@@ -122,6 +123,8 @@ const createAccountIfEmailFree = (
                     password: input.password,
                     ...analyticsAnswer(input.analyticsConsent),
                     ...termsAcceptance(),
+                    // Nobody has proven the address yet: `reap:unverified-accounts` follows it.
+                    ...unverifiedClock(new Date()),
                     /**
                      * The language they signed up in, kept for work that happens later without a
                      * request to read `Accept-Language` from — a queued email, a nightly job.
