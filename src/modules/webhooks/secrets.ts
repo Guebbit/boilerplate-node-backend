@@ -6,8 +6,9 @@
  * `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`, a required `versionedKeyRing` field) — shared with
  * `account/two-factor/totp.ts`'s TOTP secret encryption.
  *
- * A plaintext secret exists only while it is minted and returned, and while one delivery attempt
- * signs with it; `./model`'s `WebhookSubscriptionDocument.secrets` never carries it.
+ * A plaintext secret exists only while it is minted and returned, while one delivery attempt signs
+ * with it, and while a reading answers it; `./model`'s `WebhookSubscriptionDocument.secrets` never
+ * carries it.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -60,7 +61,7 @@ export const decryptRingSecret = (stored: string, entryId: string): string =>
         'webhook secret'
     );
 
-/** A new ring entry, and the plaintext it was minted with — the caller hands the plaintext back exactly once. */
+/** A new ring entry, and the plaintext it was minted with, which the caller hands back. */
 export const mintRingSecret = (): { entry: WebhookSecretRingEntry; plaintext: string } => {
     const plaintext = generatePlaintextSecret();
     const id = randomUUID();

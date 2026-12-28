@@ -19,9 +19,9 @@ import { DAY_SECONDS } from '@domain-primitives/time';
 
 /**
  * One secret in a subscription's ring — see `./secrets` for encryption at rest and rotation.
- * `ciphertext` is the ONLY form ever persisted; the plaintext exists for the seconds between
- * minting it and returning it in an HTTP response, and again in memory for as long as a delivery
- * attempt needs it to sign.
+ * `ciphertext` is the ONLY form ever persisted. The plaintext is in memory only while an HTTP
+ * response answers it (the call that minted it, or a reading by whoever may) and for as long as a
+ * delivery attempt needs it to sign.
  */
 export interface WebhookSecretRingEntry {
     id: string;

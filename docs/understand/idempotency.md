@@ -160,9 +160,9 @@ cuts in-use connections on `close()`, so without it a deploy loses a mark now an
 
 ## Named exceptions
 
-Every POST or PATCH whose repeat would write again accepts an optional key
-([write methods](write-methods.md#retrying-a-post)). The ones that take none are listed
-here, each with the reason a repeat is safe, because the IETF draft asks that an exception be
+A POST or PATCH whose repeat would write again accepts an optional key
+([write methods](write-methods.md#retrying-a-post)), unless its class is named here. Each class
+below takes none, for the reason given, because the IETF draft asks that an exception be
 published:
 
 | Class                                | Why a retry is safe                                   | Examples                                                                                                         |
@@ -184,11 +184,24 @@ The replay carries the stored status, body, `Content-Type` and the `Location`, `
 `Retry-After` is not replayed: a stored 503 must not say "retry later" for the whole retention
 window, under a key that can never succeed.
 
+A route whose answer carries a secret mounts `idempotencyKeyWithout(['<field>'])` in place of
+`idempotencyKey`: the named top-level fields are never stored, because a ledger must not hold a
+secret. The first answer carries them and a replay does not, so the replay is not the first answer
+again ([where we differ](api-standards.md#where-we-differ-and-why) from the draft's §2.6). The
+route answers an object literal; for anything else the status is stored with no body, and an
+`error` line says so. No route of the empty tier uses it.
+
+Only the named top-level fields are left out. The same value nested deeper, or under another name,
+**is** stored, so the route names every field that carries it and answers it at the top level. The
+list covers the body only, not the replayed headers: an `ETag` worked out from the whole answer is a
+short digest of it, the left-out fields included (harmless for a long random secret, not for a short
+code), and a replay sends that tag with the shortened body.
+
 The one answer the ledger stores that no handler wrote is `IDEMPOTENCY_OUTCOME_UNKNOWN`: it
 spends the key like any other stored answer.
 
-The ledger never sees a 429. Every budget refuses before the key is claimed (a limiter is mounted
-before `idempotencyKey` on every keyed route, walked by
+The ledger never sees a 429. Every budget refuses before the key is claimed (every limiter a keyed
+route has is mounted before `idempotencyKey`, walked by
 `tests/cross-cutting/limiters-before-the-idempotency-key.test.ts`), so a retry after the wait runs
 for real. Stripe's rule: errors before execution begins, rate limiting among them, don't cache a
 result ([verified](https://docs.stripe.com/error-low-level)). A handler must not answer 429 after

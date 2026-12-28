@@ -71,7 +71,8 @@ A status or flag moves through an action when the move has its OWN effect, guard
 
 A **line** is a part of a parent with no life of its own: a note's cover image. It is written through the
 parent. It has no read of its own: where a line has a URL, that URL only adds, changes or removes
-the line.
+the line. One value is the exception, a webhook secret's:
+[a line is written through its parent](./write-methods-post.md#a-line-is-written-through-its-parent).
 
 ### A child created under its parent
 
@@ -102,8 +103,9 @@ never a 403 that confirms it exists), and answers the same shape the list rows c
 
 ### Retrying a POST
 
-A POST is not idempotent: sent twice, it may create twice. Every POST or PATCH whose repeat would
-write again accepts an optional `Idempotency-Key`. Where a repeat would move money or stock twice (the do-not-retry class) the key is
+A POST is not idempotent: sent twice, it may create twice. A POST or PATCH whose repeat would
+write again accepts an optional `Idempotency-Key`, unless its class is named in
+[Named exceptions](idempotency.md#named-exceptions). Where a repeat would move money or stock twice (the do-not-retry class) the key is
 required (400 without it), and a key whose first attempt never reported an outcome answers a stored
 409 `IDEMPOTENCY_OUTCOME_UNKNOWN` instead of running again. See
 

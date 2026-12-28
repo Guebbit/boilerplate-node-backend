@@ -36,7 +36,7 @@ const spec = parse(readFileSync(path.resolve(__dirname, '../../openapi.yaml'), '
 /** The schema a subscription is read with. */
 const subscription = spec.components.schemas.WebhookSubscription;
 
-/** The schema returned once, on creation, which also carries the secret. */
+/** The schema returned by a create or a rotation, which also carries the secret. */
 const created = spec.components.schemas.WebhookSubscriptionCreated;
 
 describe('WebhookSubscriptionCreated mirrors WebhookSubscription', () => {

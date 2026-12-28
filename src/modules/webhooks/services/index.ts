@@ -18,7 +18,11 @@ export type { WebhookEventCatalogEntry } from '@types';
 export type { SubscriptionWithMintedSecrets, SubscriptionListFilters } from './subscriptions';
 export type { DeliveryListFilters } from './deliveries';
 
-/** The services barrel — controllers call through this, never the bare functions. */
+/**
+ * The services barrel — controllers call through this, never the bare functions. The one exception
+ * is the secret reading: `readSecret` checks neither the permission nor the code, which both sit on
+ * its route, so it is not published here.
+ */
 export const webhooksService = {
     listSubscriptions: subscriptions.list,
     createSubscription: subscriptions.create,

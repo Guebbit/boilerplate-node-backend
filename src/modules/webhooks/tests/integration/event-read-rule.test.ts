@@ -8,7 +8,7 @@
 
 import { setupTestDb } from '@tests/setup-test-db';
 import { callerAs } from '@tests/callers';
-import { create, createSecret, list, update } from '../../services/subscriptions';
+import { create, createSecret, list, readSecret, update } from '../../services/subscriptions';
 import { get, list as listDeliveries, replay } from '../../services/deliveries';
 import { processDeliveryJob } from '../../services/attempt';
 import { registerWebhookCatalog } from '../../services/catalog';
@@ -108,6 +108,30 @@ describe('createSecret', () => {
 
         expect(asSeenByManager.items[0]?.actions.createSecret).toBe(false);
         expect(asSeenByAdmin.items[0]?.actions.createSecret).toBe(true);
+    });
+});
+
+describe('readSecret', () => {
+    it('refuses a manager reading the secret of a stream they may not read', async () => {
+        const subscription = await adminSubscription(['user.updated']);
+
+        const result = await readSecret(
+            String(subscription._id),
+            subscription.secrets[0].id,
+            asManager
+        );
+
+        expect(codeOf(result)).toBe('WEBHOOK_EVENT_READ_REQUIRED');
+    });
+
+    it('shows the manager that reading is off, and the admin that it is on', async () => {
+        await adminSubscription(['user.updated']);
+
+        const asSeenByManager = await list(asManager, {});
+        const asSeenByAdmin = await list(asAdmin, {});
+
+        expect(asSeenByManager.items[0]?.actions.readSecret).toBe(false);
+        expect(asSeenByAdmin.items[0]?.actions.readSecret).toBe(true);
     });
 });
 

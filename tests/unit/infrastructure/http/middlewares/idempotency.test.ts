@@ -24,6 +24,7 @@ import { rejectResponse } from '@infrastructure/http/response';
 import { idempotencyRecordModel } from '@infrastructure/http/middlewares/idempotency-model';
 import {
     idempotencyKey,
+    idempotencyKeyWithout,
     registerOutcomeUnknownSink,
     requireIdempotencyKey,
     settleIdempotencyMarks,
@@ -380,6 +381,34 @@ const makeHeaderResponse = (initial: Record<string, string> = {}) => {
     });
 };
 
+/** The `$set` of the latest ledger write. */
+const lastStored = (): Record<string, unknown> =>
+    (updateOne.mock.calls.at(-1) as [unknown, { $set: Record<string, unknown> }])[1].$set;
+
+/**
+ * Answer `body` through a route that keeps `secret` out of the ledger.
+ *
+ * @returns the response's own `json`, which the middleware wraps: what the caller was sent
+ */
+const answerNamingSecret = async (body: unknown) => {
+    const response = makeHeaderResponse();
+    response.statusCode = 201;
+    const sent = response.json;
+
+    idempotencyKeyWithout(['secret'])(makeRequest('key-1', { a: 1 }), response, jest.fn());
+    await flush();
+    response.json(body);
+    return sent;
+};
+
+/** Stands in for a Mongoose document: its fields are reachable only through `toJSON`. */
+class DocumentLike {
+    /** The only door to the fields, as on a real document. */
+    toJSON() {
+        return { id: 'w1', secret: 'whsec_1' };
+    }
+}
+
 describe('an answer that is stored and replayed', () => {
     beforeEach(() => {
         create.mockReset();
@@ -559,6 +588,141 @@ describe('an answer that is stored and replayed', () => {
         await flush();
 
         expect(response.getHeader('etag')).toBe('"5.abc"');
+    });
+
+    it.each([
+        ['an object literal', { id: 'w1', secret: 'whsec_1' }],
+        [
+            'an object with no prototype',
+            Object.assign(Object.create(null) as object, { id: 'w1', secret: 'whsec_1' })
+        ]
+    ])(
+        'stores the answer without the fields the route names, and sends them to the first caller: %s',
+        async (_label, answer) => {
+            const sent = await answerNamingSecret(answer);
+
+            expect(lastStored().body).toStrictEqual({ id: 'w1' });
+            expect(sent).toHaveBeenCalledWith(answer);
+            expect(answer).toHaveProperty('secret', 'whsec_1');
+        }
+    );
+
+    it('names top-level fields only: one of the same name deeper is stored', async () => {
+        await answerNamingSecret({ id: 'w1', secret: 'whsec_1', nested: { secret: 'kept' } });
+
+        expect(lastStored().body).toStrictEqual({ id: 'w1', nested: { secret: 'kept' } });
+    });
+
+    it('leaves the named fields out after a takeover too', async () => {
+        const fingerprint = await fingerprintOfFirstClaim();
+        collideWithInFlight(fingerprint, 60 * 60_000);
+        updateOne.mockReturnValueOnce({ exec: () => Promise.resolve({ modifiedCount: 1 }) });
+        const response = makeHeaderResponse();
+
+        idempotencyKeyWithout(['secret'])(makeRequest('key-1', { a: 1 }), response, jest.fn());
+        await flush();
+        await flush();
+        response.json({ id: 'w1', secret: 'whsec_1' });
+
+        expect(lastStored().body).toStrictEqual({ id: 'w1' });
+    });
+
+    it.each([
+        ['a document', new DocumentLike()],
+        ['an array of documents', [new DocumentLike()]],
+        ['a string', 'whsec_1']
+    ])(
+        'stores no body at all when the answer is not an object literal: %s',
+        async (_label, answer) => {
+            const error = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+
+            const sent = await answerNamingSecret(answer);
+
+            expect(sent).toHaveBeenCalledWith(answer);
+            const stored = lastStored();
+            expect(stored).toMatchObject({ state: 'done', status: 201 });
+            expect(stored.body).toBeUndefined();
+            expect(error).toHaveBeenCalledTimes(1);
+            expect(error).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    key: 'key-1',
+                    message: expect.stringContaining('the answer is not an object literal')
+                })
+            );
+            error.mockRestore();
+
+            // The repeat: the status with no body, and the handler does not run a second time.
+            const [[{ fingerprint }]] = create.mock.calls as [{ fingerprint: string }][];
+            create.mockRejectedValueOnce({ code: 11_000 });
+            findOne.mockReturnValueOnce({
+                lean: () => ({ exec: () => Promise.resolve({ ...stored, fingerprint }) })
+            });
+            const repeat = makeHeaderResponse();
+            const next = jest.fn();
+
+            idempotencyKeyWithout(['secret'])(makeRequest('key-1', { a: 1 }), repeat, next);
+            await flush();
+            await flush();
+
+            expect(repeat.status).toHaveBeenCalledWith(201);
+            expect(repeat.end).toHaveBeenCalledTimes(1);
+            expect(repeat.json).not.toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
+        }
+    );
+
+    it('records a bodiless answer of such a route without an error line', async () => {
+        const error = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+        const response = makeHeaderResponse();
+        response.statusCode = 202;
+
+        idempotencyKeyWithout(['secret'])(makeRequest('key-1', { a: 1 }), response, jest.fn());
+        await flush();
+        response.end();
+
+        expect(lastStored()).toMatchObject({ state: 'done', status: 202, body: undefined });
+        expect(error).not.toHaveBeenCalled();
+        error.mockRestore();
+    });
+
+    it('records an answer of null from such a route as it is, without an error line', async () => {
+        const error = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+
+        const sent = await answerNamingSecret(null);
+
+        expect(sent).toHaveBeenCalledWith(null);
+        expect(lastStored()).toMatchObject({ state: 'done', status: 201, body: null });
+        expect(error).not.toHaveBeenCalled();
+        error.mockRestore();
+    });
+
+    it('stores a refusal whole', async () => {
+        const response = makeResponseStub();
+        Object.assign(response, { statusCode: 422 });
+
+        idempotencyKeyWithout(['secret'])(makeRequest('key-1', { a: 1 }), response, jest.fn());
+        await flush();
+        rejectResponse(response, 422, ['bad address']);
+
+        expect(lastStored().body).toMatchObject({
+            status: 422,
+            errors: [expect.objectContaining({ message: 'bad address' })]
+        });
+    });
+
+    it('is named for the route walks that look for the key claim by name', () => {
+        expect(idempotencyKeyWithout(['secret']).name).toBe('idempotencyKey');
+    });
+
+    it('stores the whole answer when the route names nothing', async () => {
+        const response = makeHeaderResponse();
+        response.statusCode = 201;
+
+        idempotencyKey(makeRequest('key-1', { a: 1 }), response, jest.fn());
+        await flush();
+        response.json({ id: 'w1', secret: 'whsec_1' });
+
+        expect(lastStored().body).toStrictEqual({ id: 'w1', secret: 'whsec_1' });
     });
 });
 

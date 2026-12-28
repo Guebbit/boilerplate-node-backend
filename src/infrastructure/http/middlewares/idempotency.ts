@@ -189,6 +189,8 @@ interface Claim {
     fingerprint: string;
     /** Present on a do-not-retry route; `tenantId` is absent when no tenant could be named. */
     doNotRetry?: DoNotRetryFacts;
+    /** Top-level answer fields the route keeps out of the ledger. */
+    neverStored?: readonly string[];
 }
 
 /** What a do-not-retry request adds to its {@link Claim}. */
@@ -401,6 +403,34 @@ const warnUnrecordableEnd = (key: string): void => {
 };
 
 /**
+ * What the ledger keeps of an answer. A route that names fields gets its object literal stored
+ * without them, and fails closed on anything else: no body. A field cannot be dropped with
+ * confidence from a document (it hides behind `toJSON`) or an array (it sits in the items).
+ *
+ * @param body - what the handler is sending; never changed here
+ * @param claim - the key this attempt holds
+ */
+const storedBodyOf = (body: unknown, { key, neverStored }: Claim): unknown => {
+    // No body carries no field: a bodiless answer is recorded as for any route.
+    if (!neverStored || body === undefined || body === null) return body;
+
+    // By hand: `isPlainObject` also accepts a document or a class instance.
+    if (typeof body === 'object') {
+        const prototype: unknown = Object.getPrototypeOf(body);
+        if (prototype === Object.prototype || prototype === null)
+            return Object.fromEntries(
+                Object.entries(body).filter(([name]) => !neverStored.includes(name))
+            );
+    }
+
+    logger.error({
+        message: 'Idempotency answer stored without a body: the answer is not an object literal.',
+        key
+    });
+    return undefined;
+};
+
+/**
  * Make a later hit on this same `(key, caller)` write its own outcome back to the ledger the
  * moment the guarded handler answers — success or a handled error alike, since both are a
  * finished attempt a retry should replay rather than re-run.
@@ -433,7 +463,7 @@ const armOutcomeCapture = (response: Response, claim: Claim): void => {
                     $set: {
                         state: 'done',
                         status: response.statusCode,
-                        body,
+                        body: storedBodyOf(body, claim),
                         // Set by `createdResponse` before it calls `json`; absent on every non-201.
                         location: response.getHeader('location')?.toString(),
                         // Set by `rejectResponse` (problem+json); absent where Express defaults it.
@@ -628,16 +658,19 @@ const claimIdempotencyKey = (
 };
 
 /**
- * The shared body of {@link idempotencyKey} and {@link requireIdempotencyKey}: read and validate
- * the header, then claim the key. `doNotRetry` is the route's own mark, absent on an ordinary one.
+ * The shared body of {@link idempotencyKey}, {@link idempotencyKeyWithout} and
+ * {@link requireIdempotencyKey}: read and validate the header, then claim the key. `doNotRetry` is
+ * the route's own mark, absent on an ordinary one.
  *
  * @param doNotRetry - the route's operation, for a do-not-retry route
+ * @param neverStored - top-level answer fields the route keeps out of the ledger
  */
 const handleKey = (
     request: Request,
     response: Response,
     next: NextFunction,
-    doNotRetry?: DoNotRetrySubject
+    doNotRetry?: DoNotRetrySubject,
+    neverStored?: readonly string[]
 ): void => {
     const raw = request.header(IDEMPOTENCY_KEY_HEADER);
     if (!raw) {
@@ -673,7 +706,8 @@ const handleKey = (
             key,
             caller: callerKeyOf(request),
             fingerprint: fingerprintOf(request),
-            ...(doNotRetry && { doNotRetry: doNotRetryFactsOf(request, doNotRetry) })
+            ...(doNotRetry && { doNotRetry: doNotRetryFactsOf(request, doNotRetry) }),
+            ...(neverStored && { neverStored })
         },
         response,
         next,
@@ -712,6 +746,24 @@ export const idempotencyKey: RequestHandler = (
 ) => {
     handleKey(request, response, next);
 };
+
+/**
+ * {@link idempotencyKey} for an answer that carries a secret: the named top-level fields go to the
+ * first caller and never into the ledger.
+ *
+ * - Condition: the route answers an object literal. For anything else no body is stored.
+ * - Only those names: the same value deeper, or under another name, IS stored. Name them all.
+ * - Then: a repeat answers without those fields, against the draft's §2.6, on purpose.
+ * - Name: the handler is `idempotencyKey`, which the route walks look for.
+ *
+ * https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+ *
+ * @param neverStored - the answer's fields to keep out of the ledger
+ */
+export const idempotencyKeyWithout = (neverStored: readonly string[]): RequestHandler =>
+    function idempotencyKey(request: Request, response: Response, next: NextFunction) {
+        handleKey(request, response, next, undefined, neverStored);
+    };
 
 /**
  * {@link idempotencyKey} for a do-not-retry operation: one repeated request moves money or stock

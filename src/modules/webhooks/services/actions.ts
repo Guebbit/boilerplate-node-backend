@@ -2,8 +2,9 @@
  * @module
  * What a caller may do to a subscription or a delivery, decided here so no client re-derives the
  * rules. Every flag needs the key that names the act (`update:WebhookSubscription`,
- * `delete:WebhookSubscription`); a caller without it gets `false`. The state half of each rule is
- * read off the stored wire row, so the list adds the block without loading anything more.
+ * `delete:WebhookSubscription`, `read:WebhookSecret`); a caller without it gets `false`. The state
+ * half of each rule is read off the stored wire row, so the list adds the block without loading
+ * anything more.
  */
 
 import { holds } from '@kernel/ability';
@@ -19,12 +20,14 @@ import { presentWebhookSubscription } from '../presenters';
 import { liveRingEntries } from '../secrets';
 import { unreadableEventTypes } from './catalog';
 
-/** What the caller holds on a subscription: the two keys every flag turns on. */
+/** What the caller holds on a subscription: the keys every flag turns on. */
 export interface Standing {
     /** The caller holds `update:WebhookSubscription`. */
     update: boolean;
     /** The caller holds `delete:WebhookSubscription`. */
     delete: boolean;
+    /** The caller holds `read:WebhookSecret`. */
+    readSecret: boolean;
     /** The caller may receive every event this filter names (`*` = all), by the catalogue's read rules. */
     reads: (eventTypes: readonly string[]) => boolean;
 }
@@ -36,6 +39,7 @@ export interface Standing {
 export const standingOn = (caller: TenantCaller): Standing => ({
     update: holds(caller, 'update', 'WebhookSubscription'),
     delete: holds(caller, 'delete', 'WebhookSubscription'),
+    readSecret: holds(caller, 'read', 'WebhookSecret'),
     reads: (eventTypes) => unreadableEventTypes(eventTypes, caller).length === 0
 });
 
@@ -65,7 +69,9 @@ const subscriptionActions = (
     /** A minted secret signs for the stored filter, so the caller must be able to read all of it. */
     createSecret: standing.update && standing.reads(state.eventTypes),
     /** A ring never empties (`deleteSecret` 422s it), so a second secret must exist to drop one. */
-    deleteSecret: standing.update && state.secretCount > 1
+    deleteSecret: standing.update && state.secretCount > 1,
+    /** A secret signs for the stored filter, so reading one needs the right to read all of it. */
+    readSecret: standing.readSecret && standing.reads(state.eventTypes)
 });
 
 /**

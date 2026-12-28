@@ -2,7 +2,8 @@
  * @module
  * Subscription CRUD: list, get, create (mints the ring's first secret), update (url, description
  * and event filter only), the two on/off actions (`enable`/`disable`), the two secret-ring
- * actions (`createSecret`/`removeSecret`), remove. Tenant-scoped throughout:
+ * actions (`createSecret`/`removeSecret`), the reading of one living secret (`readSecret`),
+ * remove. Tenant-scoped throughout:
  * every read and write narrows to `context.caller.tenantId`.
  */
 
@@ -23,11 +24,12 @@ import type { PaginatedResult } from '@infrastructure/persistence/create-reposit
 import type {
     CreateWebhookSubscriptionRequest,
     UpdateWebhookSubscriptionRequest,
-    WebhookSubscription
+    WebhookSubscription,
+    WebhookSubscriptionSecret
 } from '@types';
 import type { WebhookSubscriptionDocument } from '../model';
 import { webhookSubscriptionRepository } from '../repository';
-import { liveRingEntries, mintRingSecret, removeRingSecret } from '../secrets';
+import { decryptRingSecret, liveRingEntries, mintRingSecret, removeRingSecret } from '../secrets';
 import { getWebhookSubscriptionCap } from '../config';
 import { resolveSafeOutboundTarget, SsrfRefusedError } from '@infrastructure/adapters/ssrf-guard';
 import { clearedOrValue } from '@infrastructure/persistence/changes';
@@ -37,7 +39,7 @@ import { unknownEventTypes, unreadableEventTypes } from './catalog';
 import { rejectEventReadRequired } from './read-refusal';
 import { standingOn, viewSubscription, withSubscriptionActions } from './actions';
 
-/** A subscription alongside whichever plaintext secrets this call just minted — shown once. */
+/** A subscription alongside whichever plaintext secrets this call just minted. */
 export interface SubscriptionWithMintedSecrets {
     subscription: WebhookSubscriptionDocument;
     /** Set only by `create` — the ring's first secret. */
@@ -227,8 +229,8 @@ const finalizeCreate = async (
 };
 
 /**
- * Create a subscription. Mints the ring's first secret and hands the plaintext back once — the
- * only response that ever carries it (see `openapi.yaml`'s `WebhookSubscriptionCreated`).
+ * Create a subscription. Mints the ring's first secret and hands the plaintext back (see
+ * `openapi.yaml`'s `WebhookSubscriptionCreated`); {@link readSecret} can answer it again.
  *
  * The cap is checked twice: a `count` before the insert rejects the common case (already at cap,
  * nothing racing) without writing a row, and {@link insertionRank} after the insert catches nearly
@@ -511,6 +513,43 @@ export const removeSecret = (
                 });
                 return generateSuccess(saved);
             });
+        });
+
+/**
+ * Answer one living secret again, in plaintext, and write that it was read.
+ *
+ * @internal It answers a living secret, and only the route in front of it asks for the permission
+ *  and the code: it stays off `webhooksService`.
+ * @returns a 404 outside this tenant's subscriptions, or when `secretId` names no living entry of
+ *   this ring; a 403 `WEBHOOK_EVENT_READ_REQUIRED` when the caller may not read an event of the
+ *   stored filter
+ */
+export const readSecret = (
+    id: string,
+    secretId: string,
+    context: TenantCallerContext
+): Promise<ResponseSuccess<WebhookSubscriptionSecret> | ResponseReject> =>
+    webhookSubscriptionRepository
+        .findByIdInTenant(id, context.caller.tenantId)
+        .then((subscription) => {
+            if (!subscription) return generateReject(404, [t('generic.error-item-gone')]);
+
+            const unreadable = refuseUnreadableEvents(subscription.eventTypes, context);
+            if (unreadable) return unreadable;
+
+            const entry = liveRingEntries(subscription.secrets).find((one) => one.id === secretId);
+            if (!entry) return generateReject(404, [t('generic.error-item-gone')]);
+
+            const secret = decryptRingSecret(entry.ciphertext, entry.id);
+            recordAudit(context, {
+                action: webhooksAuditActions.ADMIN_WEBHOOK_SUBSCRIPTION_SECRET_READ,
+                outcome: 'success',
+                targetType: 'webhook_subscription',
+                targetId: id,
+                // Not `secretId`: the log redaction blanks every key that contains "secret".
+                metadata: { ringEntryId: secretId }
+            });
+            return generateSuccess({ id: secretId, secret });
         });
 
 /** Permanently remove a subscription. Its delivery log is left in place — see `openapi.yaml`. */

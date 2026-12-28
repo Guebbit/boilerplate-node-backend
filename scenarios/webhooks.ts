@@ -16,9 +16,10 @@
  *           the test CA's (`scenarios/support/tls/`), trusted by those doubles.
  * Session:  a fixed id: `webhook-tester`'s `AUTO_CREATE_SESSIONS=true` creates a session on the
  *           first POST to `/<any-uuid>`, so no human opens the UI first to watch it.
- * Secret:   a FIXED plaintext (`WEBHOOK_DEMO_SECRET`), not `mintRingSecret()`'s: that plaintext
- *           exists only in the response that minted it (`secrets.ts`), so this file could never
- *           hand it to `webhook-tester` for signature checks. Demo-only; never a real ring.
+ * Secret:   a FIXED plaintext (`WEBHOOK_DEMO_SECRET`), not `mintRingSecret()`'s: a minted one is
+ *           random and leaves only through the API (the create, a rotation, or a reading by a
+ *           signed-in person), so this file could not hand it to `webhook-tester` for signature
+ *           checks. Demo-only; never a real ring.
  *
  * @see docs/modules/webhooks.md#seeing-it-work
  */

@@ -74,7 +74,7 @@ responses are cached for an hour — the copy changes only on deploy.
 
 > The domain behind these routes: [`webhooks`](../modules/webhooks.md) · routes and middleware: `src/modules/webhooks/routes.ts`
 
-Subscription CRUD (`/webhooks/subscriptions`, including secret rotation), the delivery log (`GET /webhooks/deliveries`) and the event catalogue (`GET /webhooks/events`, served from `asyncapi.public.yaml`). Reachable by a session, an API key or a personal token.
+Subscription CRUD (`/webhooks/subscriptions`, including secret rotation), the delivery log (`GET /webhooks/deliveries`) and the event catalogue (`GET /webhooks/events`, served from `asyncapi.public.yaml`). Reachable by a session, an API key or a personal token, but for one: `GET /webhooks/subscriptions/{id}/secrets/{secretId}` answers one living secret to a signed-in person only, after a [fresh sign-in with a code](../modules/webhooks.md#reading-a-secret-again).
 
 ## API keys
 

@@ -73,12 +73,13 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 <!-- permissions:start -->
 
-| Rule                         | Set                 | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                                                                                                                                                                            |
-| ---------------------------- | ------------------- | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read:WebhookSubscription`   | `WebhookDisplay`    | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | ✅         | Read this tenant's webhook subscriptions, delivery log and event catalogue.                                                                                                                                                                                                     |
-| `create:WebhookSubscription` | `WebhookManagement` | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | ✅         | Add a subscription, minting its first secret.                                                                                                                                                                                                                                   |
-| `update:WebhookSubscription` | `WebhookManagement` | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | ✅         | Change a subscription, switch it on or off, rotate or drop a secret from its ring, and replay a delivery. The blast radius of all of them is the same — a party this tenant did not intend gets signed deliveries, or the right one stops getting them — so they share one key. |
-| `delete:WebhookSubscription` | `WebhookManagement` | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | ✅         | Remove a subscription. Separate from update because the blast radius is.                                                                                                                                                                                                        |
+| Rule                         | Set                    | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                                                                                                                                                                            |
+| ---------------------------- | ---------------------- | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read:WebhookSubscription`   | `WebhookDisplay`       | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | ✅         | Read this tenant's webhook subscriptions, delivery log and event catalogue.                                                                                                                                                                                                     |
+| `create:WebhookSubscription` | `WebhookManagement`    | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | ✅         | Add a subscription, minting its first secret.                                                                                                                                                                                                                                   |
+| `update:WebhookSubscription` | `WebhookManagement`    | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | ✅         | Change a subscription, switch it on or off, rotate or drop a secret from its ring, and replay a delivery. The blast radius of all of them is the same — a party this tenant did not intend gets signed deliveries, or the right one stops getting them — so they share one key. |
+| `delete:WebhookSubscription` | `WebhookManagement`    | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | ✅         | Remove a subscription. Separate from update because the blast radius is.                                                                                                                                                                                                        |
+| `read:WebhookSecret`         | `WebhookSecretDisplay` | —       | —            | —          | ✅        | —         | —        | —           | ✅      | —          | —          | Read one living signing secret of a subscription again, in plaintext. Only a signed-in person: neither an API key nor a personal token can hold it.                                                                                                                             |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key or a personal token can hold the rule, ✅ not `kind` when that kind cannot, — when none can (a tier without a credential module makes none). Generated from the rules and sets in
@@ -148,12 +149,14 @@ flowchart TD
 | `PUT`, or `PATCH` carrying `url` or `eventTypes` | the stored filter **and** the new one: narrowing then redirecting an admin's `*` stream is one call, and would otherwise pass    |
 | `PATCH` of the description alone                 | nothing                                                                                                                          |
 | `POST .../secrets`                               | the stored filter: the new secret signs for that stream, so it could forge `user.erased`                                         |
+| `GET .../secrets/{secretId}`                     | the stored filter: the secret signs for that stream ([reading a secret again](#reading-a-secret-again))                          |
 | `POST /webhooks/deliveries/{id}/replay`          | the delivery's event: a stored payload is re-sent to the current url                                                             |
 | the delivery itself                              | `attemptDelivery` abandons a row whose event the filter no longer names (`exhausted`), so a retry never reaches a redirected url |
 
 Where each flag shows: `GET /webhooks/events` gives every entry `actions.subscribe` (the form
-disables the ones the caller cannot read), `actions.createSecret` is false while the stored filter
-holds an unreadable event, and `actions.replay` is false for a delivery of one. The edit form locks
+disables the ones the caller cannot read), `actions.createSecret` and `actions.readSecret` are false
+while the stored filter holds an unreadable event, and `actions.replay` is false for a delivery of
+one. The edit form locks
 the url and events fields on such a subscription.
 
 - **No re-check at delivery against the creator.** The subscription belongs to the tenant, not to its
@@ -175,6 +178,32 @@ To add a webhook: write the fragment, add the `publicEvents` entry, run `npm run
 `tests/cross-cutting/webhook-event-producers-core.test.ts` fails if a declared event has no producer.
 
 `webhooks/services/publish.ts` listens on the in-process bus like any subscriber, but writes a durable delivery row BEFORE it publishes to the queue: a fire-and-forget publish that fails leaves the row `pending` for `sweep:webhook-retries` to pick up, never lost. That durable-row-then-publish shape is the pattern to copy, not a bus grown wider into a broker. See [Events and logging](../understand/events-and-logging.md#why-it-is-not-a-substitute-for-the-broker).
+
+## Reading a secret again {#reading-a-secret-again}
+
+`GET /webhooks/subscriptions/{id}/secrets/{secretId}` answers one secret in plaintext, so staff can
+copy it to the receiver again. It is the one stored secret the API gives back.
+
+| What          | Rule                                                                                                                                                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who           | a signed-in administrator or manager holding `read:WebhookSecret` (the set `WebhookSecretDisplay`) who may read every event of the stored filter. Never an API key or a personal token                               |
+| Sign-in       | at most five minutes old by default (`NODE_REAUTH_TIME_CRITICAL`) and with a two-factor code, or `401 REAUTH_REQUIRED` with `details.methods`. The permission table above marks only `stepUp` rules, so not this one |
+| Which secrets | only those that still sign. An ended, removed or unknown id, and another tenant's subscription, are a 404                                                                                                            |
+| Written       | one history line, `admin.webhook_subscription.secret_read`, with the ring entry's id and never the value                                                                                                             |
+| Told          | nobody: no mail and no to-do                                                                                                                                                                                         |
+
+Accepted, on purpose:
+
+- A `HEAD` runs the same handler: a history line, and no secret leaves.
+- The guards' refusals are in the history already; the service's 403 and 404 write no line, as for
+  "Rotate".
+- Nothing new is made, so there is no mail and no to-do, and no limit of its own.
+- An administrator who narrows a subscription to events a manager may read lets that manager read its
+  older secrets too.
+- The answer carries an `ETag`, which Express works out from the whole body: it is a digest of the
+  secret. The frontend keeps that tag in memory, under the address of the reading, until that secret
+  is removed there or the session ends. The secret itself is not kept, and a digest of 32 random bytes
+  does not give it back.
 
 ## The delivery path {#the-delivery-path}
 
@@ -257,9 +286,9 @@ Two things make this reachable at all, both narrowed on purpose:
   other and the edit form saves it.
 - The seeded subscription's ring secret is a FIXED plaintext
   (`scenarios/webhooks.ts`'s `WEBHOOK_DEMO_SECRET`), not one a real `POST /webhooks/subscriptions`
-  would mint — a minted secret is returned once and never stored in the clear, so nothing here
-  could ever hand it to `webhook-tester` to verify against. Paste it into the tester's UI to check
-  a captured delivery's `webhook-signature` header by hand.
+  would mint: a minted one differs on every reseed and is read back only by a signed-in person with
+  a code, so `webhook-tester` could not be set up once and stay set up. Paste it into the tester's UI
+  to check a captured delivery's `webhook-signature` header by hand.
 
 ## HTTPS in the demo
 
@@ -350,7 +379,7 @@ The containers: [Docker & Podman reference](../build/docker-and-podman-reference
 
 ## Its writes answer the subscription
 
-A subscription write answers the subscription itself, and `GET /webhooks/subscriptions/{id}` is the item read that backs it. A subscription's secret is a line of the subscription with no life of its own, so it is written through its parent and the parent is what the write answers. See [Write methods: POST](../understand/write-methods-post.md).
+A subscription write answers the subscription itself, and `GET /webhooks/subscriptions/{id}` is the item read that backs it. A subscription's secret is a line of the subscription with no life of its own, so it is written through its parent and the parent is what the write answers. Its value alone has a read, [reading a secret again](#reading-a-secret-again). See [Write methods: POST](../understand/write-methods-post.md).
 
 ## SSRF: the outbound path it owns
 
@@ -370,7 +399,7 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 ## Its idempotency
 
-`POST /webhooks/subscriptions` answers the signing secret once, so it takes no `Idempotency-Key`: the ledger would store and replay the secret. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
+`POST /webhooks/subscriptions` answers the signing secret, so it takes no `Idempotency-Key`: the ledger would store and replay the secret. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
 
 ## It reacts to events instead of being imported
 

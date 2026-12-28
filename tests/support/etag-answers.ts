@@ -50,7 +50,7 @@ export const post = (path: string, bearer: string, body?: Record<string, unknown
  * cannot see the likeness: the answer's schema, and the versioned schema it is a copy of.
  */
 const FLAT_COPIES: Record<string, string> = {
-    // A subscription plus the one-time secret (flat: `allOf` of two closed objects fails ajv).
+    // A subscription plus its secret (flat: `allOf` of two closed objects fails ajv).
     WebhookSubscriptionCreated: 'WebhookSubscription',
     // The PUT/PATCH answer; the read adds the abilities and the idle clock.
     Account: 'AccountView'

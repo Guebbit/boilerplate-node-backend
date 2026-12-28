@@ -166,7 +166,8 @@ const CLOSED_SESSION_ONLY = [
     'POST /account/personal-tokens',
     'DELETE /account/personal-tokens/:id',
     'GET /personal-tokens/',
-    'DELETE /personal-tokens/:id'
+    'DELETE /personal-tokens/:id',
+    'GET /webhooks/subscriptions/:id/secrets/:secretId'
 ];
 
 /** Routes whose rule carries a step-up tier, which a token can never hold: erasing a user, and the role door. */

@@ -333,6 +333,19 @@ cases:
       resource: { tenantId: tenant_1 }
       expect: deny
 
+    - name: whoever manages webhooks may not read a secret
+      caller:
+          {
+              id: usr_14,
+              scope: tenant,
+              tenantId: tenant_1,
+              permissions: [read:WebhookSubscription, update:WebhookSubscription]
+          }
+      action: read
+      subject: WebhookSecret
+      resource: { tenantId: tenant_1 }
+      expect: deny
+
     # Staff are customers too: the audience's rules are unioned with the role's, so what a staff
     # member holds on top is only the staff rules. The caller below is an administrator.
 

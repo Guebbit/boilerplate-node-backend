@@ -24,6 +24,16 @@ rules:
       module: webhooks
       scope: tenant
       description: Remove a subscription. Separate from update because the blast radius is.
+    # No `stepUp`: the route asks for a fresh sign-in that included a code, and `stepUp` would send
+    # its own challenge, without the code, before it: two challenges for one request.
+    - action: read
+      subject: WebhookSecret
+      module: webhooks
+      scope: tenant
+      credential: false
+      description: >-
+          Read one living signing secret of a subscription again, in plaintext. Only a signed-in
+          person: neither an API key nor a personal token can hold it.
 
 sets:
     - name: WebhookDisplay
@@ -38,3 +48,8 @@ sets:
           - create:WebhookSubscription
           - update:WebhookSubscription
           - delete:WebhookSubscription
+    - name: WebhookSecretDisplay
+      module: webhooks
+      description: Read a subscription's living signing secrets again.
+      rules:
+          - read:WebhookSecret

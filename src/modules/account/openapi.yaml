@@ -2168,7 +2168,7 @@ components:
                     type: string
                     maxLength: 64
                     minLength: 1
-                    description: A code from an armed second factor, or an unused backup code. Required to pass an identity route (changing the email or password, deleting the account) when the account has 2FA armed; the `401 REAUTH_REQUIRED` that asks for it carries `details.methods` of `[otp]`. Answers 422 when the account has no second factor armed.
+                    description: A code from an armed second factor, or an unused backup code. Required to pass an identity route (changing the email or password, deleting the account) when the account has 2FA armed, and to pass a route that asks everybody for a code, armed or not; the `401 REAUTH_REQUIRED` that asks for it carries `details.methods` of `[otp]`. Answers 422 when the account has no second factor armed.
 
         ReauthEmailRequest:
             type: object
@@ -2187,7 +2187,7 @@ components:
                     type: string
                     maxLength: 64
                     minLength: 1
-                    description: A code from an armed second factor, or an unused backup code. Required to pass an identity route (changing the email or password, deleting the account) when the account has 2FA armed; the `401 REAUTH_REQUIRED` that asks for it carries `details.methods` of `[otp]`. Answers 422 when the account has no second factor armed.
+                    description: A code from an armed second factor, or an unused backup code. Required to pass an identity route (changing the email or password, deleting the account) when the account has 2FA armed, and to pass a route that asks everybody for a code, armed or not; the `401 REAUTH_REQUIRED` that asks for it carries `details.methods` of `[otp]`. Answers 422 when the account has no second factor armed.
 
         ReauthRequest:
             oneOf:

@@ -65,6 +65,7 @@ roles:
           - NoteAuthoring
           - WebhookDisplay
           - WebhookManagement
+          - WebhookSecretDisplay
 
     - name: support
       scope: tenant
@@ -137,6 +138,7 @@ roles:
           - UserErasure
           - WebhookDisplay
           - WebhookManagement
+          - WebhookSecretDisplay
 
     # The principal background/scheduled work runs as — a cleanup
     # sweep, a reaper — never `admin` itself, so an audit row can say "a sweep did this" and never

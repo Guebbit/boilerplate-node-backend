@@ -15,8 +15,8 @@ import { viewSubscription } from '../services/actions';
 
 /**
  * POST /webhooks/subscriptions/:id/secrets
- * Mints a new ring secret and returns its plaintext once, in `newSecret` — the old secret stays
- * active until `DELETE .../secrets/:secretId` drops it.
+ * Mints a new ring secret and answers its plaintext in `newSecret` — the old secret stays active
+ * until `DELETE .../secrets/:secretId` drops it.
  */
 export const createWebhookSubscriptionSecret = (
     request: Request<{ id: string }>,
@@ -32,7 +32,7 @@ export const createWebhookSubscriptionSecret = (
             if (refused(response, result)) return;
             const subscription = viewSubscription(result.data.subscription, context.caller);
             /**
-             * The subscription's new tag (the body also carries the one-time secret) and the
+             * The subscription's new tag (the body also carries the new secret) and the
              * resource it belongs to (RFC 9110 §8.8.3).
              */
             answerAsResource(response, subscription, `/webhooks/subscriptions/${id}`);

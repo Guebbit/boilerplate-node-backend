@@ -799,8 +799,11 @@ export const markDraftPreview = (response: Response): void => {
  *
  * Marks `response.locals.noStore` for `setCache` above to check and refuse — see that guard.
  *
- * No credential is minted on a GET, so a 304 here can only confirm bytes the caller already
- * holds: a client that sends `If-None-Match` anyway is answered per RFC 9110 §13.1.2.
+ * A client that sends `If-None-Match` anyway is answered per RFC 9110 §13.1.2:
+ *
+ * - No GET mints a credential.
+ * - A module's GET may answer a secret that is stored; its `ETag` is then a digest of that secret.
+ * - A 304 still only confirms bytes the caller already holds.
  */
 export const noStore = (_request: Request, response: Response, next: NextFunction) => {
     // A draft preview keeps its `private`: `no-store` either way, but the answer is one person's.

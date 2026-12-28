@@ -6,6 +6,8 @@ grants:
     manager:
         - WebhookDisplay
         - WebhookManagement
+        - WebhookSecretDisplay
     admin:
         - WebhookDisplay
         - WebhookManagement
+        - WebhookSecretDisplay

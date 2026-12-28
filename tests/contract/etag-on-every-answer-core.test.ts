@@ -290,8 +290,8 @@ describe('a create, a restore or an action answers the real tag of the resource 
 });
 
 /**
- * Doors whose body no GET repeats byte for byte: a subscription's create and rotation carry the
- * one-time secret, and the account read moves its own digest on every call (`lastActiveAt`).
+ * Doors whose body no GET repeats byte for byte: a subscription's create and rotation carry a
+ * secret, and the account read moves its own digest on every call (`lastActiveAt`).
  */
 const NOT_REPEATED_BY_A_GET = new Set([
     'POST /webhooks/subscriptions (a create)',

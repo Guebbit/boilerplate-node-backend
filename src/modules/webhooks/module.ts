@@ -15,6 +15,7 @@ import { logger } from '@infrastructure/adapters/logger';
 import { isQueueEnabled } from '@infrastructure/adapters/queue';
 import { WORKER_CHANNELS, WebhookDeliverJobPayloadSchema } from '@types';
 import { router } from './routes';
+import { router as secretRouter } from './secret-routes';
 import { webhooksService } from './services';
 import { webhooksConfig } from './config';
 import { webhooksJobs } from './jobs';
@@ -41,7 +42,10 @@ const onRegistered = (modules: readonly AppModule[]): void => {
 /** This module's manifest entry. */
 export default {
     name: 'webhooks',
-    mounts: [{ basePath: '/webhooks', routes: router }],
+    mounts: [
+        { basePath: '/webhooks', routes: router },
+        { basePath: '/webhooks', routes: secretRouter }
+    ],
     jobs: webhooksJobs,
     locales: path.join(__dirname, 'locales'),
     onRegistered,

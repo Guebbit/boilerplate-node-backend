@@ -477,7 +477,7 @@ rules:
       standard: idempotency-key
       section: replay
       rule: 'A retry after the original completed SHOULD be answered consistently with the request having completed (§2.6).'
-      house: 'A replay answers the stored status, body and headers, and says it is a replay (docs/understand/idempotency.md#how-it-works).'
+      house: 'A replay answers the stored status, body and headers, less the fields the route keeps out of the ledger, and says it is a replay (docs/understand/idempotency.md#what-a-failure-stores).'
       source: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
       evidence:
           [
@@ -485,7 +485,7 @@ rules:
               scripts/contracts/response-headers.ts
           ]
       lint: no
-      difference: null
+      difference: idempotency-replay-omits-fields
 
     - id: idempotency-key-no-repeat
       standard: idempotency-key

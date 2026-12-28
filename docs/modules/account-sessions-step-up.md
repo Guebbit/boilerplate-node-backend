@@ -89,15 +89,18 @@ flowchart TD
 An account with a factor armed (`AuthContext.twoFactorArmed`, read fresh on every request) must have
 proved a code in the fresh session before the identity routes: changing the email, changing the
 password, and starting an account deletion. Logout-everywhere, session
-management and the data export stay password-only (ASVS 5.0 §7.5.1).
+management and the data export stay password-only (ASVS 5.0 §7.5.1). One route asks a code of
+everybody, armed or not:
+[reading a webhook's secret again](./webhooks.md#reading-a-secret-again).
 
 - **The challenge.** The same `401 REAUTH_REQUIRED`, with `details.methods: ['otp']` beside
   `details.maxAge` (RFC 9470's "which proof is missing"). No new error code.
 - **The answer.** `POST /account/reauth` takes the password (or the mailed code) AND an optional
   `otp`. The code is checked only after the first proof passed, behind the per-account
   [wrong-code cap](./account-two-factor.md#changing-factors-needs-a-factor), and earns `otp`.
-- **Unchanged without 2FA.** An account with no factor is asked nothing new; the password change
-  still proves the current password and nothing more.
+- **Unchanged without 2FA on the identity routes.** An account with no factor is asked nothing new
+  there; the password change still proves the current password and nothing more. The secret reading
+  above asks everybody for a code.
 - **The undo.** An email change can be undone from a proved old address's link for 7 days, through
   a password change. While the link lives the address cannot be changed again or taken — see [Proving an address](./account.md#proving-an-address).
   Following it also [removes the password and every provider link](./account-proof-and-export.md#undo-reclaims).

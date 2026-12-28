@@ -148,8 +148,9 @@ Following it [removes the password, every provider link and a newly armed app](.
 While that link lives the thief cannot change the address again or take the old one
 ([the undo window](../../modules/account-proof-and-export.md#undo-window)).
 
-Mounted per-route in `account/routes.ts` and `users/routes.ts`; enumerated by
-`tests/cross-cutting/step-up-auth-routes.test.ts` so a new sensitive route cannot quietly skip it.
+Mounted per-route in `account/routes.ts`, `users/routes.ts` and `webhooks/secret-routes.ts`;
+enumerated by `tests/cross-cutting/step-up-auth-routes.test.ts` so a new sensitive route cannot
+quietly skip it.
 
 ## The second factor
 

@@ -77,7 +77,9 @@ side in [`tactical-ddd.md`](tactical-ddd.md#action-endpoints-execute-update-does
 
 A **line** is a part of a parent with no life of its own. It is written through the
 parent. It has no read of its own: where a line has a URL, that URL only adds, changes or removes
-the line.
+the line. The one exception is a webhook secret's **value**, which only a named reading answers
+([reading a secret again](../modules/webhooks.md#reading-a-secret-again)). The line itself is still
+read through its parent.
 
 | Parent                               | Line collection                        | Add                                                      | Change | Remove                                   |
 | ------------------------------------ | -------------------------------------- | -------------------------------------------------------- | ------ | ---------------------------------------- |
@@ -86,8 +88,9 @@ the line.
 
 - The collection is `/items` when the parent holds one kind of line, the line's own noun when it
   has one (`/secrets`, `/links`), and the parent itself when it is nothing but the list.
-- Every write answers **200 + the whole parent**: no 201, no `Location`, no GET of one line. A GET
-  on the line collection is a 405 naming the writes; the parent's GET is the read.
+- Every write answers **200 + the whole parent**: no 201, no `Location`, no GET of one line (a
+  webhook secret's value is the exception above). A GET on the line collection is a 405 naming the
+  writes; the parent's GET is the read.
 - **A PUT never creates**, and a PATCH on a line the parent does not hold is a 404.
 - A repeat is not an error for an add: adding what is saved is the same 200 and fires nothing
   twice. Removing a line the parent does not hold is a 404.
@@ -133,14 +136,15 @@ never a 403 that confirms it exists), and answers the same shape the list rows c
 
 The item reads, and what each is scoped by:
 
-| Item read                                            | Scoped by                                              |
-| ---------------------------------------------------- | ------------------------------------------------------ |
-| `GET /webhooks/subscriptions/{id}`                   | the tenant's own subscriptions                         |
-| `GET /api-keys/{id}`                                 | this tenant's credentials, `read:ApiKey`               |
-| `GET /account/personal-tokens/{id}`                  | the caller's own tokens, `read:PersonalToken`          |
-| `GET /account/sessions/{sessionId}`                  | the caller's own live sessions                         |
-| `GET /locales/{locale}/apps/{app}/entries/{entryId}` | `update:Locale`, the editing screen's key              |
-| `GET /webhooks/deliveries/{id}`                      | this tenant's delivery log, `read:WebhookSubscription` |
+| Item read                                             | Scoped by                                              |
+| ----------------------------------------------------- | ------------------------------------------------------ |
+| `GET /webhooks/subscriptions/{id}`                    | the tenant's own subscriptions                         |
+| `GET /api-keys/{id}`                                  | this tenant's credentials, `read:ApiKey`               |
+| `GET /account/personal-tokens/{id}`                   | the caller's own tokens, `read:PersonalToken`          |
+| `GET /account/sessions/{sessionId}`                   | the caller's own live sessions                         |
+| `GET /locales/{locale}/apps/{app}/entries/{entryId}`  | `update:Locale`, the editing screen's key              |
+| `GET /webhooks/deliveries/{id}`                       | this tenant's delivery log, `read:WebhookSubscription` |
+| `GET /webhooks/subscriptions/{id}/secrets/{secretId}` | `read:WebhookSecret` and a fresh sign-in with a code   |
 
 A row the caller may not see, an unknown id and a malformed one are the same 404.
 
@@ -155,8 +159,9 @@ the same language and the same `translations` for the same grants. `POST /notes`
 
 ### Retrying a POST
 
-A POST is not idempotent: sent twice, it may create twice. Every POST or PATCH whose repeat would
-write again accepts an optional `Idempotency-Key`. Send a random one: [Which id to send](idempotency.md#which-id). Where a repeat would do an irreversible thing twice (the do-not-retry class) the key is
+A POST is not idempotent: sent twice, it may create twice. A POST or PATCH whose repeat would
+write again accepts an optional `Idempotency-Key`, unless its class is named in
+[Named exceptions](idempotency.md#named-exceptions). Send a random one: [Which id to send](idempotency.md#which-id). Where a repeat would do an irreversible thing twice (the do-not-retry class) the key is
 required (400 without it), and a key whose first attempt never reported an outcome answers a stored
 409 `IDEMPOTENCY_OUTCOME_UNKNOWN` instead of running again. See
 [Do-not-retry operations](idempotency.md#do-not-retry-operations). A deliberate second click is a new intent with a new key, and acts

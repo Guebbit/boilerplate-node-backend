@@ -3,7 +3,7 @@
  * Audit actions this module emits, declared by augmentation — see `modules/account/audit.ts` for
  * why. A subscription's `url` and secret ring are exactly the kind of thing a data-protection
  * question gets asked about later, so every write against it is audited, not only the destructive
- * one.
+ * one, and so is the one read that hands a secret back.
  */
 
 /** The audit action vocabulary this module owns. */
@@ -14,6 +14,7 @@ export const webhooksAuditActions = {
     ADMIN_WEBHOOK_SUBSCRIPTION_DISABLED: 'admin.webhook_subscription.disabled',
     ADMIN_WEBHOOK_SUBSCRIPTION_SECRET_ROTATED: 'admin.webhook_subscription.secret_rotated',
     ADMIN_WEBHOOK_SUBSCRIPTION_SECRET_REMOVED: 'admin.webhook_subscription.secret_removed',
+    ADMIN_WEBHOOK_SUBSCRIPTION_SECRET_READ: 'admin.webhook_subscription.secret_read',
     ADMIN_WEBHOOK_SUBSCRIPTION_DELETED: 'admin.webhook_subscription.deleted',
     ADMIN_WEBHOOK_DELIVERY_REPLAYED: 'admin.webhook_delivery.replayed',
     /**

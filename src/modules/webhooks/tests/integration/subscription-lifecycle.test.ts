@@ -19,6 +19,7 @@ import {
     enable,
     getById,
     list,
+    readSecret,
     remove,
     removeSecret,
     createSecret,
@@ -213,7 +214,8 @@ describe('listing', () => {
             enable: false,
             disable: false,
             createSecret: false,
-            deleteSecret: false
+            deleteSecret: false,
+            readSecret: false
         });
     });
 });
@@ -583,7 +585,7 @@ describe('the secret ring', () => {
         ]);
     });
 
-    it('rotating adds a secret beside the newest, hands back its plaintext once, and audits it', async () => {
+    it('rotating adds a secret beside the newest, hands back its plaintext, and audits it', async () => {
         const created = await subscribe();
         const before = await stored(String(created._id));
 
@@ -724,5 +726,37 @@ describe('removing', () => {
         expect(auditedAs(webhooksAuditActions.ADMIN_WEBHOOK_SUBSCRIPTION_DELETED)).toEqual([
             expect.objectContaining({ targetId: String(created._id), outcome: 'success' })
         ]);
+    });
+});
+
+describe('reading a secret', () => {
+    it('leaves one line in the history, with the secret’s id and never its value', async () => {
+        const created = await subscribe();
+        const id = String(created._id);
+        const [secretId] = await ringIds(id);
+        mockEmitAuditEvent.mockClear();
+
+        const result = await readSecret(id, secretId, context);
+
+        if (!result.success || !result.data) throw new Error('the reading was refused');
+        const lines = auditedAs(webhooksAuditActions.ADMIN_WEBHOOK_SUBSCRIPTION_SECRET_READ);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatchObject({
+            outcome: 'success',
+            targetType: 'webhook_subscription',
+            targetId: id,
+            metadata: { ringEntryId: secretId }
+        });
+        expect(JSON.stringify(lines[0])).not.toContain(result.data.secret);
+    });
+
+    it('leaves no line of its own when refused', async () => {
+        const created = await subscribe();
+        mockEmitAuditEvent.mockClear();
+
+        const result = await readSecret(String(created._id), 'not-a-real-id', context);
+
+        expect(result).toMatchObject({ success: false, status: 404 });
+        expect(auditedAs(webhooksAuditActions.ADMIN_WEBHOOK_SUBSCRIPTION_SECRET_READ)).toEqual([]);
     });
 });

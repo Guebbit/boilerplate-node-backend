@@ -8,7 +8,11 @@ import { resolve4 } from 'node:dns/promises';
 import { Types } from 'mongoose';
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
-import { api, authenticateAsRole } from '@tests/http';
+import { api, authenticateAsRole, loginBearer, staleBearerFor } from '@tests/http';
+import { armStaffAuthenticator } from '@tests/authenticator';
+import { credentialHolding, personalTokenHolding } from '@tests/credentials';
+import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
+import { mintRingSecret } from '../../secrets';
 import { webhookDeliveryRepository, webhookSubscriptionRepository } from '../../repository';
 import { setEnvironment } from '@tests/environment';
 import { declaredWebhookEvents } from '@tests/webhook-events';
@@ -60,7 +64,8 @@ describe('GET /webhooks/subscriptions', () => {
             enable: false,
             disable: true,
             createSecret: true,
-            deleteSecret: false
+            deleteSecret: false,
+            readSecret: true
         });
     });
 
@@ -145,7 +150,7 @@ describe('GET /webhooks/subscriptions/:id', () => {
 });
 
 describe('POST /webhooks/subscriptions', () => {
-    it('creates a subscription and returns its one-time secret', async () => {
+    it('creates a subscription and returns its first secret', async () => {
         const { bearer } = await authenticateAsRole('admin');
 
         const response = await api()
@@ -543,6 +548,173 @@ describe('DELETE /webhooks/subscriptions/:id/secrets/:secretId', () => {
             .set('Authorization', bearer);
         expect(read.body.secretIds).toHaveLength(1);
         expect(read.body.secretIds).not.toContain(originalSecretId);
+    });
+});
+
+/**
+ * A webhook of an event a manager may read too, so both roles may create and read it, made as
+ * `bearer`; answers its path, its first secret and that secret's id.
+ */
+const createdWebhook = async (bearer: string) => {
+    const response = await api()
+        .post('/webhooks/subscriptions')
+        .set('Authorization', bearer)
+        .send(subscriptionBody({ eventTypes: ['note.published'] }));
+    expect(response.status).toBe(201);
+    const id = String(response.body.id);
+    return {
+        path: `/webhooks/subscriptions/${id}`,
+        id,
+        secretId: (response.body.secretIds as string[])[0],
+        secret: String(response.body.secret)
+    };
+};
+
+/** Move each stored secret's mint time back, oldest first, in hours. */
+const ringAged = async (id: string, ...hoursAgo: number[]) => {
+    const row = await webhookSubscriptionRepository.findById(id);
+    if (!row) throw new Error('setup failed: no subscription');
+    row.secrets = row.secrets.map((entry, index) => ({
+        id: entry.id,
+        ciphertext: entry.ciphertext,
+        createdAt: new Date(Date.now() - hoursAgo[index] * 3_600_000)
+    }));
+    await webhookSubscriptionRepository.save(row);
+};
+
+describe('reading a secret again', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it.each(['admin', 'manager'])(
+        'answers the same secret the create answered, to the %s',
+        async (role) => {
+            const { bearer } = await authenticateAsRole(role);
+            const webhook = await createdWebhook(bearer);
+
+            const response = await api()
+                .get(`${webhook.path}/secrets/${webhook.secretId}`)
+                .set('Authorization', bearer);
+
+            expect(response.status).toBe(200);
+            expect(response.body).toEqual({ id: webhook.secretId, secret: webhook.secret });
+            expect(response.headers['cache-control']).toContain('no-store');
+            expect(response.headers.etag).toBeDefined();
+        }
+    );
+
+    it('answers every secret that still signs', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+        const webhook = await createdWebhook(bearer);
+        const rotated = await api().post(`${webhook.path}/secrets`).set('Authorization', bearer);
+        const [, newId] = rotated.body.secretIds as string[];
+
+        const older = await api()
+            .get(`${webhook.path}/secrets/${webhook.secretId}`)
+            .set('Authorization', bearer);
+        const newer = await api()
+            .get(`${webhook.path}/secrets/${newId}`)
+            .set('Authorization', bearer);
+
+        expect(older.body.secret).toBe(webhook.secret);
+        expect(newer.body.secret).toBe(rotated.body.newSecret);
+    });
+
+    it('asks for a code when the session was opened without one', async () => {
+        const owner = await createUser(
+            { email: 'codeless@example.com', verifiedAt: new Date() },
+            'admin'
+        );
+        const bearer = await loginBearer(owner.email, PLAIN_PASSWORD, {}, { arm: false });
+        await armStaffAuthenticator(owner.email);
+        const webhook = await createdWebhook(bearer);
+
+        const response = await api()
+            .get(`${webhook.path}/secrets/${webhook.secretId}`)
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(401);
+        expect(response.body.errors[0].code).toBe('REAUTH_REQUIRED');
+        expect(response.body.errors[0].details.methods).toEqual(['otp']);
+    });
+
+    it('asks again after five minutes', async () => {
+        const { bearer, user } = await authenticateAsRole('admin');
+        const webhook = await createdWebhook(bearer);
+        const stale = await staleBearerFor(user, 'critical');
+
+        const response = await api()
+            .get(`${webhook.path}/secrets/${webhook.secretId}`)
+            .set('Authorization', stale);
+
+        expect(response.status).toBe(401);
+        expect(response.body.errors[0].code).toBe('REAUTH_REQUIRED');
+    });
+
+    it('refuses a role without the permission', async () => {
+        const admin = await authenticateAsRole('admin');
+        const webhook = await createdWebhook(admin.bearer);
+        const { bearer } = await authenticateAsRole('support');
+
+        const response = await api()
+            .get(`${webhook.path}/secrets/${webhook.secretId}`)
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(403);
+        expect(response.body.errors[0].code).toBe('FORBIDDEN');
+    });
+
+    it.each([
+        ['an API key', () => credentialHolding(['read:WebhookSubscription'])],
+        [
+            'a personal token',
+            () =>
+                personalTokenHolding(['read:WebhookSubscription'], 'manager').then(
+                    ({ secret }) => secret
+                )
+        ]
+    ])('refuses %s, which reads the webhook itself', async (_name, credential) => {
+        const admin = await authenticateAsRole('admin');
+        const webhook = await createdWebhook(admin.bearer);
+        const bearer = `Bearer ${await credential()}`;
+
+        const own = await api().get(webhook.path).set('Authorization', bearer);
+        const reading = await api()
+            .get(`${webhook.path}/secrets/${webhook.secretId}`)
+            .set('Authorization', bearer);
+
+        expect(own.status).toBe(200);
+        expect(reading.status).toBe(401);
+    });
+
+    it('answers 404 for an unknown secret, an ended one, and another tenant’s webhook', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+        const webhook = await createdWebhook(bearer);
+        const rotated = await api().post(`${webhook.path}/secrets`).set('Authorization', bearer);
+        const [, newId] = rotated.body.secretIds as string[];
+        // The first ended an hour ago: its successor is older than the overlap window.
+        await ringAged(webhook.id, 50, 25);
+        const { entry } = mintRingSecret();
+        const foreign = await webhookSubscriptionRepository.create({
+            tenant: 'another-tenant',
+            url: 'https://example.test/foreign',
+            eventTypes: ['note.published'],
+            secrets: [entry]
+        });
+        const statusOf = (url: string) =>
+            api()
+                .get(url)
+                .set('Authorization', bearer)
+                .then((response) => response.status);
+
+        // The living one first: without it a 404 below would only say there is no such route.
+        const answers = [
+            await statusOf(`${webhook.path}/secrets/${newId}`),
+            await statusOf(`${webhook.path}/secrets/not-a-real-id`),
+            await statusOf(`${webhook.path}/secrets/${webhook.secretId}`),
+            await statusOf(`/webhooks/subscriptions/${String(foreign._id)}/secrets/${entry.id}`)
+        ];
+
+        expect(answers).toEqual([200, 404, 404, 404]);
     });
 });
 

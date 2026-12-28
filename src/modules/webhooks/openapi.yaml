@@ -25,9 +25,9 @@ paths:
             tags: [Webhooks]
             summary: List this tenant's webhook subscriptions
             description: |
-                Newest first unless `sort` says otherwise. Never returns a secret — the ring's
-                plaintext exists only in the response of the call that minted it (`POST` here, or
-                `POST .../{id}/secrets`).
+                Newest first unless `sort` says otherwise. A list never carries a secret: the
+                plaintext comes from the call that minted it (`POST` here, or
+                `POST .../{id}/secrets`) or from `GET .../{id}/secrets/{secretId}`.
             operationId: listWebhookSubscriptions
             security:
                 - bearerAuth: ['read:WebhookSubscription']
@@ -68,8 +68,8 @@ paths:
             tags: [Webhooks]
             summary: Create a webhook subscription
             description: |
-                Mints the ring's first secret and returns it in plaintext, once — the only
-                response that ever carries it. `url` must be `https://` and must not resolve to a
+                Mints the ring's first secret and answers it in plaintext. `url` must be `https://` and
+                must not resolve to a
                 private, loopback or link-local address. The host is resolved here, so a refusal is a
                 422 naming the field (`errors[].details` `{ field: url }`, no reason: the refusal does not
                 say which internal address it hit) instead of a
@@ -96,7 +96,7 @@ paths:
                             $ref: '#/components/schemas/CreateWebhookSubscriptionRequest'
             responses:
                 '201':
-                    description: Created subscription, with its one-time secret
+                    description: Created subscription, with its first secret.
                     headers:
                         Location: { $ref: '../../../shared/contracts/openapi.root.yaml#/components/headers/Location' }
                     content:
@@ -301,7 +301,7 @@ paths:
             tags: [Webhooks]
             summary: Add a secret to a webhook subscription's ring (rotate)
             description: |
-                Adds a new secret to the ring and returns its plaintext once, in `newSecret`. Every
+                Adds a new secret to the ring and answers its plaintext in `newSecret`. Every
                 superseded secret goes on signing until its `retiresAt` in `retiringSecrets` (24
                 hours after the secret that replaced it, by default,
                 `NODE_WEBHOOK_SECRET_OVERLAP_HOURS`), so deliveries carry one space-separated `v1,`
@@ -335,6 +335,46 @@ paths:
                 '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
 
     /webhooks/subscriptions/{id}/secrets/{secretId}:
+        get:
+            tags: [Webhooks]
+            summary: Read one signing secret again
+            description: |
+                Answers one secret of the ring in plaintext, named by its id from `secretIds`. Only a
+                secret that still signs: any other id, and a subscription outside this tenant, is a
+                404.
+
+                Only for a signed-in person: an API key or a personal token is refused 401. The
+                sign-in, or its confirmation, is at most five minutes old by default
+                (`NODE_REAUTH_TIME_CRITICAL`) and included a two-factor code; otherwise 401
+                `REAUTH_REQUIRED` with `details.methods`. The caller also needs the read rule of every
+                event of the stored filter (`actions.readSecret` is false otherwise): 403
+                `WEBHOOK_EVENT_READ_REQUIRED`.
+
+                Each reading is written in the history, and the answer is `no-store`.
+            operationId: getWebhookSubscriptionSecret
+            x-cache: no-store
+            x-error-codes:
+                '401': [REAUTH_REQUIRED]
+                '403': [WEBHOOK_EVENT_READ_REQUIRED]
+            security:
+                - bearerAuth: ['read:WebhookSecret']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+                - name: secretId
+                  in: path
+                  required: true
+                  schema: { type: string, maxLength: 64 }
+                  description: A ring entry's id, from `secretIds`.
+            responses:
+                '200':
+                    description: The secret, in plaintext
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WebhookSubscriptionSecret'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
         delete:
             tags: [Webhooks]
             summary: Drop one secret from a subscription's ring
@@ -556,7 +596,7 @@ components:
         WebhookSubscriptionActions:
             type: object
             additionalProperties: false
-            required: [update, delete, enable, disable, createSecret, deleteSecret]
+            required: [update, delete, enable, disable, createSecret, deleteSecret, readSecret]
             properties:
                 update:
                     type: boolean
@@ -576,6 +616,9 @@ components:
                 deleteSecret:
                     type: boolean
                     description: Whether `DELETE /webhooks/subscriptions/{id}/secrets/{secretId}` would be accepted — false while the ring holds a single secret.
+                readSecret:
+                    type: boolean
+                    description: Whether `GET /webhooks/subscriptions/{id}/secrets/{secretId}` would be accepted once the sign-in is fresh enough — false without `read:WebhookSecret`, or while the stored filter names an event the caller may not read.
 
         WebhookSubscriptionCreated:
             # Flat, not `allOf: [WebhookSubscription, {...}]`: two sibling schemas each declaring
@@ -626,10 +669,22 @@ components:
                     format: date-time
                 secret:
                     type: string
-                    description: The newly minted secret, in plaintext. Shown here once, on creation, and never again.
+                    description: The newly minted secret, in plaintext.
                 newSecret:
                     type: string
                     description: A rotated-in secret's plaintext, present only in the response of `POST .../secrets`.
+
+        WebhookSubscriptionSecret:
+            type: object
+            additionalProperties: false
+            required: [id, secret]
+            properties:
+                id:
+                    type: string
+                    description: A ring entry's id, one of `secretIds`.
+                secret:
+                    type: string
+                    description: The secret, in plaintext.
 
         # The ONE sort grammar, shared with every list (docs/reference/sorting.md). `-` sorts
         # descending; earlier entries rank first; ties end on the id.
