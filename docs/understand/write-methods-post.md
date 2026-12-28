@@ -96,11 +96,12 @@ action"). Medusa v2 (`POST`/`DELETE /store/carts/{id}/line-items[/{line_id}]`), 
 ### Repeating an action (409)
 
 An action whose target state is already reached is **refused**, not answered with a second success:
-`409` with a `<RESOURCE>_ALREADY_<STATE>` code and a plain message. This is the lifecycle rule
+`409` with a `<RESOURCE>_ALREADY_<STATE>` or `<RESOURCE>_NOT_<STATE>` code and a plain message. This
+is the lifecycle rule
 (RFC 9110 §15.5.10: a conflict with the current state; Google's AIP-216 "state transition not
 allowed", with 409 where Google says 400).
 
-- `POST /notes/{id}/publish` on a published note: `NOTE_ALREADY_PUBLISHED`.
+- `POST /notes/{id}/publish` on a published note: `NOTE_NOT_PUBLISHABLE`.
 - A retried `DELETE` is never this refusal: what it answers with nothing left to remove is
   [DELETE — remove](./write-methods.md#delete-—-remove). The line rule's repeat 200 is for adds only: removing a line
   not held is a 404.
