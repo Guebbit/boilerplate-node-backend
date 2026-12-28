@@ -336,8 +336,9 @@ export const getOAuthCallback = (request: Request, response: Response) => {
                 return;
             }
             /**
-             * A banned or soft-deleted account answers like any other provider failure: the
-             * caller must not learn what state the account is in. Expected, so not logged as one.
+             * A banned or soft-deleted account answers like any other provider failure (the lock
+             * of an unconfirmed address aside, which is `account_unverified`): the caller must not
+             * learn what state the account is in. Expected, so not logged as one.
              * Likewise an account whose sessions ended while the sign-in ran (`StaleProofError`).
              */
             if (error instanceof OAuthAccountUnavailableError || error instanceof StaleProofError) {

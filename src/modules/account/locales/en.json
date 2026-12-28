@@ -50,7 +50,7 @@
         "verify": {
             "already-verified": "This account is already verified.",
             "resend-too-soon": "A verification email was just sent. Please wait a moment before asking for another.",
-            "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Sign in: if it still needs confirming, you can ask for a new link there."
+            "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Sign in: if it still needs confirming, you can ask for a new link there. If signing in is refused, use the newest mail asking you to confirm the address or \"Forgot password?\", or contact us."
         },
         "email-change": {
             "already-current": "This is already your email address.",
@@ -58,7 +58,7 @@
             "already-used": "Email was already used.",
             "too-soon": "An email change was just requested. Please wait a moment before requesting another.",
             "frozen": "Your email address was changed recently, so it can't be changed again until {{date}}. To change it sooner, first undo that change with the link we sent to your old address.",
-            "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Sign in: your profile shows your address, and can send a new link if one is still waiting."
+            "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Sign in: your profile shows your address, and can send a new link if one is still waiting. If signing in is refused, use the newest mail asking you to confirm the address, or contact us."
         },
         "email-change-undo": {
             "token-not-found": "This link does not work. It was already used, it is too old, a newer one replaced it, or it was not copied whole. Look for a newer mail from us, or contact us."
@@ -145,7 +145,7 @@
                 "subject": "Confirm your email address to keep your account",
                 "meta-title": "Email verification",
                 "greeting": "Hello!",
-                "intro": "Nobody has confirmed this email address yet. The account is locked {{when}}, on {{lockDate}}. If it is still not confirmed on {{eraseDate}}, the account and everything in it are deleted for good. Until then this link opens it again, or write to us.",
+                "intro": "Nobody has confirmed this email address yet. The account is locked {{when}}, on {{lockDate}}. If it is still not confirmed on {{eraseDate}}, the account and everything in it are deleted for good. Until then this link opens it again, unless a newer mail has asked you to confirm the address (then only the newest link works) or the password was changed after this mail. You can also write to us.",
                 "intro-no-lock": "Nobody has confirmed this email address yet. The account and everything in it are deleted for good {{when}}, on {{lockDate}}.",
                 "link-label": "Verify my email",
                 "ignore": "If you did not create this account, do not use the link: the account is then deleted by itself."

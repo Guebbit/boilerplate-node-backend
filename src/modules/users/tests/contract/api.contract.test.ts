@@ -353,6 +353,24 @@ describe('PUT /users/{id}', () => {
         expect(response.status).toBe(422);
     });
 
+    it('refuses a website without http:// or https://', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const target = await createUser(
+            { username: 'putsite', email: 'putsite@example.com' },
+            'customer'
+        );
+
+        const response = await api()
+            .put(`/users/${String(target._id)}`)
+            .set('Authorization', bearer)
+            .send({ username: 'putsite', website: 'pia.com' });
+
+        expect(response.status).toBe(422);
+        expect(response.body.errors).toContainEqual(
+            expect.objectContaining({ details: { field: 'website' } })
+        );
+    });
+
     it('updates a user with no credential in the body', async () => {
         const { bearer } = await authenticateAs('admin');
         const target = await createUser(
@@ -414,6 +432,90 @@ describe('PATCH /users/{id}', () => {
         expect(response.body.website).toBe('https://patched.example.com');
         expect(response.body.email).toBe(target.email);
         expect(response.body.username).toBe(target.username);
+    });
+
+    it.each(['pia', 'pia.com', 'javascript:alert(1)', 'ftp://example.com'])(
+        'refuses the website %s, keeping the stored one',
+        async (website) => {
+            const { bearer } = await authenticateAs('admin');
+            const target = await createUser(
+                {
+                    username: 'patchsite',
+                    email: 'patchsite@example.com',
+                    website: 'https://kept.example.com'
+                },
+                'customer'
+            );
+
+            const response = await api()
+                .patch(`/users/${String(target._id)}`)
+                .set('Authorization', bearer)
+                .send({ website });
+
+            expect(response.status).toBe(422);
+            expect(response.body.errors).toContainEqual(
+                expect.objectContaining({ details: { field: 'website' } })
+            );
+            const stored = await userRepository.findById(target.id);
+            expect(stored?.website).toBe('https://kept.example.com');
+        }
+    );
+
+    it('takes an http website', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const target = await createUser(
+            { username: 'patchhttpsite', email: 'patchhttpsite@example.com' },
+            'customer'
+        );
+
+        const response = await api()
+            .patch(`/users/${String(target._id)}`)
+            .set('Authorization', bearer)
+            .send({ website: 'http://example.com' });
+
+        expect(response.status).toBe(200);
+        expect(response.body.website).toBe('http://example.com');
+    });
+
+    it('null clears a website', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const target = await createUser(
+            {
+                username: 'patchclearssite',
+                email: 'patchclearssite@example.com',
+                website: 'https://cleared.example.com'
+            },
+            'customer'
+        );
+
+        const response = await api()
+            .patch(`/users/${String(target._id)}`)
+            .set('Authorization', bearer)
+            .send({ website: null });
+
+        expect(response.status).toBe(200);
+        expect(response.body.website).toBeUndefined();
+    });
+
+    it('reads a website stored before the rule, and does not block another change', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const target = await createUser(
+            { username: 'patcholdsite', email: 'patcholdsite@example.com' },
+            'customer'
+        );
+        await userRepository.updateMany({ _id: target.id }, { $set: { website: 'pia' } });
+
+        const read = await api()
+            .get(`/users/${String(target._id)}`)
+            .set('Authorization', bearer);
+        const saved = await api()
+            .patch(`/users/${String(target._id)}`)
+            .set('Authorization', bearer)
+            .send({ username: 'patcholdsiterenamed' });
+
+        expect(read.status).toBe(200);
+        expect(read.body.website).toBe('pia');
+        expect(saved.status).toBe(200);
     });
 
     it('canonicalises the language and 422s on a malformed tag', async () => {

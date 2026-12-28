@@ -1475,14 +1475,14 @@ describe('what a dead mailed link says', () => {
         [
             'address confirmation',
             '/account/email-verification/confirm',
-            `${DEAD.en} Sign in: if it still needs confirming, you can ask for a new link there.`,
-            `${DEAD.it} Accedi: se l'indirizzo è ancora da confermare, lì puoi chiedere un nuovo link.`
+            `${DEAD.en} Sign in: if it still needs confirming, you can ask for a new link there. If signing in is refused, use the newest mail asking you to confirm the address or "Forgot password?", or contact us.`,
+            `${DEAD.it} Accedi: se l'indirizzo è ancora da confermare, lì puoi chiedere un nuovo link. Se l'accesso viene rifiutato, usa l'email più recente che ti chiede di confermare l'indirizzo o "Password dimenticata?", oppure contattaci.`
         ],
         [
             'new address',
             '/account/email-change/confirm',
-            `${DEAD.en} Sign in: your profile shows your address, and can send a new link if one is still waiting.`,
-            `${DEAD.it} Accedi: il tuo profilo mostra il tuo indirizzo e, se uno è ancora in attesa, può inviare un nuovo link.`
+            `${DEAD.en} Sign in: your profile shows your address, and can send a new link if one is still waiting. If signing in is refused, use the newest mail asking you to confirm the address, or contact us.`,
+            `${DEAD.it} Accedi: il tuo profilo mostra il tuo indirizzo e, se uno è ancora in attesa, può inviare un nuovo link. Se l'accesso viene rifiutato, usa l'email più recente che ti chiede di confermare l'indirizzo, oppure contattaci.`
         ],
         [
             'undo',

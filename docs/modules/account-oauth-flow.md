@@ -140,7 +140,7 @@ be read:
 | no `code`, or the exchange failed                     | `302 ?error=provider_error`     |
 | email the provider won't vouch for                    | `302 ?error=email_unverified`   |
 | email matches an account, or one reserved for an undo | `302 ?error=account_exists`     |
-| …and that account never proved it                     | `302 ?error=account_unverified` |
+| …and that account never proved it, its lock included  | `302 ?error=account_unverified` |
 | connect: identity held elsewhere                      | `302 ?error=already_linked`     |
 | connect: token missing or spent                       | `302 ?error=link_expired`       |
 

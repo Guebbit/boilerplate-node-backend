@@ -466,6 +466,69 @@ describe('loginOrCreateFromOAuth — an account that may not authenticate', () =
     );
 });
 
+describe('loginOrCreateFromOAuth — an account locked because nobody confirmed it', () => {
+    /** What `reap:unverified-accounts` leaves on the account it locks. */
+    const LOCKED = {
+        email: identity().email,
+        deletedAt: new Date(),
+        deletedBy: 'unverified'
+    } as const;
+
+    it('answers as before the lock when the address matches', async () => {
+        const user = await createUser(LOCKED);
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+
+        await expect(
+            loginOrCreateFromOAuth('google', identity(), testCallerContext)
+        ).rejects.toBeInstanceOf(OAuthAccountUnverifiedError);
+
+        expect(await oauthAccountsOf(user.id)).toEqual([]);
+        expect(await userRepository.count({})).toBe(1);
+        expect(auditSpy).not.toHaveBeenCalled();
+        const stored = await userRepository.findById(user.id);
+        expect(stored?.deletedAt).toBeInstanceOf(Date);
+        expect(stored?.deletedBy).toBe('unverified');
+        expect(stored?.verifiedAt).toBeFalsy();
+    });
+
+    it('answers the same when the provider was connected before the lock', async () => {
+        const user = await createUser(LOCKED);
+        await userRepository.linkOAuthAccount(user.id, {
+            provider: 'google',
+            providerId: 'subject-1',
+            connectedAt: new Date()
+        });
+
+        await expect(
+            loginOrCreateFromOAuth('google', identity(), testCallerContext)
+        ).rejects.toBeInstanceOf(OAuthAccountUnverifiedError);
+
+        expect(await oauthAccountsOf(user.id)).toHaveLength(1);
+        const stored = await userRepository.findById(user.id);
+        expect(stored?.deletedBy).toBe('unverified');
+    });
+
+    it.each([
+        ['banned since', { ...LOCKED, active: false }],
+        ['deleted by staff, never confirmed', { email: LOCKED.email, deletedAt: new Date() }],
+        ['confirmed', { ...LOCKED, verifiedAt: new Date() }]
+    ] as const)('a %s account is still just unavailable', async (_state, overrides) => {
+        await createUser(overrides);
+
+        await expect(
+            loginOrCreateFromOAuth('google', identity(), testCallerContext)
+        ).rejects.toBeInstanceOf(OAuthAccountUnavailableError);
+    });
+
+    it('refuses an unverified provider email first', async () => {
+        await createUser(LOCKED);
+
+        await expect(
+            loginOrCreateFromOAuth('google', identity({ emailVerified: false }), testCallerContext)
+        ).rejects.toBeInstanceOf(OAuthEmailUnverifiedError);
+    });
+});
+
 describe('loginOrCreateFromOAuth — case 3: a never-seen identity and email', () => {
     it('creates a password-less, pre-verified account', async () => {
         const analyticsSpy = observePort(analyticsPort.emitAnalyticsEvent);

@@ -65,7 +65,8 @@ export class OAuthAccountUnverifiedError extends Error {
 }
 
 /**
- * The address matches an account that may not authenticate (banned, or soft-deleted). Refused
+ * The address matches an account that may not authenticate (banned, or soft-deleted, save the lock
+ * of an address nobody confirmed, which answers as {@link OAuthAccountUnverifiedError}). Refused
  * before anything is written: a link left on it would outlive an unban or a restore, and a signup
  * would collide with its address. The callback controller answers it as `provider_error`, so the
  * frontend needs no new case and the caller learns nothing about the account's state.
@@ -402,6 +403,17 @@ export const loginOrCreateFromOAuth = (
                  * address nobody proved, which pre-hijacks it (Sudhodanan & Paverd 2022).
                  */
                 if (!identity.emailVerified) throw new OAuthEmailUnverifiedError(identity.email);
+
+                /**
+                 * Locked by the app because nobody confirmed it, and not banned since: a finished
+                 * password reset still opens it, so the answer is the one given before the lock.
+                 */
+                if (
+                    byEmail?.deletedBy === 'unverified' &&
+                    byEmail.active !== false &&
+                    !byEmail.verifiedAt
+                )
+                    throw new OAuthAccountUnverifiedError(identity.email);
 
                 /**
                  * BEFORE any write, and before the signup branch: this address belongs to an

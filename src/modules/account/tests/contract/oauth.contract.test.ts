@@ -515,6 +515,24 @@ describe('a sign-in whose email matches an existing account', () => {
         expect(setCookie(response, '__Host-session')).toBeUndefined();
         expect(await linksOf(user.id)).toEqual([]);
     });
+
+    it('answers ?error=account_unverified too while that account is locked because nobody confirmed it', async () => {
+        const user = await createUser({
+            email: 'oauth.demo@example.com',
+            verifiedAt: undefined,
+            deletedAt: new Date(),
+            deletedBy: 'unverified'
+        });
+
+        const response = await fakeLogin();
+
+        expect(response.status).toBe(302);
+        expect(new URL(response.headers.location).searchParams.get('error')).toBe(
+            'account_unverified'
+        );
+        expect(setCookie(response, '__Host-session')).toBeUndefined();
+        expect(await linksOf(user.id)).toEqual([]);
+    });
 });
 
 /** The connect start for `provider`, then the callback it leads to, with the cookies between. */

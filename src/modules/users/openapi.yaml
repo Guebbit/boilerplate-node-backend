@@ -643,10 +643,13 @@ components:
                     type: [string, 'null']
                     maxLength: 32
                     minLength: 1
+                # http or https only, so a page may one day show it as a link. Wrapped like the webhook url.
                 website:
                     type: [string, 'null']
                     maxLength: 2048
                     minLength: 1
+                    format: uri
+                    pattern: '(?:^https?://)'
 
         # A multipart part is a string or a file, never `null`: a clear cannot travel here. Send it as a JSON PATCH.
         UpdateUserByIdRequestMultipart:
@@ -673,6 +676,8 @@ components:
                     type: string
                     maxLength: 2048
                     minLength: 1
+                    format: uri
+                    pattern: '(?:^https?://)'
 
         # PUT /users/{id} — RFC 9110 §9.3.4: the body IS the new resource, so every writable field
         # this resource has must be nameable and the identity fields are genuinely required. The
@@ -700,6 +705,8 @@ components:
                     type: [string, 'null']
                     maxLength: 2048
                     minLength: 1
+                    format: uri
+                    pattern: '(?:^https?://)'
 
         # A multipart part is a string or a file, never `null`: a clear cannot travel here. Send it as a JSON PATCH.
         ReplaceUserByIdRequestMultipart:
@@ -727,6 +734,8 @@ components:
                     type: string
                     maxLength: 2048
                     minLength: 1
+                    format: uri
+                    pattern: '(?:^https?://)'
 
         # What a staff list row carries: what the users table renders and nothing else. The phone,
         # website and pending address come only from the audited

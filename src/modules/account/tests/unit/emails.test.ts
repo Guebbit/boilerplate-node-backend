@@ -647,6 +647,19 @@ describe('account emails — the reminder to an address nobody confirmed', () =>
         expect(last.data.intro).toContain(oneDay);
     });
 
+    it.each([
+        [
+            'en',
+            'unless a newer mail has asked you to confirm the address (then only the newest link works) or the password was changed after this mail.'
+        ],
+        [
+            'it',
+            "a meno che un'email più recente ti abbia chiesto di confermare l'indirizzo (allora funziona solo il link più recente) o che la password sia stata cambiata dopo questa email."
+        ]
+    ])('says in %s when the link stops working before the deletion', (locale, words) => {
+        expect(reminder(locale).data.intro).toContain(words);
+    });
+
     it.each(['en', 'it'])('has real copy in every slot in %s', (locale) => {
         for (const [, value] of copySlots(reminder(locale))) {
             expect(value).not.toContain('account.email.');

@@ -31,8 +31,8 @@ and for the technician who does what no screen can. A plain email is enough: no 
 - **No code back:** still answer in time: you cannot act, why, and their right to complain. Do not say what you hold.
 
 > [Legal text needed] The answer that refuses, because nobody showed that the address is theirs, or that a note is about
-> them: that you cannot act, why, and how to complain. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
-> eiusmod tempor.
+> them: that you cannot act, why, and how to complain. And the answer for an old address that is kept: until which day,
+> why, and how to complain. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.
 
 ### 3 · Search {#search}
 
@@ -66,7 +66,8 @@ No screen shows these, so the technician searches the database:
 - The address waiting as the **new address** of somebody else's account: 7 days, or, if that account never confirmed
   its own address, until it is erased (day 37 with the defaults). The link mailed for it keeps a copy for 24 hours, or
   until that erasure.
-- The **old address** of an account, kept 7 days so that the change can be undone.
+- The **old address** of an account, kept 7 days so that the change can be undone: a hit has
+  [its own step](#old-address).
 - A **mail** to the person, or naming them, that waits to be sent: until it is sent, or 7 days once it has failed for good.
 
 Open the database shell:
@@ -94,13 +95,49 @@ const mentions = (value) => {
 const held = db.jobs.find().toArray();
 const mails = held.filter((job) => mentions(job.payload));
 
+const undoFields = { previousEmail: 1, emailUndoUntil: 1 };
+const oldAddressOf = db.users.find({ previousEmail: address }, undoFields).toArray();
+// The mail that carries the undo link to that old address: the general delete leaves it alone.
+const undoMails = mails.filter(
+    (job) =>
+        oldAddressOf.length > 0 &&
+        job.payload.templateName === 'account.email-change-notice' &&
+        job.payload.request.to === address
+);
+
 printjson({
     waitingOn: db.users.find({ pendingEmail: address }, { pendingEmail: 1 }).toArray(),
-    oldAddressOf: db.users.find({ previousEmail: address }, { previousEmail: 1 }).toArray(),
+    oldAddressOf,
     links: db.verificationtokens.find({ address }, { type: 1, expiresAt: 1 }).toArray(),
-    mails: mails.map((job) => ({ _id: job._id, channel: job.channel, status: job.status }))
+    mails: mails.map((job) => ({
+        _id: job._id,
+        channel: job.channel,
+        status: job.status,
+        template: job.payload.templateName
+    }))
 });
 ```
+
+#### The old address of an account {#old-address}
+
+A hit under `oldAddressOf` means that an account exists, probably this person's. Never answer "nothing found" or
+"deleted" because of it. [The check of the person](#make-sure) comes first, as for every request. Do it the same day: the
+undo link may have only hours left (`emailUndoUntil` is its end). If that date has passed, the link no longer works, and
+the next nightly job removes the address.
+
+Ask what happened, and never name the new address:
+
+- **"I changed it":** they sign in with the new address, then download or delete there.
+- **"It was not me":** they use the undo link mailed to the old address, before its last day, choose a new password, then
+  download or delete. If they are still asked for a code they never set up, see
+  [a takeover by an email change](./locked-out-account.md#the-order).
+- **"I never had an account":** do not send them to the undo link, the account is somebody else's. Only once the code
+  mailed to them has come back, the technician [removes the old address](#delete-old-address).
+
+For the first two the old address ends by itself. Tell them until which day it is kept, why, and their right to complain
+(the expert's words, [above](#make-sure)).
+
+Never delete the account, or send a copy of it, on the strength of the old address alone.
 
 #### Internet addresses {#search-addresses}
 
@@ -161,25 +198,46 @@ Edit the subscription and take the person out of the text, or delete the subscri
 
 #### Waiting addresses and unsent mail {#delete-by-hand}
 
-The technician, in the same shell, right after [the search](#search-by-hand):
+The technician, in the same shell, right after [the search](#search-by-hand). The old address of an account, and the mail
+with its undo link, stay; see [the step](#old-address).
 
 ```js
+const spared = undoMails.map((job) => String(job._id));
 db.users.updateMany({ pendingEmail: address }, { $unset: { pendingEmail: '' } });
-db.users.updateMany(
-    { previousEmail: address },
-    { $unset: { previousEmail: '', emailUndoUntil: '', emailChangeRequestedAt: '' } }
-);
 db.verificationtokens.deleteMany({ address });
-db.jobs.deleteMany({ _id: { $in: mails.map((job) => job._id) } });
+db.jobs.deleteMany({
+    _id: { $in: mails.map((job) => job._id).filter((id) => !spared.includes(String(id))) }
+});
 ```
 
-The list of deletions does not record these. Write them into your own list: after a restore, do them again before the app starts.
+#### The old address, only for somebody who never had an account {#delete-old-address}
 
-Rehearsed on 2026-12-28: both blocks as written here, fed line by line into `mongosh` on `mongo:9.0.8` (the stack's own
-image), on a test database with a planted address. The search found the waiting address, the old address, the link and
-both held mails, also one that named the address inside its text after a line break. The delete removed them. The rows of
-a neighbour (`joanna@example.com` beside `anna@example.com`) stayed. The `docker compose exec … mongosh` line itself was
-not run.
+Only for that answer, and only once the code has come back. Open the shell again and run [the search](#search-by-hand)
+first: days may have passed since the first search. The old address, its two dates, the undo link and its unsent mail go
+together: removing the address but not the link leaves a link that misleads.
+
+```js
+const owners = oldAddressOf.map((user) => user._id);
+db.verificationtokens.deleteMany({ userId: { $in: owners }, type: 'email-change-undo' });
+db.jobs.deleteMany({ _id: { $in: undoMails.map((job) => job._id) } });
+db.users.updateMany(
+    { _id: { $in: owners }, previousEmail: address },
+    { $unset: { previousEmail: '', emailUndoUntil: '', emailChangeRequestedAt: '' } }
+);
+```
+
+The link goes first on purpose: if the block stops half-way, what is left is an old address that ends by itself, not a
+link that misleads.
+
+The list of deletions does not record these. Write them into your own list: after a restore, do them again before the app
+starts. An old address only needs it when the backup is restored before its date; later the nightly job clears it.
+
+Rehearsed on 2026-12-28: the three blocks as written here, fed line by line into `mongosh` on `mongo:9.0.8` (the stack's
+own image), on a test database with a planted address. The search found the waiting address, the old address with its end
+date, the link and three held mails, one of them naming the address inside its text after a line break. The general delete
+removed the waiting address, the link and two of those mails, and left the old address, its undo link and the mail with
+that link. Then, in a new shell, the search and the removal block took those three. The rows of a neighbour
+(`joanna@example.com` beside `anna@example.com`) stayed. The `docker compose exec … mongosh` line itself was not run.
 
 ### 6 · Say it is done {#say-it-is-done}
 

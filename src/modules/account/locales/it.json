@@ -50,7 +50,7 @@
         "verify": {
             "already-verified": "Questo account è già verificato.",
             "resend-too-soon": "Un'email di verifica è stata appena inviata. Attendi un momento prima di richiederne un'altra.",
-            "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Accedi: se l'indirizzo è ancora da confermare, lì puoi chiedere un nuovo link."
+            "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Accedi: se l'indirizzo è ancora da confermare, lì puoi chiedere un nuovo link. Se l'accesso viene rifiutato, usa l'email più recente che ti chiede di confermare l'indirizzo o \"Password dimenticata?\", oppure contattaci."
         },
         "email-change": {
             "already-current": "Questo è già il tuo indirizzo email.",
@@ -58,7 +58,7 @@
             "already-used": "L'email è già stata utilizzata.",
             "too-soon": "Una modifica dell'email è appena stata richiesta. Attendi un momento prima di richiederne un'altra.",
             "frozen": "Il tuo indirizzo email è stato modificato di recente, quindi non può essere modificato di nuovo fino al {{date}}. Per farlo prima, annulla quella modifica con il link che abbiamo inviato al tuo vecchio indirizzo.",
-            "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Accedi: il tuo profilo mostra il tuo indirizzo e, se uno è ancora in attesa, può inviare un nuovo link."
+            "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Accedi: il tuo profilo mostra il tuo indirizzo e, se uno è ancora in attesa, può inviare un nuovo link. Se l'accesso viene rifiutato, usa l'email più recente che ti chiede di confermare l'indirizzo, oppure contattaci."
         },
         "email-change-undo": {
             "token-not-found": "Questo link non funziona. È già stato usato, è troppo vecchio, uno più recente lo ha sostituito, oppure non è stato copiato per intero. Cerca un'email più recente da parte nostra, oppure contattaci."
@@ -145,7 +145,7 @@
                 "subject": "Conferma il tuo indirizzo email per tenere l'account",
                 "meta-title": "Verifica email",
                 "greeting": "Ciao!",
-                "intro": "Nessuno ha ancora confermato questo indirizzo email. L'account viene bloccato {{when}}, in data {{lockDate}}. Se in data {{eraseDate}} non è ancora confermato, l'account e tutto il suo contenuto vengono eliminati per sempre. Fino ad allora questo link lo riapre, oppure scrivici.",
+                "intro": "Nessuno ha ancora confermato questo indirizzo email. L'account viene bloccato {{when}}, in data {{lockDate}}. Se in data {{eraseDate}} non è ancora confermato, l'account e tutto il suo contenuto vengono eliminati per sempre. Fino ad allora questo link lo riapre, a meno che un'email più recente ti abbia chiesto di confermare l'indirizzo (allora funziona solo il link più recente) o che la password sia stata cambiata dopo questa email. Puoi anche scriverci.",
                 "intro-no-lock": "Nessuno ha ancora confermato questo indirizzo email. L'account e tutto il suo contenuto vengono eliminati per sempre {{when}}, in data {{lockDate}}.",
                 "link-label": "Verifica la mia email",
                 "ignore": "Se non hai creato questo account, non usare il link: l'account verrà eliminato da solo."

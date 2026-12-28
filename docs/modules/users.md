@@ -210,6 +210,9 @@ path, `presentAccount` and `presentUser` (`presenter.ts`) decrypt it on the way 
 `search()`'s `.lean()` result. See
 [Secrets at rest](../understand/defences/crypto-and-secrets.md#secrets-at-rest).
 
+`website` is accepted only as an `http://` or `https://` address, on the staff edit and on the owner's
+own (`/account`); an answer gives back what is stored.
+
 Post-commit steps log and continue (`afterCommit`, `@infrastructure/runtime/after-commit`): once a
 create or update has committed, a failed image hand-off is logged and the saved user answered, never
 a 500 on a write that landed. Ending sessions is not such a step — it rides in the same transaction as the

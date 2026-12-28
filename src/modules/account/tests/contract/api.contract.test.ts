@@ -449,6 +449,21 @@ describe('PUT /account', () => {
 
         expect(response.status).toBe(422);
     });
+
+    it('refuses a website that is not http or https', async () => {
+        const { user, bearer } = await authenticateAs('user');
+
+        const response = await api().put('/account').set('Authorization', bearer).send({
+            username: user.username,
+            analyticsConsent: false,
+            website: 'javascript:alert(1)'
+        });
+
+        expect(response.status).toBe(422);
+        expect(response.body.errors).toContainEqual(
+            expect.objectContaining({ details: { field: 'website' } })
+        );
+    });
 });
 
 /**
@@ -547,6 +562,34 @@ describe('PATCH /account', () => {
             .send({ locale: 'en-a' });
 
         expect(response.status).toBe(422);
+    });
+
+    it('refuses a website that is not http or https', async () => {
+        const { bearer } = await authenticateAs('user');
+
+        const response = await api()
+            .patch('/account')
+            .set('Authorization', bearer)
+            .send({ website: 'javascript:alert(1)' });
+
+        expect(response.status).toBe(422);
+        expect(response.body.errors).toContainEqual(
+            expect.objectContaining({ details: { field: 'website' } })
+        );
+    });
+
+    it('holds a form-data body to the same website rule', async () => {
+        const { bearer } = await authenticateAs('user');
+
+        const response = await api()
+            .patch('/account')
+            .set('Authorization', bearer)
+            .field('website', 'pia.com');
+
+        expect(response.status).toBe(422);
+        expect(response.body.errors).toContainEqual(
+            expect.objectContaining({ details: { field: 'website' } })
+        );
     });
 });
 

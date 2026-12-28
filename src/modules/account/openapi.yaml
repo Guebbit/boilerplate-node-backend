@@ -2025,10 +2025,13 @@ components:
                     type: [string, 'null']
                     maxLength: 32
                     minLength: 1
+                # http or https only, so a page may one day show it as a link. Wrapped like the webhook url.
                 website:
                     type: [string, 'null']
                     maxLength: 2048
                     minLength: 1
+                    format: uri
+                    pattern: '(?:^https?://)'
                 # Absent means "leave it alone" like every other field here — a client withdraws
                 # consent by sending `false` explicitly, never by omission.
                 analyticsConsent:
@@ -2059,6 +2062,8 @@ components:
                     type: string
                     maxLength: 2048
                     minLength: 1
+                    format: uri
+                    pattern: '(?:^https?://)'
                 analyticsConsent:
                     type: boolean
 
@@ -2087,6 +2092,8 @@ components:
                     type: [string, 'null']
                     maxLength: 2048
                     minLength: 1
+                    format: uri
+                    pattern: '(?:^https?://)'
                 analyticsConsent:
                     type: boolean
 
@@ -2116,6 +2123,8 @@ components:
                     type: string
                     maxLength: 2048
                     minLength: 1
+                    format: uri
+                    pattern: '(?:^https?://)'
                 analyticsConsent:
                     type: boolean
 

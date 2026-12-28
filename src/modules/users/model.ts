@@ -415,8 +415,9 @@ export const userSchema = new Schema<UserDocument, UserModel>(
             set: canonicalLocaleSetter
         },
         /**
-         * Self-service profile fields, no format enforced: a phone number's valid shapes vary too
-         * widely by country to regex safely, and a website is free text the same way `imageUrl` is.
+         * Self-service profile fields. The phone has no format: valid shapes vary too much by
+         * country. The website's rule (http or https) is in the contract's request bodies and is
+         * not repeated here, so a value stored before the rule does not block a save.
          */
         phone: {
             type: String
