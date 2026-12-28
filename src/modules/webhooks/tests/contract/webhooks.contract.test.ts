@@ -20,6 +20,8 @@ import {
     clearSsrfExemptOrigins,
     registerSsrfExemptOrigin
 } from '@infrastructure/adapters/ssrf-exemptions';
+import { settleIdempotencyMarks } from '@infrastructure/http/middlewares/idempotency';
+import { idempotencyRecordModel } from '@infrastructure/http/middlewares/idempotency-model';
 
 setupTestDb();
 
@@ -29,6 +31,23 @@ const subscriptionBody = (overrides: Record<string, unknown> = {}) => ({
     eventTypes: ['user.updated'],
     ...overrides
 });
+
+/**
+ * Creates with an `Idempotency-Key` and waits for the ledger's done-mark, which is written
+ * after the answer has left: a second request sent at once may meet a 409 in flight.
+ */
+const createWithKey = async (
+    bearer: string,
+    body: Record<string, unknown> = subscriptionBody()
+) => {
+    const response = await api()
+        .post('/webhooks/subscriptions')
+        .set('Authorization', bearer)
+        .set('Idempotency-Key', 'create-webhook-0001')
+        .send(body);
+    await settleIdempotencyMarks(1000);
+    return response;
+};
 
 describe('GET /webhooks/subscriptions', () => {
     it('lists the caller’s own subscriptions, never a secret', async () => {
@@ -164,6 +183,58 @@ describe('POST /webhooks/subscriptions', () => {
         expect(response.body.eventTypes).toEqual(['user.updated']);
         expect(response.body.enabled).toBe(true);
         expect(response.body.consecutiveFailures).toBe(0);
+    });
+
+    it('answers the webhook already made, without its secret, when the create is repeated with its key', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+
+        const first = await createWithKey(bearer);
+        const second = await createWithKey(bearer);
+
+        expect(first.status).toBe(201);
+        expect(second.status).toBe(201);
+        expect(second.headers['idempotent-replayed']).toBe('true');
+        expect(second.body.id).toBe(first.body.id);
+        expect(second.body).not.toHaveProperty('secret');
+        await expect(webhookSubscriptionRepository.count()).resolves.toBe(1);
+    });
+
+    it('never writes the secret into the ledger', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+
+        await createWithKey(bearer);
+
+        const rows = await idempotencyRecordModel.find().lean();
+        expect(rows).toHaveLength(1);
+        // A row that has the tag: the list of fields covers the body, not the replayed headers.
+        expect(rows[0]?.headers).toHaveProperty('ETag');
+        expect(JSON.stringify(rows)).not.toContain('whsec_');
+    });
+
+    it('refuses the key for another webhook', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+
+        await createWithKey(bearer);
+        const other = await createWithKey(
+            bearer,
+            subscriptionBody({ url: 'https://example.test/other' })
+        );
+
+        expect(other.status).toBe(422);
+        expect(other.body.errors[0].code).toBe('IDEMPOTENCY_KEY_MISMATCH');
+        await expect(webhookSubscriptionRepository.count()).resolves.toBe(1);
+    });
+
+    it('makes a webhook each time when no key is sent', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+
+        for (let attempt = 0; attempt < 2; attempt += 1)
+            await api()
+                .post('/webhooks/subscriptions')
+                .set('Authorization', bearer)
+                .send(subscriptionBody());
+
+        await expect(webhookSubscriptionRepository.count()).resolves.toBe(2);
     });
 
     it('422s a plain http:// url', async () => {

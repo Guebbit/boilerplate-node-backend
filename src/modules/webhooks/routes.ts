@@ -8,6 +8,7 @@
 
 import { Router } from 'express';
 import { getAuth, isAuthOrCredential, requirePermission } from '@kernel/middlewares/authorizations';
+import { idempotencyKeyWithout } from '@infrastructure/http/middlewares/idempotency';
 import { listWebhookSubscriptions } from './controllers/get-subscriptions';
 import { createWebhookSubscription } from './controllers/post-subscription';
 import {
@@ -43,10 +44,11 @@ router.get(
     listWebhookSubscriptions
 );
 
-// POST /webhooks/subscriptions — create one
+// POST /webhooks/subscriptions — create one; the ledger keeps the webhook, never its secret
 router.post(
     '/subscriptions',
     requirePermission('create', 'WebhookSubscription'),
+    idempotencyKeyWithout(['secret']),
     createWebhookSubscription
 );
 

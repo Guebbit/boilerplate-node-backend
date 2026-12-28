@@ -399,7 +399,14 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 ## Its idempotency
 
-`POST /webhooks/subscriptions` answers the signing secret, so it takes no `Idempotency-Key`: the ledger would store and replay the secret. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
+`POST /webhooks/subscriptions` takes an optional `Idempotency-Key`. The ledger keeps the answer without `secret` ([what a failure stores](../understand/idempotency.md#what-a-failure-stores)), so a repeat answers the webhook already made, without it. Signed-in staff read it on the webhook's page ([reading a secret again](#reading-a-secret-again)). A program cannot, so after a repeat it rotates (`update:WebhookSubscription`) or asks the staff.
+
+The limits:
+
+- A repeat sent while the first still runs answers 409 `IDEMPOTENCY_IN_FLIGHT`; sending again gets the answer.
+- If no answer was ever noted (the process stopped in the middle), a repeat after five minutes runs again, and may make a second webhook.
+
+A rotation (`POST .../secrets`) takes no key: see [named exceptions](../understand/idempotency.md#named-exceptions).
 
 ## It reacts to events instead of being imported
 

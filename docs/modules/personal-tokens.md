@@ -199,6 +199,8 @@ prefix. Erasing the account deletes the rows in the erasure transaction.
 `POST /account/personal-tokens` answers a secret, so every route here is `noStore`
 ([Redis cache keys](../understand/redis-cache-keys.md#response-headers)).
 
+The create takes no `Idempotency-Key`: the ledger would store the secret. A repeat makes a second token: revoke the extra one ([named exceptions](../understand/idempotency.md#named-exceptions)).
+
 ## Its API-standard exception
 
 `DELETE /account/personal-tokens/{id}` and `DELETE /personal-tokens/{id}` answer 204 and keep the row with `revokedAt` set: the

@@ -108,9 +108,11 @@ source of truth, so — like every other durable, TTL-bound collection in this r
 
 ## Where it is mounted
 
-| Route         | Why                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------ |
-| `POST /notes` | The template's idempotent create: a retried create replays the first answer, not a second draft. |
+| Route                          | Why                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `POST /notes`                  | The template's idempotent create: a retried create replays the first answer, not a second draft. |
+| `POST /account/signup`         | A retried signup must not create two accounts.                                                   |
+| `POST /webhooks/subscriptions` | A retried create finds the webhook already made; its secret is never stored.                     |
 
 ## Do-not-retry operations
 
@@ -165,13 +167,16 @@ A POST or PATCH whose repeat would write again accepts an optional key
 below takes none, for the reason given, because the IETF draft asks that an exception be
 published:
 
-| Class                                | Why a retry is safe                                   | Examples                                                                                                         |
-| ------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| a state-guarded transition           | the repeat is refused with a 409 by the state machine | `POST /notes/{id}/publish`                                                                                       |
-| a secondary key                      | the domain refuses a duplicate (Zalando 231)          | a create against a unique field                                                                                  |
-| an answer carrying a one-time secret | the ledger would store the secret and replay it       | a created key or secret, a token refresh                                                                         |
-| the receiver's own key               | the partner de-duplicates on the same `webhook-id`    | a fork's webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409 |
-| a repeat that is harmless            | running it twice leaves the same state                | a password reset, a delete; a cooldown send answers its second call 429                                          |
+| Class                                      | Why it takes none                                                                 | Examples                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| a state-guarded transition                 | the repeat is refused with a 409 by the state machine                             | `POST /notes/{id}/publish`                                                                                       |
+| a secondary key                            | the domain refuses a duplicate (Zalando 231)                                      | a create against a unique field                                                                                  |
+| a created key or token                     | the ledger would store the secret; a repeat makes a second one, to be removed     | `POST /api-keys`, `POST /account/personal-tokens`                                                                |
+| a rotated webhook secret                   | the ledger would store it; a repeat makes one more, the old sign until their time | `POST /webhooks/subscriptions/{id}/secrets`                                                                      |
+| the two-factor setup, and new backup codes | the answer is a one-time secret, which the ledger would store                     | `POST /account/2fa/methods/{method}/setup`, `POST /account/2fa/backup-codes`                                     |
+| a token refresh                            | the answer is a token; a retry past the rotation grace is read as theft           | `POST /account/refresh`                                                                                          |
+| the receiver's own key                     | the partner de-duplicates on the same `webhook-id`                                | a fork's webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409 |
+| a repeat that is harmless                  | running it twice leaves the same state                                            | a password reset, a delete; a cooldown send answers its second call 429                                          |
 
 ## What a failure stores
 
@@ -189,7 +194,8 @@ A route whose answer carries a secret mounts `idempotencyKeyWithout(['<field>'])
 secret. The first answer carries them and a replay does not, so the replay is not the first answer
 again ([where we differ](api-standards.md#where-we-differ-and-why) from the draft's §2.6). The
 route answers an object literal; for anything else the status is stored with no body, and an
-`error` line says so. No route of the empty tier uses it.
+`error` line says so. No route of the empty tier uses it; the create of a webhook does, with
+`secret`.
 
 Only the named top-level fields are left out. The same value nested deeper, or under another name,
 **is** stored, so the route names every field that carries it and answers it at the top level. The

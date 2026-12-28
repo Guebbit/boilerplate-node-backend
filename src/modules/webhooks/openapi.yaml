@@ -80,14 +80,19 @@ paths:
                 A subscription hands an event stream to a machine, so the caller must hold the read
                 rule of every event it carries (`GET /webhooks/events` marks each one `actions.subscribe`;
                 `*` needs them all). Otherwise 403 `WEBHOOK_EVENT_READ_REQUIRED`, naming the events.
+
+                Takes an optional `Idempotency-Key`. A repeat replays the first answer without `secret`. A signed-in person who may read secrets gets it from `GET /webhooks/subscriptions/{id}/secrets/{secretId}`. A caller with `update:WebhookSubscription` can make a new one with `POST /webhooks/subscriptions/{id}/secrets`. A caller that may only create asks somebody who can do either.
             operationId: createWebhookSubscription
             x-error-codes:
                 '403': [WEBHOOK_EVENT_READ_REQUIRED]
-                '409': [WEBHOOK_SUBSCRIPTION_LIMIT_REACHED]
+                '409': [WEBHOOK_SUBSCRIPTION_LIMIT_REACHED, IDEMPOTENCY_IN_FLIGHT]
+                '422': [IDEMPOTENCY_KEY_MISMATCH]
             security:
                 - bearerAuth: ['create:WebhookSubscription']
                 - apiKeyAuth: ['create:WebhookSubscription']
                 - personalTokenAuth: ['create:WebhookSubscription']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdempotencyKeyHeader'
             requestBody:
                 required: true
                 content:
@@ -96,7 +101,7 @@ paths:
                             $ref: '#/components/schemas/CreateWebhookSubscriptionRequest'
             responses:
                 '201':
-                    description: Created subscription, with its first secret.
+                    description: Created subscription, with its first secret. A repeat with the same `Idempotency-Key` carries no secret.
                     headers:
                         Location: { $ref: '../../../shared/contracts/openapi.root.yaml#/components/headers/Location' }
                     content:
@@ -669,7 +674,7 @@ components:
                     format: date-time
                 secret:
                     type: string
-                    description: The newly minted secret, in plaintext.
+                    description: The newly minted secret, in plaintext. A repeat with the same `Idempotency-Key` leaves it out.
                 newSecret:
                     type: string
                     description: A rotated-in secret's plaintext, present only in the response of `POST .../secrets`.

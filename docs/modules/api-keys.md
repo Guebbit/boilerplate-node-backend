@@ -264,6 +264,8 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 
 `POST /api-keys` answers a secret, so the response is uncacheable: a response is uncacheable unless a route says otherwise, and a secret in one (a minted key, a webhook secret, an audit page) cannot be kept by a shared cache or a browser's disk because an author forgot a header. See [Redis cache keys](../understand/redis-cache-keys.md#response-headers).
 
+The create takes no `Idempotency-Key`: the ledger would store the secret. A repeat makes a second key: revoke the extra one ([named exceptions](../understand/idempotency.md#named-exceptions)).
+
 ## Its API-standard exception
 
 | id                 | Standard says                                                                | We do                                                                       | Why                                                                                                                                                                                                                                                           | Source                                                           |
