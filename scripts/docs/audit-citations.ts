@@ -21,7 +21,7 @@ import { allowed, claimsAPath, NOT_A_PATH, resolves, throughAliases } from './re
 export interface AuditFile {
     /** Repo-relative path, ending `.md` (a skill) or `.yaml` (a registry). */
     path: string;
-    /** The file's text. */
+    /** Whole content, searched for path claims. */
     text: string;
 }
 
