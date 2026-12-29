@@ -146,7 +146,7 @@ RUN --mount=type=bind,from=gitdir,target=/app/.git,readonly \
 # docs: the documentation site served by nginx (compose profile `docs`).
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # `alpine-slim`: nginx without the xslt, geoip and image-filter modules, so libxslt and its CVEs are not in the image.
-FROM docker.io/library/nginx:1.31.8-alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8 AS docs
+FROM docker.io/library/nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 AS docs
 
 # `apk upgrade` stays for good: it pulls the Alpine fixes published since the pinned tag was built.
 # Not given `APK_REFRESH` like `runtime`: `docker/deploy.sh` never builds this stage.
