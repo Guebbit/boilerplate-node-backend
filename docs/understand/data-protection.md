@@ -144,7 +144,8 @@ windows are not repeated here — they live in the [processing register](#proces
 ## What this page is not
 
 - Not legal advice. It states what the code does; whether that satisfies a specific controller's
-  obligations is a question for that controller's own counsel.
+  obligations is a question for that controller's own counsel. The legal points here, and wherever a
+  page or file links here, are engineering notes: a legal expert must confirm them before going live.
 - Not complete forever. A new collection that stores personal data, or a new sub-processor, earns
   a row here in the same commit that adds it — the same habit [the Reference hub](../reference/start.md#keeping-this-page-true) asks for.
 

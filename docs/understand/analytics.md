@@ -132,6 +132,9 @@ default one. Set it `false` only after taking your own legal advice about server
 analytics. Note the consequence of the default: a fresh deployment captures nothing until users
 start granting. Set `false`, it counts who was never asked, and a no still stops it.
 
+The legal points on this page are [engineering notes](./data-protection.md#what-this-page-is-not): a legal expert must
+confirm them.
+
 ## Choosing a provider
 
 |                                     | `umami` (default)                                             | `posthog`            | `none` |

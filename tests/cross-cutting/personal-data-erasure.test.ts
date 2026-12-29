@@ -18,7 +18,11 @@ import { isDeployed, MODULES_ROOT } from '@tests/paths';
  * Modules that hold such a reference but erase some other way are named here, each with the reason.
  */
 
-/** Modules exempt from carrying an `erase` hook, with why. Add only with an argument. */
+/**
+ * Modules exempt from carrying an `erase` hook, with why. Add only with an argument.
+ *
+ * @see docs/understand/data-protection.md#what-this-page-is-not
+ */
 const EXEMPT: Record<string, string> = {
     users: 'the cascade itself: it runs every hook, then deletes the account document',
     'audit-logs':

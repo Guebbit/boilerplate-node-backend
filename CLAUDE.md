@@ -214,7 +214,8 @@ The rest, which no tool checks:
 - A page owns its topic: link it with `@see docs/<page>.md#<anchor>`, never retell it.
 - Docs describing flow, architecture or process include Mermaid diagrams.
 - No history ("used to…", "renamed from…"): git log keeps the past.
-- Never name an untracked `.md` (a `.work/` plan): it dangles for everyone else.
+- Never name an untracked `.md` (a `.work/` plan): it dangles for everyone else. ESLint catches only
+  `.work/` paths and all-capitals `.md` names.
 - A call into code we did not write gets 1-3 lines: what it does, odd arguments, a doc link.
 
 See: `docs/build/code-comments.md`

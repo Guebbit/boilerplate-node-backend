@@ -11,6 +11,9 @@
 # A rule is never mandatory on its face — `applies_when` is prose the auditing model evaluates
 # against this app's actual shape at run time, not a boolean flag. Promote a rule out of
 # `suggested_rules:` by moving the entry under `rules:` and deleting `suggested_reason`.
+#
+# The legal points below are engineering notes: a legal expert must confirm them.
+# See: docs/understand/data-protection.md#what-this-page-is-not
 version: 1
 
 rules:
