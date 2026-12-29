@@ -1,4 +1,5 @@
 summary: 'Who runs the site: the operator identity `GET /config` publishes once it is set, and other modules print.'
 subdomain: generic
 tags: [tier:core]
+floor: platform
 dependsOn: []

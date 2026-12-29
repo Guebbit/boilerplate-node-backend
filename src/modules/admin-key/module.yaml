@@ -1,4 +1,5 @@
 summary: "One shared admin key in the environment, accepted as a bearer token. The empty tier's only way to sign in; optional, and refused as soon as a second sign-in module is installed."
 subdomain: generic
 tags: [tier:empty]
+floor: people
 dependsOn: []

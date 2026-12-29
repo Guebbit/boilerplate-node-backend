@@ -2,10 +2,10 @@
  * @module
  * The module catalogue: every module's place in the docs, derived from what it says about itself.
  *
- * Feeds two readers that would otherwise be hand-kept lists of module names — the "Every module" section
- * of `docs/modules/start.md` and the `/modules/` sidebar in `docs/.vitepress/config.mts`. Both
- * group by its `tier:` tag in `module.yaml` (core first, then the demo shop), so a new module appears in
- * the right place by declaring its tier and a summary, and nothing else.
+ * Feeds three readers: the module map and the "Every module" section of `docs/modules/start.md`,
+ * and the `/modules/` sidebar in `docs/.vitepress/config.mts`. The last two group by its `tier:`
+ * tag in `module.yaml` (core first, then the demo shop), so a new module appears there by declaring
+ * its tier and a summary; the map places it by its optional `floor:`.
  *
  * Pure apart from {@link readCatalog}, the one disk read, so a test can drive the rest with a
  * virtual module list.
@@ -19,6 +19,7 @@ import path from 'node:path';
 import {
     readAllModuleDescriptors,
     tierOf,
+    type Floor,
     type ModuleDescriptor,
     type Tier
 } from './module-descriptor';
@@ -39,6 +40,8 @@ export interface CatalogEntry {
     tier: Tier;
     /** Its DDD subdomain class. */
     subdomain: ModuleDescriptor['subdomain'];
+    /** Its floor on the module map, when it names one. */
+    floor?: Floor;
     /** One line on what it does. */
     summary: string;
     /** Deeper pages, named `<module>-<topic>.md`, in file order. */
@@ -110,6 +113,7 @@ export const readCatalog = (modulesRoot: string, pagesRoot: string): CatalogEntr
         name,
         tier: tierOf(descriptor),
         subdomain: descriptor.subdomain,
+        floor: descriptor.floor,
         summary: descriptor.summary,
         pages: stems
             .filter((stem) => pageOwner(stem, names) === name)

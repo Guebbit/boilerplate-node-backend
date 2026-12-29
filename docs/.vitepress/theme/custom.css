@@ -80,3 +80,216 @@ body.mermaid-zoom-active {
     background: #1e1e2e;
     box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
 }
+
+/* ── Module map (docs/modules/start.md) ───────────────────────────────────── */
+/* Neutral colours are the theme's own variables, so dark mode follows. Only the floors' wash and
+   the two directions have their own, one set per mode. */
+
+.module-map {
+    --mm-wash: 42, 120, 214;
+    --mm-uses: #1f66bd;
+    --mm-uses-bg: #dcebfc;
+    --mm-by: #b4430f;
+    --mm-by-bg: #fde5d8;
+    margin: 16px 0;
+    font-size: 14px;
+    line-height: 1.45;
+}
+.dark .module-map {
+    --mm-wash: 96, 150, 230;
+    --mm-uses: #6aa5f0;
+    --mm-uses-bg: #1c3a5e;
+    --mm-by: #ec8a55;
+    --mm-by-bg: #55290f;
+}
+.module-map p,
+.module-map dl,
+.module-map dd {
+    margin: 0;
+    line-height: inherit;
+}
+
+/* Room for the picked state, so a click never moves the floors. */
+.module-map .mm-panel {
+    min-height: 88px;
+    padding: 12px 14px;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 12px;
+}
+.module-map .mm-panel strong {
+    display: block;
+}
+.module-map .mm-count-uses,
+.module-map .mm-count-by {
+    margin-right: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.module-map .mm-count-uses {
+    color: var(--mm-uses);
+}
+.module-map .mm-count-by {
+    color: var(--mm-by);
+}
+
+.module-map .mm-floors {
+    display: grid;
+    gap: 3px;
+    margin: 12px 0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.module-map .mm-floor {
+    display: grid;
+    grid-template-columns: 168px 1fr;
+    gap: 6px 14px;
+    align-items: center;
+    padding: 10px 12px;
+    background: rgba(var(--mm-wash), calc(0.05 + var(--mm-level, 0) * 0.014));
+}
+.module-map .mm-unplaced {
+    border: 1px dashed var(--vp-c-text-2);
+    border-radius: 12px 12px 0 0;
+    background: none;
+}
+.module-map dt {
+    font-weight: 600;
+}
+.module-map dt small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--vp-c-text-2);
+}
+.module-map dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.module-map .mm-chip {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--vp-c-border);
+    border-radius: 8px;
+    background: var(--vp-c-bg);
+    color: var(--vp-c-text-1);
+    font-weight: 500;
+    white-space: nowrap;
+}
+.module-map .mm-chip:enabled {
+    cursor: pointer;
+}
+.module-map .mm-chip:focus-visible {
+    outline: 2px solid var(--mm-uses);
+    outline-offset: 1px;
+}
+.module-map .mm-chip small {
+    font-size: 12px;
+    color: var(--vp-c-text-2);
+}
+.module-map .mm-up {
+    border: 2px dashed var(--vp-c-danger-1);
+}
+
+/* Full, half, empty: the subdomain is told by the fill, never by a colour. */
+.module-map .mm-dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border: 1.5px solid var(--vp-c-text-2);
+    border-radius: 50%;
+}
+.module-map .mm-core {
+    background: var(--vp-c-text-2);
+}
+.module-map .mm-supporting {
+    background: linear-gradient(90deg, var(--vp-c-text-2) 50%, transparent 50%);
+}
+.module-map .mm-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+}
+.module-map .mm-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.module-map .mm-key,
+.module-map .mm-note {
+    font-size: 13px;
+    color: var(--vp-c-text-2);
+}
+.module-map .mm-note {
+    margin-top: 8px;
+}
+.module-map .mm-bad {
+    color: var(--vp-c-danger-1);
+}
+
+/* A module is picked: its neighbours light up, the rest fades. The arrow takes the dot's place,
+   so no chip moves. */
+.mm-picked .mm-chip:not(.mm-me, .mm-uses, .mm-by) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--vp-c-text-2);
+}
+.mm-picked .mm-chip:is(.mm-me, .mm-uses, .mm-by) .mm-dot {
+    visibility: hidden;
+}
+.mm-picked .mm-chip:is(.mm-me, .mm-uses, .mm-by)::before {
+    position: absolute;
+    left: 10px;
+    width: 9px;
+    font-weight: 700;
+    text-align: center;
+}
+.mm-picked .mm-me {
+    border-color: var(--vp-c-text-1);
+    background: var(--vp-c-text-1);
+    color: var(--vp-c-bg);
+}
+.mm-picked .mm-chip:is(.mm-me, .mm-uses, .mm-by) small {
+    color: inherit;
+}
+.mm-picked .mm-me::before {
+    content: '●';
+}
+.mm-picked .mm-uses {
+    border-color: var(--mm-uses);
+    background: var(--mm-uses-bg);
+}
+.mm-picked .mm-uses::before {
+    content: '↓';
+    color: var(--mm-uses);
+}
+.mm-picked .mm-by {
+    border-color: var(--mm-by);
+    background: var(--mm-by-bg);
+}
+.mm-picked .mm-by::before {
+    content: '↑';
+    color: var(--mm-by);
+}
+
+@media (max-width: 640px) {
+    .module-map .mm-floor {
+        grid-template-columns: 1fr;
+    }
+    .module-map dt small {
+        display: inline;
+    }
+}
+
+/* Browsers drop backgrounds on paper: a border keeps each floor visible. */
+@media print {
+    .module-map .mm-floor {
+        border: 1px solid var(--vp-c-border);
+        break-inside: avoid;
+    }
+}

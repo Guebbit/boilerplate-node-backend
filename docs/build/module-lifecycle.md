@@ -59,7 +59,7 @@ file when the domain needs it, not because the table has a row for it.
 ```
 src/modules/<name>/
     module.ts                      the manifest — the only file the generated registry imports
-    module.yaml                    always — the `tier:` tag, summary, subdomain, siblings it may reach; see strategic-ddd.md §2
+    module.yaml                    always — the `tier:` tag, summary, subdomain, floor, siblings it may reach; see strategic-ddd.md §2
     routes.ts                      if it serves HTTP
     controllers/*.ts               ditto
     service.ts                     if it has behaviour
@@ -229,6 +229,8 @@ Then fill in the descriptor the page is listed from — no other registration:
 
 - `summary` and the `tier:` tag in `module.yaml` put the module in the index and the `/modules/` sidebar,
   under its tier
+- `floor` puts it on [the map](../modules/start.md#the-map); without one it is shown under "No floor
+  yet"
 
 If the domain carries a file shape no other module has, give it a row in
 [`docs/reference/src-modules.md`](../reference/src-modules.md) so the vocabulary stays written

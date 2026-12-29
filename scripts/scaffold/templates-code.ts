@@ -18,6 +18,8 @@ export const moduleYaml = (options: ScaffoldOptions): string =>
         `summary: '${options.summary.replaceAll("'", "''")}'`,
         'subdomain: generic',
         `tags: [tier:${options.tier}]`,
+        // The lowest floor: right for a module that uses no sibling yet.
+        'floor: platform # TODO: its floor on the docs module map, one of FLOORS in scripts/docs/module-descriptor.ts',
         'dependsOn: []',
         ''
     ].join('\n');

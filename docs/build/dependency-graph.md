@@ -106,10 +106,11 @@ is the separate check that every `dependsOn` names a real module — kept apart 
 purpose, so the enforcement config's own logic stays as small as the fail-closed guarantee requires.
 A missing or malformed `module.yaml` fails `npm run check:contracts` (the module-graph step).
 
-`scripts/docs/generate-module-graph.ts` reads the same files for each module's `subdomain` colour in
-the generated map at [Modules](../modules/start.md) — see
+`scripts/docs/generate-module-graph.ts` reads the same files for each module's `floor` and
+`subdomain` in the generated map at [Modules](../modules/start.md) — see
 [Strategic DDD](../understand/strategic-ddd.md#_2-context-map-—-how-a-module-reaches-its-siblings) for why
 the relationship _kind_ and _reasoning_ stay in `module.ts`'s docblock instead of here.
+A use that goes up a floor is shown in red there and fails nothing: the rule is `dependsOn`, above.
 
 ### The bootstrap chain
 

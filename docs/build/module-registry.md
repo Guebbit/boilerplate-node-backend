@@ -16,7 +16,7 @@ tables built from it read it from there.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 50}}}%%
 flowchart LR
-    M["src/modules/&lt;name&gt;/"] --> Y["module.yaml<br/><i>tier tag, summary, dependsOn</i>"]
+    M["src/modules/&lt;name&gt;/"] --> Y["module.yaml<br/><i>tier tag, summary, floor, dependsOn</i>"]
     M --> F["openapi.yaml · asyncapi.yaml<br/>authorization.yaml · authorization-roles.yaml<br/>personas.yaml · frontend-links.yaml · probes.ts"]
     M --> T["module.ts<br/><i>name, routes, personalData…</i>"]
     R["src/modules.generated.ts<br/><i>the registry, generated</i>"] --> T
@@ -32,6 +32,7 @@ flowchart LR
 | What a module declares            | Read by                                                                       |
 | --------------------------------- | ----------------------------------------------------------------------------- |
 | `module.yaml` tier tag, `summary` | the docs index and the `/modules/` sidebar (`scripts/docs/module-catalog.ts`) |
+| `module.yaml` `floor`             | the module map (`scripts/docs/module-map.ts`)                                 |
 | `openapi.yaml` (paths and tags)   | the root contract, completed by `scripts/contracts/root-assembly.ts`          |
 | `probes.ts`                       | the client collections, loaded by directory scan                              |
 | `module.ts#routes`                | the router-guard tests, through `enabledModules`                              |
