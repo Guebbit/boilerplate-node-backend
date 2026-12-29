@@ -38,6 +38,23 @@ flowchart LR
 
 SemVer §4: `0.y.z` means anything may change. `1.0.0` is the moment the public API is promised.
 
+## What a change keeps working
+
+Once the `Stage: pre-release` line is gone from `CLAUDE.md`, backward compatibility is the default: a
+change keeps working for what the previous release left behind. Until then, a change replaces the old
+shape directly.
+
+- **API clients,** including a browser tab still running the old frontend: add fields and endpoints;
+  never rename, remove or tighten in place. [What counts as breaking](#what-counts-as-breaking) lists
+  the cases. A public endpoint goes by [the retirement path](#from-1-0-the-retirement-path), and keeps
+  working for its whole window.
+- **Stored and in-flight data** (documents, outbox rows, queued jobs, session tokens, cache entries):
+  expand → contract. Add the new shape, migrate or accept both for one release, and remove the old
+  one in the next.
+
+For stored data and our own code, no compatibility code is kept past that one release: no permanent
+field aliases, no `@deprecated` code of ours left "for later".
+
 ## The 1.0 trigger
 
 A fork bumps both contracts to `1.0.0` **before the first API key or the first webhook
