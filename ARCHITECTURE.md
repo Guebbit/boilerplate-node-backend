@@ -61,7 +61,7 @@ Each line holds in every change. The page linked says why.
 - **Errors are explicit.** A failure is returned or thrown to the error handler; none is swallowed.
   [Request flow: errors](docs/understand/request-flow-errors.md)
 - **Stored data and API clients outlive a release.** Add, never rename or tighten in place; remove the
-  old shape one release later. [Versioning](docs/build/versioning.md)
+  old shape one release later, a public endpoint after its retirement window. [Versioning](docs/build/versioning.md)
 
 ## Boundaries
 

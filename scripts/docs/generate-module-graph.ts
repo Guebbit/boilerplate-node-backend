@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * The module graph and the grouped module list in `docs/modules/start.md`, plus one neighbourhood
+ * The module map and the grouped module list in `docs/modules/start.md`, plus one neighbourhood
  * diagram per module page, generated from the imports and subscriptions they describe.
  *
  * Why:     a hand-drawn graph is a published number with no guard: right the day it is written,
@@ -23,9 +23,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readAllModuleDescriptors, type ModuleDescriptor } from './module-descriptor';
+import { FLOORS, readAllModuleDescriptors, type ModuleDescriptor } from './module-descriptor';
 import { applyMarkerBlocks } from './marker-block';
 import { readCatalog, renderModuleList } from './module-catalog';
+import { renderModuleMap } from './module-map';
 import { MODULES_ROOT, REPO_ROOT as ROOT } from '../modules-on-disk';
 import { hasFlag } from '../cli';
 import { failScript } from '../fail-script';
@@ -254,53 +255,6 @@ const renderNeighbourhood = (
     ].join('\n');
 };
 
-/** Renders the edges as the Mermaid graph. */
-const render = (edges: [string, string][]): string => {
-    const names = Object.keys(SUBDOMAIN).toSorted();
-    const connected = new Set(edges.flat());
-    const declare = names.map((n) => (n === nodeId(n) ? `    ${n}` : `    ${nodeId(n)}["${n}"]`));
-    const byKind = (kind: string) =>
-        names.filter((n) => SUBDOMAIN[n] === kind && connected.has(n)).map((n) => nodeId(n));
-    const isolated = names.filter((n) => !connected.has(n)).map((n) => nodeId(n));
-
-    return [
-        '```mermaid',
-        "%%{init: {'flowchart': {'nodeSpacing': 26, 'rankSpacing': 52}}}%%",
-        'flowchart TD',
-        ...declare,
-        '',
-        ...edges.map(([from, to]) => `    ${nodeId(from)} --> ${nodeId(to)}`),
-        '',
-        '    classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;',
-        '    classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;',
-        '    classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;',
-        '    classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;',
-        ...(byKind('core').length > 0 ? [`    class ${byKind('core').join(',')} core;`] : []),
-        ...(byKind('supporting').length > 0
-            ? [`    class ${byKind('supporting').join(',')} supporting;`]
-            : []),
-        ...(byKind('generic').length > 0
-            ? [`    class ${byKind('generic').join(',')} generic;`]
-            : []),
-        ...(isolated.length > 0 ? [`    class ${isolated.join(',')} isolated;`] : []),
-        '```',
-        '',
-        '| | Reaches | Reached by |',
-        '| --- | --- | --- |',
-        ...names
-            .map((name) => {
-                const reaches = edges.filter(([f]) => f === name).map(([, t]) => t);
-                const reached = edges.filter(([, t]) => t === name).map(([f]) => f);
-                return { name, reaches, reached, weight: reaches.length + reached.length };
-            })
-            .toSorted((a, b) => b.weight - a.weight || a.name.localeCompare(b.name))
-            .map(
-                (r) =>
-                    `| \`${r.name}\` | ${r.reaches.join(', ') || '—'} | ${r.reached.join(', ') || '—'} |`
-            )
-    ].join('\n');
-};
-
 /** Writes one generated block into its page, or reports that it drifted. Returns the exit code. */
 const applyTarget = ({ file, start, end, body }: Target): Promise<number> =>
     applyMarkerBlocks({
@@ -316,15 +270,18 @@ const applyTarget = ({ file, start, end, body }: Target): Promise<number> =>
 const targets = (): Target[] => {
     const edges = readEdges();
     const events = readEventEdges();
+    const catalog = readCatalog(MODULES_ROOT, path.dirname(PAGE));
+
+    // Said, never refused: a fork's own modules have no floor until it gives them one.
+    const unplaced = catalog.filter(({ floor }) => floor === undefined).map(({ name }) => name);
+    if (unplaced.length > 0)
+        console.warn(
+            `[module-graph] no floor yet: ${unplaced.join(', ')}. Add \`floor:\` to each module.yaml, one of: ${FLOORS.map(({ floor }) => floor).join(', ')}.`
+        );
 
     return [
-        { file: PAGE, start: START, end: END, body: render(edges) },
-        {
-            file: PAGE,
-            start: LIST_START,
-            end: LIST_END,
-            body: renderModuleList(readCatalog(MODULES_ROOT, path.dirname(PAGE)))
-        },
+        { file: PAGE, start: START, end: END, body: renderModuleMap(catalog, edges) },
+        { file: PAGE, start: LIST_START, end: LIST_END, body: renderModuleList(catalog) },
         ...Object.keys(SUBDOMAIN)
             .toSorted()
             .map((name) => ({

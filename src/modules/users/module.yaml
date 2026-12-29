@@ -1,6 +1,7 @@
 summary: 'Admin-side user management; the self-service half is account.'
 subdomain: generic
 tags: [tier:core]
+floor: people
 dependsOn:
     - access # assignRole/revokeRole/rolesOf, the role half of a user's write ops
     - site # the privacy link row its mails carry (site/frontend-links.yaml)

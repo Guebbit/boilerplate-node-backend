@@ -38,6 +38,16 @@ describe('moduleDescriptorSchema', () => {
         expect(moduleDescriptorSchema.safeParse({ ...MINIMAL, tags }).success).toBe(false);
     });
 
+    it.each(['people', 'platform'])('accepts %s as a floor', (floor) => {
+        expect(moduleDescriptorSchema.safeParse({ ...MINIMAL, floor }).success).toBe(true);
+    });
+
+    it('refuses a floor it does not know, so a misspelt one is not drawn as missing', () => {
+        expect(moduleDescriptorSchema.safeParse({ ...MINIMAL, floor: 'cellar' }).success).toBe(
+            false
+        );
+    });
+
     it('reads the tier off the tags', () => {
         expect(tierOf({ tags: ['money', 'tier:shop'] })).toBe('shop');
     });

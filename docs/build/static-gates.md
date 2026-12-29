@@ -24,6 +24,9 @@ Checks that read files and run no application. They run in `ci.yml`, in `npm run
 `npm run verify:consistency` runs the contract, pairing, docs-link, architecture, workflow, expiry and unpushed
 checks together. Nothing else is claimed here: the files are the list.
 
+Code is written with `import` and `export` only, no CommonJS. Lint refuses `require()`, and
+`module.exports` in a TypeScript file; the `.js` and `.cjs` tool configs stay CommonJS.
+
 ## Tools
 
 [ESLint](https://eslint.org/docs/latest/), [Prettier](https://prettier.io/docs/), [Spectral](https://docs.stoplight.io/docs/spectral),

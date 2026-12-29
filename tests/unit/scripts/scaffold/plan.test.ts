@@ -142,6 +142,7 @@ describe('the generated module.yaml', () => {
 
         expect(descriptor.summary).toBe("It's a note.");
         expect(descriptor.tags).toEqual(['tier:core']);
+        expect(descriptor.floor).toBe('platform');
         expect(descriptor.dependsOn).toEqual([]);
     });
 

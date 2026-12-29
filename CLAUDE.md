@@ -51,11 +51,8 @@ Contracts are edited at the leaves and generated everywhere else. The order is n
    no module. Never hand-edit the root bundles: `openapi.yaml`, `asyncapi.yaml` and
    `asyncapi.public.yaml` at the repo root are generated artifacts, gitignored and rebuilt on
    install, and an edit there is overwritten on the next bundle.
-2. **Run `npm run regenerate`.** It bundles the root contract, generates from the bundle (never from
-   the fragments) and hands the result to the paired frontend, in the only order that works.
-   `npm run complete` only verifies.
-3. The pre-commit hook regenerates with `--no-sync`, so a contract change is not finished until
-   `sync:frontend` has actually run against the frontend checkout.
+2. **Run `npm run regenerate`.** `npm run complete` only verifies.
+3. The pre-commit hook regenerates with `--no-sync`: the change is finished only once `sync:frontend` has run.
 
 See: `docs/build/contract-fragmentation.md`, `docs/build/regenerating.md`, `docs/understand/api-standards.md`
 
@@ -81,12 +78,11 @@ what to do instead. The rules below are the ones they cannot check:
 - `as X` only **narrows**: it names which type a value already can be, proven by a check the
   compiler cannot follow (`unknown` after a Zod parse, a union after a discriminant, an `Element`
   after a selector check). Say which check, in a comment.
-- `as X` never **widens or claims**: no list item cast to a full record, no partial to a whole,
-  no `{}` to `T`. Model it with a union, a separate type or a parse.
+- `as X` never **widens or claims**: no list item cast to a full record, no partial to a whole.
+  Model it with a union, a separate type or a parse.
 - `!` likewise: allowed for a value already proven present by a guard the compiler cannot follow,
   never to quiet a type error.
 - `@ts-expect-error` only where the type error is itself the thing under test.
-- MUST use ESM imports only (`import`/`export`); no CommonJS (`require`, `module.exports`).
 
 ## Function design
 
@@ -107,9 +103,8 @@ what to do instead. The rules below are the ones they cannot check:
 - **Write it down in the same change.** A new dependency gets its group and purpose in
   `scripts/docs/dependency-groups.ts`; `npm run regenerate` rebuilds the page. A library only one
   module imports is that module's: its page under `docs/modules/` says why it was chosen. A new
-  module gets its page, plus a `## Libraries` section if it brings one. `notes` is a real
-  core module with its own page, and also the module template:
-  `docs/understand/modules.md#the-module-template` says how to copy it. Removing a module removes what it owned.
+  module gets its page, plus a `## Libraries` section if it brings one. How to copy the module template:
+  `docs/understand/modules.md#the-module-template`. Removing a module removes what it owned.
 
 ## Module barrels
 
@@ -138,29 +133,11 @@ barrel may not export and a module importing its own barrel. The full rules and 
   your own change left unused; mention other dead code instead of deleting it.
 - **A verifiable goal.** Turn the task into checks ("a test that reproduces the bug, then make it
   pass") and loop until they pass. A multi-step task gets a short plan with a check per step.
-- **Backward compatibility is the default.** A change keeps working for what the previous release
-  left behind:
-  - API clients, including a browser tab still running the old frontend: add fields and endpoints;
-    never rename, remove or tighten in place.
-  - Stored and in-flight data (documents, outbox rows, queued jobs, session tokens, cache entries):
-    expand → contract. Add the new shape, migrate or accept both for one release, and remove the
-    old one in the next.
-- MUST NOT keep compatibility code past that one release: no permanent field aliases, no
-  deprecated endpoints or `@deprecated` tags left "for later".
+- **Backward compatibility is the default** once the `Stage: pre-release` line is gone: stored data and our own code
+  keep the old shape for one release, a public endpoint for its retirement window. See: `docs/build/versioning.md#what-a-change-keeps-working`
 - **Stage.** With `Stage: pre-release` at the top of this file: no deprecations, bridges, aliases or
   compatibility layers; replace directly, and remove old compatibility code you touch. Without it, a
   breaking change asks the user whether to keep the old version, and how.
-- **Tiers and updates.** empty and core are branches of this repo and the shop is its own repo; each is
-  a fork of the one below.
-  - A change to shared code (kernel, infrastructure, `shared/`, docs) is built on the lowest tier
-    that has it and merged up to core; the shop pulls it from core like any fork.
-  - Module work stays on its own tier.
-  - A fork owns its divergence.
-  - Be careful with large reworks of shared files; they are still allowed. Give them their own
-    commit, whose body says what a fork must do.
-  - Stored data and API clients keep the backward-compatibility rule above.
-  - In a merge: regenerate generated files, never hand-merge them, and never drop a security fix.
-  - See: `docs/understand/branches-and-forks.md`
 - MUST NOT build guardrails for administrators against their own choices: no repair commands, no
   boot warnings, no refusals for a lock-out or a misconfiguration (removing the last
   administrator, an odd role set-up).
@@ -183,6 +160,9 @@ barrel may not export and a module importing its own barrel. The full rules and 
 - Three tiers: empty → core → shop. Empty is `main` and core is `core`, both branches of this repo; the
   shop is a separate repo (`poc-shop-backend`, `poc-shop-frontend`), a fork of core.
 - Build on the lowest tier that has the code, then pick or merge it up, one commit per tier.
+- Module work stays on its own tier, and a fork owns its divergence.
+- A large rework of shared files gets its own commit, whose body says what a fork must do.
+- In a merge: regenerate generated files, never hand-merge them, and never drop a security fix.
 - A conflict keeps both tiers' lines. Every line the result drops is named with its reason, or put back.
 - The check, after staging a tier merge: `git diff --cached $(git -c merge.directoryRenames=false
   merge-tree --write-tree -X no-renames HEAD <other side> | head -1)`; for a cherry-pick step add
@@ -190,6 +170,7 @@ barrel may not export and a module importing its own barrel. The full rules and 
 - A reviewer checks a committed merge with `git show --remerge-diff <sha>`.
 - In a fork, before a batch of work: fetch the boilerplate, count the commits you lack, and tell the user
   when a `Security:` line is among them.
+- See: `docs/understand/branches-and-forks.md`
 
 ## Async and error handling
 
@@ -197,7 +178,6 @@ barrel may not export and a module importing its own barrel. The full rules and 
 - Use `async`/`await` only when several sequential awaits make chaining unreadable.
 - **Avoid `try`/`catch`** unless genuinely necessary — synchronous throws, or multi-step
   transactions with partial rollback.
-- MUST handle errors explicitly — no swallowed promises.
 - The shapes of a swallowed or hidden error, and when a fallback is fine: `scripts/audit/silent-failures/SKILL.md`.
 
 ## Tests
@@ -220,8 +200,6 @@ See `docs/reference/tests.md`; fakes live outside `src/`: `docs/build/test-doubl
   the failed tests plus the ones that touch the same areas — never the whole suite by default. A
   long suite (the live e2e takes hours) is run in full once; a second full run is a deliberate
   choice, made when extra certainty is wanted after the fix pass is done.
-- **Mutation score is the one test-quality number; coverage is not measured.** See
-  `docs/build/coverage-and-confidence.md`.
 - No pinned counts, constant re-asserts or removed-route 404 tests in new tests. A job or ops script
   that emits events gets a test through its real entry point.
 
@@ -288,8 +266,6 @@ The `commit-msg` hook checks the format and says what it refused. What it cannot
 - One writer per worktree. A subagent investigates and reports; writing code is single-threaded.
 - What the pre-commit hook runs, and what it leaves out: `.husky/pre-commit`.
 - When a lane merges and when the full gate runs: `docs/build/testing-and-docs.md#when-each-gate-runs`.
-- Default: commit normally and let the hook run. It fixes lint and formatting on the staged files
-  and puts the fixes in the same commit. Nothing more is required.
 - The journeys (e2e live tests) created for a change must pass before it is committed; the existing
   ones are not re-run each time.
 - **NEVER** use `--no-verify` unless `npm run complete` (or `complete:fix`) ran right before, on the

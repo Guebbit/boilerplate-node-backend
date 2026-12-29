@@ -77,9 +77,9 @@ caught for free.
 `no-useless-catch` (a catch that only rethrows) is noise, not silence: route it to
 `/audit-code-shape`.
 
-The house rule this audit checks is `CLAUDE.md` § Async and error handling: "MUST handle errors
-explicitly — no swallowed promises", and a production `try`/`catch` only where a throwing API has
-no safe wrapper. Cite it in a row.
+The house rules this audit checks: every error is handled explicitly and no promise is swallowed,
+and a production `try`/`catch` only where a throwing API has no safe wrapper (`CLAUDE.md` § Async and
+error handling). Cite them in a row.
 
 ## Not a finding
 

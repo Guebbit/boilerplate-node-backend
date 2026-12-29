@@ -93,10 +93,10 @@ write goes through a service, never the collection directly: `userService` for a
 ::: tip Why two modules and not one
 `/users` and `/account` are different mounts. Merging them
 would collapse two URL surfaces into one module for no gain — and the cost of keeping them apart is
-visible on the map as an `account → users` arrow, which this page labels `shared-kernel`, rather than hidden inside a barrel.
+visible on the map as `account` using `users`, which this page labels `shared-kernel`, rather than hidden inside a barrel.
 :::
 
-Several modules depend on this one and it depends only on `access` and `site`, so it sits near the bottom of the graph —
+Several modules depend on this one and it depends only on `access` and `site`, so many modules lean on it —
 see the generated diagram above for exactly which ones, and which declare a `personalData.erase` hook; that
 list is checked on every regenerate, so it is never repeated by hand here.
 
