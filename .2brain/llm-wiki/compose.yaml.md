@@ -1,31 +1,33 @@
 ---
 source: compose.yaml
 source_sha256: 2e93f7dfb1f944fd33720b1b60b25d7723f58c897622a5cd81f722d4b42a4eb7
-context_sha256: 172f01982bd06201d6fe089e2149b70f0b282366c0b94eeeb47cac5d9953f8b1
-generated_at: 2026-12-24T23:12:40.691012+00:00
+context_sha256: c9c1d55fd36c1b77d89f42f3c6fafa855d81cca36fe844c9e928dda06ec234bb
+generated_at: 2026-12-29T05:02:33.923554+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # compose.yaml
 
 ## Purpose
-The base Compose file shared by the development and production stacks. It is never run on its own. It holds the service names, the build definition for `app`, and the image pins that are identical in both stacks. Environment-specific settings live in two overlay files.
+The shared base of the Docker Compose stacks. It is never run alone. It holds only what is identical in development and production: the service names, how `app` is built, and the pinned images that both stacks share. Each environment layers an overlay on top of it.
 
 ## Key elements
-- `app`: the API. Built from context `.` with `docker/Dockerfile`. Each overlay picks its own `build.target` stage.
-- `database`: MongoDB 9.0.8, pinned by digest.
-- `cache` and `limits`: two Redis instances (8.10.3-alpine, digest-pinned) on the same image. `cache` is the response cache and `limits` is the rate-limit store.
-- `media`: Garage v2.5.0 (digest-pinned), a single-node S3-compatible media bucket. Each overlay sets its command, secrets and ports.
-- `queue`: RabbitMQ, declared as an empty `{}`. Its image differs by design, because development adds the management UI, so each overlay sets it.
-- Monitoring services, all digest-pinned: `prometheus` (v3.13.5), `alertmanager` (v0.35.0), `loki` (3.7.10) and `alloy` (v1.22.0).
+- **`app`**: the API. Built from context `.` with `docker/Dockerfile`. Each overlay chooses its own `build.target` stage.
+- **`database`**: MongoDB `9.0.8`, pinned by digest.
+- **`cache`** and **`limits`**: two Redis instances (the response cache and the rate-limit store) that use the same `redis:8.10.3-alpine` digest-pinned image.
+- **`media`**: Garage `v2.5.0`, a single-node S3-compatible bucket, pinned by digest.
+- **`queue`**: RabbitMQ, declared as an empty `{}`. Its image differs between environments (development adds the management UI), so each overlay sets it.
+- **Monitoring services**: `prometheus` (v3.13.5), `alertmanager` (v0.35.0), `loki` (3.7.10) and `alloy` (v1.22.0), all pinned by digest.
 
 ## Relationships
-- **`docker/observability/loki.config.yaml`:** this file only declares the `loki` service and its image. It does not reference the config file. Any mount of `loki.config.yaml` is set outside this file, in the overlays.
+- **`compose.override.yaml`** (dev): a plain `docker compose up` auto-loads it next to this file. It sets profiles (the monitoring services go under `observability`), ports, environment, hardening and healthchecks, plus the `queue` image and the `app` build target.
+- **`compose.production.yaml`** (prod): always combined as `-f compose.yaml -f compose.production.yaml`. `docker/deploy.sh` always passes both. It sets the same kinds of keys, and the monitoring services go under `monitoring`.
+- Every service listed here must exist in both overlays.
 
 ## Notes
-- **Two overlays:** a dev overlay is auto-loaded next to this file by a plain `docker compose up`. The production overlay is always passed explicitly with `-f`, which disables the auto-load, and the deploy script passes both files.
-- **One file per key:** a key lives in exactly one of the three files. Every service listed here must exist in both overlays. The overlays set profiles, ports, environment, hardening and healthchecks.
-- **No overrides:** overlays never override a value from this file. This avoids `!reset` and `!override`, which break on mappings in podman-compose 1.6.0.
-- **No `${VAR:?}`:** required-variable checks stay out of this file because development reads it too.
-- **Monitoring profiles:** the monitoring services run under the `observability` profile in development and the `monitoring` profile in production. Both use the same images, and each overlay sets its own profile.
-- The header comment points to a docs page on the production compose file for more detail.
+- **One file per key.** A key lives in exactly one of the three files, and no overlay overrides a value from this file.
+- **No `!reset` or `!override`.** podman-compose 1.6.0 breaks on both for mappings.
+- **No `${VAR:?}` here.** Development reads this file too, so required-variable checks would break it.
+- **Explicit `-f` disables the override auto-load.** That is why production must name both files.
+- **Image bumps.** An image shared by both stacks is changed here once. Digests are pinned, so update the tag and the digest together.
+- More detail is in `docs/operate/ways-to-deploy/docker-server.md#the-production-compose-file`.

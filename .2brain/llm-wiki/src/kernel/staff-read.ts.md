@@ -1,37 +1,37 @@
 ---
 source: src/kernel/staff-read.ts
-source_sha256: 12b6638b6ec06f08aa6a90a8dc1748f3533a59fd5dc34ab874caf0760c988ee7
-context_sha256: 1a74d2329c471cd75ce44dfcaff376fc89268bce9e46860255c1c4376567bd9e
-generated_at: 2026-12-24T04:26:10.230901+00:00
+source_sha256: c4d69a2f7e50dbb0bebad5077af6f6a568a07201cbb4efe70391ee2a2566d540
+context_sha256: a4f4b948b74772c36da2db8c4386d5d7ff864cf129ed3de8b6e8d2fb6e1170d5
+generated_at: 2026-12-29T05:25:32.125408+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/staff-read.ts
 
 ## Purpose
-Records the audit entry `admin.<resource>.viewed` when staff read someone else's record. Reads by customers of their own data are not events, so only callers holding the resource's staff read rule (`readAll:<Subject>` or `read:<Subject>`) are recorded, and not when the record is their own. It covers detail reads only, because a list would write one audit entry per page.
+Records the audit entry `admin.<resource>.viewed` when staff read someone else's record. Customers reading their own data are not events, so only callers holding the resource's staff read rule (`readAll:<Subject>` or `read:<Subject>`) are recorded, and not when the record is their own. It covers detail reads only, because a list would write one entry per page.
 
 ## Key elements
 - `StaffReadTarget` (interface): describes one staff read.
-  - `key`: the wide-read permission rule id (e.g. `readAll:Note`) whose holder counts as staff.
-  - `action`: the `admin.<resource>.viewed` audit action.
-  - `targetType`: the resource kind, e.g. `note`.
-  - `targetId`: the record's id.
-  - `subjectId?`: the person whose data the record holds. It is stored on the audit row as `subjectId`, so "who looked at my data" can be a single query. Leave it absent for records that don't belong to a person.
-- `recordStaffRead(request, target)`: the only function. It returns `void`. It takes a detail request that has already passed `getAuth`.
-  - It does nothing if `request.caller` is missing or `heldRules(caller)` lacks `target.key`.
-  - It does nothing if `request.credentialKind === 'session'` and `target.subjectId` equals `caller.id`.
-  - Otherwise it calls `recordAudit` with the target's `action`, `targetType`, `targetId` and `subjectId`, and outcome `'success'`.
+  - `key`: the wide-read permission rule id that makes its holder "staff" for this resource.
+  - `action`: the `AuditAction` to record.
+  - `targetType` and `targetId`: the resource kind and the record's id.
+  - `subjectId` (optional): the person whose data the record holds. It is stored on the audit row, so "who looked at my data" is a single query. It is absent for records that don't belong to a person.
+- `recordStaffRead(request, target)`: the only function. It returns nothing and does the following:
+  - It returns early if `request.caller` is missing or `heldRules(caller)` doesn't include `target.key`.
+  - It returns early if the request has a session and `target.subjectId` equals `caller.id`.
+  - Otherwise it calls `recordAudit` with the caller context from the request, `outcome: 'success'`, and the target fields.
 
 ## Relationships
-- `@kernel/ability`: supplies `heldRules(caller)`, which tells whether the caller holds the staff key.
-- `@kernel/permissions`: supplies the `PermissionRuleId` type used for the `key` field of `StaffReadTarget`.
-- `@infrastructure/http/request`: supplies `callerContextOf(request)`, which builds the context passed to the audit call.
-- `@infrastructure/observability/audit`: supplies `recordAudit` and the `AuditAction` type.
+- `@kernel/ability`: `heldRules` gives the set of rules the caller holds, which decides whether the caller counts as staff.
+- `@kernel/authentication`: `hasSession` tells a session caller from a key or personal token caller.
+- `@kernel/permissions`: supplies the `PermissionRuleId` type for `key`.
+- `@infrastructure/http/request`: `callerContextOf` builds the context passed to the audit call.
+- `@infrastructure/observability/audit`: `recordAudit` writes the entry, and `AuditAction` types the action.
 - `tests/unit/kernel/staff-read.test.ts`: the unit tests for this module.
 
 ## Notes
-- The "own record" exemption applies to session credentials only. An API key carries its own id, not an account's. A personal token acts as a script, and it carries its owner's id. Reads through either kind are therefore still recorded, even when `subjectId` matches `caller.id`.
-- If `subjectId` is undefined, the own-record exemption never applies, so a staff caller's read is always recorded.
-- Handlers must call this explicitly on detail endpoints. The function does not enforce authorization. It only records the audit entry.
-- The module doc comment points to `docs/understand/defences/authorization.md#a-rule-is-not-a-licence-over-everyone` for background.
+- "Own record" is judged only for session callers. A key carries its own id, never an account's. A personal token acts as a script rather than the person, even though it carries its owner's id. Reads through either are therefore recorded even when `subjectId` matches.
+- If `subjectId` is undefined, the own-record skip never applies, so any staff read is recorded.
+- It must be called after `getAuth` has populated `request.caller`. Without a caller it does nothing.
+- Further background is in `docs/understand/defences/authorization.md#a-rule-is-not-a-licence-over-everyone`.

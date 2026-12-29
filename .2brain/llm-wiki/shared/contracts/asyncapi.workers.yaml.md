@@ -1,49 +1,47 @@
 ---
 source: shared/contracts/asyncapi.workers.yaml
-source_sha256: 265fd17980cb2d1d6bec9c73fc82b4d8f6d91b45e770259875473edc2816725f
-context_sha256: 82809196646e72c175a6b9d9f66676ed4720602a634c27b39ed0f1ae0049e3bc
-generated_at: 2026-12-24T23:25:13.066261+00:00
+source_sha256: 7addf69e9464d4cf81093735d5e5f15f4fec22968055f622f378c69dbd848528
+context_sha256: 7ba9c97e410df69ac29810df02e59e9bcc617ac875a2b7d36e10853f4ba42fed
+generated_at: 2026-12-29T05:11:06.728876+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/contracts/asyncapi.workers.yaml
 
 ## Purpose
-A standalone AsyncAPI 3.0.0 document for the `worker.*` queues that belong to no domain, such as email and image digesting. It is the async counterpart of what `openapi.root.yaml` files under `system`. It sits beside the root contract so these queues don't have to live inside whichever domain enqueues the most jobs. Webhook delivery is excluded, because it has its own queue in `src/modules/notes/asyncapi.domain-events.yaml`.
+A standalone AsyncAPI 3.0.0 document for the `worker.*` queues that belong to no domain: email delivery and image digesting. It is the async counterpart of what `openapi.root.yaml` files under `system`. Sending an email is a verb rather than a domain, so its contract sits beside the root instead of inside whichever module enqueues the most jobs. Webhook delivery is not here. It is webhooks' own queue, in `src/modules/webhooks/asyncapi.internal.yaml`.
 
 ## Key elements
-- **Server `rabbitmqLocal`**: AMQP broker at `localhost:5672`. This file is the only section whose channels bind to it.
+- **Server `rabbitmqLocal`**: `localhost:5672`, AMQP. Only this file's channels bind to it.
 - **Channels**:
-  - `worker.email.send`: the ordinary email queue.
-  - `worker.email.urgent`: the same `EmailJobMessage` on its own queue and consumer. It is for mail a person is waiting on (verification, password reset, 2FA, export-ready and account-deletion links), so a backlog of ordinary mail can't delay it.
-  - `worker.image.digest`: carries `ImageDigestJobMessage`.
-- **Operations**: each queue has a `...Publish` operation and a `...Consume` operation.
-  - `workerEmailPublish`, `workerEmailConsume`
-  - `workerEmailUrgentPublish`, `workerEmailUrgentConsume`
-  - `workerImageDigestPublish`, `workerImageDigestConsume`
-  - Publish uses `action: receive` (the application receives the enqueue request). Consume uses `action: send` (the application hands the job to the worker).
-- **Messages**: `EmailJobMessage` and `ImageDigestJobMessage`. Each is declared once and shared by both operations on its channel.
-- **Schemas**:
-  - `EmailJobPayload`: requires `request`, `templateName` and `data`. `request` is titled `EmailRequest`, a Nodemailer `SendMailOptions` subset that requires `to`. It also has `subject`, `text`, `html`, `replyTo`, `noReplyTo`, `messageId` and `inReplyTo`.
-  - `ImageDigestJobPayload`: requires `collection`, `documentId` and `key`.
+  - `worker.email.send`: ordinary email jobs.
+  - `worker.email.urgent`: urgent email jobs, for mails a person is waiting on (verification, password reset, two-factor code, export-ready and account-deletion links). It uses the same message as `worker.email.send` but has its own consumer, so a backlog of ordinary mail never delays it.
+  - `worker.image.digest`: quarantined uploads waiting to be digested.
+- **Operations**: each queue has a `...Publish` and a `...Consume` operation.
+  - `workerEmailPublish` and `workerEmailConsume`
+  - `workerEmailUrgentPublish` and `workerEmailUrgentConsume`
+  - `workerImageDigestPublish` and `workerImageDigestConsume`
+- **Messages**:
+  - `EmailJobMessage` points to `EmailJobPayload`.
+  - `ImageDigestJobMessage` points to `ImageDigestJobPayload`.
+- **`EmailJobPayload`** (`additionalProperties: false`):
+  - Required fields are `request`, `templateName` and `data`.
+  - `request` is titled `EmailRequest`. It is a Nodemailer `SendMailOptions` subset with `to` required and the optional fields `subject`, `text`, `html`, `replyTo`, `noReplyTo`, `messageId` and `inReplyTo`.
+  - `messageId` and `inReplyTo` must match the pattern `^<[^<>\s@]+@[^<>\s@]+>$`.
+  - `templateName` is the outbox name without a file extension.
+  - `data` holds values the producer has already translated, so no locale travels with the job.
+- **`ImageDigestJobPayload`**: required `collection` (a registry key, not a raw Mongo collection name), `documentId`, and `key` (the opaque key returned by `imageStore.quarantine()`, never a filesystem path).
 
 ## Relationships
-- **`asyncapi.root.yaml`**: this file is its sibling. Unlike the root, this one is a full AsyncAPI document, and `info` exists only to make it valid.
-- **`spectral.asyncapi.modules.yaml`**: the `npm run lint:asyncapi:modules` target validates this file the same way it validates a module's contract.
-- **`scripts/audit/spec-gaps/SKILL.md`**: a neighbor in the dependency graph. The visible content doesn't show how it uses this file.
+- **`shared/contracts/spectral.asyncapi.modules.yaml`**: the header says `npm run lint:asyncapi:modules` validates this file like a module's AsyncAPI document. The ruleset is presumably the Spectral rules for that lint. The file doesn't say how they are wired.
+- **`CLAUDE.md`, `compose.override.yaml`, `scripts/audit/spec-gaps/SKILL.md`**: related in the dependency graph. The file's content doesn't show how they interact with it. `rabbitmqLocal` is a local broker, which probably relates to the compose setup.
+- **`asyncapi.public.yaml`**: declaring `rabbitmqLocal` here is what keeps the broker out of the public bundle. That bundle merges only the shared sections, so a server no shared channel can reach never appears in it.
+- **Code referenced in the descriptions**: `infrastructure/adapters/email.worker.ts` (the email consumer), `enqueueEmail` (the producer), `kernel/registry.ts`, `imageStore.quarantine()`, and the `NODE_QUEUE_MAX_ATTEMPTS` setting.
 
 ## Notes
-- Declaring `rabbitmqLocal` here keeps the broker out of the public API bundle. That bundle merges only shared sections, so a server that no shared channel reaches never appears in it.
-- Direction is read from `action`, not from a second message declaration with the same payload.
-- `EmailRequest` has an explicit `title` so Modelina doesn't generate an unstable `AnonymousSchemaN` name.
-- Email delivery:
-  - The broker is an optimisation, not the system of record. If it is unavailable, the email is sent inline or held in a durable fallback queue.
-  - The consumer acknowledges only after the transport accepts the message.
-  - Render failures are retried up to `NODE_QUEUE_MAX_ATTEMPTS`, then parked in the dead queue. No mail is sent before the render succeeds.
-- `replyTo` and `noReplyTo`: `noReplyTo: true` sends no `Reply-To` header, and `replyTo` is then ignored.
-- `messageId` and `inReplyTo` are validated against `^<[^<>\s@]+@[^<>\s@]+>$`.
-- `templateName` is an outbox name without a file extension. It is shared with the twin backend, which uses a different render engine.
-- Email `data` is already translated by the producer, so no locale travels with the job.
-- Image digest:
-  - The job is published only after the document referencing `key` as `pendingImageKey` has been persisted.
-  - The consumer's writeback is conditional on `pendingImageKey` still matching `key`. A stale or superseded job therefore can't overwrite a later upload.
+- **Direction is read from `action`.** Each queue declares its message once. `...Publish` uses `action: receive`, meaning the application receives the enqueue request. `...Consume` uses `action: send`, meaning the application hands the job to the worker. No second message declaration exists for the opposite direction.
+- **Broker outages never drop email.** The `enqueueEmail` publisher falls back to sending inline or to a durable fallback queue. The broker is described as an optimisation, never the system of record.
+- **Email acknowledgement and retry.** The consumer acknowledges only after the transport accepts the message. Render failures are retried up to `NODE_QUEUE_MAX_ATTEMPTS`, then parked in the dead queue. No mail is sent before the render succeeds.
+- **Image digest ordering.** The job is published only after the document that names the upload as its `pendingImageKey` has been persisted. The writeback is conditional on `pendingImageKey` still matching `key`. A stale or superseded job therefore can't overwrite a later upload, and a deleted document is detected.
+- **`title: EmailRequest`** is set so the generated model isn't an `AnonymousSchemaN`, which Modelina renumbers whenever an unrelated schema is added.
+- **`info`** exists only to make this a valid standalone document.

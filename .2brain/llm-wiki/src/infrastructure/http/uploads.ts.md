@@ -1,39 +1,43 @@
 ---
 source: src/infrastructure/http/uploads.ts
-source_sha256: f40a384f642493758c9899b0683254319d1951a78658851b08bd12d62171bb24
+source_sha256: c6a90c20e0de9ba650428d5f11e9048be52c671f6f1f3be4b28e39f5a0d3faff
 context_sha256: 1321506ee7ef9d85c7fb5086ea46a694ee09b3abf9a1cb178c08468123fe1654
-generated_at: 2026-12-14T07:54:53.647381+00:00
+generated_at: 2026-12-29T05:19:44.032157+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/uploads.ts
 
 ## Purpose
-Read-side helpers for file uploads. After the upload middleware (the write side, in `src/infrastructure/http/middlewares/upload.ts`) has run, this module normalizes what is on the request into the image fields a write controller needs. It also provides the undo for those fields and handles claiming an upload so it isn't cleaned up.
+Read-side helpers for file uploads. After the upload middleware (the write side, in `middlewares/upload`) has run multer and recorded what it stored, this module turns the request state into the image fields a write controller persists. It also provides the claim/cleanup protocol that decides whether an upload survives the request.
 
 ## Key elements
-- **`getFormFiles(request)`**: returns `[request.file.path]`, or `undefined` if there is no file. It only handles multer's `single()` mode, not `request.files`.
-- **`RequestImage`** (interface): `imageUrl`, `thumbnailUrl`, `pendingImageKey`, and `deleteUpload()`, which never rejects and only removes files this request created.
-- **`readUploadedImage(request)`**: builds a `RequestImage` with this precedence:
-  1. An inline-promoted upload (`storedImageUrls[0]`) gives the stored image and thumbnail URLs, with `deleteUpload` calling `imageStore.remove`.
-  2. A quarantined upload (`quarantinedImageKeys[0]`) gives the pending image and thumbnail placeholder URLs from `uploadConfig()` plus `pendingImageKey`, with `deleteUpload` calling `imageStore.removeQuarantined`.
-  3. Otherwise only a literal body `imageUrl: null` is honoured (remove). Anything else becomes `undefined`, and `deleteUpload` resolves `false`.
-- **`claimUpload(request)`**: sets `request.uploadClaimed = true`, so the middleware's close hook (`releaseUnclaimedUpload`) keeps the upload.
-- **`ImageChanges`** (type): `RequestImage` without `deleteUpload`.
-- **`writeWithUploadedImage(request, changedImageUrl, write)`**: calls `write` with the image fields. It uses `changedImageUrl` only when `readUploadedImage` returns an `undefined` `imageUrl`. If the result has `success: true`, it calls `claimUpload`. It returns the write's result.
+- **`getFormFiles(request)`** returns `string[] | undefined`. It returns a one-item array with the uploaded file's path, or `undefined` if there is no upload. It only reads `request.file`, because routes use `multer.single()`. The path is rebuilt from `NODE_UPLOAD_STAGING_PATH` plus `path.basename(...)` so CodeQL accepts it.
+- **`RequestImage`** is the interface a write controller works with:
+  - `imageUrl` is the url to persist: `string | null | undefined`.
+  - `thumbnailUrl` is the thumbnail url to persist alongside it.
+  - `pendingImageKey` is the quarantine key for a later digest job.
+  - `deleteUpload()` removes what this request's upload left behind. It never rejects.
+- **`readUploadedImage(request)`** builds a `RequestImage` from `storedImageUrls`, `storedThumbnailUrls`, `quarantinedImageKeys` and `body`. It checks three cases in order:
+  1. **Promoted (digested inline).** It uses `storedImageUrls[0]` and the thumbnail. `deleteUpload` calls `imageStore.remove`.
+  2. **Quarantined (broker will digest).** It uses the `NODE_PENDING_IMAGE_URL` and `NODE_PENDING_THUMBNAIL_URL` placeholders plus the `pendingImageKey`. `deleteUpload` calls `imageStore.removeQuarantined`.
+  3. **No upload.** `imageUrl` is `null` only if the body has a literal `imageUrl: null`. Otherwise it is `undefined`, and `deleteUpload` resolves `false`.
+- **`claimUpload(request)`** sets `request.uploadClaimed = true`. This tells the upload middleware's close hook (`releaseUnclaimedUpload`) to keep the upload.
+- **`ImageChanges`** is the type `RequestImage` minus `deleteUpload`.
+- **`writeWithUploadedImage(request, changedImageUrl, write)`** calls `write` with the merged image fields. It calls `claimUpload` only if the result has `success: true`, and returns the result. `changedImageUrl` is used only when no file was uploaded.
 
 ## Relationships
-- **`src/infrastructure/adapters/image-store.ts`**: its `imageStore` export (`remove` and `removeQuarantined`) backs `deleteUpload`.
-- **`src/infrastructure/http/config.ts`**: `uploadConfig()` supplies `NODE_PENDING_IMAGE_URL` and `NODE_PENDING_THUMBNAIL_URL`.
-- **`src/infrastructure/http/request.ts`**: `bodyRecordOf` reads the body safely when it is unset.
-- **`src/infrastructure/http/middlewares/upload.ts`**: the write side. It populates `storedImageUrls`, `storedThumbnailUrls`, `quarantinedImageKeys` and `uploadClaimed`, and its close hook deletes unclaimed uploads.
-- **`src/modules/notes/controllers/put-note-cover.ts`** and **`src/modules/notes/services/cover.ts`**: part of the notes-cover flow that this file's helpers serve. This page doesn't show how they call it.
-- **`tests/unit/infrastructure/http/uploads.test.ts`**: unit tests for this module.
+- `middlewares/upload` is the write side. It populates `storedImageUrls`, `storedThumbnailUrls`, `quarantinedImageKeys` and `uploadClaimed`, and its close hook honors `claimUpload`.
+- `adapters/image-store` provides `imageStore.remove` and `imageStore.removeQuarantined`, which back `deleteUpload`.
+- `http/config` provides `uploadConfig()`, giving the staging path and the pending image and thumbnail placeholder urls.
+- `http/request` provides `bodyRecordOf`, which safely reads the body.
+- `modules/notes/controllers/put-note-cover.ts` and `modules/notes/services/cover.ts` are the neighbors that handle note-cover uploads. This file is part of the shared upload flow, so they sit in its graph neighborhood.
+- `tests/unit/infrastructure/http/uploads.test.ts` is the unit test file.
 
 ## Notes
-- URLs are read back from what the middleware recorded, never derived from multer's file path. The store constructs them, so no filesystem separator ends up in a persisted value and a local path or CDN URL both work.
-- An upload always wins over a body `imageUrl: null`.
-- Only the first entry of each recorded array is used.
-- A string `imageUrl` in the body is deliberately dropped. A client-named path could make one record delete another's file.
-- A request that ends 4xx/5xx without claiming has its upload deleted by the middleware. `writeWithUploadedImage` claims only when `result.success` is true.
-- A pending (quarantined) image persists `pendingImageKey` so the later digest job can find the record.
+- **Upload wins over body.** An uploaded file takes precedence over a body `imageUrl: null`. `undefined` means "no change" and `null` means "remove".
+- **Body url strings are dropped.** A string `imageUrl` from the body is never trusted or passed on. Trusting a client-named path would let one record delete another's file.
+- **Stored urls come from the middleware.** Urls are read back from what the middleware recorded, never derived from multer's path. The store constructs them, so no filesystem separator ends up in a persisted value, and the same code works with local paths or CDN urls.
+- **Only the first item is read.** Only index `[0]` of each array is read, since endpoints accept a single image.
+- **Unclaimed uploads are deleted.** A request that never calls `claimUpload` and ends 4xx/5xx has its upload deleted by the close hook.
+- **No-body guard.** `bodyRecordOf` covers the case where Express 5 leaves `request.body` unset when no parser matched the content-type. Every image-accepting controller gets this guard through `readUploadedImage`.

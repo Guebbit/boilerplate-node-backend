@@ -22,59 +22,33 @@ _Canonical 2brain context source for AI editors._
 
 ## Most-used code
 Change these with care — widely depended on:
-- `asStub()` (180 edges)
+- `asStub()` (181 edges)
 - `scripts` (94 edges)
-- `Logger` (82 edges)
-- `setEnvironment()` (80 edges)
-- `rejectResponse()` (63 edges)
+- `setEnvironment()` (84 edges)
+- `Logger` (80 edges)
 - `t` (63 edges)
-- `file()` (57 edges)
-- `setupTestDb()` (54 edges)
+- `rejectResponse()` (60 edges)
+- `file()` (58 edges)
+- `setupTestDb()` (56 edges)
 - `REPO_ROOT` (47 edges)
 - `modulesWith()` (37 edges)
 
 ## Cross-cutting flows
-- Scheduled workflows reporting red runs through notify-failure
 - Compose base plus dev and production overlays
-- Logs to Loki rules to Alertmanager routing and Gatus heartbeat
-- Backup toolchain (restic, rclone, mongo tools, Garage mirror)
-- Deployment target options
-- Request-bounding controls against denial of service
-- Four-tier downward-only dependency hierarchy
-- Public traffic path: Gateway, HTTPRoute, allow-gateway policies, media and app Services
-- Local kind rig: cluster, Envoy proxy, GatewayClass, overlay
-- Spectral contract lint rulesets
-- Log redaction inputs: redaction list, cookie secrets and semantic names
-- Modules shipped in the empty tier
-- Scheduled workflows that report failure through the notify-failure action
-- Append-only backup server and restore drill flow
-- Backup, restore drill and restoring flow
-- First-deploy guide split across pages
-- Logs and traces correlation stack
-- Error response pipeline to problem+json
-- Analytics emit, consent and provider flow
-- Regenerate-driven generated artifacts
-- Module declaration and extension docs
-- Layering and DDD structure docs
-- Authorization model docs
-- Redis cache key, scope and bypass decision
-- Durable async delivery: outbox, queue and held jobs
-- Request id and error handling flow
-- Silo, Bridge and Pooled tenancy models
-- Write Methods documentation set
-- Optimistic locking via ETag, If-Match and editRevision
-- App-code workloads sharing one image and env (app, worker, worker-heavy, cron, setup)
-- SSRF guard flow: resolve once, validate IP, pin, https only
 - Audit skills bound by shared RULES.md
-- Authorization bundle generated from root plus module fragments
 - Shared authorization artefacts both backends read
 - Credential shapes and cookies hidden from logs and traces
+- Shared authorization artefacts both backends read
+- Log redaction inputs: redaction list, cookie secrets and semantic names
+- Note lifecycle transition doors
+- Note by-id read/write operations
+- Note collection operations
 
 ## Index Metadata
 - Provider: `claude-code`
 - Model: `claude-sonnet-5-5`
-- Index revision: `36bc89ed39f43921a06d0a19900e29476e1179baa835e550f362cd1ca678eb85`
-- Indexed chunks: `9453`
+- Index revision: `d48367d5b8745ce5b5bf9aa9ae3efa91d4eefa3d4c911e6111b18f1ce0daf974`
+- Indexed chunks: `3905`
 - Memory entries: `0`
 
 ## Query

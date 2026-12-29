@@ -1,35 +1,40 @@
 ---
 source: scripts/contracts/fragments.ts
-source_sha256: 50b1888610c0d1ca40c89abdfe744304b7e60cfb2403d3cedc24db399e7248cb
+source_sha256: 28ebe31a7c7f2fa6023340d4769c045211727a535f60162a756038da933d007c
 context_sha256: ec867f3c097598ac6a418c1582104f7e71f75ccaac6022001d28911da958192d
-generated_at: 2026-12-24T04:15:53.664827+00:00
+generated_at: 2026-12-29T05:04:30.313845+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/fragments.ts
 
 ## Purpose
-The single place where build steps read a module's contract fragments from disk. It provides typed readers for five fragment kinds (`openapi.yaml`, `authorization.yaml`, `authorization-roles.yaml`, `frontend-links.yaml`, `cookies.yaml`), so each build step doesn't declare its own throwaway type for the few keys it reads. Readers take a file path (or a modules root) and never cache, because tests feed scratch trees and a module-keyed cache would return the wrong tree's data.
+
+The single place build steps read a module's contract fragments from disk. It gives each of the five fragment kinds one typed reader, so build steps don't each declare a throwaway type for the few keys they use. The kinds are `openapi.yaml`, `authorization.yaml`, `authorization-roles.yaml`, `frontend-links.yaml` and `cookies.yaml`. Readers take a file path (one also takes a root) and never use a cache, because tests feed scratch trees and a module-keyed cache would answer for the wrong tree.
 
 ## Key elements
-- `readOpenApiFragment(file)` / `readModuleFragment(modulesRoot, module)` — parse an OpenAPI-shaped YAML into `OpenApiFragment`. An empty file gives `{}`. The second reader resolves `<modulesRoot>/<module>/openapi.yaml`.
-- `OpenApiFragment`, `DeclaredTag`, `DeclaredSection` — loose types with every key optional. They cover `tags`, `paths` (reduced to verb tags and `x-cache`), `components.schemas`, `x-error-codes` and `x-personal-data` (export sections).
-- `TAG_FAMILY_OF_TIER` — maps a module tier (`core`, `shop`) to the API-docs family used when a tag has no `x-family`. The scaffolder also writes it into a new module's tags.
-- `readAuthorizationFragment(file)` — returns `{ actions, rules, sets }`. If the file is absent, or a key is missing, that part is an empty array. It does no schema validation.
-- `readAuthorizationRolesFragment(file)` — parses the file with a strict zod schema (`roles`, `grants`, `describe`, all defaulting to empty). It returns `{ data, document }`, where `document` is the parsed YAML `Document`, so comments can be moved into the root file.
-- `readFrontendLinksFragment(file)` — same pattern, with a strict schema of `links`, `staffPages` and `staticPages`.
-- `readCookiesFragment(file)` — same pattern, validated with `cookiesFragmentSchema` imported from `src/infrastructure/config/shared-rules/cookies`.
-- Types: `AuthorizationRule`, `AuthorizationSet`, `AuthorizationFragment`, `AuthorizationRolesFragment`, `FrontendLinksFragment`, `CookiesFragment`.
+
+- **`OpenApiFragment`, `DeclaredTag`, `DeclaredSection`**: loose, all-optional types for an `openapi.yaml`. They cover `tags`, `paths` (reduced to tags and `x-cache`), `components.schemas` and `securitySchemes`, `x-error-codes`, and `x-personal-data` export sections. A tag may carry `x-family`.
+- **`TAG_FAMILY_OF_TIER`**: maps module tier to API-docs family (`core` → `Core`, `shop` → `Shop`). It is the default family when a tag names none, and the scaffolder also writes it into new modules' tags.
+- **`readOpenApiFragment(file)`**: parses any OpenAPI-shaped file. An empty file gives `{}`.
+- **`readModuleFragment(modulesRoot, module)`**: reads `<modulesRoot>/<module>/openapi.yaml`.
+- **`AuthorizationFragment`, `AuthorizationRule`, `AuthorizationSet`**: the shape of an `authorization.yaml`: `actions`, `rules` and `sets`.
+- **`readAuthorizationFragment(file)`**: returns empty `actions`, `rules` and `sets` if the file is missing, and defaults any missing key to `[]`. It does no validation.
+- **`AuthorizationRolesFragment`, `readAuthorizationRolesFragment(file)`**: validated with a strict zod schema covering `roles`, `grants` and `describe`. Each role needs a non-empty `after`, the role it follows in the picker. `describe` entries accept only `title` and `description`. Returns `{ data, document }`.
+- **`FrontendLinksFragment`, `readFrontendLinksFragment(file)`**: validated with a strict schema covering `links`, `staffPages` and `staticPages`. Returns `{ data, document }`.
+- **`CookiesFragment`, `readCookiesFragment(file)`**: validated with `cookiesFragmentSchema`, which is imported rather than defined here. Returns `{ data, document }`.
 
 ## Relationships
-- The assembly and bundle steps in the neighbor list (`authorization-assembly.ts`, `authorization-roles-assembly.ts`, `cookies-assembly.ts`, `frontend-links-assembly.ts`, `personal-data-assembly.ts`, `root-assembly.ts`, `openapi-bundle.ts`, `openapi-extensions.ts`, `asyncapi-section-fragments.ts`) are the build-side neighbors that use these readers and types.
-- `src/infrastructure/config/shared-rules/cookies.ts` supplies `cookiesFragmentSchema`, the only schema this file imports from `src`.
-- `scripts/scaffold/apply.ts` and `scripts/scaffold/templates-contract.ts` relate to the tag-family mapping, which the scaffolder writes into new modules' tags.
-- `tests/cross-cutting/cache-policy-declared.test.ts` relates through the `x-cache` field on operations in `OpenApiFragment`.
+
+- `src/infrastructure/config/shared-rules/cookies.ts` supplies `cookiesFragmentSchema`, the schema `readCookiesFragment` validates against.
+- The `*-assembly.ts` and bundle steps in `scripts/contracts/` use these readers to get module fragments. Those are the authorization, authorization-roles, cookies, frontend-links, personal-data and root assemblies, plus `openapi-bundle.ts`, `openapi-extensions.ts` and `asyncapi-section-fragments.ts`. The `Document` returned by the roles, links and cookies readers is what the corresponding bundles use to move nodes, comments included, into the root file.
+- `scripts/scaffold/apply.ts` and `scripts/scaffold/templates-contract.ts` relate to `TAG_FAMILY_OF_TIER`. The scaffolder writes it into a new module's tags.
+- `tests/cross-cutting/cache-policy-declared.test.ts` is a graph neighbour. The `paths` type exposes `x-cache` per operation, which fits a cache-policy check, but the file doesn't show how the test uses it.
 
 ## Notes
-- The three validated readers (roles, frontend links, cookies) throw an `Error` that starts with `[authorization-roles]`, `[frontend-links]` or `[cookies]` and names the file. They throw on either a YAML syntax error (the first error only) or a schema failure.
-- The roles schema is strict and `describe:` accepts only `title` and `description`. A module therefore cannot grant a set through `describe:`.
-- Each role declaration requires an `after` field, naming the role it follows in the picker.
-- `readAuthorizationFragment` is the only reader that tolerates a missing file. The others call `readFileSync` and throw if the file is absent.
-- The `as` casts on parsed YAML only narrow `yaml`'s `any`. They don't validate the data.
+
+- Roles, links and cookies readers return both validated data and the parsed `yaml` `Document`. The Document keeps comments, so bundles can move nodes verbatim.
+- These three readers throw errors prefixed `[authorization-roles]`, `[frontend-links]` or `[cookies]` and naming the file. YAML syntax errors report only the first message. Schema errors use `z.prettifyError`.
+- The OpenAPI and authorization readers are unvalidated. They cast the parsed YAML to the interface, so the types are only a convenience.
+- `readAuthorizationFragment` tolerates a missing file. The other readers read unconditionally and throw if the file is absent.
+- The roles and links schemas use `z.strictObject`, so unknown keys are rejected.

@@ -1,65 +1,57 @@
 ---
 source: src/infrastructure/http/middlewares/rate-limit.ts
-source_sha256: c13b562d482f357d0ad2891a36d3487e27fea9311bc95dfa29ce40f75b872e5b
-context_sha256: ac5f77c6171c9523b9e4b1db3a36cb834786bb987dd1587d12b2bb428079975c
-generated_at: 2026-12-24T04:22:32.089693+00:00
+source_sha256: c55f0d3af9f88d66b971f25b48adaf7b405ce294d083fded3560feac3cc72cad
+context_sha256: e71d9355e74820a19277b739450b6c0ca88a7f2edb7c943a81233eff38b7ce68
+generated_at: 2026-12-29T05:18:48.185927+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/middlewares/rate-limit.ts
 
 ## Purpose
-Holds the shared rate-limiting machinery for the HTTP layer, plus the three budgets that no single module owns: the global burst brake, the api-key budget, and the image-upload budget. Every module's own `rate-limits.ts` budget is built through the same factory, `buildRateLimiter`. Refusals answer through the shared error envelope, not express-rate-limit's plain-text body.
+Holds the shared rate-limiting machinery for the HTTP layer and the three budgets that no single module owns: the global burst brake (`rateLimiter`), the api-key budget (`apiKeyLimiter`, keyed by credential), and the image-upload budget (`uploadLimiter`, shared by every module that accepts image uploads). It also exposes the factory that module-owned budgets use, so all limiters are built, counted, and refused the same way. It is backed by a Redis-or-memory store that falls back to in-memory counting on a store error. It answers through the shared error envelope rather than express-rate-limit's plain-text body.
 
 ## Key elements
-- `DEFAULT_RATE_LIMIT_MAX`, `DEFAULT_UPLOAD_RATE_LIMIT_MAX`, `DEFAULT_API_KEY_RATE_LIMIT_MAX` — default ceilings for the global (per address), upload (per uploader) and api-key (per credential) budgets. They are read from `infrastructureRateLimitData` in `./rate-limits.generated`.
-- `rateLimiter`, `apiKeyLimiter`, `uploadLimiter` — the three limiters this file owns. They are named in the module header and defined beyond the visible part of the file.
-- `buildRateLimiter(budget)` — turns a `RateLimitBudget` into an Express `RequestHandler` via `express-rate-limit`. Details:
-  - The store comes from `rateLimitStore(namespace, escalation?)`.
-  - The window comes from `budgetWindowMs`.
-  - The limit comes from `budgetLimit`.
-  - The library's own `standardHeaders` and `legacyHeaders` are off.
-  - `handler` is `refuseRateLimited(budget)`.
-  - `logger` is `limiterLogger`.
-  - `skipSuccessfulRequests` defaults to false.
-  - It accepts an optional `keyGenerator` from the budget.
-- `refuseRateLimited(budget, handChargedSeconds?)` — builds the handler that answers a spent budget. It does the following:
-  - Writes the `RateLimit-Policy` and `RateLimit` headers.
-  - Computes the wait in seconds.
-  - Records the refusal.
-  - Responds 429 through `refuseAntibot('rate-limit', …)` with `generateRateLimited(...)` errors, carrying `details.policy`.
-  - Takes an optional `handChargedSeconds` for budgets a service charges by hand, which have no limiter info to read.
-- `recordBudgetRefusal(budget, context, metadata, repeat)` — always increments `rateLimitRefusalsTotal`. If the budget is `audited`, it records an audit event `SECURITY_RATE_LIMIT_HIT` with outcome `failure`. A `repeat` refusal writes only the audit line (`recordAuditLine`), not the stored row (`recordAudit`).
+- `DEFAULT_RATE_LIMIT_MAX`, `DEFAULT_UPLOAD_RATE_LIMIT_MAX`, `DEFAULT_API_KEY_RATE_LIMIT_MAX`: default ceilings, read from `infrastructureRateLimitData` (`./rate-limits.generated`). The global default applies when `NODE_RATE_LIMIT_MAX` is unset.
+- `buildRateLimiter(budget)`: turns a `RateLimitBudget` into an Express `RequestHandler` via `rateLimit(...)`. Every module-owned and infrastructure-owned limiter is built here. It does the following:
+  - It uses `rateLimitStore(namespace, escalation?)`.
+  - It takes the window from `budgetWindowMs`.
+  - It sets `handler: refuseRateLimited(budget)`.
+  - It turns off the library's standard and legacy headers.
+  - It passes a custom `logger`.
+  - It reads the limit through `budgetLimit` and honours `skipSuccessfulRequests` and an optional `keyGenerator`.
+- `refuseRateLimited(budget, handChargedSeconds?)`: returns the handler that answers a spent budget. It announces the budget headers, computes the wait, records the refusal, and responds with 429 through `refuseAntibot('rate-limit', ...)` using `generateRateLimited`. The envelope carries `details.policy` set to the namespace. A budget charged by hand passes its own wait in seconds.
+- `recordBudgetRefusal(budget, context, metadata, repeat)`: always increments `rateLimitRefusalsTotal` for the budget. If the budget is `audited`, it also records `SECURITY_RATE_LIMIT_HIT` as a failure. A `repeat` refusal writes only the audit line (`recordAuditLine`), not the stored row (`recordAudit`).
+- `announceBudget` (internal): appends `RateLimit-Policy` and `RateLimit` header entries per budget, in the IETF draft syntax, so stacked limiters all show. It writes these itself because the library's `draft-8` writer adds `pk`, a hash of the caller's key.
 - Internal helpers:
-  - `budgetWindowMs` — resolves the window, with `'shared'` meaning `NODE_RATE_LIMIT_WINDOW_MS`.
-  - `secondsUntil` — whole seconds until reset, minimum 1.
-  - `infoSlotOf` — names the request property that holds a budget's `RateLimitInfo`, defaulting to `rateLimit:<namespace>`.
-  - `announceBudget` — appends the IETF-draft headers.
-  - `limitReaders` and `budgetLimit` — a cached per-namespace config reader that is read at call time.
-  - `limiterLogger` — routes the library's config warnings to the app logger.
+  - `budgetWindowMs`: resolves `'shared'` to `NODE_RATE_LIMIT_WINDOW_MS`.
+  - `secondsUntil`: whole seconds until the window resets, at least 1.
+  - `infoSlotOf`: the per-budget request property that holds the limiter's info, defaulting to `rateLimit:<namespace>`.
+  - `budgetLimit`: reads the budget's environment variable at call time, using a per-namespace cache of `rateLimitBudgetConfig` readers.
+  - `limiterLogger`: routes express-rate-limit's configuration warnings and errors to the app logger.
 
 ## Relationships
-- `rate-limit-store.ts` — supplies the Redis-or-memory store given to `rateLimit`.
-- `@infrastructure/http/config` — provides `rateLimitConfig` (shared window) and `rateLimitBudgetConfig` (per-budget limit reader).
-- `@infrastructure/observability/audit` and `metrics-rate-limit.ts` — receive the audit events and the `rateLimitRefusalsTotal` counter on each refusal.
-- `antibot-log.ts` — `refuseAntibot` sends the 429 and logs every refusal.
-- `@infrastructure/http/response` — provides `generateRateLimited` (the error envelope) and `rateLimitItem` (the `RateLimit` header item).
-- `@infrastructure/http/request` — `callerContextOf` supplies the caller context for audit.
-- `@infrastructure/adapters/logger` — receives the library's warnings and errors.
-- `src/infrastructure/persistence/normalize-email.ts` and `src/infrastructure/security/pseudonymise.ts` — imported, most likely for building limiter keys. The keying code is not in the visible part of the file.
-- `src/modules/notes/rate-limits.ts` — a module-owned budget that goes through `buildRateLimiter`.
-- `src/app/security.ts` — mounts these limiters. The source says `installSecurity` mounts them before `installRequestContext`.
-- `scripts/docs/generate-rate-limit-budgets.ts` — a docs generator. It is a graph neighbor, but the visible code doesn't show how it relates to this file.
-- `src/app/config.ts` and `src/kernel/middlewares/authorizations.ts` — graph neighbors, but the visible code doesn't show how they interact with this file.
+- `rate-limit-store.ts`: `rateLimitStore` supplies the backing store for each limiter.
+- `src/infrastructure/http/config.ts`: provides `rateLimitConfig` (the shared window) and `rateLimitBudgetConfig` (per-budget limit readers).
+- `src/infrastructure/observability/audit.ts` and `metrics-rate-limit.ts`: receive audit records and the refusal counter from `recordBudgetRefusal`.
+- `antibot-log.ts`: `refuseAntibot` sends the 429 and logs every refusal.
+- `src/infrastructure/http/response.ts`: `generateRateLimited` builds the error body, and `rateLimitItem` builds the `RateLimit` header item.
+- `src/infrastructure/http/request.ts`: `callerContextOf` supplies the caller context for audits.
+- `src/infrastructure/adapters/logger.ts`: the sink for express-rate-limit's own warnings.
+- `src/app.ts`: mounts the global limiter before the request logger is installed.
+- `src/modules/notes/rate-limits.ts`: a module budget, built through the same factory.
+- `scripts/docs/generate-rate-limit-budgets.ts`: a docs generator tied to the rate-limit budgets.
+- `normalize-email.ts`, `pseudonymise.ts`, `src/app/config.ts` and `src/kernel/middlewares/authorizations.ts` are imported or related. Their use falls in the part of the file not shown here, and the visible code does not show it.
 
 ## Notes
-- Header writing is done in `announceBudget`, not by express-rate-limit. The library's `draft-8` writer adds `pk`, a hash of the caller's key, which identifies the caller, so it is not sent.
-- Each budget stores its info under its own request property, so a skipped limiter leaves nothing for a later one to misread. Stacked limiters each append their own header entry instead of overwriting.
 - `audited` has three modes:
-  - `true` stores a row for every refusal.
-  - `'first'` stores a row for the first refusal of a key per window and only a line for later ones. This is not guaranteed: in an outage each process counts alone, and a lost Redis reply can skip the number.
-  - `false` leaves no row, which is the case for the global brake.
-- Limiters are mounted before the request logger, so `refuseAntibot` is the only place a 429 gets logged.
-- Uploads keep `skipSuccessfulRequests` off because a well-formed upload is the expensive case, since the cost is CPU.
-- Budget limits are read at call time, so environment changes after the reader is built are honoured.
-- The store falls back to in-memory counting on a store error, according to the module header.
+  - `true`: a stored row for every refusal.
+  - `'first'`: a row for the first refusal of a key per window, and lines after that.
+  - `false`: no record, as for the global brake.
+- `'first'` is best-effort. During a store outage each process counts alone, so each can write a row. A lost Redis reply can skip the count, leaving a window with lines but no row. The metric and the line are always written.
+- The global limiter is mounted before the request logger, so a 429 would otherwise leave no trace. This is why `refuseAntibot` logs every refusal.
+- The library's headers are off on purpose. `Retry-After` is also written by `rejectResponse`, not the library.
+- A budget charged by hand may never have run a limiter, so `announceBudget` finds no info and writes no headers. The refusal falls back to `handChargedSeconds` or 1.
+- The upload budget deliberately does not use `skipSuccessfulRequests`, because a well-formed upload is the CPU-costly case.
+- The custom `logger` option requires express-rate-limit 8.5.0 or later.
+- The main docs are in `docs/understand/security.md#the-rate-limit-budgets`.

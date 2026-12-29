@@ -1,51 +1,55 @@
 ---
 source: src/kernel/authentication.ts
-source_sha256: 66fd9df67fa689fe389456dadbdc8454fc5ddeae78ec81f014eda3527062c54b
-context_sha256: 9ae4f60503e4fd81a52004bf12f2bd271d4ed1ce44e9c6bdb1cbf8aa10a0541a
-generated_at: 2026-12-24T23:32:19.006404+00:00
+source_sha256: 6ff4529a7ca0dbd84fd6dcab8b7e91e2b6c83cfe88b60bb843337820ca728a70
+context_sha256: a566dff322b6a7fb8d5048e584d6a87e95b2ee22caac191b7657ddb29886b4fe
+generated_at: 2026-12-29T05:24:35.792441+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/authentication.ts
 
 ## Purpose
-Declares the kernel's authentication ports: the interfaces a sign-in module (session credentials) and optional credential modules (`sk_…` API keys, `pat_…` personal tokens) implement, plus the registry and dispatch helpers the kernel uses to call them. The kernel only knows where a credential travels on the request. Modules supply what it means at boot.
+Declares the kernel's "who is making this request" port. A sign-in module supplies the session resolver at boot, and credential modules supply resolvers for `sk_`/`pat_` bearer tokens. The file holds the registry, the credential-prefix dispatch helpers, and thin async wrappers that fall back to a `malformed` miss when no resolver is installed.
 
-Resolution has three outcomes:
-- **Miss:** resolves `{ miss: reason }` for a malformed, expired, wrongly signed or revoked token.
-- **Nobody:** resolves `{ ok: undefined }` for a verified token whose user no longer exists.
-- **Failure:** rejects, for example when Mongo or Redis is unreachable. The guard passes this to the global error handler, not as a 401.
-
-The guard answers both a miss and "nobody" with 401. The miss reason is what it counts and audits.
+Resolution has three outcomes, and callers rely on the difference:
+- **Miss:** resolves `{ miss: reason }` (malformed, expired, wrongly signed, revoked).
+- **Nobody:** resolves `{ ok: undefined }` (the token verified, but the user no longer exists).
+- **Failure:** rejects (Mongo/Redis down, or an unexpected error). This is never reported as bad credentials. The guard passes it to the global error handler.
 
 ## Key elements
-- **`AuthResolver`** is the sign-in module's port. It has `fromBearer`, `fromCookie`, `watchCookie`, `cookieAuthenticates()` and `clearDeadCookie(response)`.
-- **`StreamWatch`** is what an SSE stream keeps: the current `context`, and a `recheck()` that survives credential rotation for the life of the session family.
-- **`CredentialResolver`** has `fromBearerToken`. It resolves to a `ResolvedCredential`, which is either:
-  - **`ResolvedApiKey`**: a `Caller` already floored to the key's permissions, plus a `credentialId`.
-  - **`ResolvedPersonalToken`**: the `owner` context, the token's `permissions` and a `credentialId`. The kernel builds the request context from these, with rules capped at the owner's current ones.
+- **`AuthResolver`** is the session port, implemented by a sign-in module. Its members are `fromBearer`, `fromCookie`, `watchCookie`, `cookieAuthenticates()` and `clearDeadCookie(response)`.
+- **`StreamWatch`** is what an SSE stream holds: the current `context` and a `recheck()` that keeps working across credential rotation for the life of the session family.
+- **`CredentialResolver`** has `fromBearerToken(token)`. It returns a `ResolvedCredential`, which is either:
+  - `ResolvedApiKey`: `{kind: 'api_key', caller, credentialId}`, with a caller already floored to the key's permissions.
+  - `ResolvedPersonalToken`: `{kind: 'personal_token', owner, permissions, credentialId}`.
 - **Prefix constants:** `SESSION_TOKEN_PREFIX` (`ses_`), `API_KEY_TOKEN_PREFIX` (`sk_`) and `PERSONAL_TOKEN_PREFIX` (`pat_`).
-- **`BEARER_CREDENTIAL_KINDS`** is `['api_key', 'personal_token']`. `BearerCredentialKind` is its element type.
-- **`bearerCredentialKindOf(token)`** returns the kind a bearer token's prefix names, or `undefined`, which means a session credential.
-- **`registerAuthResolver(impl)`** installs the single session resolver. The same object again is a no-op. A different object throws `'two sign-in modules installed'`.
-- **`registerCredentialResolver(kind, impl)`** does the same per kind. Kinds register side by side.
-- **`resolveBearer`, `resolveCookie`, `watchCookie`, `resolveCredential`** delegate to the registered resolver.
-- **`clearDeadSessionCookie(response)`** and **`cookieAuthenticatesRequests()`** delegate to the registered resolver too.
-- Re-exports the `Resolution` and `ResolveMissReason` types from `@types`.
+- **`BEARER_CREDENTIAL_KINDS`** and **`BearerCredentialKind`** list `api_key` and `personal_token`. A private exhaustive `BEARER_PREFIXES` record maps each kind to its prefix.
+- **`bearerCredentialKindOf(token)`** returns the kind a token's prefix names, or `undefined`, which means a session credential.
+- **`hasSession(request)`** returns `request.credentialKind === 'session'`.
+- **`registerAuthResolver(impl)`** installs the single session resolver. Registering the same object again is a no-op. A different object throws `'two sign-in modules installed'`.
+- **`registerCredentialResolver(kind, impl)`** does the same per kind.
+- **Resolve wrappers:**
+  - `resolveBearer`, `resolveCookie` and `watchCookie` call the session resolver.
+  - `resolveCredential(kind, token)` calls the credential resolver for that kind.
+  - Each defers the call inside a promise, so a synchronous throw becomes a rejection.
+- **`clearDeadSessionCookie(response)`** delegates to the resolver, and does nothing when none is installed.
+- **`cookieAuthenticatesRequests()`** returns `false` when no resolver is installed.
+- It also re-exports the `Resolution` and `ResolveMissReason` types.
 
 ## Relationships
-- Imports `AuthContext`, `Caller`, `CredentialKind`, `Resolution` and `ResolveOptions` from `@types` (`src/types/auth-context.ts` and `src/types/index.ts`).
-- `src/modules/admin-key/module.ts` and `resolver.ts` are the credential-module side. They plausibly register an API-key resolver through `registerCredentialResolver`. This is inferred from the neighbor graph, not visible in this file.
-- `src/kernel/middlewares/authorizations.ts` is the guard that consumes these helpers. The header's "guard" 401 and error-handler behavior refers to it.
-- `src/kernel/ability.ts` and `src/kernel/permissions.ts` work with the resulting contexts and permissions.
-- Tests are `tests/unit/kernel/authentication.test.ts`, `tests/unit/kernel/authorizations.test.ts`, `tests/cross-cutting/authorization-keys.test.ts`, `tests/integration/app-without-modules.test.ts` and `tests/integration/kernel/session-failure-fails-closed.test.ts`.
+- `src/kernel/middlewares/authorizations.ts` holds `getAuth`, which dispatches on these prefixes and calls the resolve functions. It is also what sets `request.credentialKind`, which `hasSession` reads. The guard records misses by reason and logs a "nobody" without counting it.
+- `src/types/auth-context.ts` and `src/types/index.ts` supply `AuthContext`, `Caller`, `CredentialKind`, `Resolution` and `ResolveOptions`, which this file imports from `@types`.
+- `src/modules/admin-key/module.ts` and `src/modules/admin-key/resolver.ts` are in this file's graph neighborhood. They fit the credential-module role, which registers resolvers from `onRegistered`. The file content itself doesn't show how they interact with it.
+- `tests/unit/kernel/authentication.test.ts` is the direct unit test. The other listed tests cover the authorization guard and fail-closed session behavior.
+- `src/kernel/ability.ts`, `src/kernel/permissions.ts` and `src/kernel/staff-read.ts` are graph neighbors. This file doesn't reference them directly.
 
 ## Notes
-- Registry state is module-level (`resolver` and `credentialResolvers`), so it is global per process.
-- With no session resolver registered, `resolveBearer`, `resolveCookie` and `watchCookie` resolve to a `malformed` miss. They do not throw, so the caller is treated as a guest. `cookieAuthenticatesRequests()` returns `false` and `clearDeadSessionCookie` does nothing.
-- A missing credential resolver is also a `malformed` miss, because credential modules can be deleted from a build.
-- Each helper wraps its call in `Promise.resolve().then(...)`. A synchronous throw from a resolver therefore becomes a rejection, which is the "Failure" outcome.
-- Prefix dispatch needs no JWT parse. JWTs start with `eyJ`, so they cannot collide with `sk_`, `pat_` or `ses_`.
-- `BEARER_PREFIXES` is a `Record` over `BearerCredentialKind`, so adding a kind without a prefix fails to compile.
-- A fork that brands its tokens changes the prefix constants.
-- See `docs/understand/security.md#_401-or-403-and-why-the-guards-agree`.
+- **Mapping to HTTP status:** a session bearer gets 401 for both a miss and a "nobody", except on `security: []` operations, so a bad token and a deleted account look alike. An `sk_`/`pat_` miss is 401 everywhere. Where sessions live in a cookie, a dead cookie is cleared and the request continues as a guest. An SSE stream answers 401 instead.
+- **Dispatch:** `sk_` and `pat_` can't collide with a JWT, which always starts `eyJ`. That is why `getAuth` can dispatch on the prefix string alone.
+- **`credentialKind` and `authContext`:**
+  - `authContext` alone doesn't mean a session. `requirePermissionViaCookie` writes it from the cookie for SSE streams, and personal tokens carry their owner's context.
+  - In `jwt` mode, only `getAuth` sets `credentialKind: 'session'`, so a cookie can't become a second way to hold a session on ordinary routes.
+- **Missing resolvers:** with no resolver registered (a deletable module), the result is a `malformed` miss and the guard answers 401. For cookies there are no sessions at all.
+- **Personal tokens:** per the docs, the kernel builds the request context from `ResolvedPersonalToken`, with rules capped at the owner's current ones, so a resolver can't grant more than the token holds.
+- **Branding:** a fork that brands its tokens changes the prefix constants, for example `PERSONAL_TOKEN_PREFIX`.
+- **State:** the resolver registries are module-level mutable state.

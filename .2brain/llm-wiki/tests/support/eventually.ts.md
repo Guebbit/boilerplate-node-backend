@@ -1,25 +1,25 @@
 ---
 source: tests/support/eventually.ts
 source_sha256: ed7e05bfcb36b0d399b1e9fce5de6c039e8a6e8ef3b514e457eb112abfa29ceb
-context_sha256: 71d99f9e6360a230401d2519c9c60a9920415108c5b55ab54c5c734941c85a89
-generated_at: 2026-12-14T08:47:20.318343+00:00
+context_sha256: f15d12c3ef94a5bfb031284fbccc382c83e1c11d37a535805786c1021bd7a9e8
+generated_at: 2026-12-29T05:28:35.622524+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/eventually.ts
 
 ## Purpose
-Test helpers for waiting on work the code under test deliberately doesn't await, such as a detached mail enqueue or a fire-and-forget notice. They poll instead of sleeping a fixed time, so they return as soon as the condition holds. Fast machines pay nothing, and slow ones get the whole window.
+Test helpers for waiting on things that happen asynchronously and are not awaited by the code under test, such as a detached mail enqueue, a fire-and-forget notice, or a container or socket that is not up yet. Both helpers poll rather than sleep a fixed time. They return as soon as the condition holds, so fast machines pay nothing and slow ones get the whole window.
 
 ## Key elements
-- `eventually(done, windowMs = 3000)`: polls `done` (sync or async, may read a database) every 20 ms until it returns true or the window closes. It never throws, so the assertion after it fails with its own message.
-- `retryUntil(attempt, deadlineMs, intervalMs)`: calls `attempt` until it resolves, retrying each rejection after `intervalMs`. Once the deadline has passed, it rethrows the last rejection. It is meant for containers or sockets that aren't up yet, where the final failure is the useful message.
-- `pause(ms)`: private `setTimeout`-based delay shared by both helpers.
+- `eventually(done, windowMs = 3000)` polls `done` (sync or async boolean, and it may read a database) every 20 ms until it returns true or the window closes. It never throws and resolves either way, so the assertion after it fails with its own message instead of an opaque timeout.
+- `retryUntil(attempt, deadlineMs, intervalMs)` runs an async `attempt` until it resolves. Each rejection is retried after `intervalMs`. Once the deadline has passed, the last rejection is rethrown. It returns the attempt's resolved value (`Promise<T>`).
+- `pause(ms)` is a private `setTimeout`-based delay shared by both helpers. It is not exported.
 
 ## Relationships
-The graph lists many neighbors, but the file itself imports nothing and shows no references to them. The neighbors are in the broker, replicas, integration, unit, k8s and support areas, and they presumably import these helpers. From this file alone, the only visible fact is the two exports and their intended use cases.
+The graph lists broker tests (`live-broker`, `queue-broker`, `worker-shutdown`), integration tests (`lease`, `upload-claim`), replica tests (`rolling-restart`), and `tool.test.ts`. It also lists support modules (`broker/support/rabbitmq.ts`, `replicas/support/copies.ts`, `replicas/support/redis.ts`, `spawned-app.ts`). These are the neighbors that use this file's helpers. The file itself has no imports and depends on nothing else.
 
 ## Notes
-- The two helpers fail differently. `eventually` swallows timeouts silently, and `retryUntil` surfaces the last error.
-- `eventually` checks `done` first, then the deadline, so `done` always runs at least once.
-- `retryUntil` checks the deadline only after a failed attempt, so the attempt that fails after the deadline is the one that gets rethrown. It always makes at least one attempt.
+- The two helpers handle failure differently. `eventually` swallows timeouts and leaves the failure to the caller's assertion. `retryUntil` surfaces the final attempt's error.
+- `retryUntil` checks the deadline only after an attempt rejects. A slow attempt can therefore overrun `deadlineMs`, and at least one attempt always runs.
+- `eventually` checks `done` before the deadline, so `done` runs at least once even with a zero window.

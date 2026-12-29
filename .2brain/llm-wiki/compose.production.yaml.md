@@ -1,48 +1,45 @@
 ---
 source: compose.production.yaml
-source_sha256: f6cc8f01c6bd8d927c7ccff66872322dcbfd432afb0f0addbbdf2f934b2bbd4c
-context_sha256: 514a2f4dfaa6c56fdc905279a7691b573bd653258281879d139c867f7ff5d67b
-generated_at: 2026-12-24T23:12:28.990096+00:00
+source_sha256: d36e2923e6d77f3bd97b09cffcc88829212ce5cddcc3f73e63bcb0355497aff0
+context_sha256: ee60d640bf2f01fb825c9fbc73f8efa3cf83ce7af90f75c68b8481fe8258fc42
+generated_at: 2026-12-29T05:02:26.948758+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # compose.production.yaml
 
 ## Purpose
-The production Docker Compose stack for the API. It is layered on top of the shared `compose.yaml` and is the deployment counterpart to the development-oriented `compose.override.yaml`. It runs the image built by the `runtime` stage of `docker/Dockerfile` and mounts no source. It exposes no database port to the host. It starts only the four services the application needs. One stack serves one client, selected by `COMPOSE_PROJECT_NAME`, with config and secrets in `clients/<name>/`.
+
+This is the production Docker Compose file for the API. It is layered on top of `compose.yaml`, which holds what both stacks share. It runs the image from the `runtime` stage of `docker/Dockerfile` and mounts no source. It publishes no database port to the host. It starts only the app's services, plus their stores under the `bundled` profile. Its `setup` service runs `deploy:setup` (the indexes and the media bucket) and never the demo seeder. One stack serves one client, selected by `COMPOSE_PROJECT_NAME`.
 
 ## Key elements
-- **Invocation contract**: always run with both files (`-f compose.yaml -f compose.production.yaml`). An explicit `-f` stops `compose.override.yaml` from auto-loading. `docker/deploy.sh <client>` does this, and also handles health checks and `--rollback`.
-- **`APP_IMAGE`**: names the image that `app`, `cron` and `setup` run. It has no default, so there is always a tagged image to roll back to. `deploy.sh` sets it.
-- **`setup` service**: a one-shot that runs `deploy:setup` (indexes and the media bucket). It never runs the demo seeder, because `scenarios/apply.ts` refuses `NODE_ENV=production`.
-- **`x-logging`** (`&logging`): applied to every service as `logging: *logging`. Uses the `CONTAINER_LOG_DRIVER` driver (default `json-file`), with 10m × 5 files per container.
-- **`x-hardening`** (`&hardening`): shared by `app`, `worker`, `worker-heavy`, `cron` and `setup`. It sets `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, and a 64m `noexec,nosuid` tmpfs at `/tmp` for upload staging.
-- **`x-data-hardening`** (`&data-hardening`): for `database`, `mongo-rs-init`, `cache` and `queue`. It drops all capabilities and adds back CHOWN, SETUID, SETGID, DAC_OVERRIDE and FOWNER. It is not `read_only`, because the official entrypoints need a writable root.
-- **`x-monitoring-hardening`** (`&monitoring-hardening`): drops all capabilities and sets no-new-privileges for the monitoring services.
-- **Profiles (off by default)**:
-  - `monitoring`: Prometheus, Alertmanager and node_exporter, with no published host ports.
-  - `logs`: Loki and Alloy. It requires `monitoring`.
-  - `backup`: the `backup` service, which stays dormant while `BACKUP_REPOSITORY` is empty.
-  - `restore-drill`: a throwaway restore check.
-  - Set them via `COMPOSE_PROFILES`, e.g. `bundled,monitoring,logs`.
-- **`x-backup-env`** (`&backup-env`): the `BACKUP_*` environment block. It covers repository, schedule, retention (hourly 24, daily 7, weekly 4, monthly 6), check schedule and subset, heartbeat URL, the Mongo backup user, and the media bucket mirror settings.
-- **`x-app-env`** (`&app-env`): the app environment, with `NODE_ENV: production`. Service hostnames are defaulted so a client env file can point them at managed services. URLs carry no passwords, which arrive as secret files.
+
+- **Usage**: always run with both files: `-f compose.yaml -f compose.production.yaml`. `docker/deploy.sh <client>` does this. It builds, starts, health-checks and rolls back, and it supports `--rollback`.
+- **`APP_IMAGE`**: the image run by `app`, `worker`, `worker-heavy`, `cron` and `setup`. It has no default, so earlier images stay available for rollback. `docker/deploy.sh` sets it.
+- **`x-logging` (`&logging`)**: applied to every service with `logging: *logging`. It uses the `json-file` driver by default, overridable with `CONTAINER_LOG_DRIVER` (for Podman). It caps logs at 10m × 5 files.
+- **`x-hardening` (`&hardening`)**: shared by `app`, `worker`, `worker-heavy`, `cron` and `setup`. It sets `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges`, and a 64m `/tmp` tmpfs that is `noexec,nosuid`.
+- **`x-data-hardening` (`&data-hardening`)**: shared by `database`, `mongo-rs-init`, `cache`, `limits`, `queue` and `restore-drill-db`. It drops all capabilities and adds back CHOWN, SETUID, SETGID, DAC_OVERRIDE and FOWNER. It does not set `read_only`.
+- **`x-monitoring-hardening`**: drops all capabilities and sets `no-new-privileges` for the `monitoring` profile services. Those are Prometheus, Alertmanager and node_exporter.
+- **Profiles**:
+  - `monitoring` has no host ports. Alertmanager routing comes from the `ALERT_*` variables.
+  - `logs` runs Loki and Alloy. It requires `monitoring`.
+  - `backup` runs the `backup` service. It stays dormant while `BACKUP_REPOSITORY` is empty.
+  - `restore-drill` runs a throwaway restore check.
+  - `bundled` starts the backing stores.
+- **`x-backup-env` (`&backup-env`)**: shared environment for the backup service. It covers the repository, schedule, retention (hourly 24, daily 7, weekly 4, monthly 6), check schedule, Mongo backup user, and the media bucket settings, which default to the bundled `media` service.
+- **`x-app-env` (`&app-env`)**: the application environment, with `NODE_ENV: production` and service hostnames defaulted so a client env file can override them. The visible content cuts off partway through it.
 
 ## Relationships
-- **`compose.override.yaml`**: the development stack, which this file deliberately keeps out of production by requiring explicit `-f`.
-- **`compose.backup-server.yaml`**: a related compose file for the backup side. The visible content doesn't show how the two interact.
-- **`docs/operate/first-deploy.md`**: referenced for the secrets and bundled-versus-managed services, and for monitoring and alerts (`#monitoring-and-alerts`).
-- **`docs/operate/backups.md`**: holds the backup design, knobs and runbook.
-- **`docs/operate/backups-restore-drill.md`**: documents the `restore-drill` profile.
-- **`docs/operate/add-monitoring-from-core.md`**: documents the monitoring setup.
-- **`docs/understand/defences/infrastructure.md`** and **`docs/understand/defences/ssrf.md`**: defence docs related to this stack's hardening and network posture.
-- **`github/dependabot.yml`**, **`github/workflows/dependency-drill.yml`** and **`github/workflows/image-scan.yml`**: CI and dependency tooling that relate to the image pins and built images.
+
+- **`compose.yaml`**: supplies the shared service names, the `app` build, and the identical image pins. This file layers production settings on top of it.
+- **`compose.override.yaml`**: the development stack, with bind mounts, hot reload, and the full observability and analytics profiles. Docker Compose auto-loads it only when no `-f` flag is given. Naming both files explicitly with `-f` prevents that, so development settings never reach a server.
+- **`compose.backup-server.yaml`**: this file does not describe it. Its relationship is not visible here.
 
 ## Notes
-- Telemetry is exported over OTLP to a collector that is deliberately not defined in this file.
-- Secrets are files. Each service gets only its own, and the client's `.env` and `secrets/` live in `clients/<name>/`, never in the image.
-- The `backup` service runs in its own container because it holds the restic password, repository credentials and a database login. Its login uses MongoDB's `backup` role, which can read but not write or delete. The media bucket is read-only to it, and it has no Docker socket.
-- Podman: set `CONTAINER_LOG_DRIVER=k8s-file` and point `CONTAINER_LOGS_PATH` at Podman's log path. Podman's default `journald` driver writes no file.
-- Alloy can read every container's logs on the host. `ALLOY_AUDIT_FORWARD_CONFIG` selects an audit-forwarding Alloy file, and when it is unset `/dev/null` is mounted so nothing leaves the host.
-- With no `ALERT_*` receiver set in the client's `.env`, Alertmanager routes every alert to `null`, which notifies no one.
-- Comments cite CIS Docker Benchmark controls (2.12, 5.x, 5.3, 5.12, 5.25).
+
+- Secrets are files, and each service gets only its own. The client's `.env` and `secrets/` live in `clients/<name>/`, never in the image.
+- `scenarios/apply.ts` refuses `NODE_ENV=production`, so a production database starts empty.
+- Telemetry goes out over OTLP to a collector that is deliberately not defined in this file.
+- The app containers' `/tmp` tmpfs is `noexec`, but the named volumes (`storage`, `quarantine`) are not.
+- The backup service has its own credentials and a MongoDB `backup` role that can only read. The media bucket is read-only to it, and it has no Docker socket.
+- Further detail is in `docs/operate/ways-to-deploy/docker-server.md`, `docs/operate/first-deploy.md` and `docs/operate/backups.md`.

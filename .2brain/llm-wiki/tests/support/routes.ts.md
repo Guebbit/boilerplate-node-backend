@@ -1,47 +1,40 @@
 ---
 source: tests/support/routes.ts
 source_sha256: ee3ef78ae0f56a6399173d7d055f09d38152b124306ce2c9ef6365369446c43e
-context_sha256: 0833ca80ecad07fed4bbfd1af9c066a536e4a71826d51d89e09ea5a368355fed
-generated_at: 2026-12-24T04:33:58.883308+00:00
+context_sha256: 3aff653151c339d494db0f1a85ee8d8634853b40af14169c5c884a815005981e
+generated_at: 2026-12-29T05:29:12.218878+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/routes.ts
 
 ## Purpose
-
-Test support for reading a module's route table back out of its Express router. A `routes.ts` is configuration written as code, and mistakes in it (a dropped `requirePermission`, `/:id` instead of `/id`, the wrong cache tag) fail silently toward more access. The contract suite can't assert that nothing else is mounted. This file exposes every mounted method and path, in order, with its middleware chain. Tests can then state the whole table, so any change to it shows up as a test change in the same commit. It also provides Jest mock factories that make factory-built middleware, whose arguments Express would otherwise hide, readable in that chain.
+Test support that reads a module's route table back out of its Express router so tests can state the *entire* mounted table (method, path, middleware chain). Route files fail silently toward more access (dropped `requirePermission`, `/:id` vs `/id`, wrong cache tag), and a contract suite can't prove "nothing else is mounted". This file supplies the jest mocks that make factory-built middleware identifiable in that table. It is imported as `@tests/routes`.
 
 ## Key elements
-
-- `optionsOf(chain, factory)`: finds the chain entry starting with `factory(` and parses its `key=value` pairs back into an object. `[a|b]` becomes an array, `·` becomes `undefined`, and booleans and numbers are converted. It throws if no such entry exists. Positional arguments such as `setCache`'s `ttl` have no key and are skipped. The file calls it a stopgap over structured labels.
-- `cacheMock()`: mock factory for `@infrastructure/http/middlewares/cache`. It spreads the real module, so `noStore` still works. It replaces `setCache` with a label recording ttl, tags, keyParameters, keyAs, browserRevalidate and languageNeutral, and replaces `invalidateCache` with a label recording its tags.
-- `securityMock()`: mock factory for `@infrastructure/http/middlewares/rate-limit`. It relabels `buildRateLimiter(budget)` by `budget.namespace`. It also labels the three limiters built at import time, `rateLimiter` as `global`, `apiKeyLimiter` as `api-key` and `uploadLimiter` as `uploads`.
-- `routeFlagMock()`: mock factory for `@infrastructure/http/middlewares/route-flag`. It labels each middleware `routeFlag(<flag>)`.
-- `authGuardsMock()`: mock factory for `@kernel/middlewares/authorizations`. It keeps the real `isAuth`, `requirePermission` and `getAuth`. It labels `requireFreshAuth(tier)` and `requireFreshAuthWhen(tier)` so tests can assert the step-up tier.
-- A mock for `upload` (`storageMock`) is described in the header comment as wrapping the real `upload.image()`. The visible part of the file ends before its definition.
-- `PermissionAsk` (exported interface): the `{ action, subject }` that a `requirePermission` guard asks for.
-- Internal helpers:
-  - `ROUTE_LABEL` is a `Symbol.for('tests.routeLabel')` property that carries the label on a mock middleware.
-  - `labelled` and `passThrough` build a fresh pass-through middleware that carries a label.
-  - `text`, `list` and `tagsLabel` render arguments for a label.
-  - `parseValue` is the inverse of the rendering.
-  - `RouteRow` is the shape of a route-table row: `method`, `path`, `chain` and `permissions`.
-- The header comment documents `routeTable`, which reads the labels back. Its definition is not in the visible portion of the file.
+- `PermissionAsk` (exported interface): `{ action, subject }` that a `requirePermission` guard checks.
+- `ROUTE_LABEL` (internal symbol, `Symbol.for('tests.routeLabel')`): the property on which mocked factories record the call that produced a middleware.
+- `LabelledMiddleware` / `RouteRow` (internal types): `RouteRow` is the walker's row shape: `method`, `path`, `chain`, and `permissions` (every `requirePermission` guard on the route, own stack and router-level `use`).
+- `labelled(label)`: builds a fresh pass-through middleware (via `bind`) carrying a label.
+- `text`, `list`, `tagsLabel`: render recorded arguments into labels. `·` means undefined, and arrays render as `a|b`. Function-valued cache tags are called with a sample request (`params.locale='pt-br'`, `body.tag='sv-se'`) so the label shows the canonical tag.
+- `parseValue` and `optionsOf(chain, factory)` (exported): parse `key=value` pairs back out of a rendered label such as `setCache(...)`. It throws if no entry on the chain starts with `factory(`. Positional args such as the TTL are skipped.
+- `cacheMock()`: replaces the cache middleware module. It spreads the real module (so `noStore` still works), then overrides `setCache` and `invalidateCache`. `setCache` records ttl, tags, keyParameters, keyAs, browserRevalidate, and languageNeutral.
+- `securityMock()`: replaces the rate-limit module. `buildRateLimiter(budget)` is relabelled by `budget.namespace`. The three prebuilt limiters are labelled `global`, `api-key`, and `uploads`.
+- `routeFlagMock()`: labels `routeFlag(<flag>)`.
+- `authGuardsMock()`: keeps the real `isAuth`, `requirePermission`, and `getAuth`. It relabels `requireFreshAuth(tier)` and `requireFreshAuthWhen(tier)` so tests can assert the step-up tier.
+- An upload mock is also defined; the visible content cuts off partway through its doc comment. It is documented as wrapping the real `upload.image()` (`storageMock`).
+- `routeTable` is referenced in the header as the reader of labels. Its definition is not in the visible portion.
 
 ## Relationships
-
-- Mocks and wraps `src/infrastructure/http/middlewares/cache.ts`, `rate-limit.ts` and `upload.ts`. For cache and rate-limit the mock factories spread the real module's exports.
-- Wraps `src/kernel/middlewares/authorizations.ts` through `authGuardsMock`, and imports `PermissionAction`, `PermissionSubject` and `StepUpTier` types from `src/kernel/permissions.ts`.
-- Imports `asStub` from `@tests/stub` to build a fake request for tag functions.
-- Consumed by the tests that assert on route tables, which are expected to be the cross-cutting and contract tests and the module route tests listed as neighbors. Examples include `src/modules/notes/tests/unit/routes.test.ts`, `tests/contract/route-spec-parity.test.ts` and `tests/cross-cutting/write-routes-are-guarded.test.ts`. The visible content doesn't show how each one uses it.
-- `tests/support/contract-routes.ts` is a sibling support file.
+- Mocks and wraps the real `cache.ts`, `rate-limit.ts`, `upload.ts`, and `@kernel/middlewares/authorizations`. It spreads each module's actual exports so that named or declared functions survive.
+- Uses the `PermissionAction`, `PermissionSubject`, and `StepUpTier` types from `@kernel/permissions`.
+- Consumed by `src/modules/notes/tests/unit/routes.test.ts` and by the contract and cross-cutting suites under `tests/`. These include authorization-contract, route-spec-parity, authenticated-controllers, identity-guards-follow-the-spec, limiters-before-the-idempotency-key, raw-body-paths, upload-limiter-routes, worker-routes, and write-routes-are-guarded. They call the mocks from `jest.mock` and read the resulting table.
+- Depends on `asStub` from `@tests/stub`.
 
 ## Notes
-
-- Each test file must declare the mocks itself, because `jest.mock` is hoisted per registry. Use `require` inside the factory, since factories can't close over scope: `jest.mock('@infrastructure/http/middlewares/cache', () => require('@tests/routes').cacheMock());`
-- Express keeps the mounted function, not the call. Declared functions such as `isAuth` and `requirePermission` keep their names. Factory-built middleware arrives as an anonymous closure, which is why the labels exist.
-- `buildRateLimiter` is relabelled for every budget built after the mock is installed. The three limiters in `rate-limit` itself are built before the override applies, so each needs its own entry.
-- Tag functions are evaluated against a sample request with params `locale: 'pt-br'` and body tag `sv-se`, so labels show canonical tags such as `locale:pt-BR`.
-- Rendering is deliberately lossy-safe. Objects are `JSON.stringify`-ed, not `String()`-ed, so different configurations don't compare equal. Empty arrays render differently from `·` (undefined).
-- `browserRevalidate` and `languageNeutral` default to `false` in the label.
+- Each test file must declare its own `jest.mock(...)`, since mocks are hoisted per registry. The factory must use `require('@tests/routes')`, because `jest.mock` factories can't close over scope:
+  `jest.mock('@infrastructure/http/middlewares/cache', () => require('@tests/routes').cacheMock());`
+- Express keeps the mounted function, not the call. Factory-built middleware would otherwise be anonymous closures with hidden arguments, hence the labels.
+- `optionsOf` is a stopgap that parses the rendered label string. This couples it to the label format, and the coupling is confined to this file.
+- `securityMock` relabels `buildRateLimiter` for budgets built after the mock is installed. The file's own three limiters were already built by `requireActual`, so each needs its own explicit entry.
+- `text` uses `JSON.stringify` for objects rather than `String()`, so different configurations don't all render as `[object Object]`.

@@ -1,40 +1,39 @@
 ---
 source: scripts/scaffold/templates-code.ts
-source_sha256: be05b9d444ce18640a8d69844c1f853b9639c41a121acab7610a5adb54edb29e
+source_sha256: 2fc3952ad68fdf1d9c5a60d587940d3ea1136d2e66f09b946f4218049c0d55e9
 context_sha256: 34c522f7b0d9570b5b1608bd9de0ceebe616dd8e408b223927cac4523bc1bbe4
-generated_at: 2026-12-14T07:25:01.207750+00:00
+generated_at: 2026-12-29T05:09:02.832588+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/scaffold/templates-code.ts
 
 ## Purpose
-Holds the runtime-file templates for a scaffolded module, written as plain template literals. The generated module is a small admin collection (a `name` and optional `notes`) modelled on the `notes` module's core, with keyed list / create / replace / patch / delete behind one gate. Each generated file opens with a header giving its role in any module and then what it does here. Prettier reformats the output, so templates favour readability over final layout.
+Holds the runtime source files of a scaffolded module as plain template literals. The output is modelled on the `notes` module's core, cut down to an admin collection. It has a name and optional notes, and list, create, replace, patch and delete sit behind one permission gate. Each generated file opens with a header giving its role in any module and then what it does here. Prettier reformats the output, so the templates favour readability over final layout.
 
 ## Key elements
-Each export takes the names/options and returns a string, except `auditEntries`, which returns data.
-- `moduleYaml(options)`: the module's YAML descriptor body (summary, `subdomain: generic`, `tier:` tag, empty `dependsOn`). Single quotes in the summary are escaped.
-- `moduleManifest(names)`: the manifest the registry imports. It is an `AppModule` with one admin router mounted at `names.basePath`, `personalData: 'none'`, and a `locales` directory.
-- `localeFile(locale, labelled)`: JSON dictionary (`en` or `it`) with field labels for `name` and `notes` under a `validation.attributes` key. Fields already in `labelled` are skipped. Labels come from the `FIELD_LABELS` table.
-- `barrel(names)`: the public barrel. It re-exports services and domain, plus model types only (`export type *`).
-- `auditEntries(names)`: returns four `{ value, description }` entries (`admin.<entitySnake>.viewed|created|updated|deleted`).
-- `rulesYaml(names)`: the `rules.yaml` audit names, built from `auditEntries`.
-- `rulesSchemaFile(names)`: the zod `rulesSchema` and the `rulesGenerate` spec that generates a file exporting `<pluralCamel>AuditActions`. It uses `String.raw`.
-- `auditFile(names)`: re-exports the generated audit actions and augments `AuditActionMap` in `@infrastructure/observability/audit`.
-- `authorizationYaml(names)`: one tenant-scoped rule per entry in `RULE_ACTIONS`, plus one permission set named by `permissionSetName`. The private `describeAction` supplies the description verbs.
-- `authorizationRolesYaml(names)`: grants that set to `admin`.
-- `modelFile(names)`: the Mongoose schema and model with timestamps and a `createdAt: -1` index. It also emits `<Entity>Row` (the wire type without `actions`), the document and model types, and the serialization transform from `applySerialization`.
-- `repositoryFile(names)`: the repository built on `createRepository`, using the model transform and a search over name and notes. The visible content is cut off partway through this template. Further templates may follow.
+- `moduleYaml(options)` renders `module.yaml`. It escapes single quotes in the summary, sets `subdomain: generic` and a `tier:` tag, and defaults `floor` to `platform` with a TODO. `dependsOn` is empty.
+- `moduleManifest(names)` renders the manifest the registry imports. It has one admin router mounted at `names.basePath`, `personalData: 'none'`, and a `locales` path. It is declared `satisfies AppModule`.
+- `localeFile(locale, labelled)` returns JSON for `en` or `it` with `validation.attributes` labels for `name` and `notes`. Fields already in the `labelled` set are skipped, because one module claims each label.
+- `barrel(names)` renders the public barrel. It re-exports `./services` and `./domain`, plus the types from `./model`.
+- `auditEntries(names)` returns the four audit actions (`viewed`, `created`, `updated`, `deleted`) as `admin.<entitySnake>.<verb>` values with descriptions.
+- `rulesYaml(names)` renders the `rules.yaml` audit names from `auditEntries`.
+- `rulesSchemaFile(names)` renders the module's rules schema file. It has a zod `rulesSchema` and a `rulesGenerate` spec that writes `rules.generated.ts`.
+- `auditFile(names)` renders the audit vocabulary. It re-exports `<pluralCamel>AuditActions` and augments `AuditActionMap`.
+- `authorizationYaml(names)` renders the permission rules, one per `RULE_ACTIONS` entry with tenant scope, and one permission set named by `permissionSetName`.
+- `authorizationRolesYaml(names)` grants that set to `admin`.
+- `modelFile(names)` renders the Mongoose schema and model. It includes the Row and Document types, a `createdAt: -1` index, and the serialization transform.
+- `repositoryFile(names)` starts the repository template, built on the shared `createRepository` factory. The visible part cuts off before the rest.
+- `FIELD_LABELS` and `describeAction` are private helpers.
 
 ## Relationships
-- `names.ts`: supplies the `ModuleNames` type (`kebab`, `words`, `entity`, `entityCamel`, `entitySnake`, `pluralCamel`, `basePath`), `RULE_ACTIONS` and `permissionSetName`. These drive all naming and the authorization rules.
-- `options.ts`: supplies `ScaffoldOptions` (`summary`, `tier`), used by `moduleYaml`.
-- `plan.ts`: not imported here. As a graph neighbour it presumably calls these template functions to build the file plan, but this is not visible in the content shown.
-- `tests/cross-cutting/guarded-steps-stay-unpublished.test.ts` and `tests/unit/infrastructure/http/validation-messages.test.ts`: not referenced in the visible content, and no direct interaction is shown.
+- `names.ts` supplies the `ModuleNames` type (`kebab`, `entity`, `entityCamel`, `entitySnake`, `pluralCamel`, `words`, `basePath`), `RULE_ACTIONS` and `permissionSetName`. Every template reads these.
+- `options.ts` supplies `ScaffoldOptions`. Only `moduleYaml` uses it, for `summary` and `tier`.
+- `plan.ts` is the neighbour that most plausibly assembles these templates into the scaffold's file plan. Nothing in this file's visible content confirms that.
+- The two tests, `guarded-steps-stay-unpublished.test.ts` and `validation-messages.test.ts`, are graph neighbours. The visible content shows no direct interaction with them. The locale and `validation.attributes` output is the part that relates to the validation-messages concern.
 
 ## Notes
-- Generated comments avoid backticks because they would need escaping inside the template literals.
-- Label ownership is single-claim: `localeFile` omits any field a dictionary already labels, so only one module defines each label.
-- The generated rules file is written by `npm run regenerate` from `rules.yaml`, not read at boot. The strings type the app-wide `AuditActionMap` union.
-- The `moduleManifest` comment marks `personalData: 'none'` as a reviewed answer for collections with no user-linked field, to be changed once a record names a person.
-- `rulesSchemaFile` uses `String.raw` because its regex contains backslashes. The other templates use ordinary template literals.
+- Generated comments avoid backticks because they would need escaping inside the template literals. `rulesSchemaFile` uses `String.raw`, so it keeps its backslashes and its regex literal as written.
+- `moduleYaml` writes `floor: platform` with a TODO. The comment calls it the lowest floor, right for a module that uses no sibling yet.
+- Each generated file's header links to `docs/...` anchors, including `docs/modules/<kebab>.md`.
+- The `rulesYaml` and `auditFile` comments say these files are present unless the module opted out.

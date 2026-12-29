@@ -1,43 +1,40 @@
 ---
 source: shared/cases/authorization.cases.yaml
 source_sha256: 85199c1168914d10867ab15edef243347e165456448f1c778f471c3db1bd0298
-context_sha256: 63653a82326792e6a2c888074b21668c89cf4073e26022de494a8fb85f543697
-generated_at: 2026-12-24T23:24:00.319604+00:00
+context_sha256: 0f441019e5b6eec39236067638ce979a29d84d5e0c3f92cde2c0db72cda74133
+generated_at: 2026-12-29T05:10:18.176686+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/cases/authorization.cases.yaml
 
 ## Purpose
-A shared, language-neutral table of authorization test cases that both backends must answer identically. The file is committed byte-for-byte in `boilerplate-node-backend` (CASL) and `boilerplate-php-laravel-backend` (an evaluator over `spatie/laravel-permission`). Each repo runs every case against its own implementation, and the two backends are treated as twins only as far as this file covers. It holds the deny cases on purpose. Each `allow` is a control that shows a neighbouring `deny` came from the rule and not from an evaluator that refuses everything.
+A shared, declarative list of authorization test cases that both backends (`boilerplate-node-backend`, using CASL, and `boilerplate-php-laravel-backend`, using an evaluator over `spatie/laravel-permission`) must answer identically. The file is committed byte-for-byte in both repositories, and each repository runs every case against its own implementation. It is deny-heavy by design: each `allow` is a control that shows the neighbouring `deny` was earned by the rule and not by an evaluator that refuses everything.
 
 ## Key elements
 - `version: 1` and a top-level `cases:` list.
-- Each case has `name` (a one-sentence description), `caller`, `action`, `subject`, optional `resource` and `expect` (`allow` | `deny`).
-- `caller` has `id`, `scope` (`tenant` or `platform`, never both) and `tenantId`. Its rules come either from a raw `permissions` list (e.g. `[update:Note]`) or from a preset `role` plus an optional `audience`.
-  - A raw list pins one rule and tests the model itself.
-  - A `role` case follows the product when roles change.
-- `action` must be one of the actions in `authorization-keys.generated.yaml`.
-- `subject` is the CASL subject type.
-- `resource` holds the row's attributes, such as `tenantId` and `userId`. If it is absent, the case asks about the action alone, which is what a route guard asks.
-- The visible cases are grouped under section banners:
-  - **Notes, own vs. all:** `update:Note` allows editing your own note and denies someone else's. `updateAll:Note` and `deleteAll:Note` allow acting on others' notes.
-  - **Staff actions:** `updateAll` and `deleteAll` do not imply each other, and neither implies `read`.
-  - **Unknown subject:** an unknown subject (`NoSuchThing`) is denied even for an admin.
-  - **Dictionary rules:** a standalone `read:Translation` case.
-- Several banners, such as the scope invariant, visibility, the separated actions, the editor, the moderator and own-rows with no caller id, have no cases in the content shown.
+- Case fields:
+  - `name`: a one-sentence description of the case.
+  - `caller`: the resolved caller, with `id`, `scope` (`tenant` or `platform`, never both) and `tenantId`. Rules come either from a raw `permissions` list (pins one rule) or from a preset `role` plus an optional `audience`. A role case follows the product when the role changes.
+  - `action`: one of the actions in `authorization-keys.generated.yaml`.
+  - `subject`: the CASL subject type.
+  - `resource`: the row's attributes. If it is absent, the case asks about the action alone, which is what a route guard asks.
+  - `expect`: `allow` or `deny`.
+- Cases shown cover:
+  - **Notes, own rows versus every row.** `update:Note` allows editing your own note but not someone else's. `updateAll:Note` and `deleteAll:Note` reach other people's notes.
+  - **Staff actions stay separate.** `deleteAll` does not grant update, `updateAll` does not grant delete, and holders of the staff editor actions cannot read.
+  - **Unknown subject.** A subject that does not exist (`NoSuchThing`) is denied, even for an `admin` with the `customer` audience.
+  - **Dictionary rules on their own.** `read:Translation` allows reading translations.
+- Section comments describe further groups: the scope invariant (a wrong-scope rule must be inert), visibility as a property of the row, `write` versus staff `update` and `delete`, `read` not being a subset of other actions, and the audit trail not being writable. They also cover the `editor` and `moderator` role cases, `locales.*` versus `translations.*` being unconnected, and a caller with no id not matching rows that have no owner. Many of those sections have no case entries in this copy.
 
 ## Relationships
-- `shared/authorization-keys.generated.yaml` defines the valid `action` values for the cases.
-- `shared/rules/authorization-roles.generated.yaml` is where each side expands a `role` (plus any `audience` rules) into concrete rules. Role-named cases (`editor`, `moderator`, `admin`) therefore follow that file.
-- `scripts/audit/spec-drift/SKILL.md` is a graph neighbour. The file content doesn't show how the two interact.
+- `scripts/audit/spec-drift/SKILL.md` is the only graph neighbour. This file is one of the specs that audit skill covers, so drift between the two repositories' copies shows up there.
+- The header says roles are expanded from `rules/authorization-roles.generated.yaml`, and actions come from `authorization-keys.generated.yaml`. Role cases depend on the first of these.
 
 ## Notes
-- Because the file is committed in both repos, edits must keep the bytes identical.
-- Staff actions (`readAll`, `updateAll`, `deleteAll`) are broader forms of the plain action. A route guard asks for the staff action, so a rule every signed-in account holds can't open a staff door. A holder of the staff action also passes the plain one.
-- A caller with no `id` must not match ownerless rows through a stray own-rows rule. The rule is dropped, not compiled into "userId is null".
-- A concrete rule from the wrong scope must be inert, not merely unreachable through a route.
-- `locales.*` and `translations.*` share a module but name different subjects. Holding one grants nothing on the other.
-- No shipped role holds exactly the `Locale`/`Translation` rules, because `translator` was folded into `editor`. The raw-permission cases test those rules directly.
-- The audit trail is not writable by anyone.
-- The header says a case that needs a paragraph to explain means the model is wrong.
+- The file must stay byte-identical across both repositories. Edit it in one place and sync the copy.
+- Use a raw `permissions` list to test the model itself, and a `role` to test the product's role definitions.
+- `scope` is `tenant` or `platform`, never both. A concrete rule from the wrong scope must be inert.
+- A caller with no id must not match ownerless rows. The own-rows rule is dropped, not compiled into "userId is null".
+- Staff actions (`readAll`, `updateAll`, `deleteAll`) are the "any row" versions of `read`, `update` and `delete`. A holder of a staff action also passes the plain action, so one query serves both.
+- Many section headers have no cases below them in this copy. Don't treat an empty section as proof that the behavior is untested.

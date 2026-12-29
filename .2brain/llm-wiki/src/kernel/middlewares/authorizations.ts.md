@@ -1,49 +1,53 @@
 ---
 source: src/kernel/middlewares/authorizations.ts
-source_sha256: 6f96cb05d99e84d805578707282e7914393b59cbdfe2784476f5c152e6ec8140
+source_sha256: 09da38d26525158aa696641be2749ef7aec76f745722dfd25e6028a56a11e1b3
 context_sha256: e2d6dfbcddd2bdd43374f92d9d8e147e0370bc7479e3ff7aa8a79c7d14421bc4
-generated_at: 2026-12-24T23:32:53.733340+00:00
+generated_at: 2026-12-29T05:24:47.785980+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/middlewares/authorizations.ts
 
 ## Purpose
-Express guards built on the credential resolver in `@kernel/authentication`. They populate `request.authContext`, reject unauthenticated or unauthorized callers, and gate sensitive actions on how recently the caller re-authenticated. Every rejection from the identity guards is audited or logged before the response is sent, so a denied request leaves a trail. Guards take an action and a subject, never a role name. Rules are code declared beside the routes, and `assertDeclared` turns an undeclared rule into a boot failure.
+Express guards built on the credential resolver in `@kernel/authentication`. They populate `request.authContext`, reject unauthenticated callers, enforce permission rules, and gate callers on how recently they authenticated. Every identity-guard refusal leaves a trail. A log line is always written, and a stored audit row is written when the refusal names an attack or refuses a known caller. Guards take an action and a subject, never a role name. Role contents come from shared YAML, and `assertDeclared` refuses a rule that no module owns, so a typo in a mount fails at boot.
 
 ## Key elements
-- **`getAuth`** – populates `request.authContext` when a token is present. In `cookie` session mode it also accepts the session cookie.
-- **`isAuth`** – rejects when no credential is present.
-- **`requirePermission`** – rejects when the caller's role doesn't hold a given rule (action on subject). A rule's `deniedCode` can override the default `FORBIDDEN` code.
-- **`requirePermissionViaCookie`** – SSE-only variant that authenticates by session cookie instead of an `Authorization` header.
-- **`requireFreshAuth` / `requireFreshAuthWhen`** – gate an already-authenticated caller on how recently they proved their identity (uses `reauthWindowSeconds`, `StepUpTier`).
-- **`getTokenBearer(request)`** – exported helper that extracts the bearer token from the `Authorization` header (via `bearerOf`).
-- **`errorLocaleKeyFor(code)`** – maps an error code to its locale key (`FORBIDDEN` → `generic.error-forbidden`).
-- **`refusalFields` / `auditRefusal` / `logRefusal`** – add route and method to refusal audit fields. `auditRefusal` stores a row and a log line. `logRefusal` logs only, for routine refusals.
-- **`securityActionFor` / `noteMiss`** – classify a resolver miss and record it. A bad signature, a malformed value, or a revoked `sk_` API key raises a security event. Anything else (stale session, idle, suspended key, revoked personal token) increments `staleCredentialsTotal` and logs a line without storing a row. `noteMiss` sets `request.refusalLogged` so the following 401 doesn't log again.
-- **`applySession`** – copies the resolved user into `request.authContext` and sets `sessionVia`, `credentialKind = 'session'`, and `request.caller` (via `callerInScope(..., 'tenant')`).
-- **`resolveOptionsOf`** – reads the `Session-Passive: true` header so polls and keep-alives aren't counted as the person acting.
-- **`continueWithSession`** – runs a resolver promise, notes misses, flags `request.sessionIdle` on an `idle` miss, applies the session, and forwards errors to `next`.
-- **`takesNoSignIn`** – checks the generated `OPERATION_ROUTES` table to see whether the contract marks the operation `security: []`.
-- A 401 helper for bearers that name no live session (begins at the end of the visible portion; it follows RFC 6750 §3.1, answers `SESSION_IDLE` for idle staff sessions, and skips operations that take no sign-in).
+- `getAuth` populates `request.authContext` when a token is present. In `cookie` session mode it also accepts the session cookie.
+- `isAuth` rejects when the token is missing.
+- `requirePermission` rejects when the caller's role does not hold the given rule.
+- `requirePermissionViaCookie` is the SSE-only variant. It authenticates by session cookie instead of an `Authorization` header.
+- `requireFreshAuth` and `requireFreshAuthWhen` gate an authenticated caller on how recently they proved their identity.
+- `getTokenBearer(request)` is exported. It extracts the bearer token from the `Authorization` header with `bearerOf`, and returns `undefined` if the header is absent or not a `Bearer` scheme.
+- `errorLocaleKeyFor` maps an error code to a locale key, e.g. `FORBIDDEN` → `generic.error-forbidden`. It serves both the default and a rule's `deniedCode` override.
+- `refusalFields`, `auditRefusal` and `logRefusal` are internal helpers.
+  - `refusalFields` adds the route and method to each refusal record.
+  - `auditRefusal` writes a log line plus a stored row via `recordAudit`.
+  - `logRefusal` writes a log line only, via `recordAuditLine`, for routine refusals.
+- `securityActionFor` classifies a credential miss as an attack. `invalid_signature` and `malformed` always count, and `revoked` counts only for an `api_key`. Everything else, such as expired sessions, suspended keys and revoked personal tokens, returns `undefined`.
+- `noteMiss` handles a refused credential.
+  - It sets `request.refusalLogged` so the following 401 does not log again.
+  - An attack goes to `recordSecurityEvent`.
+  - A stale credential increments `staleCredentialsTotal` and writes a log line only.
+  - `credentialId` goes into the audit context, never onto `request`.
+- `applySession` copies a fixed set of user fields into `request.authContext` and sets `sessionVia`, `credentialKind = 'session'` and `request.caller` (via `callerInScope(..., 'tenant')`).
+- `resolveOptionsOf` reads the `Session-Passive: true` header, which marks a poll or keep-alive so it is not counted as activity. It can only make a session look more idle.
+- `continueWithSession` resolves a session credential and then calls `next`.
+  - A miss goes through `noteMiss`, and an `idle` miss sets `request.sessionIdle`.
+  - A verified account that may no longer act is logged as reason `nobody`.
+  - Failures go to `next(error)`.
+- `takesNoSignIn` reports whether the contract marks an operation as `security: []`, using the generated `OPERATION_ROUTES` table.
 
 ## Relationships
-- **`@kernel/authentication`**: supplies the resolvers (`resolveBearer`, `resolveCookie`, `resolveCredential`, `watchCookie`, `clearDeadSessionCookie`) and the `Resolution` / `ResolveMissReason` types.
-- **`@kernel/cookies`**: `bearerOf` and `readSessionCookie` read the credential.
-- **`@kernel/ability`, `@kernel/permissions`**: `holds` and the permission helpers (`assertDeclared`, `callerInScope`, `callerForSubject`, `ruleId`, `staffRoleWithheld`) decide and scope authorization.
-- **`@kernel/config`**: `reauthWindowSeconds` sets the re-auth freshness window.
-- **`src/infrastructure/observability/audit.ts`**: `recordAudit`, `recordAuditLine`, `buildAuditEvent`, and `coreAuditActions` write the trail.
-- **`src/infrastructure/observability/security-events.ts`**: `recordSecurityEvent` and the `staleCredentialsTotal` counter.
-- **`src/infrastructure/http/response.ts`**: `rejectResponse` builds error responses.
-- **`src/infrastructure/http/request.ts`**: `callerContextOf` builds the audit caller context.
-- **`src/infrastructure/http/middlewares/rate-limit.ts`** (`apiKeyLimiter`) and **`src/infrastructure/http/middlewares/origin.ts`** (`requireAllowedOrigin`) are imported for use elsewhere in the file. This part of the file doesn't show how they're used.
-- **`src/infrastructure/i18n/index.ts`** (`t`) localizes error messages.
-- **`src/infrastructure/adapters/logger.ts`** provides `logger`.
-- **`src/modules/admin-key/routes.ts`**: a graph neighbor. The visible portion doesn't show the interaction.
+- `@kernel/authentication` supplies the resolvers (`resolveBearer`, `resolveCookie`, `resolveCredential`, `watchCookie`, `clearDeadSessionCookie`, etc.) and the `Resolution` and `ResolveMissReason` types.
+- `@kernel/permissions` and `@kernel/ability` supply rule declaration and checking (`assertDeclared`, `callerForSubject`, `callerInScope`, `ruleId`, `staffRoleWithheld`, `holds`). `@kernel/cookies` reads the bearer header and the session cookie.
+- `@kernel/config` supplies `reauthWindowSeconds` for the freshness checks.
+- `infrastructure/observability/audit.ts` and `security-events.ts` supply audit rows and lines, security events and the `staleCredentialsTotal` counter.
+- `infrastructure/http/response.ts` supplies `rejectResponse`. `infrastructure/http/request.ts` supplies `callerContextOf`.
+- `infrastructure/i18n` supplies `t` for localized error messages. `infrastructure/adapters/logger.ts` supplies `logger`.
+- `infrastructure/http/middlewares/rate-limit.ts` supplies `apiKeyLimiter`, and `origin.ts` supplies `requireAllowedOrigin`. Both are imported here.
+- `modules/admin-key/routes.ts` is a graph neighbor. This excerpt shows no direct interaction with it.
 
 ## Notes
-- Credential values are never logged. A resolver miss's `credentialId` goes into the audit context only, never onto `request`, because that would key a limiter on it.
-- Stale credentials are logged without a stored row on purpose. Anyone can send them at any rate, so a row each would be a write the caller chooses.
-- `Session-Passive` can only make a session look more idle, so it can't be forged to gain anything.
-- The `errors[].code` locale key follows one rule everywhere, so a new `deniedCode` override only needs the matching key in `locales/*.json`.
-- Docs: `docs/understand/security.md` and `docs/understand/authorization.md`.
+- Routine refusals (missing, expired, idle or suspended credentials) are logged only, not stored, because callers control their rate. Only attack-like refusals and refusals of known callers get stored rows.
+- `request.refusalLogged` prevents duplicate lines when a request passes `getAuth` twice, such as a cookie that names nobody continuing as a guest.
+- Refusal logs carry the route, method, kind and reason, and never the credential.

@@ -21,7 +21,7 @@ Run pattern: `docker compose -f compose.yaml run --rm <service> <command>`
 - **init** — image `'${BACKUP_IMAGE:-boilerplate-backup:latest}'`
   - mounts:
     - `backup-data:/data`
-- **rest** — image `docker.io/rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466`
+- **rest** — image `docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134`
   - mounts:
     - `backup-data:/data`
 - **maintenance** — image `'${BACKUP_IMAGE:-boilerplate-backup:latest}'`
@@ -336,6 +336,10 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
   - `run: image=$(sed -n -E 's#^ +image: (docker\.io/)?(prom/alertmanager:[^ ]+).*#\2#p' compose.yaml | head -1) ⏎ test -n "$image" || { echo "::error::no prom/alertmanager image in compose.yaml"; exit 1; } ⏎ docker run --rm --entrypoint sh \ ⏎ -v "$PWD/docker/observability:/obs:ro" \ ⏎ "$image" \ ⏎ /obs/alertmanager-routes-test.sh`
 - `.github/workflows/codeql.yml` — CodeQL
   - `run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"`
+- `.github/workflows/dependabot-automerge.yml` — Dependabot auto-merge
+  - `run: required="$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/$BASE" \ ⏎ --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context')" ⏎ for check in ci pr-title; do ⏎ grep -qx "$check" <<<"$required" || { echo "::error::'$check' is not required on $BASE, so nothing would hold the merge back"; exit 1; } ⏎ done`
+  - `run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"`
+  - `run: gh pr merge --disable-auto "$PR_URL"`
 - `.github/workflows/dependency-drill.yml` — Dependency drill
   - `run: npm run dependency:drill`
 - `.github/workflows/fuzz.yml` — Fuzz (spec-driven)
@@ -344,8 +348,10 @@ Run pattern: `docker compose -f compose.production.yaml run --rm <service> <comm
   - `run: # `gitdir`: the docs build reads `git log` for each page's "last updated" date. ⏎ matrix='[{"image":"runtime","build":"--file docker/Dockerfile --target runtime"}' ⏎ matrix="$matrix"',{"image":"backup","build":"--file docker/Dockerfile.backup"}' ⏎ matrix="$matrix"',{"image":"docs","build":"--file docker/Dockerfile --target docs --build-context gitdir=.git"}' ⏎ echo "matrix=${matrix}]" >> "$GITHUB_OUTPUT"`
   - `run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"`
   - `run: # Unquoted on purpose: it is several flags, not one argument. ⏎ # shellcheck disable=SC2086 ⏎ docker build $BUILD_ARGS -t boilerplate-${{ matrix.image }}:scan .`
+  - `run: until=$(sed -n 's/^# known-until: //p' .github/grype/backup-known.yaml) ⏎ test -n "$until" || { echo "no known-until date in .github/grype/backup-known.yaml" >&2; exit 1; } ⏎ if [ "$(date -u +%F)" \> "$until" ]; then ⏎ echo "the accepted holes of the backup image expired on $until: take the releases that repair them, or ask the owner for a new date" >&2 ⏎ exit 1 ⏎ fi`
+  - `run: node scripts/ci/image-scan-report.mts ${{ matrix.image }} grype-report.json > grype-report.md ⏎ tee -a "$GITHUB_STEP_SUMMARY" < grype-report.md`
   - `run: entries= ⏎ for file in compose.yaml compose.production.yaml compose.backup-server.yaml k8s/base/*.yaml; do ⏎ cat "$file" 2>/dev/null || true ⏎ done \ ⏎ | grep -oE '[a-z0-9./_-]+/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' \ ⏎ | sort -u > images.txt || true ⏎ while read -r image; do ⏎ slug=$(echo "${image%%@*}" | sed -E 's|.*/||; s|:|-|') ⏎ entries="$entries{\"image\":\"$image\",\"slug\":\"$slug\"}," ⏎ done < images.txt ⏎ echo "matrix=[${entries%,}]" >> "$GITHUB_OUTPUT"`
-  - `run: { ⏎ echo "### ${IMAGE%%@*} (fixable findings)" ⏎ echo '```' ⏎ cat grype-report.txt ⏎ echo '```' ⏎ } >> "$GITHUB_STEP_SUMMARY"`
+  - `run: node scripts/ci/image-scan-report.mts "${IMAGE%%@*}" grype-report.json > grype-report.md ⏎ tee -a "$GITHUB_STEP_SUMMARY" < grype-report.md`
   - `run: digest=$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{.Manifest.Digest}}') ⏎ echo "ref=${IMAGE_REF%:*}@$digest" >> "$GITHUB_OUTPUT"`
   - `run: { ⏎ echo "### $REF (fixable findings)" ⏎ echo '```' ⏎ cat grype-report.txt 2>/dev/null || echo 'no report written' ⏎ echo '```' ⏎ } >> "$GITHUB_STEP_SUMMARY"`
 - `.github/workflows/k8s-rig.yml` — Kubernetes rig

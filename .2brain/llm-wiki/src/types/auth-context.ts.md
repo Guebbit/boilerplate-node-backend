@@ -1,49 +1,48 @@
 ---
 source: src/types/auth-context.ts
-source_sha256: bcea4ed9d224d2407140bd7936c6de90eafc94b2de45aa04f4475dfcde2366a6
+source_sha256: e3bbe48e09b31e28b7f8f4e6ef6e5cbeda6e48411615b923ec6e16d0f32b0ef9
 context_sha256: a9298612719a8d992cdfef967da92ecb404636b8576e7c843e4999157bc5ccd1
-generated_at: 2026-12-24T04:29:55.509096+00:00
+generated_at: 2026-12-29T05:27:29.225163+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/types/auth-context.ts
 
 ## Purpose
-Defines the types for who is making a request. `AuthContext` is the resolved caller, `Caller` is what an authorization rule may safely read about them, and `CallerContext` is what a service reads about the request that carried them. This decouples controllers, middleware and the `@kernel` resolver port from Mongoose `UserDocument` internals. Builders such as `callerContextOf` and `tenantCallerContextOf` live in `src/infrastructure/http/request.ts`, because that is HTTP work and not a type.
+Type-only module defining who is making a request (`AuthContext`), what an authorization rule may safely read about them (`Caller`), and what a service reads about the request that carried them (`CallerContext`). It decouples controllers, middleware and the `@kernel` resolver port from Mongoose `UserDocument` internals. The builders `callerContextOf` and `tenantCallerContextOf` are deliberately not here. They live in `http/request.ts` because they do HTTP work.
 
 ## Key elements
-- **`AUTHORIZATION_SCOPES` / `AuthorizationScope`**: re-exported from `@api/permission-vocabulary`. They are generated from the `scopes:` in `shared/authorization-keys.generated.yaml`, so the YAML is the only place the scopes are spelled.
-- **`AuthContext`**: the resolved caller. It serves as both the kernel resolver's answer and the transport-safe request shape. Fields:
-  - Identity: `id`, `email`, `username`, `imageUrl?`.
-  - `roles: { tenant: string | null; platform: string | null }`: one role name per scope.
-  - `tenantId`: the site, which is always `DEPLOYMENT_TENANT_ID`.
-  - Session proof: `authTime` (epoch seconds), `amr` (RFC 8176 values), `sessionClock?`, `sessionEpoch?`.
-  - Account state, read fresh on each request: `twoFactorArmed`, `authenticatorArmed`, `verified`, `analyticsConsent?`.
-  - `tokenRules?`: present only for personal-token requests.
-- **`CredentialKind`**: `'session' | 'api_key' | 'personal_token'`. It is also the `kind` label on refused-credential metrics and audit lines. `getAuth` is the only writer of the request's credential kind.
-- **`SessionClock`**: `lastActiveAt` and `startedAt` dates, which the idle and lifetime countdowns run from.
+- **`AUTHORIZATION_SCOPES` / `AuthorizationScope`**: re-exported from `@api/permission-vocabulary`. They are generated from the `scopes:` in `shared/authorization-keys.generated.yaml`, which is the only place the scopes are spelled out.
+- **`AuthContext`**: the resolved caller. It is both the kernel resolver's answer and the transport-safe shape threaded through a request.
+  - Identity fields: `id`, `email`, `username`, `imageUrl?`, `tenantId`.
+  - `roles`: `{ tenant: string | null; platform: string | null }`, with one role name per scope.
+  - Step-up and second-factor fields: `authTime` (epoch seconds), `amr`, `twoFactorArmed` and `authenticatorArmed`.
+  - `verified`: whether the account's address is proven.
+  - Optional fields: `analyticsConsent`, `sessionClock`, `tokenRules` (present only for personal-token requests) and `sessionEpoch`.
+- **`CredentialKind`**: `'session' | 'api_key' | 'personal_token'`. It names which credential family carried a request. It is also the `kind` label on a refused credential's metric and audit line. `getAuth` is the only writer of `request.credentialKind`.
+- **`SessionClock`**: `{ lastActiveAt, startedAt }`, the two stamps a session's idle and lifetime countdowns run from.
 - **`Caller`**: the union `TenantCaller | PlatformCaller`, discriminated on `scope`.
-  - `TenantCaller`: `tenantId: string`.
-  - `PlatformCaller`: `tenantId: null`.
-  - Both carry optional `id`, a required `permissions: readonly string[]`, and the booleans `unrestricted` and `system`.
-- **`CallerContext`**: what a service needs to know about the request. It includes a tenant-scope `caller`, an optional `actorRoleName` (the role name kept for the audit trail), and a credential id. The visible content cuts off partway through this interface.
+  - **`TenantCaller`**: has a `string` `tenantId`.
+  - **`PlatformCaller`**: has `tenantId: null`.
+  - Both carry `id?`, `permissions`, `unrestricted` and `system`.
+- **`CallerContext`**: what a service needs about the request. It has a tenant-scope `caller`, an optional `actorRoleName` and an optional `actorCredentialId` (the api-key or personal token behind the caller). The file continues past what is shown here.
 
 ## Relationships
-- `src/kernel/permissions.ts` is the main producer of `Caller`. `callerForSubject` turns an `AuthContext`'s two role names into one `Caller` per key. `callerInScope` caps the owner's rules to `tokenRules` and applies the authenticator requirement. `audienceOf` uses `verified`, and `keysInScope` handles a `null` tenant role. It also defines `SYSTEM_ACTOR` and `holdsEveryDeclaredRule`, which feed `system` and `unrestricted`.
-- `src/infrastructure/http/request.ts` builds a `CallerContext` from a live request via `callerContextOf` and `tenantCallerContextOf`. It also holds `STRANGER`.
-- `src/kernel/authentication.ts` (`getAuth`) resolves the `AuthContext` and writes the request's credential kind.
-- `src/infrastructure/observability/audit.ts` reads `unrestricted`, `system`, `actorRoleName` and the credential id for `actorRole`, `actorRoleName` and `actorCredentialId`. It reads them from `Caller` and `CallerContext` because `infrastructure` may not import `kernel`.
-- `src/infrastructure/observability/analytics/index.ts` uses `CallerContext`, including `analyticsConsent`, for `emitAnalyticsEvent`'s consent gate.
-- `src/kernel/middlewares/authorizations.ts` and `src/kernel/access/query.ts` are kernel-side consumers of these types. `src/kernel/ability.ts`, `src/kernel/translation.ts`, `src/globals.d.ts`, the rate-limit middleware, `forbidden.ts` and `security-events.ts` are also graph neighbors. The visible content does not show how they use these types.
-- `scripts/contracts/permission-security.ts` and `scripts/docs/generate-role-matrix.ts` are tooling neighbors. They relate through the scope and permission vocabulary, but the visible content does not show how they use this file.
+- **`kernel/permissions.ts`** is the main counterpart. `callerForSubject` turns an `AuthContext`'s two role names into one `Caller` per key. `callerInScope`, `audienceOf`, `keysInScope` and `holdsEveryDeclaredRule` are referenced in the doc comments.
+- **`infrastructure/http/request.ts`** holds `callerContextOf` and `tenantCallerContextOf`, which build a `CallerContext` from a live request. It also holds `STRANGER`.
+- **`kernel/authentication.ts`** is the sign-in resolver that sets `authTime`, `amr` and the other `AuthContext` fields. It also hosts `getAuth`, the sole writer of `request.credentialKind`.
+- **`kernel/middlewares/authorizations.ts`** hosts `requireFreshAuth` and `requirePermission`. Both read `authTime` and the step-up tier.
+- **`infrastructure/observability/audit.ts`** reads `unrestricted` and `system` for `actorRole`, and `actorRoleName` and `actorCredentialId`.
+- **`infrastructure/observability/analytics/index.ts`** uses `CallerContext` and `analyticsConsent` for `emitAnalyticsEvent`.
+- **`scripts/`, `src/kernel/ability.ts`, `kernel/access/query.ts`, `observability/forbidden.ts`, `security-events.ts` and `rate-limit.ts`** are other graph neighbors. I did not check how each of them uses these types.
 
 ## Notes
-- `scope` and `permissions` are required on `Caller` so that it fails closed. An anonymous request is a value built with `anonymousCaller()`, not a gap to handle.
-- Narrowing on `scope` proves `tenantId` is a `string` or `null`, so no runtime check or `!` is needed.
-- A request acts in exactly one scope. Rules are never answered from the other scope's role.
-- Role names are renameable data and keys are code. Decisions come from the keys that `callerForSubject` derives, never from role names directly.
-- `email`, `username`, `roles` and `imageUrl` are identity, not permission. `Caller` omits them so authorization rules cannot read them.
-- `tenantId` is read from the account and never from a request parameter.
-- `CallerContext.caller` is always tenant scope. Platform work resolves its own caller per key in the guard.
-- A service tier never sees a `Request`. `CallerContext` is passed explicitly rather than read from `AsyncLocalStorage`, so a missing one is a compile error.
-- `analyticsConsent` is absent until the account has answered once.
+- **Fail-closed design:** `Caller.scope` and `permissions` are required. An anonymous request is a value built with `anonymousCaller()`, not an absent caller. `id` is optional because a stranger has none. A rule that is handed an undefined id drops itself rather than widening (see `resolveConditions`).
+- **Narrowing on `scope`:** this gives a module its tenant id as a `string` with no runtime check and no `!`.
+- **One scope per request:** `roles` holds one name per scope, but a request acts in exactly one. Names are data kept in the roles YAML. Keys are code. Nothing decides from the role names directly.
+- **`tenantId` source:** it is read from the account (`DEPLOYMENT_TENANT_ID`), never from a request parameter, so a cross-tenant read cannot be expressed by accident.
+- **No kernel import from infrastructure:** `unrestricted` and `system` are precomputed on `Caller` so that `infrastructure` code needn't import from `kernel`, which `eslint.config.ts` forbids.
+- **`CallerContext` is threaded explicitly, not via `AsyncLocalStorage`:** a missing context is then a compile error.
+- **`CallerContext.caller` is always tenant scope:** platform work resolves its own caller in the guard.
+- **Fresh reads:** `twoFactorArmed`, `authenticatorArmed`, `verified` and `analyticsConsent` are read fresh on every request.
+- **Staff roles need an authenticator app:** a staff role grants nothing while `authenticatorArmed` is false.

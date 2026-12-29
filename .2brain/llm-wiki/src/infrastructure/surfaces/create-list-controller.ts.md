@@ -1,37 +1,36 @@
 ---
 source: src/infrastructure/surfaces/create-list-controller.ts
-source_sha256: 537a71ca2a5af776f55504558b593601820f89cf3cfbd0787fc044f39bbf7787
-context_sha256: 309a5839eb1f902daaf5c424033eb0f13a7d9b2839f52a774b6f16964e40221a
-generated_at: 2026-12-14T08:06:06.463739+00:00
+source_sha256: a160de1ce86ac809706e14ce6da2fcbdfa58f834afdf2c4223e68ac287fa6f51
+context_sha256: 562d3a692c587d3bbe7b16be19d00468189034b3f2e1a72d406a48ab6f15c922
+generated_at: 2026-12-29T05:24:03.447939+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/surfaces/create-list-controller.ts
 
 ## Purpose
-Provides `createListController`, a factory that builds the Express handler for a module's "list" endpoint. It implements the shared flow once: read query-string input, validate it against a schema, run the module's query, send the result, and map failures to a 500. It is kept separate from `createSearchController` because a search reads the request body first, while a list has no body to read.
+Provides `createListController`, a factory that builds the Express handler for a paged-list endpoint. The flow is fixed: read the query input, validate it against a schema, run the module's query, send the result, and log and 500 on failure. It is a sibling of `createSearchController`. It stays separate because a search reads the body first, while a list has no body to read.
 
 ## Key elements
-- **`ListControllerSpec<TSchema, TResult>`**: the per-entity configuration:
-  - `entity`: the plural, camel-cased entity name (e.g. `'inventoryLevels'`). It names the operation (`getInventoryLevels`) used in logs, stack traces and the generated `docs/modules/` tables.
-  - `schema`: the Zod query schema. It is expected to be relaxed for query strings (`page`/`pageSize` added, then `.partial()`), so that absent values stay absent and `normalizePagination` can own the defaults.
-  - `input?`: a `RequestInputDeclaration` minus `surface`, for fields a query string cannot type.
-  - `runList(parsed, request)`: the module's own query. It returns the bare payload as a `Promise<TResult>`.
-- **`createListController(spec)`**: returns an Express handler named for the operation. It does the following, in order:
-  1. Builds the operation name with `operationName('get', entity)`.
-  2. Reads input with `readInput(request, { ...input, surface: 'list' })`.
-  3. Validates it with `parseBody(schema, …, response)`.
-  4. Calls `runList`.
-  5. Sends the result with `successResponse`.
-  6. Handles errors with `catchAs(response, operation)`.
+- **`ListControllerSpec<TSchema, TResult>`** is the per-entity configuration:
+  - `entity` is the plural camel-cased name, such as `'inventoryLevels'`. It names the operation (`getInventoryLevels`).
+  - `schema` is the generated query schema. It has `page`/`pageSize` added and is then made `.partial()`, so absent values stay absent and `normalizePagination` owns the defaults.
+  - `input?` is a `RequestInputDeclaration` without `surface`, for fields a query string cannot type.
+  - `runList(parsed, request)` runs the module's query and returns the bare payload. It must not pre-wrap the result, because `successResponse` sends it as the body as it is.
+- **`createListController(spec)`** returns a handler named for the operation via `namedHandler`. The handler:
+  1. Calls `readInput` with `surface: 'list'`. It always adds `page` and `pageSize` to `numbers`, plus any caller-supplied `numbers`.
+  2. Validates the result with `parseBody`. On failure `parseBody` has already sent a 422, and the handler resolves with nothing.
+  3. Calls `runList`, then `successResponse(response, result)`.
+  4. On rejection, calls `catchAs(response, operation)`, which logs the failure under the operation name and answers 500.
 
 ## Relationships
-- `@infrastructure/http/request`: supplies `readInput` and the `RequestInputDeclaration` type. This file always sets `surface: 'list'`.
-- `@infrastructure/http/controller`: supplies `operationName`, `namedHandler`, `parseBody` and `catchAs`. These handle naming, validation (a failure sends a 422 and returns `undefined`) and error logging with a 500 response.
-- `@infrastructure/http/response`: supplies `successResponse`, which sends the result as the body.
-- Sibling `createSearchController` (referenced in the docs, not imported): it shares the `runX` convention of returning a bare payload.
+- `@infrastructure/http/controller` supplies `operationName`, `namedHandler`, `parseBody` and `catchAs`.
+- `@infrastructure/http/request` supplies `readInput` and the `RequestInputDeclaration` type.
+- `@infrastructure/http/response` supplies `successResponse`.
+- `tests/unit/infrastructure/surfaces/create-list-controller.test.ts` is the unit test for this factory.
+- `createSearchController` is referenced as the sibling whose `runSearch` convention `runList` follows. It is not imported here.
 
 ## Notes
-- If validation fails, `parseBody` has already responded, so the handler returns `Promise.resolve()` early and never calls `runList`.
-- `runList` must return the bare payload and must not pre-wrap it in a response envelope. `successResponse` sends it as-is, so wrapping would wrap it twice.
-- Because `surface` is fixed to `'list'`, callers cannot override it through `input`.
+- The caller's `numbers` are appended to `page`/`pageSize`, never replacing them. A caller's `input` cannot override `surface`, which is always `'list'`.
+- The operation name feeds stack traces, the request log line and the generated tables in `docs/modules/`.
+- Input merging rules are documented in `docs/understand/request-input.md`.

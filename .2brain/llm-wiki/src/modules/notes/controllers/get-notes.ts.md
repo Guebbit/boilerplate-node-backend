@@ -1,30 +1,30 @@
 ---
 source: src/modules/notes/controllers/get-notes.ts
-source_sha256: 399fd5137f1813c759a1f3e74ef8b6888f9253ed58c7496c34a867a03678debd
+source_sha256: 2f0cb25c43a28f753944bda34568024693174bc675188f9e3799c0a6611f0f40
 context_sha256: 337838c8b68d359ea2b976c913402e6375fde7b6edfee5979fdcc83ab4187c04
-generated_at: 2026-12-24T04:26:23.977718+00:00
+generated_at: 2026-12-29T05:26:18.468716+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/controllers/get-notes.ts
 
 ## Purpose
-Controller for searching notes. A single search handles both `GET /notes` (query-string form) and `POST /notes/search` (JSON body form). It is a thin wrapper that wires the notes search schema and the notes service into the shared search-controller factory.
+Controller for searching notes. A single search is exposed under two spellings: `GET /notes` (query form) and `POST /notes/search` (DTO body form). The file is thin wiring: it extends the generated body schema with shared paging bounds and hands the search to the shared search-controller factory, which does the request decoding.
 
 ## Key elements
-- `searchNotesQuerySchema` (module-private): the generated `SearchNotesBody` schema from `@api/schemas.zod`, extended so `page` and `pageSize` use `pageSchema` and `pageSizeSchema`. The GET form sends these as query text rather than JSON numbers, so they must be coerced.
+- `searchNotesQuerySchema` (module-private): `SearchNotesBody` (generated, from `@api/schemas.zod`) extended with `page` (`pageSchema`) and `pageSize` (`pageSizeSchema`). The factory also decodes the GET form's query text against it.
 - `getNotes` (exported): the controller, built with `createSearchController`. It is configured with:
   - `entity: 'notes'`
   - `schema: searchNotesQuerySchema`
-  - `runSearch`, which calls `noteService.search(parsed, callerContextOf(request))`.
+  - `runSearch`, which calls `noteService.search(parsed, callerContextOf(request))`
 
 ## Relationships
-- `src/infrastructure/surfaces/create-search-controller.ts`: provides `createSearchController`, which this file calls to build `getNotes`.
-- `src/infrastructure/http/schemas.ts`: provides `pageSchema` and `pageSizeSchema` for the coerced pagination fields.
-- `src/infrastructure/http/request.ts`: provides `callerContextOf`, which derives the caller context from the request and passes it to the service.
-- `src/modules/notes/services/index.ts`: provides `noteService`, whose `search` method does the actual work.
-- `src/modules/notes/routes.ts`: the routes module that wires `getNotes` to the two endpoints, so it is the consumer of this controller.
+- `src/infrastructure/surfaces/create-search-controller.ts`: supplies the factory that produces `getNotes`. The factory handles request decoding and response shaping. This file only supplies the entity name, schema and search callback.
+- `src/infrastructure/http/schemas.ts`: provides `pageSchema` and `pageSizeSchema`, the shared pagination bounds.
+- `src/infrastructure/http/request.ts`: provides `callerContextOf`, which turns the request into the caller context passed to the service.
+- `src/modules/notes/services/index.ts`: provides `noteService`, whose `search` does the actual work.
+- `src/modules/notes/routes.ts`: the neighboring routes module. The file itself doesn't show how the routes use `getNotes`, but the doc comment says it serves both `GET /notes` and `POST /notes/search`.
 
 ## Notes
-- By its doc comment, the search returns the caller's own notes, or everyone's notes if the caller has the `readAll:Note` permission. That check is not in this file, so it is presumably enforced in the service via the caller context.
-- The controller contains no business logic. Request decoding and response shaping come from the factory, and the search itself comes from the service.
+- Per the doc comment, the search returns the caller's own notes, or everyone's notes if the caller has `readAll:Note`. The permission logic is not in this file. It sits behind `noteService.search` and the caller context.
+- Because the schema derives from the generated `SearchNotesBody`, search fields follow the API schema. Only paging bounds are added here.

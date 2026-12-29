@@ -1,54 +1,56 @@
 ---
 source: scripts/contracts/openapi-bundle.ts
-source_sha256: fc3d75ceb70f3622c54fa4da279fd6afb4a7cac16769dde72e6172917e4df9b7
-context_sha256: 1f90e8e2005e24a3525fc4ccefe8ff89147a159f43c876e9dc217baeb0d4ea8f
-generated_at: 2026-12-14T07:12:50.474454+00:00
+source_sha256: cb26b1e97125560ba4c199afe8f758624b530add38723999eedb298bec1acd16
+context_sha256: a48a56acb7c8ae38c6e16fb0a89c8dfa00b8c22873bbaa12f02e03aa166e7d1b
+generated_at: 2026-12-29T05:05:13.973694+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/openapi-bundle.ts
 
 ## Purpose
-Builds the committed REST contract `openapi.yaml` from one standalone OpenAPI document per module (`src/modules/<name>/openapi.yaml`) plus a shared root (`shared/contracts/openapi.root.yaml`). It uses `redocly bundle` rather than concatenation. The bundle is parsed once, each ordered step in `bundleSteps` mutates that single object, and it is stringified once. A step is `(document) => void` and never edits text.
+
+Compiles the REST contract (`openapi.yaml`) from one standalone OpenAPI document per module (`src/modules/<name>/openapi.yaml`) plus a shared root (`shared/contracts/openapi.root.yaml`). Bundling is done by `redocly bundle` rather than by concatenating text. The bundle is parsed once, a list of `bundleSteps` edits that one object in order, and it is stringified once. Each step is `(document) => void` and never touches text.
 
 ## Key elements
-- **`MODULE_SECTIONS`**: module folders that ship an `openapi.yaml`, discovered from disk via `modulesWith` and sorted alphabetically.
-- **`SECTION_ORDER` / `SectionName`**: `'system'` followed by the modules. `system` has no folder because `GET /` lives in the root document. It still counts as a section for anything that groups paths by owner, such as the client collections.
-- **`moduleSpec(section)`**: path to a module's `openapi.yaml`.
-- **`sectionPaths(section)`**: the paths a section declares. `system` reads them from the root fragment. Modules are scanned textually with the `PATH_LINE` regex, because ownership depends on which file a path is written in.
-- **`withAppLevelResponses`** (`Step`): merges the root's `x-app-level-responses` into every operation.
-  - It never overwrites a response the operation already declares.
-  - `appliesTo` of `all`, a declared `requestBody`, or `requestBodyOrBodyless` (any write method) decides where each entry applies.
-  - It throws if the root declares none, and deletes the key once spent.
-- **`withVersionedResources`** (`Step`): applies each path item's `x-versioned: [methods]` marker.
-  - `get` gets an `ETag` header.
-  - `put`, `patch` and `delete` get an `If-Match` parameter and a `412` response.
-  - `post` gets `ETag` and `Content-Location` on its 2xx responses.
-  - `patch` is documented as also getting `ETag` on its `200`.
-  - It throws for undeclared methods or `$ref` responses, since a sibling of `$ref` is ignored.
+
+- `MODULE_SECTIONS`: module folders that ship their own `openapi.yaml`, discovered from disk with `modulesWith`, alphabetical.
+- `SECTION_ORDER` / `SectionName`: `'system'` followed by the modules. `system` owns no folder, because `GET /` is declared in the root document.
+- `moduleSpec(section)`: path to a module's `openapi.yaml`.
+- `sectionPaths(section)`: the paths a section declares, in declaration order. For `system` it parses the root fragment. For a module it reads the file and matches path keys with a textual regex (`PATH_LINE`, four spaces then the path). The regex is textual on purpose, since ownership depends on which file a path is written in.
+- `withAppLevelResponses` (Step): merges the root's `x-app-level-responses` into every operation. It never overwrites a response the operation already declares. `appliesTo` is `all`, or `requestBodyOrBodyless`, which adds every write method even when no body is declared. An operation that declares a `requestBody` also gets them. The step throws if the root has no `x-app-level-responses`, and it deletes that key afterwards.
+- `withVersionedResources` (Step): applies each path item's `x-versioned: [methods]` marker.
+  - Listed `get` and `patch` get an `ETag` header on the inline 200 (via `withEtagHeader`).
+  - Listed `post` gets `ETag` and `Content-Location` on every inline 2xx (via `withAnswerHeaders`).
+  - Listed `put`, `patch` and `delete` get the `If-Match` parameter and a `412` response (via `withIfMatch`).
+  - It throws on a marker that names a method the path item doesn't declare, or one outside those verb sets. It also throws on a `$ref` 200 or 2xx, because a sibling of `$ref` is ignored.
   - The marker stays in the published contract.
-- **Helpers**: `withDefaults`, `appliesToOperation`, `withEtagHeader`, `withAnswerHeaders` and `withIfMatch` are module-private.
+- Imports a long list of steps and helpers (see Relationships). The visible part of the file also uses `execFileSync`, `copyFileSync`, `mkdirSync`, `rmSync`, `writeFileSync` and `stringifyYaml`, and defines the `ROOT_SPEC` and `OPENAPI_OUTPUT` paths.
 
 ## Relationships
-- **`root-assembly`**: `assembleRoot` and `readModuleFragments` add every module's paths and tags to the root before redocly runs, so adding or removing a module needs no central edit.
-- **`openapi-document`**: supplies the types (`Step`, `OpenApiDocument`, `Operation`, `AppLevelResponse` and others), `parseOpenApi`, `operationsOf`, `isHttpMethod` and `WRITE_METHODS`.
-- **`fragments`**: `readOpenApiFragment` reads the root spec for `rootPaths`.
-- **`bundle-kinds`**: provides the `CompiledBundle` type.
-- **Step modules**: the file imports these for the bundle pipeline. Their step wiring falls outside the visible portion.
-  - `cookie-auth`: `withCookieAuth`
-  - `permission-security`: `withPermissionErrorCodes`
-  - `image-upload-encoding`: `withImageUploadEncoding`
-  - `fill-enum`: `withFilledEnums`
-  - `openapi-extensions`: `checkExtensions`, `enumSourcesOf`, `extensionFragments`, `withExtensionSchemas`, `withPropertyExtensions`, `withUnionExtensions`
-  - `response-headers`: `withAppLevelHeaders`, `withIdempotentReplay`
-  - `personal-data-assembly`: `stageExportSchema`
-  - `prune-unused`: `pruneUnused`
-  - `asyncapi-webhook-events`: `webhookEventNames`
-- **`../modules-on-disk`**: provides `REPO_ROOT`, `MODULES_ROOT` and `modulesWith`.
-- **`bundle-registry`** and **`client-collections-bundle`**: listed neighbours. The visible code shows no direct interaction. The `SECTION_ORDER` comment says the client collections show a System folder.
+
+- `./root-assembly` (`assembleRoot`, `readModuleFragments`) adds each module's paths, sign-in schemes and tags to the root from the fragments on disk before redocly runs. This module is imported but is not in the neighbor list.
+- `./openapi-document` supplies the document types, `Step`, `parseOpenApi`, `operationsOf`, `isHttpMethod` and `WRITE_METHODS`.
+- `./fragments` (`readOpenApiFragment`) reads the root fragment for `rootPaths()`.
+- `./bundle-kinds` supplies the `CompiledBundle` type.
+- Imported as post-bundle steps or helpers:
+  - `./cookie-auth`: `withCookieAuth`
+  - `./installed-schemes`: `withInstalledSchemesOnly`
+  - `./permission-security`: `withPermissionErrorCodes`
+  - `./image-upload-encoding`: `withImageUploadEncoding`
+  - `./fill-enum`: `withFilledEnums`
+  - `./openapi-extensions`: `checkExtensions`, `enumSourcesOf`, `extensionFragments`, `withExtensionSchemas`, `withPropertyExtensions`, `withUnionExtensions`
+  - `./response-headers`: `withAppLevelHeaders`, `withIdempotentReplay`
+  - `./personal-data-assembly`: `stageExportSchema`
+  - `./prune-unused`: `pruneUnused`
+- `./asyncapi-webhook-events` supplies `webhookEventNames`.
+- `../modules-on-disk` supplies `REPO_ROOT`, `MODULES_ROOT` and `modulesWith`.
+- `bundle-registry.ts` and `client-collections-bundle.ts` are neighbors, but their interaction isn't visible in the shown portion. The header doc and `sectionPaths` comments say the client collections group paths by owner, including a System folder.
 
 ## Notes
-- Steps run on the bundled document, where `$ref`s are resolved and each operation appears once. They do not run on individual fragments.
-- Responses are only added where absent, so deliberate per-route answers such as a custom `429` survive.
-- `x-app-level-responses` is removed from the output because it only instructs this script. `x-versioned` is kept because contract tests read it.
-- Modules must not assume a neighbour's text is concatenated above them. Anything shared across modules belongs in `openapi.root.yaml` and is reached by `$ref`.
+
+- Modules must not assume a neighbor's text is concatenated above them. Anything used by two or more modules lives in `openapi.root.yaml` and is reached by `$ref` across the file boundary.
+- Adding a module means adding its own `openapi.yaml`, and deleting one is `rm -rf`.
+- Steps run on the bundled document because `$ref`s are already resolved there and each operation is reachable exactly once.
+- `x-app-level-responses` is removed from the output, but `x-versioned` is kept because the contract tests walk it.
+- Further steps and the write-out logic are not covered here.

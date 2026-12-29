@@ -1,35 +1,35 @@
 ---
 source: src/modules/notes/module.yaml
-source_sha256: 4a49baf1604f56f80606ce8795f2cd1f128a33f70496906970be4d627207c4d5
-context_sha256: 3d53b021328e8f5bee2a9a0c50357204cc44744e6e4177cf3f244f502abd955a
-generated_at: 2026-12-24T23:34:23.672642+00:00
+source_sha256: 37d959f390c9de677e23f6b56efde9d54261b9474c46b38f5328afcc54b23a6b
+context_sha256: d7bf7b21b757fc7cf336dbe842d05235136e7fd28be28ace15210509363d3b3c
+generated_at: 2026-12-29T05:26:38.722908+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/module.yaml
 
 ## Purpose
-Declarative manifest for the `notes` module. It describes the module (summary, subdomain, tags, dependencies) and declares its rate limit. The module is meant to be copied as a template when starting a new domain, and it anchors the core tests with a simple note that moves through draft, published and archived states.
+Declarative manifest for the `notes` module. Its summary calls it the module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It should stay standalone (no dependency in either direction) and should not change shape lightly.
 
 ## Key elements
-- `summary`: states the module's role as the copy-me template and core-test anchor. It says the module SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
-- `subdomain: generic`: classifies the module's subdomain.
-- `tags: [tier:core]`: marks it as a core-tier module.
-- `dependsOn: []`: no declared dependencies.
-- `rateLimits.noteCreate`: the only rate limit.
+- `summary`: human-readable description of the module's role and its stability constraints.
+- `subdomain: generic`: classifies the module as a generic subdomain.
+- `tags: [tier:core]`: marks it as core tier.
+- `floor: platform`: places it on the `platform` floor.
+- `dependsOn: []`: declares no dependencies.
+- `rateLimits.noteCreate`: the single rate limit, with these fields:
   - `name`: "Note creation".
   - `namespace`: `note-create`.
   - `environmentVariable`: `NODE_NOTE_RATE_LIMIT_MAX`, which overrides the maximum.
-  - `defaultMax`: `30`.
-  - `windowMs`: `shared`.
+  - `defaultMax`: 30.
+  - `windowMs: shared`: the value is the literal `shared`, not a number of milliseconds.
   - `bounds`: covers notes created through `POST /notes`, "spent by success".
-  - `audited`: `true`.
+  - `audited: true`.
 
 ## Relationships
-- `src/modules/notes/module.ts`: the code side of the same module. The manifest's rate-limit entry and metadata describe what that code implements. The file content alone doesn't show how `module.ts` consumes it.
-- `src/modules/notes/openapi.yaml`: the API spec for the module. The `bounds` text refers to the `POST /notes` endpoint.
+- `src/modules/notes/module.ts` is the only graph neighbor, and it sits alongside this manifest in the same module directory. The YAML itself contains no references to it. The `POST /notes` endpoint named in `bounds` is presumably implemented there, but this file does not show that.
 
 ## Notes
-- `dependsOn: []` is deliberate. The summary says the module should have no dependency in either direction.
-- Per the `bounds` text, the limit is spent only on successful creations.
-- `windowMs: shared` is a symbolic value, not a number of milliseconds. The file doesn't say where the shared window is defined.
+- `dependsOn: []` is deliberate. The summary says the module should stay standalone, so adding a dependency, or having another module depend on it, goes against that stated intent.
+- `windowMs` is `shared` rather than a number. This file doesn't say what it refers to.
+- "Spent by success" in `bounds` indicates the limit is consumed only by successful creations. The file does not explain the exact mechanics.

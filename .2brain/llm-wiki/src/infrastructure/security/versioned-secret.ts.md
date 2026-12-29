@@ -1,37 +1,37 @@
 ---
 source: src/infrastructure/security/versioned-secret.ts
-source_sha256: da842a3ecf5b8df28092bcb15841be5e9598ea45f1ae047192be235b6c329ec4
-context_sha256: ee9b6e2a7310614e54e9d2a3931793285bfdb25be210315f2187dd69a9ebf799
-generated_at: 2026-12-14T08:05:39.427214+00:00
+source_sha256: 68337c0b4585bd8f4284affa1339bb90f1a6bbcc160a5ac4140f125e48d29d74
+context_sha256: 255bc742f9d997ac099f6d27d8206856732671b85f28a9ca061bf04de49ae119
+generated_at: 2026-12-29T05:23:56.330544+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/security/versioned-secret.ts
 
 ## Purpose
-Shared AES-256-GCM encryption-at-rest for secrets that need key rotation. Each ciphertext is stamped with a version label (a fingerprint of the key that wrote it), so after a rotation old rows can still be decrypted with their original key while new writes use the newest key. The same code backs several wrappers (PII, TOTP via `NODE_TOTP_ENCRYPTION_KEY`, webhook secrets via `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`), differing only in key and purpose.
+Provides AES-256-GCM encryption for secrets stored at rest, with a key version stamped on every ciphertext. This lets a key rotation decrypt old rows with the key they were written under, while new writes use the newest key. Each caller supplies its own key ring and purpose label, so the crypto is written once and no derived key is used for two purposes.
 
 ## Key elements
-- `VersionedKey` — `{ version, key }`: a configured secret plus its fingerprint label.
-- `parseVersionedKeyRing(raw)` — parses a comma-separated, newest-first env string into `VersionedKey[]`. An optional `name:` prefix on an entry is dropped. The version is derived from the key, never written by the operator. Empty or undefined input gives an empty ring.
-- `SecretPurpose` — `'pii' | 'totp' | 'webhook-secret'`; used as the HKDF `info` label for domain separation.
-- `SecretBinding` — `{ purpose, aad }`: the HKDF label plus GCM associated data (e.g. `<collection>:phone:<user _id>`), which ties a ciphertext to its row and field.
-- `encryptVersionedSecret(plaintext, ring, binding)` — always encrypts under `ring[0]`. Uses a random 12-byte IV and returns `<version>:<iv-hex>:<tag-hex>:<ciphertext-hex>`.
-- `keyVersionOf(stored)` — returns the version prefix of a stored value, for rotation jobs to count by.
-- `decryptVersionedSecret(stored, ring, binding, label)` — finds the ring entry by the ciphertext's stamped version (ring order doesn't matter), then decrypts with the same binding. `label` only names the secret in the unknown-version error.
-- `rewrapVersionedSecret(stored, ring, binding, label)` — moves a value onto `ring[0]`. A value already on the newest key is returned byte-for-byte unchanged, so re-encryption jobs are idempotent.
+- `VersionedKey` — interface `{ version, key }`. `version` is the key's fingerprint, and `key` is the secret the AES key is derived from.
+- `parseVersionedKeyRing(raw)` — parses a comma-separated, newest-first ring variable such as `NODE_PII_ENCRYPTION_KEY`. It returns `VersionedKey[]`. An optional `name:` prefix on an entry is accepted and dropped. An empty or undefined input gives an empty ring. Each version is derived from the key and never written by the operator.
+- `SecretPurpose` — `'pii' | 'totp' | 'webhook-secret'`. It is used as the HKDF `info` label, so the rings derive unrelated keys.
+- `SecretBinding` — `{ purpose, aad }`. `aad` is the GCM associated data (e.g. `<collection>:phone:<user _id>`). A ciphertext copied to another row or field fails its auth tag.
+- `encryptVersionedSecret(plaintext, ring, binding)` — always encrypts with `ring[0]`, using a random 12-byte IV. It returns `<key-version>:<iv-hex>:<auth-tag-hex>:<ciphertext-hex>`.
+- `keyVersionOf(stored)` — returns the version prefix of a stored value. A rotation job counts rows by it.
+- `decryptVersionedSecret(stored, ring, binding, label)` — finds the ring entry whose `version` matches the stamped one, so ring order doesn't matter. It pins `authTagLength` to 16 bytes. It throws `Unknown <label> key version: …` if no key matches, and throws on a malformed format or a failed auth tag.
+- `rewrapVersionedSecret(stored, ring, binding, label)` — moves a value onto `ring[0]` under the same binding. If it is already on `ring[0]`, it returns the input byte for byte, which makes re-encryption jobs idempotent. Errors from decryption propagate, so a corrupt row stops the job.
 
 ## Relationships
-- `src/infrastructure/security/subkey.ts` — `deriveSubkey` stretches the operator's string into the 32-byte AES key with HKDF-SHA256 using `purpose` as the label. It also produces the key fingerprint (label `'key-label'`).
-- `src/infrastructure/security/pii-encryption.ts` — the PII ring is one of the three purposes. The wrappers for TOTP and webhook secrets share this module the same way.
-- `src/infrastructure/security/reencrypt.ts` — consumes this module for rotation; `rewrapVersionedSecret` and `keyVersionOf` are the rotation primitives described in the doc comments.
-- `src/infrastructure/config/fields.ts` — the key-ring env variables are configured there and parsed with `parseVersionedKeyRing`.
-- `tests/unit/infrastructure/security/versioned-secret.test.ts` and `tests/cross-cutting/crypto-conformance.test.ts` — test this module's behavior.
+- `./subkey` (`deriveSubkey`) — the only import. It derives the 32-byte AES key from the operator secret and the purpose label. It also derives the key fingerprint, using the `'key-label'` purpose.
+- `reencrypt.ts` — the rotation job. It fits the `keyVersionOf` and `rewrapVersionedSecret` docs, which describe counting by version and idempotent re-encryption.
+- `pii-encryption.ts` — a caller of this module. The `'pii'` purpose and the `NODE_PII_ENCRYPTION_KEY` example point to it. The `'totp'` and `'webhook-secret'` purposes are presumably used by other callers.
+- `config/fields.ts` — the file's own docs don't describe how it relates to this module.
+- Tests: `tests/unit/infrastructure/security/versioned-secret.test.ts` (unit), `tests/cross-cutting/crypto-conformance.test.ts` and `tests/integration/reencrypt.test.ts` (integration).
 
 ## Notes
-- `encryptVersionedSecret` reads `ring[0]` without checking, so an empty ring fails there (the destructure of `undefined` throws).
-- Decrypt sets `authTagLength: 16`, because Node otherwise accepts tags truncated to as little as 4 bytes.
-- AAD is authenticated but not stored. It must be re-supplied identically on decrypt, otherwise the auth tag check fails.
-- Dropping a key from the ring makes rows stamped with its version undecryptable ("Unknown … key version").
-- The version label is the first 16 hex characters of an HKDF subkey, not a plain hash of the key. Being hex, it contains no `:`, which is the format's delimiter.
-- `parseVersionedKeyRing` splits entries at the first `:`, which is safe only because base64 and hex keys contain neither `:` nor `,`.
+- The version label is a 16-hex-character HKDF-derived fingerprint of the key, not a plain hash. Operators cannot choose or swap it, and it never contains `:`.
+- `parseVersionedKeyRing` splits on `,` and strips everything up to the first `:`. Keys must therefore not contain either character. Base64 or hex output from `randomBytes` is safe.
+- The `aad` is authenticated but not stored. Decrypting with a different binding fails.
+- `encryptVersionedSecret` reads `ring[0]` without a guard, so an empty ring would fail.
+- Decryption does not validate that the stored string has all four parts before use.
+- If a key version is dropped from the ring, existing rows written under it can no longer be decrypted.

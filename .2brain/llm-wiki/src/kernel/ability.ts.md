@@ -1,45 +1,43 @@
 ---
 source: src/kernel/ability.ts
-source_sha256: 21bb8e6fa4c9671eef2ea7a7f28c31ed8801a08c05a36d5d91f91e56f9b8f853
+source_sha256: 21f3a7482eef0b6144558698e686f7f7d87d72778d10648744ee6ccc3f3d619c
 context_sha256: b3f34b595f06147809e3e7c8ade36f51d14cb187058e00a76f7655407f9496f0
-generated_at: 2026-12-24T04:24:25.650536+00:00
+generated_at: 2026-12-29T05:24:22.780495+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/ability.ts
 
 ## Purpose
-Turns a resolved `Caller` into a CASL `Ability`, which is the object every authorization question is asked of. The ability is built per request from the declared rules the caller's role holds, plus the conditions those rules carry. CASL is used because its rules compile into database queries and can be packed for the browser. The rule keys come from `shared/authorization-keys.generated.yaml`, which the PHP twin also reads.
+Turns a resolved `Caller` into a per-request CASL `Ability`, the object every authorization question is asked of. Rules come from the caller's role and their conditions. CASL is used because its rules compile into database queries and can be packed for the browser. Rule keys come from `shared/authorization-keys.generated.yaml`, which the PHP twin also reads.
 
 ## Key elements
-- `Ability`: type alias for `MongoAbility`.
-- `buildAbility(caller)`: builds the ability.
-  - It emits `can(action, subject, {...conditions, ...tenancy})` for each effective rule, and again for each action in `IMPLIED_ACTIONS[rule.action]`.
-  - `tenantId` is added for tenant-scope callers, taken from the caller and never from the keys file.
-  - The system actor's rules carry no conditions.
+- **`Ability`**: type alias for `MongoAbility`.
+- **`buildAbility(caller)`**: builds the ability from the caller's effective rules.
+  - Tenant-scope rules always get `tenantId` from the caller, never from a request parameter or the keys file.
+  - For the system actor (`caller.system`), conditions are empty, so only the tenant condition remains.
+  - A rule whose `$caller.<field>` placeholder can't be resolved is skipped.
+  - Each rule's action also grants the actions it implies (`IMPLIED_ACTIONS`, e.g. `readAll` also answers `read`), so one `accessibleBy` filter covers both.
   - It never emits `can('manage', …)`.
-- `holds(caller, action, subject)`: route-guard check for whether the caller holds a literal rule for the action on the subject. A plain action also counts as held if a rule implying it is held (`readAll` or `write` for `read`). It ignores conditions.
-- `holdsSet(caller, setName)`: true if the caller holds every rule in a `PERMISSION_SETS` entry. Unrestricted callers hold every set, and an unknown set name returns `false`.
-- `heldRules(caller)`: returns the set of rule ids the caller effectively holds.
-- `permitsOnRows(caller, subjectName, actions)`: builds the ability once and returns a function from a row to a `{action: boolean}` record. It tags the row via CASL `subject()` with the caller's `tenantId`.
-- `mayHoldOnCredential(id, kind, caller)`: checks whether a credential of the given kind may be created holding a rule. The rule must be declared, tenant-scope, have no `stepUp`, not be excluded for that kind via `credential`, and be held by the creator.
-- Internal helpers:
-  - `resolveConditions`: substitutes `$caller.<field>` placeholders.
-  - `effectiveRules`: keeps only the caller's rules whose scope matches the caller's scope.
-  - `IMPLIED_BY`: inverse map of `IMPLIED_ACTIONS`, built at module load.
+- **`holds(caller, action, subject)`**: the route-guard check. It looks only at the literal held rules and ignores conditions. A plain action also counts as held if a rule that implies it is held.
+- **`holdsSet(caller, setName)`**: true if the caller holds every rule in a named `PERMISSION_SETS` entry. Unrestricted callers hold every set, and unknown set names are held by nobody.
+- **`heldRules(caller)`**: the `ReadonlySet` of rule ids the caller effectively holds. It is the way to tell `read:Note` from `readAll:Note`, and the role-matrix docs generator reads it.
+- **`permitsOnRows(caller, subjectName, actions)`**: builds the ability once and returns a function from a row to a boolean per action. It tags the row with its subject type and the caller's `tenantId`, so "own rows" stays defined only by the keys-file conditions.
+- **`mayHoldOnCredential(id, kind, caller)`**: decides whether a credential of a given `BearerCredentialKind` may be created holding a rule. The rule must be declared, tenant-scope and have no `stepUp`. It must not be marked `credential: false` or `notFor` that kind. The creator must hold it themselves.
+- Internal: `resolveConditions`, `effectiveRules`, and the `IMPLIED_BY` map (the inverse of `IMPLIED_ACTIONS`, built at module load).
 
 ## Relationships
-- Imports rule data and helpers from `src/kernel/permissions.ts`: `findRule`, `isRuleId`, `ruleId`, `IMPLIED_ACTIONS`, `PERMISSION_SETS`, and the related types.
-- Imports the `Caller` type from `@types` (`src/types`) and `BearerCredentialKind` from `src/kernel/authentication.ts`.
-- `src/kernel/access/query.ts` compiles the read filter. This file's comments tie it to the fail-closed behavior and the `userId` coercion.
-- `src/kernel/middlewares/authorizations.ts`, `src/kernel/staff-read.ts` and `src/modules/notes/services/actions.ts` sit next to this file in the dependency graph. Their specific usage is not visible in this file.
-- `scripts/docs/generate-role-matrix.ts` reads the held rules (`heldRules`), according to the comment on that function.
-- Tests cover it: `tests/unit/kernel/ability-rows.test.ts`, the authorization contract and conformance tests, and the permission-vocabulary test.
+- **`@kernel/permissions`**: supplies the declared-rule vocabulary this file consumes: `findRule`, `isRuleId`, `ruleId`, `IMPLIED_ACTIONS`, `PERMISSION_SETS` and the related types.
+- **`@types` (`types/auth-context.ts`, `types/index.ts`)**: `Caller` is the input to everything here.
+- **`@kernel/authentication`**: provides `BearerCredentialKind`, used by `mayHoldOnCredential`.
+- **`src/kernel/access/query.ts`**: the query side. It compiles filters from the abilities built here and handles the fail-closed empty filter and the `userId` coercion that the comments refer to.
+- **`src/kernel/middlewares/authorizations.ts`, `src/kernel/staff-read.ts`, `src/modules/notes/services/actions.ts`**: neighbors in the dependency graph. They are presumably the consumers of `holds`, `buildAbility` and `permitsOnRows`, but this file doesn't show it.
+- **`scripts/docs/generate-role-matrix.ts`**: reads `heldRules`.
+- **`scripts/contracts/permission-security.ts` and the authorization, permission-vocabulary and `ability-rows` tests**: contract and conformance checks over this behavior.
 
 ## Notes
-- **Fail closed:** if a `$caller.<field>` placeholder resolves to `undefined`, `null` or `''`, the rule is dropped. Emitting it would turn a missing id into `{ userId: null }`, which matches every unowned row.
-- **Scope filtering:** rules from the other scope are discarded, so a role seeded with them is inert.
-- **System actor:** it has the literal id `'system'`, so own-rows conditions are skipped for it. Administrators are not exempt from conditions, because they hold the own-rows rules too.
-- **No `manage`:** `AuditLog` declares only a read key, so even `admin` cannot write to it.
-- **`read` vs `readAll`:** these are separate rules. `holds` is meant to be called with the staff action (`readAll`) for staff doors, because every signed-in account holds plain `read`.
-- **`holds` ignores conditions:** row filtering is the job of the read query (`src/kernel/access/query.ts`) and of `permitsOnRows`.
+- **Fail-closed:** a missing, null or empty placeholder value drops the rule. Emitting it would turn `{ userId: null }` into a filter that matches every unowned row.
+- **Scope inertness:** `effectiveRules` keeps only rules whose scope matches `caller.scope`, so a role seeded with the other scope's rules is inert.
+- **No `manage`:** this holds even for `admin`, who lists every tenant rule by name. A subject that declares only a read rule cannot be written even by admin.
+- **`holds` and CASL:** `holds` deliberately does not use CASL's collapsed `can(action, subject)`. Asking for the staff action (`readAll`) is what keeps ordinary signed-in accounts, who all hold plain `read`, out of staff-only routes. Row filtering is left to `access/query.ts`.
+- **Administrator conditions:** the administrator is not exempt from own-rows conditions. Only the system actor skips them, because its id is the literal string `'system'` and would be baked into a Mongo filter as if it were an ObjectId.

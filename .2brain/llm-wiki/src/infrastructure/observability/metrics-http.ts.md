@@ -1,37 +1,35 @@
 ---
 source: src/infrastructure/observability/metrics-http.ts
-source_sha256: 200464f5e96a9fd8178d1354080785e5d133a06c1e78909bef309706222adca0
-context_sha256: a807d88bdd31800b4ba1aa16d40ce97022d844179d30a87ab8efa3cd0a9b792a
-generated_at: 2026-12-14T07:58:15.733982+00:00
+source_sha256: 3109091cb1e4a677cf1a7652f32fcaf6c3937dd39f1c8ac65a446449a210d7fc
+context_sha256: 971de40546d3d40df86ae8d9bd0220d87502969c2c53f4e4d139cd82834ba3f8
+generated_at: 2026-12-29T05:21:07.799733+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/metrics-http.ts
 
 ## Purpose
-Defines and records the Prometheus HTTP request metrics: a request counter, a duration histogram, an error counter, and an in-flight gauge. Metrics are cheap, always-on aggregates for dashboards and alerts, as opposed to per-request traces. This file only defines and records the metrics. The registry and default collectors live in `metrics-registry.ts`.
+Defines and records the Prometheus HTTP request metrics: a request counter, a duration histogram, an error counter, and an in-flight gauge. These are always-on aggregates for dashboards and alerts, as opposed to per-request traces. The file only defines and records the metrics. The registry and `getPrometheusMetrics` live in `metrics-registry.ts`, and the code that reads the counters back as JSON for the overview endpoint lives elsewhere.
 
 ## Key elements
-- `httpRequestsTotal` — Counter of requests by method, route template, and status code. It is the base for rate and error-ratio queries.
-- `httpRequestDuration` — Histogram of request duration in seconds. It is labelled by method and route only, with no `status_code`.
-- `httpRequestErrorsTotal` — Counter of 4xx/5xx responses, with the same labels as `httpRequestsTotal`.
-- `httpInflightRequests` — Unlabelled Gauge of requests currently being processed.
-- `UNMATCHED_ROUTE` — The `'unmatched'` label value used for requests that matched no route.
-- `getRouteLabel(request)` — Builds the route label from `routeTemplateOf(request)` plus `request.baseUrl`. It strips a trailing slash (but keeps a lone `/`) and returns `unmatched` when there is no template.
-- `recordRequestMetric({ method, route, statusCode, durationMs })` — Records one completed request. It increments the total counter and observes the duration (converted from ms to seconds). If `statusCode >= 400`, it also increments the error counter.
-- `incrementInflight()` / `decrementInflight()` — Raise and lower the in-flight gauge.
+- `httpRequestsTotal`: Counter labelled by `method`, `route` and `status_code`. Rate and error ratio both derive from it.
+- `httpRequestDuration`: Histogram of request duration in seconds. It is labelled by `method` and `route` only, with no `status_code`.
+- `httpRequestErrorsTotal`: Counter for responses with status 400 or above, with the same labels as the total counter. `HighErrorRate` does not read it.
+- `httpInflightRequests`: Unlabelled Gauge of requests currently being processed.
+- `UNMATCHED_ROUTE`: The constant `'unmatched'`. It is the route label for requests that match no route or are refused before routing, such as by a body guard.
+- `getRouteLabel(request)`: Builds the route label from `routeTemplateOf(request)` plus `request.baseUrl`. It strips a trailing slash, so `/notes/` becomes `/notes`, and returns `unmatched` when no route matched.
+- `recordRequestMetric({ method, route, statusCode, durationMs })`: Records one finished request. It increments the total counter, observes the duration (converted from ms to seconds), and increments the error counter if `statusCode >= 400`.
+- `incrementInflight()` / `decrementInflight()`: Adjust the in-flight gauge.
 
 ## Relationships
-- Metric definitions are read from `infrastructureMetricData` (imported from a generated metrics module) and wrapped with `counterConfig`, `gaugeConfig` and `histogramConfig` from `metric-config.ts`.
-- All metrics are registered on `metricsRegistry` from `metrics-registry.ts`.
-- `routeTemplateOf` from `src/infrastructure/http/request.ts` supplies the matched route template for `getRouteLabel`.
-- The docs say `recordRequestMetric` is called once per response from the metrics middleware on the `finish` event. The middleware itself is not in this file.
-- `request-logger.ts` and `src/app/telemetry.ts` are graph neighbors. The file's content does not show how they interact with it.
-- Tests: `tests/unit/infrastructure/observability/metrics-http.test.ts` covers this file directly. `telemetry.test.ts` and `ops-rules-schemas.test.ts` are also neighbors.
+- `metrics-registry.ts`: Supplies `metricsRegistry`, and all four metrics register on it.
+- `metric-config.ts`: Supplies `counterConfig`, `histogramConfig` and `gaugeConfig`. These are spread into each metric's constructor options along with the generated `infrastructureMetricData` definitions from `metrics.generated`.
+- `http/request.ts`: Supplies `routeTemplateOf`, which `getRouteLabel` uses.
+- `request-logger.ts` and `app/telemetry.ts`: Neighbors in the graph that are likely the consumers of the recording and in-flight functions. The file's own comments only say a "metrics middleware" calls `recordRequestMetric` on `finish`.
+- Tests: `metrics-http.test.ts` covers the file directly. `telemetry.test.ts`, `bad-bodies.test.ts` and `ops-rules-schemas.test.ts` are related tests.
 
 ## Notes
-- **Cardinality:** `route` must be the matched Express template, never the request path. prom-client never evicts series, so path-derived labels would grow the registry without bound. Unmatched requests collapse to `unmatched`.
-- **Timing:** `getRouteLabel` must be read after routing, inside a `finish` listener, because `request.route` is only populated during routing.
-- **In-flight pairing:** each `incrementInflight()` needs exactly one `decrementInflight()`, including on error and client-abort paths. A missed decrement makes the gauge drift upward permanently.
-- **Error counter:** it is redundant with `httpRequestsTotal` filtered by status. The `HighErrorRate` alert does not read it, since a client error is not a server failure.
-- **Read-back:** the functions that turn these counters into the overview endpoint's JSON are in a separate module.
+- **Bounded cardinality:** `route` is always the matched Express template, never the requested path. prom-client never evicts series, so path-derived labels would grow the registry without bound under scanning.
+- **Timing:** `getRouteLabel` must be called after routing, for example inside a `finish` listener, because `request.route` is populated during routing.
+- **Pairing:** Every `incrementInflight()` needs exactly one `decrementInflight()`, including on error and client-abort paths. A missed decrement makes the gauge drift upward permanently.
+- **Error counting:** 4xx and 5xx are both counted as errors. Separating client faults from server faults is left to queries over the `status_code` label.

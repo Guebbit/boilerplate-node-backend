@@ -1,33 +1,33 @@
 ---
 source: scripts/docs/module-catalog.ts
-source_sha256: a65d6b20c715061299cb7a391c9c45f7195a1e2a2e6f3641114a20d060389aca
-context_sha256: 03e1c9b4035b581a007b6009271d10c62a0a0f64bcdf4caab08150151387efb9
-generated_at: 2026-12-14T07:17:56.780941+00:00
+source_sha256: 8a82d97a41681bad57e864d66751f602d18b447e4eafbbfeb26a697b64afda18
+context_sha256: 7cd6451841cb97d5a625036fa5497160abfcb3f54b6a4a9e959361065846bd35
+generated_at: 2026-12-29T05:07:10.111707+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/docs/module-catalog.ts
 
 ## Purpose
-Builds the module catalogue used by the docs: each module's tier, subdomain, summary and deeper pages, all derived from each module's own descriptor (its `tier:` tag and summary, read through `module-descriptor.ts`) and the Markdown files beside the docs. It feeds both the "Every module" section of `docs/modules/start.md` and the `/modules/` VitePress sidebar. This way a new module appears in the right place by declaring a `tier:` and a summary, with no hand-kept list of names. Everything is pure except `readCatalog`, which does the only disk read, so tests can drive the rest with a virtual module list.
+Builds the module catalogue: each module's place in the docs, derived from its `module.yaml` descriptor and the Markdown pages beside it. It feeds the module map, the "Every module" section of `docs/modules/start.md`, and the `/modules/` sidebar in `docs/.vitepress/config.mts`. Apart from `readCatalog` (the one disk read), everything is pure, so tests can drive it with a virtual module list.
 
 ## Key elements
-- `readCatalog(modulesRoot, pagesRoot)`: reads all descriptors via `readAllModuleDescriptors` and lists the `.md` stems in `pagesRoot` (if it exists). Returns one `CatalogEntry` per module with its tier (via `tierOf`), subdomain, summary and pages. A page's title is its first `# ` heading, falling back to the stem.
-- `pageOwner(stem, names)`: returns the module a page belongs to, choosing the longest module name that the stem starts with as `<name>-`. It returns `undefined` if the stem is itself a module name or matches no module. For example, `shop-tasks-notices` goes to `shop-tasks`, not `shop`.
-- `renderModuleList(entries)`: renders Markdown for `start.md`, with one `###` section per tier (heading and blurb), then one bullet per module with its link, summary and "Deeper:" page links. Empty tiers are skipped.
-- `moduleSidebar(entries)`: returns `SidebarSection[]` with an "Overview" section (`/modules/start`), then one non-collapsed section per non-empty tier. Each module becomes an item, with its deeper pages as child items.
-- Types: `CatalogEntry`, `CatalogPage`, `SidebarItem`, `SidebarSection`.
-- `TIER_HEADINGS` (internal): the tier order and wording: `empty`, `core`, `shop`.
+- `CatalogEntry` / `CatalogPage`: the data shapes. An entry has `name`, `tier`, `subdomain`, optional `floor`, `summary` and `pages`. A page has a `stem` (also its URL under `/modules/`) and a `title`.
+- `readCatalog(modulesRoot, pagesRoot)`: reads all descriptors with `readAllModuleDescriptors`, lists the `.md` stems in `pagesRoot` (if it exists), and returns one entry per module with its deeper pages attached. Entries come out in descriptor order, described in the code as alphabetical. Tier comes from `tierOf(descriptor)`.
+- `pageOwner(stem, names)`: returns the module that owns a page stem. It picks the longest module name that the stem starts with, followed by `-`. It returns `undefined` if the stem is itself a module name or matches no module.
+- `renderModuleList(entries)`: renders the Markdown for the "Every module" block. It has one `###` section per non-empty tier, each with a blurb and a bullet per module (link, summary, and a "Deeper:" list of pages).
+- `moduleSidebar(entries)`: returns the VitePress `/modules/` sidebar as `SidebarSection[]`. It starts with an "Overview" section linking to `/modules/start`, then one non-collapsed section per non-empty tier. Each module is an item, with its deeper pages as child items.
+- `SidebarItem` / `SidebarSection`: the sidebar types.
+- `TIER_HEADINGS` (not exported): the tier order (`empty`, `core`, `shop`) with each tier's heading and blurb. Both renderers use it.
 
 ## Relationships
-- `module-descriptor.ts` supplies `readAllModuleDescriptors`, `tierOf` and the `ModuleDescriptor` and `Tier` types.
-- `docs/.vitepress/config.mts` consumes the catalogue for the `/modules/` sidebar. The file's header says this, and `moduleSidebar` returns the sidebar's shape.
-- `generate-module-graph.ts` is a sibling docs script. The file's content doesn't show how the two interact.
-- `tests/unit/scripts/docs/module-catalog.test.ts` tests this file. The header notes that its pure functions can be driven with a virtual module list.
-- `tests/unit/scripts/modules/new-module-needs-nothing.test.ts` is a related test. Its content isn't shown here, but it sits with the "new module needs nothing else" idea in the header.
+- `module-descriptor.ts`: supplies `readAllModuleDescriptors`, `tierOf` and the `Floor`, `ModuleDescriptor` and `Tier` types. The catalogue is built from them.
+- `module-map.ts` and `generate-module-graph.ts`: the header names the module map as a consumer. The map places modules using the optional `floor`. These two files are listed as graph neighbours of this one.
+- `tests/unit/scripts/docs/module-catalog.test.ts`: tests this file, using a virtual module list for the pure parts.
+- `tests/unit/scripts/docs/module-map.test.ts` and `tests/unit/scripts/modules/new-module-needs-nothing.test.ts`: related tests in the dependency graph. The header says a new module appears in the docs by declaring a tier and a summary.
 
 ## Notes
-- Module entries are sorted alphabetically within a tier. `readCatalog` follows the descriptor order and `inTier` re-sorts with `localeCompare`.
-- Page association depends only on the `<module>-<topic>.md` naming convention. A page whose stem is itself a module name belongs to that module, even if it also starts with a shorter module's name plus a hyphen. For example, a page named after a module called `api-keys` is not treated as a deeper page of a module called `api`.
-- Tier order is fixed in `TIER_HEADINGS`: `empty`, then `core`, then the demo `shop`. A tier missing from that list would not be rendered in either output.
-- The `shop` blurb states that nothing in the core may depend on the shop tier.
+- Page ownership is by name prefix, and the longest matching module name wins. A page stem such as `shop-tasks-notices` would belong to a module `shop-tasks` rather than `shop`. A page like `api-keys.md` belongs to the module `api-keys`, not to a module called `api`.
+- A page's title is its first `# ` heading, falling back to the file stem.
+- A tier with no modules is omitted from both the Markdown list and the sidebar.
+- A module's own page is assumed to be `./<name>.md`. The renderers do not check that it exists.

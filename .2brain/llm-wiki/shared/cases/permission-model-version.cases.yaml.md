@@ -1,31 +1,32 @@
 ---
 source: shared/cases/permission-model-version.cases.yaml
 source_sha256: cf3a911e437ae52203c5770a6760d93fcf6aed9d612bfa1c7524b2dde25273f2
-context_sha256: ef1bf1698bf4a1ea79816a060f34fead9b1e78ea57bd5c822f7c218473544425
-generated_at: 2026-11-22T02:21:59.490070+00:00
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-29T05:10:41.878043+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/cases/permission-model-version.cases.yaml
 
 ## Purpose
-Shared test-case fixtures for computing a "permission-model version": the number a client uses to key its cached permission rules. The version is the first 4 bytes of `sha256(sorted rule ids joined by "\n")`, read as a big-endian unsigned integer. Because the cases are language-neutral data, multiple implementations ("twins") can be checked against the same expected values.
+Shared test-case data for computing a "permission-model version": the number a client uses to key its cached permission rules. The version is the first 4 bytes of `sha256` over the sorted rule ids joined by `"\n"`, read as a big-endian unsigned integer. Keeping the expected values in a language-neutral YAML file lets multiple implementations ("twins") be checked against the same cases.
 
 ## Key elements
-- `cases` — a list of entries, each with:
-  - `name` — description of what the case checks.
-  - `ids` — list of rule id strings (for example `'read:Product'`).
-  - `version` — the expected unsigned 32-bit result.
-- Covered scenarios:
-  - Three ids producing `4161510200`.
-  - The same set in a different order producing the same `4161510200` (order independence).
-  - An empty set producing `3820012610` (hash of the empty string).
-  - A single id `['a']` producing `3398926610` (no separator is added).
-  - A non-ASCII id set `['ä', 'z', 'a']` producing `4167311475` (sorts after ASCII, hashed as UTF-8).
+A top-level `cases` list. Each entry has:
+- `name`: a description of the scenario.
+- `ids`: the list of rule ids, such as `'read:Product'`.
+- `version`: the expected unsigned 32-bit result.
+
+The cases cover:
+- Three ids (`read:Product`, `update:Product`, `read:User`) → `4161510200`.
+- The same set in a different declared order → `4161510200`, so order does not matter.
+- An empty set → `3820012610`, the hash of the empty string.
+- A single id `'a'` → `3398926610`, where there is no separator to add.
+- Non-ASCII ids `['ä', 'z', 'a']` → `4167311475`. `ä` sorts after the ASCII ids, and the ids are hashed as UTF-8.
 
 ## Relationships
-- `shared/authorization-keys.generated.yaml` is the only graph neighbor. Rule ids such as `read:Product` and `update:Product` look like the kind of keys it would hold, but the file content here does not show any direct reference or import between the two.
+No graph neighbors. The file is standalone data, and the dependency graph shows no code that references it.
 
 ## Notes
-- Sorting is by UTF-16 code unit (JavaScript's default). All ids in these cases are BMP text, where that order equals byte order. A twin may therefore sort by either, and the cases won't tell the two apart.
-- The `ä` case is the only one that exercises non-ASCII handling. Implementations must hash the joined string as UTF-8.
+- Sorting is by UTF-16 code unit, which is JavaScript's default sort. For BMP-only text such as every id here, this gives the same order as byte order, so an implementation may sort either way and still match.
+- The cases don't distinguish UTF-16 order from byte order for ids outside the BMP. A twin that needs that behavior has no test coverage here.

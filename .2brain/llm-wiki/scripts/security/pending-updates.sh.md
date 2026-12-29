@@ -1,47 +1,53 @@
 ---
 source: scripts/security/pending-updates.sh
-source_sha256: e8a6d58238fe75f9efda61c8833a047b121ba177057d649369838a612d0d6558
+source_sha256: 5279907277dd3f06f4dafc9a077dd1a31d572572145c9354d1862460d82c7d44
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-24T04:19:37.170102+00:00
+generated_at: 2026-12-29T05:09:14.577847+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/security/pending-updates.sh
 
 ## Purpose
-Keeps a single "Pending updates" GitHub issue current. The issue lists the open Dependabot pull requests of the backend and frontend repos. It also lists version-pinned binaries that have a newer upstream release. Dependabot can't see those pins: they sit in Dockerfile `ARG`s, workflow `env:` entries and shell variables. It also never reads workflow `container:` images. The script needs only `gh` and runs without an npm install, because the workflow that runs it holds `issues: write`.
+Keeps a single "Pending updates" GitHub issue current. It collects three kinds of pending work: critical vulnerabilities in third-party images, open Dependabot pull requests from the backend and frontend repos, and version-pinned binaries that have a newer upstream release. Dependabot can't see pins in an `ARG`, an `env:` entry or a shell variable, and it doesn't read workflow `container:` images, so this script covers those gaps. It needs only `gh`, with no npm install, because the workflow that runs it holds `issues: write`.
 
 ## Key elements
-- **Usage**: `bash scripts/security/pending-updates.sh` rewrites the issue. `--print` prints the body and writes nothing.
-- **Environment**:
-  - `GH_TOKEN` authenticates `gh`.
+- **Usage:** `bash scripts/security/pending-updates.sh` rewrites the issue. `--print` prints the body and writes nothing.
+- **Environment:**
+  - `GH_TOKEN` is what `gh` authenticates with.
   - `FRONTEND_REPO` defaults to `Guebbit/boilerplate-vue-frontend`.
   - `FRONTEND_TOKEN` defaults to `GH_TOKEN`.
   - `HEADROOM_FILE` is an optional markdown file appended under "Jobs near their timeout".
-  - The backend repo comes from `GITHUB_REPOSITORY`, or from `gh repo view`.
-- `is_newer pinned latest`: compares versions with `sort -V`, ignoring a leading `v`.
-- `check name pinned latest where [released]`: appends a table row to `$behind` when upstream is ahead. It exits 1 if the pin or the upstream version is empty.
-- `pin_in file regex`: extracts the first captured value from a file in the checkout, using `sed`.
-- `latest_release repo`: returns `tag date` from the GitHub latest-release API.
-- `latest_tag repo prefix regex`: returns the highest matching tag via `matching-refs`. It is used where there are no releases or where the pin must stay within a release line.
-- `dependabot_prs repo`: returns one Markdown bullet per open PR by `app/dependabot`, up to 100.
-- **Binaries checked**:
-  - restic, rclone, mongo-tools and supercronic: `docker/Dockerfile.backup`. supercronic is also checked in `docker/Dockerfile`.
-  - kind and kubectl: `.github/workflows/k8s-rig.yml`.
-  - Envoy Gateway: `k8s/rig.sh`.
-  - ZAP and testssl: `.github/workflows/outside-scan.yml`.
-  - hadolint and kube-linter: `.github/workflows/ci.yml`.
-  - `cypress/included`: the frontend's `lighthouse.yml` and `visual.yml`, fetched through the contents API.
-- **Issue handling**: finds the open issue labelled `pending-updates`. It edits that issue, or creates the label (with `--force`) and a new issue titled "Pending updates".
+  - `GITHUB_REPOSITORY` is used for the backend repo, falling back to `gh repo view`.
+- **`is_newer`:** compares two versions with `sort -V` and ignores a leading `v`.
+- **`check`:** adds a table row to the `behind` variable when upstream is newer than the pin. It exits with an error if the pin or the upstream version is empty.
+- **`pin_in file regex`:** extracts the first regex capture from a checkout file with `sed`.
+- **`latest_release repo`:** returns the latest GitHub release as `tag date`.
+- **`latest_tag repo prefix regex`:** returns the highest matching tag via `matching-refs`. It is used for projects with no GitHub releases, or to stay inside a release line.
+- **Pinned binaries checked:**
+  - `restic`, `rclone` and `mongo-tools` in `docker/Dockerfile.backup`.
+  - `supercronic` in both `docker/Dockerfile` and `docker/Dockerfile.backup`.
+  - `kind` and `kubectl` in `.github/workflows/k8s-rig.yml`.
+  - Envoy Gateway in `k8s/rig.sh`.
+  - ZAP and testssl images in `.github/workflows/outside-scan.yml`.
+  - `hadolint` and `kube-linter` in `.github/workflows/ci.yml`.
+- **Frontend Cypress check:** reads `lighthouse.yml` and `visual.yml` from the frontend repo through the contents API. It compares every `cypress/included:` pin with the latest `cypress-io/cypress` release.
+- **Image-scan section:**
+  - It finds the newest of the last 5 completed scheduled `image-scan.yml` runs that has non-expired `image-scan-third-party-*` artifacts.
+  - It downloads those artifacts and reads each `grype-report.md`, collecting the `| Critical |` rows.
+  - It lists open Dependabot PRs (up to 100) and parses their bodies for "Updates/Bumps X from A to B" sentences.
+  - It records PRs whose body has no such sentence as unread.
+  - Images with no report heading are listed as having no report. They are never counted as free of holes.
+  - It strips the registry prefix from image names to match Dependabot's naming.
 
 ## Relationships
-No graph neighbours. The script is self-contained: it reads the pin files named above from the checkout and talks to the GitHub API through `gh`.
+No graph neighbors. It reads these files in the checkout: `docker/Dockerfile`, `docker/Dockerfile.backup`, `.github/workflows/k8s-rig.yml`, `.github/workflows/outside-scan.yml`, `.github/workflows/ci.yml` and `k8s/rig.sh`. It consumes `grype-report.md` artifacts from the `image-scan.yml` workflow, which `scripts/ci/image-scan-report.mts` produces. Its documentation is `docs/build/dependency-vetting.md#pending-updates`.
 
 ## Notes
-- It `cd`s to the repo root, so it can be run from any directory.
-- kubectl is tracked as the newest patch of the pinned minor, because kubectl may differ from the node by at most one minor version. The kubectl row has no release date.
-- testssl is compared by minor version only, since it publishes a floating minor tag. The image digest is moved by hand.
-- A missing pin or upstream version aborts the script with exit 1, so a changed file layout shows up as a failure. This covers each frontend workflow lacking a `cypress/included` pin.
-- The issue is found by label, never by title, and is never closed. An empty week rewrites it to "Nothing pending".
-- Dependabot PR titles are inserted as text and never run as commands.
-- The "Jobs near their timeout" section is added only when `HEADROOM_FILE` is non-empty.
+- It does `cd` to the repo root, and it runs with `set -euo pipefail`.
+- A missing pin or upstream version aborts the whole run on purpose, so a changed file layout is noticed.
+- `kubectl` is tracked only within the pinned minor, because it may differ from the node by one minor at most.
+- `testssl` publishes only a floating minor tag, so a row there means a new minor release. The digest is moved by hand.
+- A failed artifact download is tolerated (`|| true`) so the other sections are still written.
+- PR markers are accepted only if the URL matches this repo's own pull URL. This keeps a quoted release note in a PR body from being mistaken for one.
+- The temporary work directory is removed by an `EXIT` trap.

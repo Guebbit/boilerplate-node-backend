@@ -1,46 +1,44 @@
 ---
 source: scripts/contracts/client-collections-bundle.ts
 source_sha256: 2b4cdee268e195a588c83549bf71a574828bb2d46f340748b44aeeee725f5d18
-context_sha256: 1d1fc26d1c27d7d709c233e30381165bcfefa87404b27de6e69f0c50e11dbbdc
-generated_at: 2026-12-14T07:09:58.954709+00:00
+context_sha256: 4b2d5c9153f5a64537844c6cdfcb698fd1bcdc9b03c71bb228a417703b9db885
+generated_at: 2026-12-29T05:04:12.650624+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/client-collections-bundle.ts
 
 ## Purpose
-Generates the Bruno API client collection on demand via `npm run contracts:bundle -- bruno`. The output is `.gitignore`d, not committed, because it is derived text that would add ~1.9 MB to every contract diff. The traversal, example synthesis and emitters live in `@guebbit/openapi-runnable-collections`. This file is only configuration: the three things specific to this repo, namely path ownership, example values and authored probes.
+Generates the Bruno API client collection (`contract.generated.bruno.yml` at the repo root) from the repo's OpenAPI contract. The file is generated on demand and gitignored, because committing roughly 1.9 MB of derived text bloated every contract diff. Run it with `npm run contracts:bundle -- bruno`. It is configuration only. The traversal, example synthesis and emitters live in `@guebbit/openapi-runnable-collections`. This file supplies the three repo-specific inputs: module-to-path ownership, seeded values, and authored probes.
 
 ## Key elements
-- `COLLECTION_TOOLS` (`['bruno']`): tools to generate for. The library also supports Insomnia, Postman and Mockoon.
-- `COLLECTION_NAME` (`'Boilerplate API'`): the name the collection carries.
-- `sections()`: one folder per module in `SECTION_ORDER`, with the paths from `sectionPaths(name)`. Modules that own no paths, such as the components-only `access`, are dropped.
-- `baseValues` (`ValueSources`): the foundation's value table.
-  - `byProperty`: ids and credentials from `SUBJECTS`, plus a few literals (`locale`, `page`, `pageSize` and similar).
-  - `byOperation`: `POST /account/login` uses the **admin** credentials, so admin-only requests don't 403. `POST /account/signup` uses the seeded user.
-  - `byFormat`: email and password.
-  - `pathParam`: `locale` becomes `en`. `id` becomes the user id for `/users…` paths and the admin id otherwise.
-  - `tokens`: `seedAdmin*` and `seedUser*` values that probes can reference as `{{token}}`.
-- `readCollectionValues(loaded)`: narrows an imported module to its `collectionValues` export. It throws if the export is missing.
-- `loadModuleValues()`: memoised scan of `scenarios/values/*.ts`, loaded with dynamic `import()` in sorted order.
-- `loadValues()`: merges every module's `byProperty`, `tokens` and `pathParam` into `baseValues`. Base entries win on `byProperty` and `tokens`. For `pathParam`, module resolvers are asked first and the base answers whatever none of them claims.
-- `modulesDeclaringProbes(modulesRoot?)` (exported): lists module folders containing a `probes.ts`, via `modulesWith`. It defaults to `MODULES_ROOT`, so tests can pass a scratch tree.
-- `hasProbes`: type guard for a `probes` array export.
-- `loadProbes()`: memoised dynamic import of each module's `probes.ts`, returning `Record<moduleName, Probe[]>`. It throws if the export is missing.
-- `generate()`: runs `generateCollections` with the probes and values, and calls `loadSpec` on a path under `REPO_ROOT`. The visible part of the file stops mid-call, so the rest is not described here.
+- `COLLECTION_TOOLS` is `['bruno']`. The library can also emit Insomnia, Postman and Mockoon.
+- `COLLECTION_NAME` is `'Boilerplate API'`.
+- `sections()` builds one folder per module from `SECTION_ORDER` and `sectionPaths(name)`. It drops modules that own no paths, such as the components-only `access`.
+- `baseValues` is the foundation `ValueSources` table, filled from `SUBJECTS` (`scenarios/subjects.ts`):
+  - `byProperty` gives usable credentials and ids, plus a few defaults (`locale`, `page`, `pageSize`).
+  - `byOperation` makes `POST /account/login` use the admin's credentials, so admin-only requests don't return 403. It also overrides `POST /account/signup`.
+  - `byFormat` supplies the email and password formats.
+  - `pathParam` resolves `locale` and `id`. Paths under `/users` get the user id, and anything else gets the admin id.
+  - `tokens` holds the `{{seedAdmin*}}` and `{{seedUser*}}` tokens that probes can reference.
+- `readCollectionValues(loaded)` narrows an imported module to its `collectionValues` export. It throws if the export is missing.
+- `loadModuleValues()` is memoised. It scans `scenarios/values/*.ts`, sorts the files, and dynamically imports each one.
+- `loadValues()` merges every module's `byProperty`, `tokens` and `pathParam` into `baseValues`. Base entries win on `byProperty` and `tokens`. For `pathParam`, module resolvers are asked first and the base resolver answers last.
+- `modulesDeclaringProbes(modulesRoot = MODULES_ROOT)` is exported. It returns the module folders that contain a `probes.ts`, via `modulesWith`.
+- `hasProbes` is a type guard that checks for a `probes` array.
+- `loadProbes()` is memoised. It dynamically imports each module's `probes` and returns a name-to-`Probe[]` record. It throws if a module's `probes.ts` has no `probes` array.
+- `generate()` runs `generateCollections` with the loaded probes and values, using `loadSpec` on a file under `REPO_ROOT`. The rest of the file is not visible here.
 
 ## Relationships
-- `scripts/contracts/openapi-bundle.ts`: provides `SECTION_ORDER` and `sectionPaths`, which decide which module owns which path.
-- `scenarios/subjects.ts`: `SUBJECTS` supplies the seeded admin and user credentials and ids used in `baseValues`.
-- `scenarios/collection-values.ts`: provides the `CollectionValues` type that each `scenarios/values/<module>.ts` file is narrowed to.
-- `scripts/modules-on-disk.ts`: provides `REPO_ROOT`, `MODULES_ROOT` and `modulesWith`, used for the directory scans.
-- `scripts/contracts/bundle-registry.ts`: the header says a new tool needs a bundle entry here as well as in `COLLECTION_TOOLS`.
-- Tests: `tests/cross-cutting/contract-bundles.test.ts`, `tests/unit/scripts/contracts/client-collections-values.test.ts` and `tests/unit/scripts/modules/new-module-needs-nothing.test.ts` exercise the bundle, the value merging and module auto-discovery.
+- `openapi-bundle.ts` supplies `SECTION_ORDER` and `sectionPaths`, which define the folders and their paths. The header says this file must not import `enabledModules` from it, to avoid an import cycle.
+- `modules-on-disk.ts` supplies `REPO_ROOT`, `MODULES_ROOT` and `modulesWith`, which are used for the probe discovery and the `scenarios/values` scan.
+- `bundle-registry.ts` is where a new tool needs its own bundle entry, per the header comment.
+- The tests are `tests/cross-cutting/contract-bundles.test.ts`, `tests/unit/scripts/contracts/client-collections-values.test.ts` and `tests/unit/scripts/modules/new-module-needs-nothing.test.ts`. They cover the bundle, its values, and the rule that adding a module needs no edit here.
+- `scripts/contracts/build-bundles.ts` is named in a comment as the caller that writes `openapi.yaml` in phase 1 and generates collections from it in phase 2.
 
 ## Notes
-- Only ids and credentials are real. Realistic titles, prices and descriptions are out of reach, because importing module fixtures such as `scenarios/notes.ts` would pull in `@modules/*` and the generated `@api/` client. That is the same cycle `openapi-bundle.ts` avoids by not importing `enabledModules`.
-- Probes cover what a spec cannot express: requests that prove the API rejects things, such as a bogus token.
-- Values and probes are memoised, since they are source and cannot change mid-run. `generate()` is deliberately not memoised: `build-bundles.ts` writes `openapi.yaml` in phase 1 and generates from it in phase 2, so a cache could hold a result taken before the contract existed.
-- Modules are auto-discovered, so adding or deleting a module's `probes.ts` or `scenarios/values/<module>.ts` needs no edit here.
-- Dynamic imports use computed paths, since the set of files is only known after the scan.
-- Adding another tool means editing `COLLECTION_TOOLS`, `bundle-registry.ts` and `.gitignore`.
+- `generate()` is deliberately not memoised. The contract is rewritten in phase 1 of `build-bundles.ts`, so a cached result could predate the contract it claims to derive from. Probes and values are memoised because they are source files and cannot change mid-run.
+- Only ids and credentials are real seed data. Titles, prices and descriptions fall back to type- and format-shaped defaults. Importing module fixtures (`scenarios/notes.ts` and the like) would pull in `@modules/*` and the generated `@api/` client, which creates an import cycle.
+- Probes cover requests that prove the API rejects things, which a spec cannot express. A module with no probes is not an error.
+- Modules are discovered by directory scan, so adding or deleting a module needs no edit to this file.
+- The dynamic `import()` calls use computed paths, since the set of modules is only known after the scan.

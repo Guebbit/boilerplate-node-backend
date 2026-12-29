@@ -6,65 +6,62 @@ tags:
 type: module
 module: scripts/audit/
 files: 27
-updated: 2026-12-24T23:47:09.701957+00:00
+updated: 2026-12-29T05:30:05.478890+00:00
 ---
 
 # scripts/audit/
 
 ## Purpose
 
-`scripts/audit/` holds the repo's AI-driven audits. Each audit is a skill (`<name>/SKILL.md`) that an agent follows, plus the rule registries, helper scripts and safety check those skills depend on. Audits are read-only: they write reports into their own run folder, and a tripwire checks that nothing else was touched.
+`scripts/audit/` holds the repo's AI-driven audits. Each audit is a `SKILL.md` prompt in its own subfolder. Shared rules live in `RULES.md`, and every skill starts by telling the agent to read that file and follow it. Some audits are backed by YAML rule registries or small TypeScript helpers that compute facts for the audit to judge. A tripwire script checks that an audit wrote nothing outside its own run folder.
 
 ## Key parts
 
-- **Shared rules** — `RULES.md` is the contract every `*/SKILL.md` begins by pointing to ("read this file and follow it"). Rule 6 of it is the "audit wrote nothing outside its run folder" check.
-- **Tripwire** — `check-clean.ts` snapshots the state of one or more git repos before an audit and compares it afterwards. `run-check-clean.ts` is the thin `tsx` CLI wrapper that passes its arguments through and uses the result as the exit code. The logic is kept separate so a unit test can import it.
-- **Audit skills** — one directory per audit:
-  - Compliance and security: `compliance-backend`, `compliance-frontend`, `owasp-asvs`, `rate-limit-keys`.
-  - API standards: `api-http`, `api-style`.
-  - Code and tests: `code-shape`, `comments`, `silent-failures`, `suite-bloat`, `test-honesty`, `cast-honesty`.
-  - Design and spec: `ddd-drift`, `spec-drift`, `spec-gaps`, `reachability`, `event-delivery`.
-- **Rule registries (YAML)**
-  - `compliance-rules.yaml` is shared by the backend and frontend compliance skills. Each filters rules by `responsibility` and reads only its own `evidence.<side>` hints.
-  - `api-standards.yaml` is read by `api-http` (eight HTTP web standards) and `api-style` (Zalando, or Google AIP if the API clearly leans that way). It has the same top-level shape (`version`, `rules`) as `compliance-rules.yaml` but different per-rule fields.
-  - `owasp-asvs/asvs.yaml` is a hand-maintained set of OWASP ASVS 5.0.0 backend requirements. It is licensed CC BY-SA 4.0, and that licence covers this file only.
-- **code-shape tooling** — `scripts/generate-shallow-candidates.ts` is the CLI, run as `npm run audit:shallow -- --out <dir>`. It writes a JSON report. `scripts/shallow-candidates.ts` does the counting with the TypeScript checker: small functions with few users, pure forwarders, unused optional parameters, and files with one or two importers. It only counts, and the audit makes every verdict. `large-by-design.yaml` is an allowlist of intentionally large files for the Large Class step. It is currently empty.
-- **test-honesty candidates** — `eslint.candidates.config.ts` is a report-only ESLint config. It lists tests whose assertions are all weak. It is not part of the lint gate because it is noisy, with about 113 hits for about 6 real findings. It runs through `npm run audit:test-candidates`.
+- **Audit skills** (`*/SKILL.md`): one per audit.
+  - Code quality: `code-shape`, `comments`, `silent-failures`, `reachability`, `suite-bloat`, `cast-honesty`, `test-honesty`.
+  - Design and spec: `ddd-drift`, `spec-drift`, `spec-gaps`, `event-delivery`, `rate-limit-keys`.
+  - API: `api-http` and `api-style`.
+  - Compliance and security: `compliance-backend`, `compliance-frontend` and `owasp-asvs`.
+- **`RULES.md`**: the common rules every audit follows. Rule 6 is the "tripwire" requirement.
+- **Rule registries (YAML)**:
+  - `compliance-rules.yaml` is shared by the backend and frontend compliance audits. Each audit filters rules by `responsibility` and reads only its own `evidence.<side>` hints.
+  - `api-standards.yaml` is read by `api-http` (eight HTTP web standards) and `api-style` (one style guide: Zalando, unless the API leans Google AIP). Each rule points at a standard's clause, the repo places to inspect, and whether a known difference excuses it.
+  - `owasp-asvs/asvs.yaml` holds the backend OWASP ASVS 5.0.0 requirements, with verbatim text and evidence hints pointing at documentation pages.
+- **Tripwire** (`check-clean.ts`, `run-check-clean.ts`): `check-clean.ts` snapshots the state of one or more git repos before an audit and compares it afterwards, to detect writes outside the run folder. `run-check-clean.ts` is the thin `tsx` CLI wrapper that turns the result into an exit code. The logic is kept separate so a unit test can import it.
+- **`code-shape/` helpers**:
+  - `scripts/shallow-candidates.ts` uses the TypeScript checker to count facts about shallow code. It counts small functions with few users, pure forwarders, unused optional parameters, and files with one or two importers. It only counts, and the audit makes every verdict.
+  - `scripts/generate-shallow-candidates.ts` is the CLI that writes the JSON report. It runs via `npm run audit:shallow -- --out <dir> [path...]`.
+  - `large-by-design.yaml` is an allowlist of intentionally large files for the Large Class step. It currently has no entries.
+- **`test-honesty/eslint.candidates.config.ts`**: a report-only ESLint config that lists tests whose assertions are all weak. It is not part of the lint gate and is run via `npm run audit:test-candidates`. It produces about 113 hits for about 6 real findings.
 
 ## How it connects
 
-The supplied evidence names the neighbouring modules but doesn't describe the links, so I'm only stating what it supports. This module sits under `scripts/`, and its helpers run through npm scripts defined at the repository root (`audit:shallow`, `audit:test-candidates`). The audits use git repo state for the tripwire. The rest of the dependency list (`docs/understand/`, `docs/understand/defences/`, `scripts/scaffold/`, `shared/cases/`, `shared/contracts/`) is probably the code and documentation the audits inspect. I can't confirm the exact relationships from the files given.
+The module is wired to the repo through `npm run` scripts (`audit:shallow`, `audit:test-candidates`) and sits under `scripts/` with the other tooling. The audits inspect the repository root and its code, and the compliance, API and ASVS skills judge that code against their YAML registries. The tripwire works on git repo state. The dependency graph also links this module to `scripts/scaffold/` and `shared/`, but the provided material doesn't describe those relationships.
 
 ## Where to start
 
-- `RULES.md` — the ground rules every audit skill follows, including the tripwire rule.
-- A single `SKILL.md`, such as `code-shape/SKILL.md`, together with its helper scripts. It shows how an audit, its registry and its candidate-generating tooling fit together.
+- `RULES.md`: the contract every audit follows, including the tripwire rule.
+- Any one `SKILL.md` that matches your interest, such as `code-shape/SKILL.md`. It shows how a skill combines the rules, a registry and helper scripts.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_scripts_audit["scripts/audit/"]
-    m_docs_understand["docs/understand/<br/>58 files"]
-    m_docs_understand_defences["docs/understand/defences/<br/>20 files"]
-    m_scripts["scripts/<br/>50 files"]
+    m_scripts["scripts/<br/>22 files"]
     m_scripts_scaffold["scripts/scaffold/<br/>10 files"]
-    m_shared_cases["shared/cases/<br/>12 files"]
-    m_shared_contracts["shared/contracts/<br/>10 files"]
-    m_scripts_audit --- m_docs_understand
-    m_scripts_audit --- m_docs_understand_defences
+    m_shared["shared/<br/>35 files"]
     m_scripts_audit --- m_scripts
     m_scripts_audit --- m_scripts_scaffold
-    m_scripts_audit --- m_shared_cases
-    m_scripts_audit --- m_shared_contracts
+    m_scripts_audit --- m_shared
     style m_scripts_audit stroke-width:3px
 ```
 
-[[boilerplate-node-backend_ROOT|/ (repository root)]] · [[boilerplate-node-backend_docs_understand|docs/understand/]] · [[boilerplate-node-backend_docs_understand_defences|docs/understand/defences/]] · [[boilerplate-node-backend_scripts|scripts/]] · [[boilerplate-node-backend_scripts_scaffold|scripts/scaffold/]] · [[boilerplate-node-backend_shared_cases|shared/cases/]] · [[boilerplate-node-backend_shared_contracts|shared/contracts/]]
+[[boilerplate-node-backend_ROOT|/ (repository root)]] · [[boilerplate-node-backend_scripts|scripts/]] · [[boilerplate-node-backend_scripts_scaffold|scripts/scaffold/]] · [[boilerplate-node-backend_shared|shared/]]
 
 ## Files
 - `scripts/audit/RULES.md` — Every `scripts/audit/*/SKILL.md` starts with "read this file and follow it".
 - `scripts/audit/api-http/SKILL.md` — name: api-http
-- `scripts/audit/api-standards.yaml` — This is the rule registry for the API-standards audits. Two audit skills read it. `api-http` judges the eight HTTP web standards, and `api-style` judges one style guide, which is Zalando unless the API clearly leans Google AIP. Each rule ties a clause of an external standard to the places in the repo where compliance can be checked. It has the same top-level shape as `compliance-rules.yaml` (`version`, `rules`) but different per-rule fields.
+- `scripts/audit/api-standards.yaml` — A YAML registry of API-standards rules that two audits read. `scripts/audit/api-http/SKILL.md` judges the eight HTTP web standards, and `scripts/audit/api-style/SKILL.md` judges one style guide: Zalando, unless the API clearly leans Google AIP. The top shape (`version`, `rules`) matches `compliance-rules.yaml`, but the per-rule fields differ. Each rule points at a standard's clause, the places in the repo to inspect, and whether a known difference excuses it.
 - `scripts/audit/api-style/SKILL.md` — name: api-style
 - `scripts/audit/cast-honesty/SKILL.md` — name: cast-honesty
 - `scripts/audit/check-clean.ts` — The audit "tripwire" (rule 6 of `scripts/audit/RULES.md`): it detects whether an audit wrote anything outside its own run folder. It snapshots the state of one or more git repos before the audit and compares it afterwards. The logic lives apart from the CLI wrapper so the unit test can import it without executing it.
@@ -79,7 +76,7 @@ flowchart LR
 - `scripts/audit/ddd-drift/SKILL.md` — name: ddd-drift
 - `scripts/audit/event-delivery/SKILL.md` — name: event-delivery
 - `scripts/audit/owasp-asvs/SKILL.md` — name: owasp-asvs
-- `scripts/audit/owasp-asvs/asvs.yaml` — A hand-maintained registry of OWASP ASVS 5.0.0 requirements for the backend half of the app. The ASVS audit skill (`SKILL.md`) reads it to drive a requirement-by-requirement security audit. The requirement text comes verbatim from the official v5.0.0 CSV, generated once on 2026-11-25 and edited by hand since (there is no generator). Only the `evidence` hints are original. The file is a separate work under CC BY-SA 4.0, and that licence covers this file alone, not the surrounding repository.
+- `scripts/audit/owasp-asvs/asvs.yaml` — A YAML registry of OWASP ASVS 5.0.0 requirements (the backend half) that the ASVS audit skill reads. Each row holds the verbatim requirement text plus "evidence" hints that point at documentation pages describing the relevant defence. The audit re-reads each rule against the standard and decides from the code.
 - `scripts/audit/rate-limit-keys/SKILL.md` — name: rate-limit-keys
 - `scripts/audit/reachability/SKILL.md` — name: reachability
 - `scripts/audit/run-check-clean.ts` — Executable command-line entry point (`#!/usr/bin/env tsx`) for the audit tripwire (rule 6 of the audit rules). It is a thin wrapper that passes command-line arguments to the real logic in `check-clean.ts` and uses the result as the process exit code.
