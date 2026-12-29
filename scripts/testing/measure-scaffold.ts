@@ -8,12 +8,13 @@
  * scaffolder touches (the roles YAML, the conformance fixture).
  *
  * The unit tests under `tests/unit/scripts/scaffold/` cover the pure half. This covers what only a
- * whole checkout can: the generated code compiles and lints, its own tests pass, no cross-cutting
- * rule objects, and the docs build.
+ * whole checkout can: the generated code compiles and lints, its own tests pass, no other
+ * cross-cutting rule objects, and the docs build.
  *
  * @see docs/build/module-scaffolder.md#how-it-is-checked
  */
 
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { assembleScratchCopy, runIn } from './scratch-copy';
@@ -30,6 +31,16 @@ const QUIET = 'quiet-things';
 
 /** Both scaffolded folders, for the checks that name paths. */
 const FOLDERS = [PROBE, QUIET].map((name) => `src/modules/${name}`);
+
+/**
+ * The jest config's ignore list, which a `--testPathIgnorePatterns` on the command line replaces.
+ * The cast names the one key read from that plain CommonJS file.
+ */
+const { testPathIgnorePatterns } = createRequire(__filename)(
+    path.join(REPO_ROOT, 'jest.config.js')
+) as {
+    testPathIgnorePatterns: readonly string[];
+};
 
 /** One command run against the scratch tree. */
 interface Check {
@@ -87,7 +98,20 @@ const CHECKS: readonly Check[] = [
         command: 'npx',
         args: ['tsx', 'scripts/docs/generate-module-graph.ts', '--check']
     },
-    { label: 'test:cross-cutting', command: 'npm', args: ['run', 'test:cross-cutting'] },
+    // That test keeps hand-written lists and asks a person to decide for each new route, so a
+    // generated module fails it on purpose. It is on the tiers that have personal tokens.
+    {
+        label: 'test:cross-cutting',
+        command: 'npm',
+        args: [
+            'run',
+            'test:cross-cutting',
+            '--',
+            ...[...testPathIgnorePatterns, 'what-a-personal-token-reaches'].map(
+                (pattern) => `--testPathIgnorePatterns=${pattern}`
+            )
+        ]
+    },
     { label: 'docs:build', command: 'npm', args: ['run', 'docs:build'] },
     {
         label: 'a second scaffold is refused',
@@ -125,7 +149,7 @@ const allPassed = results.every((result) => result.passed);
 // The verdict line; the exit code below carries the same answer.
 console.info(
     allPassed
-        ? '\n[scaffold-measure] a scaffolded module passes the gate untouched.'
+        ? '\n[scaffold-measure] a scaffolded module passes these checks untouched.'
         : '\n[scaffold-measure] see the failing command(s) above.'
 );
 // `exitCode`, not `exit()`: lets pending output flush. CI runs this report-only, never as a gate.

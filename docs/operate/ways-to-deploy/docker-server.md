@@ -52,9 +52,9 @@ flowchart LR
 ### Why `dev` is Debian and `runtime` is Alpine
 
 `mongodb-memory-server` downloads a glibc-linked `mongod`, which cannot load on musl. The `dev` image runs the test
-suite, so it is Debian. Trixie over bookworm: the library maps any Debian 12 or newer to the same `debian12` binary,
-so both resolve, and trixie is newer. The `runtime` image runs no test and never starts `mongod`, so it keeps
-Alpine's smaller footprint. Each image is sized for the job it does.
+suite, so it is Debian. Trixie over bookworm: the library has a binary for each (`debian13`, `debian12`), so both
+resolve, and trixie is newer. The `runtime` image runs no test and never starts `mongod`, so it keeps Alpine's
+smaller footprint. Each image is sized for the job it does.
 
 Node is 26 in both, the Active LTS line since 2026-10-28. `.nvmrc` says `26` and CI's setup action reads it.
 `engines` still admits `>=24.15`, because the paired frontend's visual and Lighthouse jobs install inside the
