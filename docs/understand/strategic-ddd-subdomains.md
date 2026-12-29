@@ -25,7 +25,7 @@ differs, and use the simplest thing that works everywhere else.
 | `supporting` | specific to this business, not a differentiator — keep it plain | none in this build today                                                 |
 | `generic`    | a solved problem, interchangeable with something bought         | `antibot`, `audit-logs`, `locales`, `notes`, `site`, `users`, `webhooks` |
 
-[The map](../modules/start.md#the-map) colours every module by its subdomain.
+[The map](../modules/start.md#the-map) marks every module with its subdomain.
 
 The rule that follows: **the label sets how much modelling a module earns; the complexity of its logic
 picks the pattern; any rule that clears

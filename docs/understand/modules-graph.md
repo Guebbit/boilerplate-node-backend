@@ -16,12 +16,12 @@ one here would only go stale. What follows is the **rules** the generated graph 
 today's shape as an example.
 :::
 
-Every arrow is an import across a module boundary, through the target's barrel; a module that needs another's data asks its barrel, never its files.
+Every use on the map is an import across a module boundary, through the target's barrel; a module that needs another's data asks its barrel, never its files.
 
 The reverse direction is domain events, and it is a **separate** graph on purpose — an event edge is
 exactly the edge that would have made the import graph a cycle. Every module page's generated neighbourhood graph draws its own event edges as dotted arrows.
 
-Every solid arrow is also one of four **kinds** — `conformist`, `customer-supplier`,
+Every import is also one of four **kinds** — `conformist`, `customer-supplier`,
 `published-language` or `shared-kernel` — though nothing on the map labels which; naming the kind
 is what turns "who touches `notes`?" into "what does changing `notes` cost?" — see
 [Strategic DDD](./strategic-ddd.md) for what each one means and how to tell them apart by hand.

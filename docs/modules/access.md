@@ -10,7 +10,7 @@ Headless. The tenant and membership model every role check reads, owned apart fr
 ::: tip At a glance
 **Owns** — the tenant and membership collections: who the tenants are, and who holds which role,
 where.
-**Depends on** — nothing. It sits low enough in the graph that [`account`](./account.md),
+**Depends on** — nothing. [`account`](./account.md),
 [`api-keys`](./api-keys.md) and [`users`](./users.md) all import it, never the reverse.
 **Breaks if you change** — the role-management refusal in `assignRole`, and `canChangeAccount`: the two things
 standing between any grant form, or any writer, and a privilege-escalation endpoint.

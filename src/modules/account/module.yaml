@@ -1,6 +1,7 @@
 summary: 'Who is making this request: signup, login, sessions, two-factor, OAuth and the account lifecycle.'
 subdomain: generic
 tags: [tier:core]
+floor: people
 dependsOn:
     - access # rolesOf, holdsStaffRole, grantableRoles
     - users # the User document — the repo's one shared kernel

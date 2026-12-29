@@ -356,8 +356,8 @@ describe('scaleMoneyByRate', () => {
 
     it('is exact on a value known to be float-imprecise: 19.90 in cents times 0.22/1.22', () => {
         /**
-         * `19.9 * 100 === 1989.9999999999998` — the exact float dust VAT.md flags. `toMinorUnits`
-         * already rounds it away; this confirms a SECOND multiply (the rate) on the result stays
+         * `19.9 * 100 === 1989.9999999999998` — the exact float dust of a major-unit price.
+         * `toMinorUnits` already rounds it away; this confirms a SECOND multiply (the rate) stays
          * exact too, rather than compounding the imprecision into an off-by-one cent.
          */
         const gross = toMinorUnits(19.9, EUR);

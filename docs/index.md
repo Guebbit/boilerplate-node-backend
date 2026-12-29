@@ -94,7 +94,7 @@ Big picture: architecture, layers, and request flow.
 
 One page per domain, top to bottom: what it owns, who depends on it, its collection fields, its
 routes, and everything it emits.
-Start at [the whole map](./modules/start.md) — every domain grouped by subdomain, every node clickable.
+Start at [the whole map](./modules/start.md) — every domain on its floor; click one to see what it uses and what uses it.
 
 ### [Tools](./understand/tool-map.md)
 

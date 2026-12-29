@@ -1,4 +1,5 @@
 summary: "Language discovery and the API's own message dictionary."
 subdomain: generic
 tags: [tier:core]
+floor: platform
 dependsOn: []

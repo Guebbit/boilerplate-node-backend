@@ -20,6 +20,20 @@ export const TIERS = ['empty', 'core', 'shop'] as const;
 /** One of {@link TIERS}. */
 export type Tier = (typeof TIERS)[number];
 
+/**
+ * The floors of the module map, top first: a module uses its own floor and the ones below. The one
+ * list of names; a fork adds its own floors here.
+ *
+ * @see docs/modules/start.md#the-map
+ */
+export const FLOORS = [
+    { floor: 'people', heading: 'People and access', hint: 'who may do what' },
+    { floor: 'platform', heading: 'Platform', hint: 'what any site needs' }
+] as const;
+
+/** One of {@link FLOORS}, as `module.yaml` spells it. */
+export type Floor = (typeof FLOORS)[number]['floor'];
+
 /** What a tier tag starts with; every other tag is free-form. */
 const TIER_PREFIX = 'tier:';
 
@@ -50,6 +64,11 @@ export const moduleDescriptorSchema = z
         summary: z.string(),
 
         subdomain: z.enum(['core', 'supporting', 'generic']),
+        /**
+         * The module's floor on the docs' module map, one of {@link FLOORS}. Optional, so a fork's
+         * modules keep parsing: one without it is drawn under "No floor yet".
+         */
+        floor: z.enum(FLOORS.map(({ floor }) => floor)).optional(),
         dependsOn: z.array(z.string()),
         /**
          * Labels. Exactly one is the module's tier, `tier:empty`, `tier:core` or `tier:shop`

@@ -1,6 +1,7 @@
 summary: 'Long-lived programmatic credentials, scoped to the same permission model a session uses.'
 subdomain: generic
 tags: [tier:core]
+floor: people
 dependsOn:
     - access # who manages keys (membersHolding), and the owner's role for the demotion check
     - account # the sessions-revoked event it listens to, and the session epoch rule through its friend file, never anything else

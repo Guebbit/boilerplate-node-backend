@@ -1,5 +1,6 @@
 summary: "Owns the audit trail; the read endpoint is its own, the platform operator's view lives in observability."
 subdomain: generic
 tags: [tier:core]
+floor: platform
 dependsOn:
     - account # the `read:Account` rule its `/account/consultations` route asks

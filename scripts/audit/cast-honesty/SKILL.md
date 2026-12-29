@@ -37,9 +37,9 @@ Output goes to `tmp/reports/audit-<run>/cast-honesty/<SCOPE>…`. `<run>` and `<
 
 Already machine-enforced, so skip it: an object literal cast to a type
 (`@typescript-eslint/consistent-type-assertions` with `objectLiteralTypeAssertions: 'never'`), an inline
-`as unknown as` (`no-restricted-syntax`, `bannedDoubleCasts` in `eslint.config.ts`), and a floating
-promise. A hit of those that exists anyway sits behind an `eslint-disable`: that is a candidate here
-(step 1).
+`as unknown as` (`no-restricted-syntax`, `bannedDoubleCasts` in `eslint.config.ts`), an `as never` in
+`src` and `scripts`, though not in tests (`bannedNeverCast`), and a floating promise. A hit of those
+that exists anyway sits behind an `eslint-disable`: that is a candidate here (step 1).
 
 | Question                                          | Owner                    |
 | ------------------------------------------------- | ------------------------ |

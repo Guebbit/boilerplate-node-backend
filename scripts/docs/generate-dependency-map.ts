@@ -11,7 +11,7 @@
  * Hand-kept: the group a package belongs to and its one-line purpose, in `./dependency-groups.ts`.
  *            A package no group claims and exactly one module imports needs no entry: ownership is
  *            derived and it is listed under that module. What is left (no group, no single owner)
- *            lands in "Ungrouped": visible, not a build failure, per the "less policing" stance.
+ *            stops the run, naming each one: a dependency comes in with its reason written down.
  *
  * @see docs/understand/modules.md#libraries-a-module-owns
  */
@@ -258,38 +258,27 @@ const moduleOwnedRow = (
     };
 };
 
-/** Packages with no hand group and no single owner: shared, but nobody described why yet. */
-const ungroupedTable = (
+/** Packages with no hand group and no single owner: nobody has said why they are here. */
+const ungrouped = (
     packages: string[],
     groups: DependencyGroup[],
     ownership: Map<string, Set<string>>
-): string => {
-    const leftover = packages.filter(
+): string[] =>
+    packages.filter(
         (packageName) =>
             groups.every((group) => !matchesGroup(packageName, group.match)) &&
             !soleModuleOwner(ownership.get(packageName))
     );
-    if (leftover.length === 0) return '';
 
-    return [
-        '',
-        '### Ungrouped',
-        '',
-        'Nobody has said why these are here yet — add a row to `./dependency-groups.ts`, or a case',
-        'to `./generate-dependency-map.ts` if the ownership rule itself is missing something.',
-        '',
-        '| Package | Imported from |',
-        '| --- | --- |',
-        ...leftover
-            .toSorted()
-            .map(
-                (packageName) =>
-                    `| \`${packageName}\` | ${[...(ownership.get(packageName) ?? [])].toSorted().join(', ') || '—'} |`
-            )
-    ].join('\n');
-};
+/** The failure for {@link ungrouped} packages: which ones, and where the one-line fix goes. */
+const ungroupedError = (packages: string[]): Error =>
+    new Error(
+        `[dependency-map] no group for ${packages.join(', ')}. Add each to a group in ` +
+            'scripts/docs/dependency-groups.ts: RUNTIME_GROUPS for a dependency, DEV_GROUPS ' +
+            'for a devDependency.'
+    );
 
-/** One half of the page — Runtime or Dev — as the markdown table plus any ungrouped leftovers. */
+/** One half of the page — Runtime or Dev — as the markdown table. */
 const renderTable = (
     packages: string[],
     groups: DependencyGroup[],
@@ -303,19 +292,25 @@ const renderTable = (
         '| --- | --- | --- | --- |',
         ...[...rows, ...(moduleRow ? [moduleRow] : [])].map(
             (row) => `| ${row.group} | ${row.packages} | ${row.purpose} | ${row.readMore} |`
-        ),
-        ungroupedTable(packages, groups, ownership)
-    ]
-        .filter((line) => line !== '')
-        .join('\n');
+        )
+    ].join('\n');
 };
 
-/** Writes every block into the page in one pass, or reports drift. */
+/**
+ * Writes every block into the page in one pass, or reports drift.
+ * @throws {Error} when a dependency has no group and no single owning module
+ */
 const apply = async (): Promise<number> => {
     const manifest = readManifest();
     const runtime = Object.keys(manifest.dependencies ?? {}).toSorted();
     const development = Object.keys(manifest.devDependencies ?? {}).toSorted();
     const ownership = readOwnership([...runtime, ...development]);
+
+    const leftover = [
+        ...ungrouped(runtime, RUNTIME_GROUPS, ownership),
+        ...ungrouped(development, DEV_GROUPS, ownership)
+    ];
+    if (leftover.length > 0) throw ungroupedError(leftover);
 
     return applyMarkerBlocks({
         file: PAGE,

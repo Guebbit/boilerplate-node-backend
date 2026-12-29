@@ -1,18 +1,18 @@
 /**
  * @module
- * One comment-hygiene check, over every comment in a file.
+ * Two comment-hygiene checks, over every comment in a file.
  *
  * `stale`:   a comment citing a `.ts`/`.tsx` file is checked against the files that exist, as
  *            `scripts/docs/check-references.ts` does for `docs/*.md` (shared machinery in
  *            `scripts/docs/repo-references.ts`). A `<placeholder>` segment
  *            (`src/modules/<name>/module.ts`, `--mutate '<path>.ts:10-40'`) says "this part
  *            varies" and is skipped, not flagged.
+ * `private`: a comment naming a file under `.work/`, or an all-capitals `<NAME>.md` git does
+ *            not track. Such a note is deleted when its change lands, so the reference dangles.
  * Exempt:    external URLs. A link to a `.ts` file elsewhere is what the third-party-code rule
  *            asks for, and this repo cannot control whether it rots.
- * Markdown:  NOT checked. A comment naming a root-level plan doc is wrong (CLAUDE.md: such a doc is
- *            written for one change and deleted when it lands), but no check holds it: a
- *            pattern matching every way a doc can be named would refuse prose, and one matching
- *            a filename missed a bare `OFFLINE_PAYMENTS_3`.
+ * Unchecked: any other `.md` name, and a plan named without its extension (`OFFLINE_PAYMENTS_3`):
+ *            a pattern that wide would refuse prose.
  * Untyped:   comments are not in the AST, so this walks the token stream.
  */
 
@@ -43,6 +43,12 @@ const TS_SEGMENT = String.raw`(?:[\w.-]+|<[\w-]+>)`;
 const TS_REFERENCE = new RegExp(String.raw`(?:${TS_SEGMENT}/)*${TS_SEGMENT}\.tsx?\b`, 'g');
 
 /**
+ * A reference to a private note: a file under `.work/` (the folder alone dangles from nothing),
+ * or an all-capitals markdown name, which {@link targets} then has to vouch for.
+ */
+const NOTE_REFERENCE = /\.work\/[\w./<>-]*[\w>]|(?<![\w-])[A-Z][A-Z0-9_-]*\.md\b/g;
+
+/**
  * The repo's tracked files, read once per lint run (not per file) — `git ls-files` is cheap once,
  * wasteful asked thousands of times over.
  */
@@ -71,25 +77,29 @@ const resolvesTsReference = (reference: string, filename: string): boolean => {
     );
 };
 
-/** `RuleCreator`'s two type parameters: this rule takes no options and reports one message. */
+/** `RuleCreator`'s first type parameter: this rule takes no options. */
 type Options = [];
 
-/** The one message this rule reports: a comment names a file that is not tracked. */
-type MessageIds = 'stale';
+/** The two messages: a `.ts` file that is gone, and a private note. */
+type MessageIds = 'stale' | 'private';
 
-/** Flags a `.ts`/`.tsx` reference inside a comment that does not resolve to a tracked file. */
+/** Flags a comment that names a `.ts` file git does not track, or a private note. */
 export const commentLinks = ESLintUtils.RuleCreator.withoutDocs<Options, MessageIds>({
     meta: {
         type: 'problem',
         docs: {
-            description: 'Comments may only reference a .ts/.tsx file that exists'
+            description:
+                'Comments may only reference a file git tracks: no lost .ts, no private note'
         },
         schema: [],
         messages: {
             stale:
                 '`{{reference}}` does not exist. A renamed or removed file leaves this comment ' +
                 'pointing at nothing — fix the reference, or wrap the varying part in ' +
-                '`<angle-brackets>` if it names a placeholder rather than a real file.'
+                '`<angle-brackets>` if it names a placeholder rather than a real file.',
+            private:
+                '`{{reference}}` is a private note: it is not tracked and is deleted when its ' +
+                'change lands, so this comment dangles. Keep the reason, drop the name.'
         },
         defaultOptions: []
     },
@@ -104,6 +114,16 @@ export const commentLinks = ESLintUtils.RuleCreator.withoutDocs<Options, Message
                         context.report({
                             loc: comment.loc,
                             messageId: 'stale',
+                            data: { reference: match[0] }
+                        });
+                    }
+
+                    for (const match of text.matchAll(NOTE_REFERENCE)) {
+                        // A `.work/` path never resolves: nothing under that folder is tracked.
+                        if (resolves(targets().targets, match[0])) continue;
+                        context.report({
+                            loc: comment.loc,
+                            messageId: 'private',
                             data: { reference: match[0] }
                         });
                     }
