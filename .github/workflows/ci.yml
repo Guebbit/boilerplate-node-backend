@@ -1303,7 +1303,7 @@ jobs:
             # https://github.com/docker/build-push-action
             - name: Build and push
               id: push
-              uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
               with:
                   context: .
                   file: docker/Dockerfile
@@ -1334,7 +1334,7 @@ jobs:
             # using the login above.
             # https://github.com/anchore/scan-action
             - name: Scan the pushed digest with Grype (report only)
-              uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+              uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
               with:
                   image: registry:${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}@${{ steps.push.outputs.digest }}
                   fail-build: false
