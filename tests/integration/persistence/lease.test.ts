@@ -50,17 +50,16 @@ describe('withLease', () => {
                 finishFirst = () => resolve(1);
             });
         });
-        // The first acquisition has landed once its lease document exists.
-        await eventually(() =>
-            leaseModel.exists({ _id: 'scheduled-jobs-test.fresh' }).then(Boolean)
-        );
+        // The body sets `finishFirst`: the lease document exists before it has run.
+        await eventually(() => finishFirst !== undefined, 10_000);
+        if (!finishFirst) throw new Error('the first caller never started its body');
 
         const second = withLease('scheduled-jobs-test.fresh', MINUTE_MS, () => {
             started.push(2);
             return Promise.resolve(2);
         });
         const secondResult = await second;
-        finishFirst?.();
+        finishFirst();
         const firstResult = await first;
 
         /**
