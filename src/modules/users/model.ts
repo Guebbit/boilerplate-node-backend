@@ -53,7 +53,8 @@ export interface UserRecord extends Omit<
 
     /**
      * The next step's date of an account whose address nobody confirmed: the lock while it is open,
-     * the erasure once `reap:unverified-accounts` locked it. Never on the wire.
+     * the erasure once `reap:unverified-accounts` locked it. On the wire only as
+     * `AccountView.unverifiedLockAt`, while it is a lock still ahead.
      */
     unverifiedDueAt?: Date;
 
@@ -795,8 +796,9 @@ userSchema.pre('save', function (this: UserDocument) {
 });
 
 /**
- * The {@link UserRecord} fields that never leave the server: secrets, 2FA material and the
- * reaper's own bookkeeping. One list feeds both the wire type ({@link UserWire}) and the
+ * The {@link UserRecord} fields that never leave the server through the `User` serializer:
+ * secrets, 2FA material and the reaper's own bookkeeping (`account` answers `unverifiedDueAt`
+ * itself). One list feeds both the wire type ({@link UserWire}) and the
  * serializer's strip ({@link applyUserTransform}), so neither can drift from the other.
  */
 const WIRE_OMITTED_FIELDS = [

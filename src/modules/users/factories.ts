@@ -39,7 +39,10 @@ export type UserOverrides = Omit<
     deletedBy?: 'reaper' | 'owner' | 'unverified';
     /** When an owner-scheduled erasure falls due. Never on the wire. */
     purgeAt?: Date;
-    /** An unconfirmed account's next step: the lock, then the erasure. Never on the wire. */
+    /**
+     * An unconfirmed account's next step: the lock, then the erasure. On the wire only as
+     * `AccountView.unverifiedLockAt`, while it is a lock still ahead.
+     */
     unverifiedDueAt?: Date;
     /** The reminder mails still to queue. Never on the wire. */
     unverifiedRemindersDue?: Date[];

@@ -11,7 +11,7 @@ import type { AuthContext } from '@types';
 import { getStaffIdleTimeSeconds, getStaffLifetimeSeconds } from './config';
 
 /** Whether the caller holds a tenant or platform role, which is what "staff" means here. */
-const isStaff = (roles: AuthContext['roles']): boolean =>
+export const isStaff = (roles: AuthContext['roles']): boolean =>
     roles.tenant !== null || roles.platform !== null;
 
 /**

@@ -414,7 +414,10 @@ rules:
           30 days later, with no person in the loop; the mailed link, a corrected address and a
           finished password reset open it, and staff can restore it
           (account/services/reap-unverified.ts).
-          [Legal judgement needed: whether automated-decision rules apply on core given the two-factor lockout and the inactivity reaper; provided by the user]
+          [Legal judgement needed: whether automated-decision rules apply on core given the
+          two-factor lockout, the inactivity reaper and the automatic lock and erasure of an account
+          whose address nobody confirmed; provided by the user] Lorem ipsum dolor sit amet,
+          consectetur adipiscing elit, sed do eiusmod tempor.
       evidence:
           backend:
               - src/modules/antibot/**, src/infrastructure/http/middlewares/human-challenge.ts, rate-limit.ts

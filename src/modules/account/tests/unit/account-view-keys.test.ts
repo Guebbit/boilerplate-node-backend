@@ -24,8 +24,13 @@ const setsBaseMember: AppModule['accountView'] = () =>
         }
     });
 
+/** A part that names the lock date, which only `account` may answer. */
+// @ts-expect-error `unverifiedLockAt` is the base answer's own member.
+const setsLockDate: AppModule['accountView'] = () =>
+    Promise.resolve({ unverifiedLockAt: '2030-01-08T00:00:00.000Z' });
+
 describe('AppModule.accountView', () => {
     it('takes a part that adds a member and refuses one that sets a base member', () => {
-        expect([addsOwnMember, setsBaseMember]).toHaveLength(2);
+        expect([addsOwnMember, setsBaseMember, setsLockDate]).toHaveLength(3);
     });
 });

@@ -11,10 +11,14 @@
  */
 
 import '@tests/contract';
-import { api, authenticateAs, authenticateAsRole } from '@tests/http';
+import { api, authenticateAs, authenticateAsRole, loginBearer } from '@tests/http';
 import { unpackRules } from '@casl/ability/extra';
 import { createMongoAbility, subject, type MongoAbility } from '@casl/ability';
 import { setupTestDb } from '@tests/setup-test-db';
+import { setEnvironment } from '@tests/environment';
+import { DAY_MS, MINUTE_MS } from '@domain-primitives/time';
+import { seedMembership } from '@modules/access/tests/factories';
+import { createUser } from '@modules/users/tests/factories';
 import { permissionModelVersion, PERMISSION_RULES } from '@kernel/permissions';
 import { logger } from '@infrastructure/adapters/logger';
 import { setAccountViews } from '../../session/account-view';
@@ -179,5 +183,77 @@ describe('GET /account with a module’s part', () => {
 
         expect(response.status).toBe(500);
         expect(response.body).not.toHaveProperty('abilities');
+    });
+});
+
+/** A lock date three days out, as the job would have stored it. */
+const ahead = () => new Date(Date.now() + 3 * DAY_MS);
+
+/** `GET /account` as the account that signs in with this address. */
+const readAccount = async (email: string) =>
+    api()
+        .get('/account')
+        .set('Authorization', await loginBearer(email))
+        .expect(200);
+
+describe('GET /account and the lock date of an address nobody confirmed', () => {
+    it('answers the stored date of an open, unconfirmed account', async () => {
+        const unverifiedDueAt = ahead();
+        const user = await createUser({ email: 'open@example.com', unverifiedDueAt });
+
+        const response = await readAccount(user.email);
+
+        expect(response.body.unverifiedLockAt).toBe(unverifiedDueAt.toISOString());
+    });
+
+    it.each([
+        [
+            'a confirmed address with a date left over',
+            () =>
+                createUser({
+                    email: 'confirmed@example.com',
+                    verifiedAt: new Date(),
+                    unverifiedDueAt: ahead()
+                })
+        ],
+        [
+            'a tenant role',
+            () => createUser({ email: 'editor@example.com', unverifiedDueAt: ahead() }, 'editor')
+        ],
+        [
+            'a platform role alone',
+            async () => {
+                const user = await createUser({
+                    email: 'operator@example.com',
+                    unverifiedDueAt: ahead()
+                });
+                await seedMembership(user.id, null, 'platform', 'operator');
+                return user;
+            }
+        ],
+        ['no stored date', () => createUser({ email: 'dateless@example.com' })],
+        [
+            'a date that has passed',
+            () =>
+                createUser({
+                    email: 'late@example.com',
+                    unverifiedDueAt: new Date(Date.now() - MINUTE_MS)
+                })
+        ]
+    ])('answers no date for %s', async (_case, makeAccount) => {
+        const user = await makeAccount();
+
+        const response = await readAccount(user.email);
+
+        expect(response.body).not.toHaveProperty('unverifiedLockAt');
+    });
+
+    it('answers no date while the lock is switched off, whatever is stored', async () => {
+        setEnvironment({ NODE_UNVERIFIED_DELETE_DAYS: '0' });
+        const user = await createUser({ email: 'off@example.com', unverifiedDueAt: ahead() });
+
+        const response = await readAccount(user.email);
+
+        expect(response.body).not.toHaveProperty('unverifiedLockAt');
     });
 });

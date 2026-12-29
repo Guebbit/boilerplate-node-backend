@@ -1,7 +1,8 @@
 # What `account` adds to the root contract: the session, OAuth providers and Terms version
-# of `Config` (`GET /config`), and the session activity of `AccountView` (`GET /account`). A
-# fragment, not a document: it is merged into the root by the bundler (`x-properties-from`,
-# `scripts/contracts/openapi-extensions.ts`), and goes with the module when the module is removed.
+# of `Config` (`GET /config`), and the session activity and lock date of `AccountView`
+# (`GET /account`). A fragment, not a document: it is merged into the root by the bundler
+# (`x-properties-from`, `scripts/contracts/openapi-extensions.ts`), and goes with the module when the
+# module is removed.
 x-extends:
     Config: [ConfigAccount]
     AccountView: [AccountViewActivity]
@@ -26,3 +27,11 @@ components:
             properties:
                 activity:
                     $ref: './openapi.yaml#/components/schemas/SessionActivity'
+                # Here and never on `Account`: the sign-up answer is an `Account`, and a refused
+                # address must get the same one.
+                unverifiedLockAt:
+                    type: string
+                    format: date-time
+                    description: >-
+                        The earliest moment this unconfirmed account can be locked. Absent when no
+                        date is set or the moment has passed.

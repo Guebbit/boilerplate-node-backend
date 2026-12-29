@@ -1172,9 +1172,9 @@ components:
         # What `GET /account` answers: the account as its holder sees it, plus what a client needs
         # to render from it without a second call. A separate schema, not optional members on
         # `Account`: `PUT`/`PATCH` replace an `Account`, and `abilities`/`activity` are not theirs to
-        # write. Lives here, beside `Account`, because the field list is shared by anchor; the two
-        # extras are added by the modules that own them (`access`: abilities, `account`: activity),
-        # from their own `openapi.root.yaml`.
+        # write. Lives here, beside `Account`, because the field list is shared by anchor; the
+        # extras are added by the modules that own them (`access`: abilities, `account`: activity and
+        # the lock date), from their own `openapi.root.yaml`.
         AccountView:
             type: object
             additionalProperties: false

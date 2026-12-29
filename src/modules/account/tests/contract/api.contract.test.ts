@@ -1317,8 +1317,26 @@ describe('POST /account/email-verification/resend and /account/email-verificatio
 
         expect(response.status).toBe(201);
         expect(response.body.verifiedAt).toBeUndefined();
+        // A refused address gets the same answer, and has no date to give.
+        expect(response.body).not.toHaveProperty('unverifiedLockAt');
 
         expect(await readVerifyToken(response.body.id)).toBeDefined();
+    });
+
+    it('answers a refused address like a real sign-up, without a lock date, and stores nothing', async () => {
+        setEnvironment({ NODE_ANTIBOT_EMAIL_POLICY: 'disposable' });
+
+        const response = await api().post('/account/signup').send({
+            email: 'someone@mailinator.com',
+            username: 'disposableuser',
+            password: PLAIN_PASSWORD,
+            passwordConfirm: PLAIN_PASSWORD,
+            termsAccepted: true
+        });
+
+        expect(response.status).toBe(201);
+        expect(response.body).not.toHaveProperty('unverifiedLockAt');
+        expect(await userRepository.findOne({ email: 'someone@mailinator.com' })).toBeNull();
     });
 
     /**

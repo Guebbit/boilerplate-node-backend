@@ -20,6 +20,7 @@ import {
     PERMISSION_RULES
 } from '@kernel/permissions';
 import type { AppModule } from '@kernel/registry';
+import type { UserDocument } from '@modules/users';
 import { accountUserService } from '@modules/users/friends/account';
 import type {
     Abilities,
@@ -30,7 +31,8 @@ import type {
     PackedRules,
     SessionActivity
 } from '@types';
-import { idleLimitMilliseconds, staffCapEndsAt } from './idle';
+import { accountConfig } from '../config';
+import { idleLimitMilliseconds, isStaff, staffCapEndsAt } from './idle';
 import { resolveOwner, resolveProof } from './auth-context';
 import type { IssuedSession } from './strategy';
 
@@ -127,10 +129,10 @@ export const activityOf = (context: AuthContext): SessionActivity => {
 };
 
 /**
- * What `account` itself fills in the answer: the account's own fields, `abilities` and `activity`.
- * A module's part cannot name them, so it can never overwrite one.
+ * What `account` itself fills in the answer: the account's own fields, `abilities`, `activity` and
+ * `unverifiedLockAt`. A module's part cannot name them, so it can never overwrite one.
  */
-type BaseAccountKeys = keyof Account | 'abilities' | 'activity';
+type BaseAccountKeys = keyof Account | 'abilities' | 'activity' | 'unverifiedLockAt';
 
 /**
  * What one module's `accountView` may answer: members of `AccountView` that `account` does not
@@ -177,21 +179,43 @@ export const setAccountViews = (
 };
 
 /**
- * What `GET /account` answers: the account plus the abilities and the idle clock, and whatever
- * other modules add for this person (see `AppModule.accountView`).
+ * The earliest moment this account can be locked because nobody confirmed its address. The stored
+ * date alone is not enough: until the job's next run it outlives a staff role, the lock being
+ * switched off, and its own moment.
+ *
+ * @param user - the account
+ * @param roles - the caller's roles; staff are never locked
+ * @returns the moment, or `undefined` when no lock is planned
+ * @see docs/understand/data-retention-accounts.md#never-confirmed-locked-then-erased
+ */
+const unverifiedLockOf = (
+    { verifiedAt, unverifiedDueAt }: Pick<UserDocument, 'verifiedAt' | 'unverifiedDueAt'>,
+    roles: AuthContext['roles']
+): Date | undefined =>
+    accountConfig().NODE_UNVERIFIED_DELETE_DAYS > 0 &&
+    !verifiedAt &&
+    !isStaff(roles) &&
+    unverifiedDueAt &&
+    unverifiedDueAt.getTime() > Date.now()
+        ? unverifiedDueAt
+        : undefined;
+
+/**
+ * What `GET /account` answers: the account plus the abilities, the idle clock and the lock date of
+ * an unconfirmed address, and whatever other modules add for this person (see
+ * `AppModule.accountView`).
  *
  * @param user - the account, as the users module reads it (with its pending email)
  * @param context - the resolved signed-in caller
  */
-export const accountViewOf = (
-    user: Parameters<typeof accountUserService.toAccount>[0],
-    context: AuthContext
-): Promise<AccountView> =>
+export const accountViewOf = (user: UserDocument, context: AuthContext): Promise<AccountView> =>
     Promise.all(accountViews.map((part) => part(context.id))).then((parts) => {
+        const lockAt = unverifiedLockOf(user, context.roles);
         const view: AccountView = {
             ...accountUserService.toAccount(user, context.roles.tenant),
             abilities: abilitiesOf(context),
-            activity: activityOf(context)
+            activity: activityOf(context),
+            ...(lockAt && { unverifiedLockAt: lockAt.toISOString() })
         };
         // Each module's members are ones the base answer lacks, so merge order decides nothing.
         for (const part of parts) Object.assign(view, part);

@@ -275,9 +275,13 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 ## Abilities {#abilities}
 
 `GET /account` carries the caller's packed rules in both scopes as `abilities`, and the idle
-clock as `activity`. A sign-in answer carries the whole `account` view (`AuthTokens.account`), and
-a refresh answer carries `abilities`, so a client needs no follow-up read. A client renders from
-the server's rules instead of a copy. An API key reads nothing of this: its own record lists the
+clock as `activity`. An account whose address nobody confirmed also gets `unverifiedLockAt`, the
+earliest moment it
+[can be locked](../understand/data-retention-accounts.md#never-confirmed-locked-then-erased); staff
+never do. The sign-up answer does not carry it, because a refused address gets the same answer.
+A sign-in answer carries the whole `account` view (`AuthTokens.account`), and a refresh answer
+carries `abilities`, so a client needs no follow-up read. A client renders from the server's rules
+instead of a copy. An API key reads nothing of this: its own record lists the
 permissions it was minted with.
 A personal token's `abilities` list its own rules, cut down to what its owner holds, never the owner's whole set. It also carries `grantableRoles`: the tenant roles the
 caller may assign through the user writes. The list comes from `grantableRoles` in the
@@ -291,7 +295,7 @@ The account answer is the one place a client learns about the person it is signe
 some of what it needs is another module's: a module that knows something about the person says so. A module declares `accountView(userId)` on its manifest
 (a field `account` itself adds to the kernel's module type, `session/account-view.ts`) and returns only
 the members its own `openapi.root.yaml` adds to `AccountView`; the type refuses an account field,
-`abilities` and `activity`, so a part can never overwrite one. `account` collects every enabled module's answer in
+`abilities`, `activity` and `unverifiedLockAt`, so a part can never overwrite one. `account` collects every enabled module's answer in
 `onRegistered` (`session/account-view.ts`) and merges it into `GET /account`, the email-change
 answer and the three sign-in answers, without importing the module. A build without the module
 neither answers nor declares the members. It costs one read per module per answer.
@@ -629,7 +633,7 @@ The walk ([Contract request data](../build/contract-request-data.md)) cannot rea
 
 - `AccountExportResponse` lives in `account/openapi.yaml` as a stub (`exportedAt`, `profile`); each contributing module adds its part, and the bundler assembles the response ([Contract fragmentation: state](../build/contract-fragmentation-state.md)). The password fields are `account`'s own.
 - It declares two tags, `Auth` and `Account`, over one base path.
-- `access` and `account` both extend `AccountView` (`GET /account`): `access` adds the abilities, `account` the profile.
+- `access` and `account` both extend `AccountView` (`GET /account`): `access` adds the abilities, `account` the idle clock and the lock date.
 - The `x-redirect-query` example is the OAuth callback's `error` (`account/openapi.yaml`, the redirect's `?error=` codes), read by both repos' generated `REDIRECT_QUERY_ENUMS`.
 
 ## Its OAuth port and development double

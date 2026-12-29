@@ -9,6 +9,7 @@ import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api } from '@tests/http';
 import { cookieHeader } from '@tests/cookies';
+import { DAY_MS } from '@domain-primitives/time';
 import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { getSessionMode } from '../../session/config';
 
@@ -28,6 +29,15 @@ describe('a password sign-in', () => {
         expect(login.body.account.abilities.tenant.length).toBeGreaterThan(0);
         expect(login.body.account.abilities).not.toHaveProperty('subjects');
         expect(typeof login.body.account.activity.lastActiveAt).toBe('string');
+    });
+
+    it('tells an unconfirmed account when it can be locked', async () => {
+        const unverifiedDueAt = new Date(Date.now() + 3 * DAY_MS);
+        const user = await createUser({ email: 'unconfirmed@example.com', unverifiedDueAt });
+
+        const login = await signIn(user.email);
+
+        expect(login.body.account.unverifiedLockAt).toBe(unverifiedDueAt.toISOString());
     });
 
     it('answers a staff sign-in with the whole idle timeout and the whole lifetime cap left', async () => {

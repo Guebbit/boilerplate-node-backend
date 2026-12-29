@@ -48,10 +48,11 @@ paths:
             tags: [Account]
             summary: Current user info
             description: |
-                Returns the full profile of the currently authenticated user, plus two read-only
+                Returns the full profile of the currently authenticated user, plus three read-only
                 members that ride with it so a client needs no second call: `abilities` (the
-                rules the SERVER enforces, packed for the client to evaluate) and `activity` (the
-                session's idle clock).
+                rules the SERVER enforces, packed for the client to evaluate), `activity` (the
+                session's idle clock) and `unverifiedLockAt` (the lock date of an address nobody
+                confirmed, when there is one).
 
                 `abilities` is the same object a sign-in and a token refresh carry. The client's
                 copy has NO AUTHORITY: it decides what to render, never what is allowed, and every

@@ -10,6 +10,7 @@ import { api, loginBearer, staleBearerFor } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { setEnvironment } from '@tests/environment';
 import { advanceDate, freezeDate } from '@tests/clock';
+import { DAY_MS, HOUR_MS } from '@domain-primitives/time';
 import { observePort } from '@tests/ports';
 import * as auditPort from '@infrastructure/observability/audit';
 import { createUser, userRepository } from '@modules/users/tests/factories';
@@ -119,6 +120,19 @@ describe('POST /account/email-change', () => {
         expect(response.status).toBe(409);
         expect(response.body.errors[0].code).toBe('EMAIL_CHANGE_ALREADY_PENDING');
         expect(mockOutbox).toEqual([]);
+    });
+
+    it('answers the lock date it just moved at least a day away', async () => {
+        freezeDate();
+        const user = await createUser({
+            email: 'old@example.com',
+            unverifiedDueAt: new Date(Date.now() + HOUR_MS)
+        });
+
+        const response = await requestChange(await loginBearer(user.email), 'new@example.com');
+
+        expect(response.status).toBe(200);
+        expect(response.body.unverifiedLockAt).toBe(new Date(Date.now() + DAY_MS).toISOString());
     });
 
     it('replaces a pending address with a different one once the minute has passed', async () => {
