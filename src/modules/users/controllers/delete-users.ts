@@ -3,6 +3,7 @@
  * Controller for `DELETE /users/:id` and its `/hard` form — admin soft/hard delete.
  *
  * @see docs/modules/users.md#soft-delete-vs-erasure
+ * @see docs/understand/data-protection.md#what-this-page-is-not
  */
 
 import { createDeleteController } from '@infrastructure/surfaces/create-delete-controller';

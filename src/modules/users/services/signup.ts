@@ -18,14 +18,19 @@ export type SignupDecoyFields = Pick<
     | 'analyticsConsentAt'
     | 'termsAcceptedAt'
     | 'termsVersion'
+    | 'locale'
 >;
 
 /**
  * Construct a document WITHOUT persisting it — signup's anti-automation deception path answers
- * with a document that looks real and was never written, so a policy-refused attempt gets nothing
- * to distinguish it from a genuine one.
+ * with a document that looks real and was never written, so the body gives a policy-refused attempt
+ * nothing to tell it from a genuine one. Mongoose stamps the two dates only on a save, so they are
+ * set here, equal as on a new row.
  */
-export const buildSignupDecoy = (data: SignupDecoyFields) => userRepository.build(data);
+export const buildSignupDecoy = (data: SignupDecoyFields) => {
+    const now = new Date();
+    return userRepository.build({ ...data, createdAt: now, updatedAt: now });
+};
 
 /**
  * The fields a self-service signup may set — deliberately excludes `verifiedAt`/`active`/

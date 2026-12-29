@@ -5,6 +5,7 @@
  * request time is a restriction.
  *
  * @see docs/understand/data-retention-accounts.md#self-deletion-a-grace-under-one-month
+ * @see docs/understand/data-protection.md#what-this-page-is-not
  */
 
 import { type UserDocument } from '@modules/users';

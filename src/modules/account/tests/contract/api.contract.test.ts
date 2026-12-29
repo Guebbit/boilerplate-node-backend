@@ -35,7 +35,8 @@ import { MISSING_ID } from '@tests/ids';
 import { freezeDate, advanceDate } from '@tests/clock';
 import { reauthWindowSeconds } from '@kernel/config';
 
-import { plantToken, tokenRowOf } from '../factories';
+import { eventually } from '@tests/eventually';
+import { plantToken, sessionRowsOf, tokenRowOf, tokenRowsOf } from '../factories';
 import { sessionRepository } from '../../repository';
 import { emptyFileSandbox } from '@tests/file-sandbox';
 import { settleInlineExports } from '../../services/export';
@@ -94,6 +95,20 @@ const mailTo = (to: string) => {
     >;
     return enqueueEmail.mock.calls.find(([envelope]) => envelope.to === to);
 };
+
+/**
+ * A sign-up asked for in Italian, not the default language: the default would hide a decoy that
+ * ignores the request's.
+ */
+const signUpInItalian = (email: string, username: string) =>
+    api().post('/account/signup').set('Accept-Language', 'it').send({
+        email,
+        username,
+        password: PLAIN_PASSWORD,
+        passwordConfirm: PLAIN_PASSWORD,
+        analyticsConsent: true,
+        termsAccepted: true
+    });
 
 /** `Max-Age` of the named cookie on a response, in seconds. */
 const cookieMaxAge = (response: { headers: Record<string, unknown> }, name: string) => {
@@ -1323,20 +1338,43 @@ describe('POST /account/email-verification/resend and /account/email-verificatio
         expect(await readVerifyToken(response.body.id)).toBeDefined();
     });
 
-    it('answers a refused address like a real sign-up, without a lock date, and stores nothing', async () => {
+    it('answers a refused address in the shape of a real sign-up, and stores and mails nothing', async () => {
         setEnvironment({ NODE_ANTIBOT_EMAIL_POLICY: 'disposable' });
+        const headerNames = (headers: Record<string, unknown>) =>
+            Object.keys(headers)
+                .filter((name) => name !== 'set-cookie')
+                .toSorted();
 
-        const response = await api().post('/account/signup').send({
-            email: 'someone@mailinator.com',
-            username: 'disposableuser',
-            password: PLAIN_PASSWORD,
-            passwordConfirm: PLAIN_PASSWORD,
-            termsAccepted: true
+        const refused = await signUpInItalian('someone@mailinator.com', 'disposableuser');
+        const real = await signUpInItalian('genuine@example.com', 'genuine');
+
+        expect(refused.status).toBe(201);
+        expect(real.status).toBe(201);
+        // The order too: a script can read it.
+        expect(Object.keys(refused.body)).toEqual(Object.keys(real.body));
+        expect(real.body.locale).toBe('it');
+        expect(refused.body).toMatchObject({
+            locale: 'it',
+            active: real.body.active,
+            analyticsConsent: real.body.analyticsConsent,
+            termsVersion: real.body.termsVersion
         });
+        expect(real.body.updatedAt).toBe(real.body.createdAt);
+        expect(refused.body.updatedAt).toBe(refused.body.createdAt);
 
-        expect(response.status).toBe(201);
-        expect(response.body).not.toHaveProperty('unverifiedLockAt');
+        expect(headerNames(refused.headers)).toEqual(headerNames(real.headers));
+        expect(refused.headers.location).toBe(real.headers.location);
+        // The one documented difference: a refusal has no account to open a session for.
+        expect(setCookie(real, '__Host-session')).toBeDefined();
+        expect(refused.headers['set-cookie']).toBeUndefined();
+
+        // The route does not await its mail: when the later one is out, an earlier one would be too.
+        await eventually(() => mailTo('genuine@example.com') !== undefined);
+        expect(mailTo('genuine@example.com')).toBeDefined();
+        expect(mailTo('someone@mailinator.com')).toBeUndefined();
         expect(await userRepository.findOne({ email: 'someone@mailinator.com' })).toBeNull();
+        expect(await tokenRowsOf(refused.body.id)).toEqual([]);
+        expect(await sessionRowsOf(refused.body.id)).toEqual([]);
     });
 
     /**

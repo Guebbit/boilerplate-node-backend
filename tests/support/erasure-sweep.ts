@@ -38,6 +38,8 @@ export const collectionsNaming = async (needles: readonly string[]): Promise<str
  * argument: a collection added here is a decision to keep personal data, not a way to quiet a test.
  * The shop's own entries (orders, invoices) are added by the shop's test, so a build without the
  * shop is held to the shorter list.
+ *
+ * @see docs/understand/data-protection.md#what-this-page-is-not
  */
 export const KEPT_BY_LAW = {
     // Art. 6(1)(c) and (f), recital 49: the trail of what happened keeps actor and target ids.

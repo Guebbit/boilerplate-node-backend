@@ -250,6 +250,9 @@ No row for HIBP: only the first 5 hex characters of the password's SHA-1 leave t
 identifies no one. No row for the sign-in providers (Google, GitHub): the person picks one to sign
 in with, and the provider is their own controller, not ours to sign a DPA with.
 
+The legal points on this page are [engineering notes](../understand/data-protection.md#what-this-page-is-not): a legal expert must
+confirm them.
+
 The packed rules the frontend evaluates are published as `abilities` on `GET /account`, and on the sign-in and refresh answers; the frontend evaluates _those_, not a copy of the rules. A rule that demands a recent proof (`delete:User` carries `stepUp: critical`) is checked on the way in.
 
 ## Who can do what

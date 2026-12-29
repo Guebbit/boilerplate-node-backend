@@ -194,7 +194,7 @@ describe('signup', () => {
             /**
              * The ruse: an envelope indistinguishable from a genuine signup, built from a
              * document `isNew` marks as never saved — `post-signup.ts` reads that flag to keep
-             * the audit trail and the upload cleanup honest.
+             * the mail and the session honest.
              */
             expect(response.data.email).toBe('someone@mailinator.com');
             expect(response.data.isNew).toBe(true);

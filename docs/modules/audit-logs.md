@@ -47,6 +47,9 @@ erased with the account: `audit-logs` has no erase hook, and they expire with th
 (`NODE_AUDIT_RETENTION_DAYS`). That is the accountability ground (Art. 5(2), 17(3)(e)): the operator
 must be able to show who accessed personal data, also after the person is gone.
 
+The legal points on this page are [engineering notes](../understand/data-protection.md#what-this-page-is-not): a legal expert must
+confirm them.
+
 ## Who can do what
 
 Every rule this module declares and who holds it, role by role. The rule is what a route guard asks for; the set is what a role lists.

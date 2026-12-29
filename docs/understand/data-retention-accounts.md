@@ -110,6 +110,9 @@ about 14); a hijacked session or a mistake is undone before anything is lost.
 | So what discharges Art. 17?    | Only the purge. `purgeAt` is capped at one calendar month, at 00:00 UTC of that date, so no time zone sees it pass late and the hourly job fits inside           |
 | Why `min(N days, one month)`?  | 30 or 31 days overrun a month whenever February is in the window (31 January + 30 days is 2 March), so both bounds apply                                         |
 
+The legal points on this page are [engineering notes](./data-protection.md#what-this-page-is-not): a legal expert must
+confirm them.
+
 ```mermaid
 stateDiagram-v2
   [*] --> Active

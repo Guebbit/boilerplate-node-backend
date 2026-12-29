@@ -72,6 +72,9 @@ so explicitly: a soft delete emits `admin.user.soft_deleted`, a hard one `admin.
 actions rather than one `admin.user.deleted`, so "was this request actually closed out" is
 answerable from the log alone, not from remembering which flag an admin clicked.
 
+The legal points on this page are [engineering notes](../understand/data-protection.md#what-this-page-is-not): a legal expert must
+confirm them.
+
 [`access`](./access.md#when-the-account-is-erased) is one of the modules in that cascade: the account's roles, tenant and platform, leave in the same
 transaction as the row, so a failed erasure takes no role from an account that stays.
 

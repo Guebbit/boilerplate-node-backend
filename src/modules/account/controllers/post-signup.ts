@@ -66,7 +66,7 @@ export const postSignup = (
             if (data.isNew) {
                 /**
                  * Rung 2 refused this address — `signup` still hands back an unsaved document so
-                 * this answers exactly like a real signup, minus the verification email.
+                 * this answers like a real signup, minus the email and session cookie.
                  */
                 logAntibotRefusal('email-policy', request.method, request.path, 201);
                 authSignupTotal.inc({ status: 'refused' });

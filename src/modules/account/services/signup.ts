@@ -79,9 +79,9 @@ const guardBreachedPassword = (password: string): Promise<ResponseReject | undef
 
 /**
  * Rung 2 of the anti-automation ladder — off by default, see `adapters/antibot`. A refused
- * verdict answers exactly like a genuine signup, from a document this call never persists — a
- * script gets nothing to iterate on. The unsaved-document check is how the audit trail and the
- * upload cleanup still tell the two apart.
+ * verdict answers with the body of a genuine signup, from a document this call never persists;
+ * only the missing session cookie shows it. The unsaved-document check is how the audit trail,
+ * log, metric, mail and session tell the two apart.
  * @returns the decoy success, or `undefined` to let signup continue
  */
 const guardEmailPolicy = (input: SignupInput): Promise<ResponseSuccess<UserDocument> | undefined> =>
@@ -92,7 +92,9 @@ const guardEmailPolicy = (input: SignupInput): Promise<ResponseSuccess<UserDocum
                       email: input.email,
                       username: input.username,
                       ...analyticsAnswer(input.analyticsConsent),
-                      ...termsAcceptance()
+                      ...termsAcceptance(),
+                      // The answer shows it: the schema's default would give the refusal away.
+                      locale: getCurrentLocale()
                   })
               )
             : undefined
