@@ -1,44 +1,47 @@
 ---
 source: src/app/worker-process.ts
-source_sha256: 70f8f0a97e7955ce7560384dd02d2f76d1331ce6e2a581d5a2c85973bdbad33f
-context_sha256: 86b1f76be11812faab4388309af8692b51637b34bd76eb921fb42a7e0a1e7820
-generated_at: 2026-12-14T10:28:13.305651+00:00
+source_sha256: a888cf5ea0ea9b47db8348d8e68265cce6211e565732e63e7f84b77f9c3906f9
+context_sha256: 5754988faeb55d1278251e6a82503a609a3a095bf3919cc051e3c2dd9bfbf822
+generated_at: 2026-12-29T06:00:49.055715+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/worker-process.ts
 
 ## Purpose
-Defines the worker process: it consumes jobs from the broker (sending emails, processing images, delivering webhooks). The web process only publishes jobs. Each `worker` service runs one copy. The worker also exposes a small HTTP listener for the container health check and the Prometheus scrape (port `NODE_WORKER_PORT`). It does not serve API routes, run the scheduler (`cron` does), or hold the rate-limit store.
+Entry point for the worker process, one copy per `worker` service. It consumes jobs from the broker (sending email, digesting images, delivering webhooks). The web process only publishes jobs. The worker also runs a small HTTP listener for `GET /livez` (container health check) and the Prometheus scrape, on `NODE_WORKER_PORT`. It does not serve the API's routes, run the scheduler (`cron` does) or hold the rate-limit store.
 
 ## Key elements
-- `WorkerInstance` — interface returned by `createWorker`:
-  - `boot()` connects and binds every consumer, without opening the listener.
-  - `start()` runs `boot`, then opens the listener and resolves with the `Server`.
-  - `stop()` shuts down gracefully: stops consuming, lets running jobs settle, closes the stores.
-- `createWorker()` — the exported factory. It is synchronous and calls `registerModules(enabledModules, APP_CONFIG_SLICES)`. Connecting and consuming wait for `boot`/`start`. It tracks the opened `Server` in a closure variable and logs `Worker listening on port …` once bound.
-- `createWorkerApp()` (private) — builds the Express app:
-  - `helmet()` and a `Cache-Control: no-store` header on every response.
-  - `GET /livez`, which returns plain-text `ok`.
-  - Each module's `workerMounts` (`basePath` and `routes`), mounted in order.
-  - A final handler that returns the API's problem-details 404 via `rejectResponse(response, 404)`.
-- `bootWorker()` (private) — runs `bootProcess()`, then `registerWorkers()`, so consumers bind last.
+- `WorkerInstance` is the interface `createWorker` returns:
+  - `boot()` connects and binds every consumer without opening the listener.
+  - `start()` runs `boot`, then opens the listener, and resolves once it is bound.
+  - `stop()` shuts down gracefully: it stops consuming, lets running jobs settle and closes the stores.
+- `createWorker()` is the only export. It is synchronous, like `createApp`. It calls `registerModules(enabledModules, APP_CONFIG_SLICES)` and `installProcessErrorHandlers()`, then returns `{ boot, start, stop }`. Connecting and consuming wait for `boot`.
+- `bootWorker` (internal) runs `bootProcess()` and then `registerWorkers()`. Consumers bind last so a job renders with i18n and mail templates already loaded, not a bare key.
+- `createWorkerApp` (internal) builds the Express app:
+  - It applies `secureHeaders`.
+  - It sets `Cache-Control: no-store` on every response.
+  - `GET /livez` returns `ok` as `text/plain`.
+  - It mounts each enabled module's `workerMounts` (`basePath`, `routes`), which carry the Prometheus scrape.
+  - A fallthrough returns the API's problem-details 404 through `rejectResponse`.
+- `stop` is built with `createStop(() => activeServer, enabledModules, reset)`. The reset callback clears `activeServer`.
 
 ## Relationships
-- `./process-boot` — supplies `bootProcess` (shared with the web process) and `createStop`, which builds `stop` from the active server, the enabled modules and a reset callback.
-- `./workers` — `registerWorkers` binds the queue consumers after boot.
-- `./config` — `APP_CONFIG_SLICES` is passed to `registerModules`.
-- `src/modules.ts` — `enabledModules` provides the modules to register, their `workerMounts`, and the modules passed to `createStop`.
-- `@kernel/registry` — `registerModules`.
-- `@infrastructure/runtime/config` — `serverConfig().NODE_WORKER_PORT` gives the listener port.
-- `@infrastructure/runtime/server-lifecycle` — `listenOn` opens the listener.
-- `@infrastructure/http/response` — `rejectResponse` produces the 404.
-- `@infrastructure/adapters/logger` — logs the listening message.
-- Tests: `tests/unit/app/worker-process.test.ts` covers this file. `tests/unit/scripts/ops/reencrypt.test.ts` is also linked in the graph, but this file does not show how.
+- `./process-boot`: `bootProcess` is the same boot the web process uses. `createStop` supplies the shutdown logic.
+- `./workers`: `registerWorkers` binds the queue consumers after boot.
+- `./config`: `APP_CONFIG_SLICES` is passed to `registerModules`.
+- `@kernel/registry`: `registerModules` registers the modules, including event subscriptions and the config gate.
+- `../modules`: `enabledModules` supplies the `workerMounts` and the modules passed to `createStop`.
+- `./error-handling`: `installProcessErrorHandlers` is called at creation.
+- `./secure-headers` and `./security`: `secureHeaders` is the listener's middleware. `applyServerTimeouts` is applied to the server after it is bound.
+- `@infrastructure/runtime/config`: `serverConfig().NODE_WORKER_PORT` gives the port.
+- `@infrastructure/runtime/server-lifecycle`: `listenOn` opens the listener.
+- `@infrastructure/http/response`: `rejectResponse` produces the 404.
+- `@infrastructure/adapters/logger`: the `logger` reports the listening port.
+- Tests: `tests/unit/app/worker-process.test.ts` covers this file. `tests/unit/scripts/ops/reencrypt.test.ts` is a graph neighbor.
 
 ## Notes
-- Order matters. Modules register in `createWorker`, `bootProcess` runs next, and consumers bind last. A job taken before i18n is up would render a translation key instead of a sentence.
-- The listener binds on every interface, not loopback, so the scraper can reach it over the network. The only routes are the liveness probe and the token-guarded scrape.
-- `/livez` reports that the process answers, never the state of a dependency.
-- The worker app has no session, rate limit or locale middleware.
-- `boot` is exposed separately from `start` so consumers can be bound without opening the listener.
+- The listener binds on every interface, unlike a sidecar's loopback, because the scraper reaches the worker over the network. The only routes are the liveness probe and the token-guarded scrape.
+- `/livez` reports that the process answers. It never checks dependencies.
+- The worker app has no session, rate limit or locale handling.
+- `boot` and `start` both call `bootWorker`, so use one or the other, not both. The file doesn't guard against running it twice.

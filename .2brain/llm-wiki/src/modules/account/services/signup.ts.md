@@ -1,49 +1,55 @@
 ---
 source: src/modules/account/services/signup.ts
-source_sha256: 3dad5bffe088b8dbad1e69fcec1fd6ce0630d2ce5a5eba910fc1152a6c79fd7a
-context_sha256: 0c5263bb477ca982ff083093ce838e7952789a9a45eff001a458ad43a3dd5875
-generated_at: 2026-12-14T11:24:01.170812+00:00
+source_sha256: fd80a6f3779179afcf8e34958807850c1fc234d0abcd99a0e1323d39d5f13980
+context_sha256: fc7d35c2be3dadb43cfb2640b3d297c4ec3517b7a0e783560abf5d5d8d4eb824
+generated_at: 2026-12-29T06:23:50.054834+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/signup.ts
 
 ## Purpose
-Implements `POST /account/signup`. It parses and validates the body, runs the gates (breached-password check, then the anti-automation email policy), and then creates the account through the account user service. It also records audit and analytics events for the outcome. Logging in is handled in `./login`.
+Implements `POST /account/signup`. It parses the body, runs a series of gates (breached-password check, anti-automation email policy), then creates a self-service account. The account gets no role. Logging in lives in `./login`. The file also writes the audit and analytics records for each attempt.
 
 ## Key elements
-- `signup(body, callerContext)`: the exported entry point. It returns `Promise<ResponseSuccess<UserDocument> | ResponseReject>`.
-  - It parses `body` with `signupSchema`. A parse failure gives a 422 built from `validationErrors`.
-  - On success it chains the gates: `guardBreachedPassword`, then `guardEmailPolicy`, then `createAccountIfEmailFree`. The first one to answer decides the result.
-  - Afterwards it records the audit entry and, on a real signup, emits the analytics event.
-- `signupSchema`: the contract's `SignupBody` (strict, so an unknown key is a 422), extended with these fields:
-  - `analyticsConsent` uses `optionalBooleanSchema`.
-  - `termsAccepted` is decoded with `parseFormBoolean` and must be literally `true`. Otherwise it fails with `account.signup.terms-not-accepted`.
-  - A `superRefine` requires `passwordConfirm` to equal `password`. A mismatch is reported on the `passwordConfirm` path.
-- `SignupInput` (exported type): `z.infer` of `signupSchema`. `analyticsConsent` absent means nobody was asked and nothing is stored. `false` is a stored "no".
-- `guardBreachedPassword`: calls `assertPasswordNotBreached`. If it returns errors, the result is a 422 reject. Otherwise it returns `undefined` and signup continues.
-- `guardEmailPolicy`: calls `checkEmailPolicy`. A `'refused'` verdict returns a decoy success built by `accountUserService.buildSignupDecoy`. The decoy is never persisted. Otherwise it returns `undefined`.
-- `createAccountIfEmailFree`:
-  - It calls `accountUserService.emailTaken`. A taken email gives a 409 with `ERROR_CODES.EMAIL_ALREADY_USED`.
-  - Otherwise it calls `registerSelfService`, passing the current locale from `getCurrentLocale()`, then `enqueueIfPending`, and returns a success.
-  - A single `.catch` maps errors through `rejectDatabaseEnvelope('auth', error)`.
+- **`signupSchema`** (private): extends the contract's `SignupBody` with:
+  - `analyticsConsent`, via `optionalBooleanSchema`.
+  - `termsAccepted`, which decodes the multipart boolean with `parseFormBoolean` and must be literal `true`.
+  - A `superRefine` that checks `passwordConfirm` equals `password`.
+- **`SignupInput`**: the type inferred from `signupSchema`. Absent `analyticsConsent` means nobody was asked and nothing is stored. `false` is a stored "no".
+- **`guardBreachedPassword`**: calls `assertPasswordNotBreached` and returns a 422 reject if it reports errors. Otherwise it returns `undefined`.
+- **`guardEmailPolicy`**: calls `checkEmailPolicy`. On a `'refused'` verdict it returns a decoy success built by `accountUserService.buildSignupDecoy`. That document is never persisted, so a script gets nothing to iterate on. Otherwise it returns `undefined`.
+- **`createAccountIfEmailFree`**: calls `accountUserService.emailTaken`.
+  - If the email is taken, it returns a 409 `EMAIL_ALREADY_USED`.
+  - Otherwise it calls `registerSelfService` with the terms acceptance, the analytics answer, `unverifiedClock(new Date())` and the current locale. It then calls `enqueueIfPending`.
+  - A single `.catch` maps database errors through `rejectDatabaseEnvelope('auth', …)`.
+- **`signup(body, callerContext)`** (exported): the entry point. It runs `safeParse`, and a parse failure returns a 422 built from `validationErrors`. On success the gates run in order, and the first one to answer decides the result. Afterwards it records the audit entry and the analytics event.
 
 ## Relationships
-- **`@infrastructure/adapters/antibot`**: `checkEmailPolicy` is the rung-2 anti-automation check.
-- **`./breached-passwords`**: `assertPasswordNotBreached` supplies the breach errors.
-- **`@infrastructure/http/response`**: provides `generateSuccess`, `generateReject`, `validationErrors` and the `ResponseSuccess` and `ResponseReject` types.
-- **`@infrastructure/http/errors`**: `rejectDatabaseEnvelope` converts thrown errors into rejects.
-- **`@infrastructure/http/request` and `schemas`**: `parseFormBoolean` and `optionalBooleanSchema` decode the boolean form fields.
-- **`@infrastructure/i18n`**: `t` supplies the validation and error messages. `getCurrentLocale` supplies the locale that is stored on the new user.
-- **`@infrastructure/observability/audit` and `../audit`**: `recordAudit` is called with the `AUTH_SIGNED_UP` action from `accountAuditActions`.
-- **`@infrastructure/observability/analytics` and `../analytics`**: `emitAnalyticsEvent` and `buildAnalyticsBase` emit the `USER_SIGNED_UP` event from `accountAnalyticsEvents`.
-- **`../consent-record`**: `analyticsAnswer` and `termsAcceptance` build the consent fields that are stored on the user or decoy.
+- **Breach check:** `./breached-passwords` supplies `assertPasswordNotBreached`.
+- **Anti-automation:** `adapters/antibot` supplies `checkEmailPolicy`.
+- **HTTP layer:**
+  - `http/response` supplies `generateSuccess`, `generateReject` and `validationErrors`.
+  - `http/errors` supplies `rejectDatabaseEnvelope`.
+  - `http/request` supplies `parseFormBoolean`.
+  - `http/schemas` supplies `optionalBooleanSchema`.
+- **i18n:** `i18n/index` supplies `t` and `getCurrentLocale`, used for messages and for the stored locale. `i18n/context` is a neighbor, but this file doesn't import it directly.
+- **Observability:** `observability/audit` supplies `recordAudit`. `observability/analytics` supplies `emitAnalyticsEvent` and `buildAnalyticsBase`.
+- **Account module:**
+  - `../audit` supplies `accountAuditActions.AUTH_SIGNED_UP`.
+  - `../analytics` supplies `accountAnalyticsEvents.USER_SIGNED_UP`.
+  - `../consent-record` supplies `analyticsAnswer` and `termsAcceptance`.
+  - `../config` supplies `unverifiedClock`.
+- **Users module:** persistence goes through `accountUserService` from `@modules/users/friends/account`.
+- **Not in the neighbor list:** `@api/schemas.zod` supplies `SignupBody`, and `@api/error-codes` supplies `ERROR_CODES`. `adapters/logger` is listed as a neighbor, but nothing in this file uses it.
 
 ## Notes
-- The checks run in a fixed order: schema, breached password, email policy, then the email-taken lookup and creation.
-- `Document#isNew` is used to detect a decoy. It stays `true` until `.save()`, and only the antibot refusal returns an unsaved document. So `isNew === true` means no account was created.
-  - A failed result or an `isNew` result is audited as a failure, with actor `'anonymous'` for both user id and role. No analytics event is emitted.
-  - A real signup is audited as a success with actor role `'user'`, and the new user's id is also the analytics `distinctId`.
-- The analytics event's `analyticsConsent` is the consent stored on the new user. If none was stored, it falls back to `callerContext.analyticsConsent` (the banner header).
-- A refused email gets the same kind of success response as a genuine signup, so a script has nothing to tell the two apart.
-- A taken email returns a distinct 409 (`EMAIL_ALREADY_USED`).
+- **Decoy detection:** the decoy path is told apart from a real creation by `result.data.isNew`. Mongoose keeps `isNew` true until `.save()`, so here `true` means no account was created. The audit entry for that case is recorded as an anonymous failure and does not name the decoy user.
+- **Audit outcomes:**
+  - A failure is recorded with actor `anonymous`.
+  - A success is recorded with the new user's id and role `'user'`.
+  - Every non-success outcome is audited as a failure: validation errors, breached password, taken email and database errors.
+- **Gate order:** breached password, then email policy, then the email-taken lookup and creation. The first gate to answer wins.
+- **Analytics consent precedence:** the stored `analyticsConsent` wins over the banner header on `callerContext`. The header applies only if the form carried no answer.
+- **Locale:** it is stored on the user so later work with no request, such as queued emails or nightly jobs, can still use it.
+- **Unverified accounts:** new accounts get `unverifiedClock`, which `reap:unverified-accounts` follows.

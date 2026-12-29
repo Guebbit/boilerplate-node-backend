@@ -1,39 +1,39 @@
 ---
 source: scripts/ops/reapply-erasures.ts
-source_sha256: c5dc325df5ead23a6f0bb3e3f5b1a7f3d2327a056265d172823e711e4987634b
-context_sha256: 8e7cfa89efffa36c0bbcb18bd5297e2b362c9b6baf6174f50f8856498920188b
-generated_at: 2026-12-14T10:11:20.538873+00:00
+source_sha256: 78ef66b58e4d7386e7bde5aadbb7779e1dcdff8f59d21c0a2184b3808bf7a0b1
+context_sha256: 28655e88b323f280c4e2bee8c3a04112522bb1368e2016ca35e0d70de8bd5a9f
+generated_at: 2026-12-29T05:55:02.486377+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/ops/reapply-erasures.ts
 
 ## Purpose
-A manually run ops script (`npm run tool -- ops:reapply-erasures --since <time>`) that re-erases accounts named in the erasure ledger after an older snapshot has been restored. A restore brings back accounts erased after the snapshot, and the ledger (`erasureledgers`) outlives the oldest backup, so it still knows them. It must run on the restored database, with the app, worker, worker-heavy and cron stopped, before the stack starts. The ledger in that database must be the live one or the newest snapshot's, never the restored copy.
+A manual, post-restore operations script (`npm run tool -- ops:reapply-erasures --since <time>`). After an older snapshot is restored, accounts erased since that snapshot come back. This script replays the erasure ledger (`erasureledgers`), which outlives the oldest backup, and erases those accounts again. It must be run by a person on the restored database, with the app, worker, worker-heavy and cron stopped, before the stack starts. The ledger in that database must be the live one or the newest snapshot's, never the restored copy.
 
 ## Key elements
-- `requiredSince()` — reads `--since` via `flagValue`. Throws a usage error if it is missing or unparseable, so a wrong replay window is never guessed.
-- `drainAuditSink(report)` — waits 1 second before resolving with the report. This lets the fire-and-forget restoration-log audit row reach Mongo before the connection closes. The audit LOG line is written synchronously and is authoritative either way.
-- `replay(since)` — registers `enabledModules`, calls `startJob()`, boots i18n with the modules' `locales` directories, then runs `reapplyErasures({ since, by, snapshot })` and drains the audit sink. It runs the real erasure cascade (every module's erase hook), as the scheduled purge does.
-- `main()` — validates `--since`, runs the replay, and logs the headline counts (`countsOf(report)`) and the full report (`Accounts by outcome.`, which lists every id). Sets the exit code to 1 if `report.failed` is non-empty.
-- Entry point — `runScript(undefined, main, …)` with no job name, since the script is never scheduled. Cleanup calls `stopDatabase()` and `stopQueue()`.
+- `requiredSince()` – reads `--since` via `flagValue` and returns a `Date`. It throws a usage error if the flag is missing or unparseable, so a wrong window is never guessed.
+- `drainAuditSink(report)` – waits 1 second before resolving with the report. This gives the fire-and-forget restoration-log row time to reach Mongo before the connection closes. The audit log line is written synchronously and is the authoritative record.
+- `replay(since)` – registers the enabled modules, so the real erasure cascade (every module's erase hook) runs. It then calls `startJob()`, boots i18n from the modules' `locales` directories, and runs `reapplyErasures({ since, by, snapshot })`. Last, it calls `drainAuditSink`.
+- `main()` – validates `--since`, runs the replay, and logs two entries: a headline with the counts from `countsOf(report)`, then every account id by outcome. It sets `process.exitCode = 1` if `report.failed` is non-empty.
+- The entry point calls `runScript(undefined, main, cleanup)`. It passes no job name, and cleanup stops the database, queue and cache.
 
-Flags: `--since` (required, ISO time), `--snapshot` (restic snapshot id, for the restoration log), `--by` (who restored; defaults to the OS user).
+Flags: `--since <ISO time>` (required), `--snapshot <id>` (restic snapshot, for the restoration log), `--by <name>` (who restored; defaults to the OS user).
 
 ## Relationships
-- `src/modules/account/services/erasure-ledger.ts` — provides `reapplyErasures`, `countsOf` and the `ReapplyReport` type. This is where the replay logic lives.
-- `scripts/run-script.ts` — `runScript` wraps `main` and the cleanup. It never rejects, and failure is reported through the exit code.
-- `scripts/cli.ts` — supplies `flagValue` for flag parsing.
-- `src/infrastructure/runtime/database.ts` — `startJob` connects the database and `stopDatabase` closes it.
-- `src/infrastructure/runtime/mongoose-boot.ts` and `src/infrastructure/config/dotenv.ts` — imported for side effects. They must load before any model, because Mongoose defaults are read at schema build.
-- `src/infrastructure/adapters/queue.ts` — `stopQueue` on shutdown.
-- `src/infrastructure/adapters/logger.ts` — supplies the `logger` used to log the results.
-- `src/infrastructure/i18n` (`index.ts`, `boot.ts`) — `bootI18n` is imported from the i18n index.
-- `src/kernel/registry.ts` and `src/modules.ts` — `registerModules`, `enabledModules` and `enabledModuleDirectories`.
-- `tests/unit/scripts/ops/reencrypt.test.ts` — listed as a graph neighbor. Nothing in this file shows a direct interaction with it.
+- `scripts/run-script.ts` – provides `runScript`, which wraps `main` and runs the cleanup. It never rejects, and failures are reported through `process.exitCode`.
+- `scripts/cli.ts` – provides `flagValue` for reading `--since`, `--by` and `--snapshot`.
+- `src/modules/account/services/erasure-ledger.ts` – provides `reapplyErasures`, `countsOf` and the `ReapplyReport` type. This is where the replay logic lives.
+- `src/infrastructure/runtime/database.ts` – provides `startJob` and `stopDatabase`.
+- `src/infrastructure/adapters/queue.ts` and `src/infrastructure/adapters/cache.ts` – provide `stopQueue` and `stopCache`, called during cleanup.
+- `src/infrastructure/adapters/logger.ts` – provides the `logger` used for result output.
+- `src/infrastructure/config/dotenv.ts` and `src/infrastructure/runtime/mongoose-boot.ts` – side-effect imports. `mongoose-boot` must load before any model, because Mongoose defaults are read at schema build.
+- `src/infrastructure/i18n` (`index.ts`, `boot.ts`) – `bootI18n` loads the locales.
+- `src/kernel/registry.ts` and `src/modules.ts` – supply `registerModules`, `enabledModules` and `enabledModuleDirectories`.
+- `tests/unit/scripts/ops/reencrypt.test.ts` – a related test file in the graph. Nothing in this file shows how it interacts with this script.
 
 ## Notes
-- The script is idempotent. An account already erased is skipped, and failures are retried by rerunning.
-- The exception is the final sweep of held jobs that name an erased account's address. It runs once more after the outbox has settled, because step 4 re-sends restored outbox rows, which can hold a new job for an erased address. It needs the addresses of the accounts erased in this run. If a sweep throws, its account is listed under `failed` and the exit code is non-zero. The fix is to restore again and rerun, since the restored accounts bring their addresses back.
+- Safe to repeat. Already-erased accounts are skipped, and failures are retried by running again.
+- The exception is the final sweep. After the outbox settles, it deletes held jobs that name an erased account's address. Step 4 re-sends restored outbox rows, which can create a new job for an erased address. The sweep needs the addresses of accounts erased in this run. If it throws, the account is listed under `failed` and the script exits non-zero. The fix is to restore again and rerun, because the restored accounts bring their addresses back.
 - The script exits non-zero whenever any account could not be erased.
-- Further operator steps are in `docs/operate/backups.md#restoring`.
+- Further operating details are in `docs/operate/backups.md#restoring`.

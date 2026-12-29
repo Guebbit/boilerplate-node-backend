@@ -1,29 +1,24 @@
 ---
 source: src/modules/account/services/previous-email-cleanup.ts
-source_sha256: 9977a2bbd34690f761e2db20b8e65d436a43c2c321e6d44b8971832309fafa81
-context_sha256: 4ddc0d834fc62a9560bccbdc259534dbeedaad0c723139d0059ca9d39e0001a1
-generated_at: 2026-12-14T11:22:15.281056+00:00
+source_sha256: 769ebd1bfe66bbd460566f0b079f39358b599330ec57fedda39d9d9247ab6396
+context_sha256: 8192bb263a61887ec6c9913c446484fa66319bde2affc73994a4e75195425188
+generated_at: 2026-12-29T06:23:16.817743+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/previous-email-cleanup.ts
 
 ## Purpose
-Implements the nightly `reap:previous-emails` sweep. When an account changes its email, the previous address is kept so the change can be undone through a 7-day undo link. This file forgets that previous address once the link is no longer live, as data minimisation. It ends the account's `changed` state through the `lapse` edge in `src/modules/account/domain/email-change.ts`.
+Implements the nightly `reap:previous-emails` sweep. It forgets the previous email address of every account whose undo window for an email change has ended. Sessions and one-time tokens need no sweep, because each row carries its own TTL date and the database deletes it.
 
 ## Key elements
-- `reapLapsedPreviousEmails(): Promise<number>` is the only export.
-  1. It asks `verificationTokenRepository.userIdsWithLive(EMAIL_CHANGE_UNDO_TOKEN_TYPE, new Date())` for the users who still have a live undo token.
-  2. It passes those IDs to `accountUserService.clearLapsedPreviousEmail(keep)`.
-  3. It resolves to the number of accounts cleared.
+- `reapLapsedPreviousEmails(): Promise<number>` is the only export. It ends the `changed` state of each account whose undo window has closed. It clears the previous address that was kept for undo, and it clears any change still waiting from that window. It returns the number of accounts cleared. It calls `accountUserService.clearLapsedPreviousEmail(new Date())`.
 
 ## Relationships
-- `src/modules/account/repository.ts`: provides `verificationTokenRepository`, whose `userIdsWithLive` supplies the set of users to leave alone.
-- `src/modules/account/token-types.ts`: provides `EMAIL_CHANGE_UNDO_TOKEN_TYPE`, the token type that identifies undo links.
-- `src/modules/users/friends/account.ts`: provides `accountUserService`, whose `clearLapsedPreviousEmail` does the clearing.
-- `src/modules/account/jobs.ts` and `src/modules/account/services/index.ts` are graph neighbors. The file's own content doesn't show how they use it. Presumably the job runner schedules the sweep and the services index re-exports it.
+- `src/modules/users/friends/account.ts`: provides `accountUserService`. This file passes the current time to `clearLapsedPreviousEmail`, and that call does the clearing.
+- `src/modules/account/jobs.ts` and `src/modules/account/services/index.ts` are graph neighbors. Nothing in this file shows how they use it. The `reap:previous-emails` job name suggests the nightly job lives in `jobs.ts`.
+- `../domain/email-change.ts`: the doc comment cites its `lapse` edge as the transition this cleanup corresponds to. It is not imported.
 
 ## Notes
-- "Lapsed" means there is no live undo token. A token that expired, was spent, or was revoked all count the same.
-- The function takes the "keep" list of users with live tokens and clears everyone else, rather than selecting expired accounts directly.
-- Expired sessions and one-time tokens need no sweep. Each row carries its own TTL date and the database deletes it.
+- The cleanup is for data minimisation. Once the undo window has closed, nothing can restore the previous address, so it has no further use.
+- The file holds no query logic. It passes `new Date()` as the cutoff, and `clearLapsedPreviousEmail` decides which accounts are lapsed.

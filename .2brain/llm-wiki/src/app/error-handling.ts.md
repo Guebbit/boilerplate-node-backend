@@ -1,54 +1,52 @@
 ---
 source: src/app/error-handling.ts
-source_sha256: 304348f104e11d084dbeb66a8b3480fde500e5b313c54d99f015430b388c9060
-context_sha256: 3ea07fa9cd179eba64bcb3c0f3ab8bdbe7696be38512b59b2bef60b019ec70c4
-generated_at: 2026-12-24T23:40:18.774363+00:00
+source_sha256: 2811b99b1597acc3ebcbb494d1051ccd95f72d534f95b3115fb9952d01d1e9dc
+context_sha256: c5290542f1cab7a9156f015542180cde18a447a8c1aced209c7629ab55c7af26
+generated_at: 2026-12-29T06:00:06.414240+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/error-handling.ts
 
 ## Purpose
-Defines what happens to a failure nobody else handled, at two levels: inside a request (the global Express error handler) and outside one (process-level `unhandledRejection` / `uncaughtException` handlers). `installErrorHandling` wires both into the app.
+Defines what happens to a failure nobody else handled, at two levels: inside a request (the Express global error handler) and outside one (process-level `unhandledRejection` and `uncaughtException` handlers). It logs each failure once and answers the client with a safe, constant response.
 
 ## Key elements
-- `handleUncaughtError(thrown, request, response, next)` (exported): the global Express error handler.
-  - It wraps non-`Error` throws in an `Error`.
-  - If headers were already sent, it passes the error to `next`.
-  - Otherwise it resolves one status, which is used for both the log line and the response.
-  - It records the error on the active span only for 5xx.
-  - It logs at `error` for 5xx and `warn` for 4xx.
-  - It then responds according to the status (see Notes).
-- `handleUnhandledRejection(reason)` (exported): increments `processUnhandledRejectionsTotal` and audit-logs `process.unhandledRejection`. The process keeps running.
-- `installErrorHandling(app)` (exported): mounts `handleUncaughtError`, then registers the process handlers. For `uncaughtException` it audit-logs the error and origin, then calls `process.exit(1)`.
-- `clientErrorStatus(error)` (internal): reads the `http-errors` contract. It returns the status only if `expose === true` and `status` or `statusCode` is in 400–499. It does not branch on `.type` strings.
-- `resolveStatus(error)` (internal): picks the status in this order.
+- `handleUncaughtError(thrown, request, response, next)`: exported Express error handler.
+  - Wraps non-`Error` throws in an `Error`.
+  - If headers were already sent, it calls `next(error)` and returns.
+  - Otherwise it resolves a status, records the error on the active span for 5xx, logs, and responds.
+  - It logs at `error` for 5xx and `warn` for 4xx. The log entry carries `requestId`, `statusCode` and the error.
+  - Response by case:
+    - `MulterError`: translated message `generic.error-upload-refused`, with multer's `code` kept and the field name added when known.
+    - 503: increments `queryTimeoutsTotal` if the error is a query timeout, then calls `rejectServiceUnavailable`.
+    - Other 5xx: a bare 500 via `rejectResponse`.
+    - Other statuses: `rejectResponse(response, status)`.
+- `resolveStatus(error)`: picks the status in this order:
   1. `MulterError`: 413 for `LIMIT_FILE_SIZE` or `LIMIT_FIELD_VALUE`, otherwise 400.
-  2. A declared client error.
-  3. The first element returned by `databaseErrorInterpreter`.
-- `loggableError(error, declaredClientError)` (internal): for a declared client error with a string `type`, it logs only `{ type }`. Any other error is logged unchanged.
+  2. A status declared by the error itself (see `clientErrorStatus`).
+  3. The status from `databaseErrorInterpreter`.
+- `clientErrorStatus(error)`: reads the `http-errors` contract. It returns `status` or `statusCode` only when `expose === true` and the value is in the 4xx range. It does not branch on `.type` strings.
+- `loggableError(error, declaredClientError)`: for a declared client error with a string `type` (body-parser), it logs only `{ type }`, because the message can quote the client-controlled body. Any other error is passed through unchanged.
+- `handleUnhandledRejection(reason)`: increments `processUnhandledRejectionsTotal` and writes an audit-log error. The process keeps running.
+- `installProcessErrorHandlers()`: registers the `unhandledRejection` and `uncaughtException` handlers. The `uncaughtException` handler audit-logs the error and origin, then calls `process.exit(1)`. It does nothing in a test environment.
+- `installErrorHandling(app)`: mounts `handleUncaughtError` with `app.use` and calls `installProcessErrorHandlers()`.
 
 ## Relationships
-- `src/infrastructure/adapters/logger.ts`: provides `logger` for request errors and `auditLogger` for process events. The comments note that `redactFormat` serializes `Error` objects, which is why raw errors are passed.
-- `src/infrastructure/adapters/log-scrub.ts`: `scrubError` decides whether the headline may include the error's message.
-- `src/infrastructure/http/response.ts`: `rejectResponse` builds the error responses, and `fieldError` builds the per-field item for multer errors.
-- `src/infrastructure/http/errors.ts`: `databaseErrorInterpreter` supplies the fallback status. `rejectServiceUnavailable` answers 503.
-- `src/infrastructure/persistence/mongo-errors.ts` and `src/infrastructure/observability/metrics-database.ts`: `isQueryTimeout` triggers an increment of the `queryTimeoutsTotal` counter on a 503.
-- `src/infrastructure/observability/tracer.ts`: `recordErrorOnActiveSpan`.
-- `src/infrastructure/observability/metrics-process.ts`: `processUnhandledRejectionsTotal`.
-- `src/infrastructure/i18n/index.ts`: `t` supplies the translated multer upload-refusal text.
-- `src/infrastructure/runtime/config.ts`: `isTestEnvironment()` gates the process-level handlers.
-- `src/app.ts`: presumably calls `installErrorHandling`. The doc comment says it must run after `installRoutes`.
-- `docs/understand/defences/runtime.md` and `tests/integration/auth-hardening.test.ts`: related documentation and test files from the dependency graph.
+- `src/app.ts` and `src/app/worker-process.ts` are the likely callers. The source says the web process and the worker both call `installProcessErrorHandlers`, and that `installErrorHandling` must run after route installation.
+- `src/infrastructure/http/response.ts` supplies `rejectResponse` and `fieldError`, which build the error responses.
+- `src/infrastructure/http/errors.ts` supplies `databaseErrorInterpreter` (status fallback) and `rejectServiceUnavailable` (503 response).
+- `src/infrastructure/persistence/mongo-errors.ts` supplies `isQueryTimeout`.
+- `src/infrastructure/adapters/logger.ts` supplies `logger` and `auditLogger`. Its `redactFormat` serializes `Error` objects into `{name, message, stack}`.
+- `src/infrastructure/adapters/log-scrub.ts` supplies `scrubError`, which decides whether the headline may include the message.
+- `src/infrastructure/observability/*` supplies `queryTimeoutsTotal` (metrics-database), `processUnhandledRejectionsTotal` (metrics-process) and `recordErrorOnActiveSpan` (tracer).
+- `src/infrastructure/i18n` supplies `t`, used for the upload-refused message.
+- `src/infrastructure/runtime/config.ts` supplies `isTestEnvironment`.
+- `tests/integration/auth-hardening.test.ts` is a related test neighbor. This page does not describe its contents.
 
 ## Notes
-- **Mount order:** the handler is mounted last, after the 404 catch-all. A route added afterwards can't reach it, so tests should call `handleUncaughtError` directly.
-- **Response bodies are constants:** the error's message is never sent to the client.
-  - Status ≥500 gets `rejectResponse(response, 500)`.
-  - Other client errors get `rejectResponse(response, status)`.
-  - The 503 path goes through `rejectServiceUnavailable`.
-  - A `MulterError` gets the translated upload-refused text plus its `code`, with `details.field` when multer names a field.
-- **Log hygiene:** body-parser-style client errors log only `type`, because their messages quote the client-controlled body. Other errors rely on the logger's scrubbing.
-- **Test environment:** `installErrorHandling` mounts the Express handler but returns before registering the `process.on` handlers when running under a test runner. This lets Jest attribute rejections to the test that caused them.
-- **Fatal exceptions:** `uncaughtException` always exits with code 1 in every environment, after logging.
-- **Mutation testing:** the logging call is wrapped in `Stryker disable all` / `restore all`.
+- The 500 response and the generic 4xx response never include `error.message`. The text comes from constants derived from the status, so internal details cannot leak. The detail goes to the log only.
+- Only 5xx errors are recorded on the span. This follows the OpenTelemetry HTTP semantic conventions.
+- The handler is mounted after the 404 catch-all. A test therefore cannot reach it by adding a throwing route to `app`, which is why `handleUncaughtError` is exported for direct calls.
+- The unhandled-rejection handler deliberately does not exit, but the uncaught-exception handler always does, because the state after an uncaught exception is unknown.
+- The log call is wrapped in `// Stryker disable all` / `restore` comments, which exclude it from mutation testing.

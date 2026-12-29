@@ -1,39 +1,42 @@
 ---
 source: shared/cases/log-redaction.cases.yaml
-generated_at: 2026-12-24T23:36:36.433703+00:00
+source_sha256: 8da6cfad93878fcbb3b8287dec917b737a5a27c57952975b2139c7b938770993
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-29T05:57:31.733588+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/cases/log-redaction.cases.yaml
 
 ## Purpose
-A shared, language-neutral test-case table that pins what a log line hides. The BEnode backend and its PHP twin each run these cases against their own loggers, so both redact identically. Every `redact` case is paired with a `keep` case that bounds it, so redaction can't grow too broad.
+A shared, language-neutral table of test cases that pins down what a log line hides. The header says it is run by BEnode and by the PHP twin against their own loggers, so both backends must redact identically. Each `redact` case is paired with a `keep` case that bounds it, which stops redaction from over-reaching. The mask itself is code in each backend. These rows only pin its behavior.
 
 ## Key elements
-The file has a header comment defining the rules, then a single `cases:` list. Each entry has `name`, `kind`, an input (`key` or `input`), and `expect`.
+The file has one top-level `cases:` list. Each entry has a `name`, a `kind`, and an `expect`. Which other fields it has depends on the kind.
 
-- **`kind: key`**: decides whether the value under a key name is replaced (`expect: redact`) or left alone (`expect: keep`). Examples:
-  - Redacted: `password`, `newPassword`, `x-api-key`, `Antibot-Challenge-Token`, `__Host-session`, `webhookSecret`, `x-hub-signature`, the bare `key`, and `email`.
-  - Kept: `idempotencyKey`, `statusCode`, `code`, `linkCount` and `to`.
-- **`kind: message`**: address-shaped text in a message becomes a pseudonym. `{hash:X}` in `expect` stands for the keyed digest of X, the same digest the `email` field gets.
-  - Covers emails, including plus tags, Unicode local parts and domains, subdomains, and a trailing full stop.
-  - Covers IPv4 (the port is kept) and IPv6 (compressed, full, loopback, IPv4-mapped).
-  - Negative cases that must stay untouched include `@types/node`, a retina image suffix (`@2x.png`), `12:30:45`, ObjectIds, `999.1.1.1`, `1.2.3.4.5`, `Cache::get` and an existing `hmac:` digest.
-- **`kind: traceUrl`**: a request target as a span would record it. `expect` is the target a span may carry.
-  - Listed secrets and sensitive-named parameters become `REDACTED`, for example `code`, `state`, `email`, `access_token`, `token`, `api_key` and `x-api-key`.
-  - An email or IP in any other parameter becomes `{hash:X}`.
-- **Credential-shape cases** (in `message` and `traceUrl`): `sk_` or `pat_` + 8 characters + `_` + 43 or more characters, or `ses_` + 43 or more characters. The prefix is kept and the secret part is replaced with `[REDACTED]` in messages and `REDACTED` in trace URLs. Covered cases include:
-  - Several credentials in one message.
-  - A key used as a parameter name.
-  - A key under an unlisted parameter.
-  - Near-misses left alone: a secret one character short, a bare public name like `sk_a1b2c3d4`, a short provider key like `sk_test_abc123`, and `addresses_<uuid>`.
+- **`kind: key`** has a `key` field. `expect` is `redact` or `keep`, meaning whether the value under that key is replaced.
+  - Redacted: `password`, `newPassword`, `x-api-key`, `Antibot-Challenge-Token`, `__Host-session`, `webhookSecret`, `x-hub-signature`, the bare `key`, and `email`, which is pseudonymised.
+  - Kept: `idempotencyKey`, `statusCode`, `code`, `linkCount`, and `to`.
+- **`kind: message`** has `input` and `expect` strings. Address-shaped text becomes a pseudonym written `{hash:X}`.
+  - `{hash:X}` stands for the keyed digest of X, the same digest the `email` field gets.
+  - X is the address as hashed: lowercased and without the port.
+  - The cases cover emails (plus tags, Unicode local parts and domains, subdomains, a trailing full stop), IPv4, and IPv6 (compressed, full, loopback, IPv4-mapped).
+  - Negative cases that must stay unchanged include `@types/node`, `logo@2x.png`, `12:30:45`, an ObjectId, `999.1.1.1`, `1.2.3.4.5`, `Cache::get`, and `hmac:0123456789ab`.
+- **`kind: traceUrl`** has `input`, a request target as a span would record it. `expect` is the target a span may carry.
+  - A listed secret's value becomes `REDACTED`. So does the value of a parameter whose name is in `sensitiveFields` or holds a `sensitiveKeyFragments` entry. Examples are `code`, `state`, `token`, `access_token`, `api_key`, and kebab-case names like `x-api-key`.
+  - An email or IP address in any other parameter becomes its `{hash:X}` digest.
+  - A URL-encoded email in a listed parameter such as `email` is `REDACTED`.
+- **Credential shapes** are hidden in both `message` and `traceUrl`, wherever they appear.
+  - `sk_` or `pat_`, then 8 characters, then `_`, then 43 or more of `[A-Za-z0-9_-]`. This is an API key or a personal token.
+  - `ses_` plus 43 or more of those characters. This is a session id.
+  - The prefix stays readable and the secret part becomes the marker: `[REDACTED]` in a message, `REDACTED` in a traceUrl.
+  - Cases cover two credentials in one message, a key used as a parameter name, and a key used as a parameter name with `=1` after it.
 
 ## Relationships
-- `shared/contracts/openapi.root.yaml` is the neighboring shared contract in the same cross-backend `shared/` area. This file doesn't reference it directly. Both are language-neutral specs that the BEnode and PHP implementations are expected to satisfy.
+No graph neighbors. The file is plain data. The header says the BEnode and PHP-twin logger test suites consume it, but the consuming code is not visible here.
 
 ## Notes
-- The masking code lives in each backend. These rows only pin the behavior.
-- Normalisation before hashing: addresses are lowercased and the port is excluded. `Ada@Example.COM` hashes as `ada@example.com`, and the same address twice gives the same digest.
-- `{hash:X}` is a placeholder for a keyed digest, so a runner must compute it with the backend's key.
-- The marker differs by kind: `[REDACTED]` in messages, `REDACTED` (the OTel `url.query` style) in trace URLs.
-- Credential matching has no word boundary, so a shape glued to other text is still hidden. The minimum lengths are exact, and shorter text is left alone.
+- The header comment defines the semantics of each kind. Read it before adding cases.
+- The matcher has no word boundary, so a credential shape glued to other text is still hidden. Shorter text is left alone, as the near-miss cases show: a secret one character short, a bare public name like `sk_a1b2c3d4`, a provider's short key like `sk_test_abc123`, and `addresses_<uuid>`.
+- The two markers differ by context. Messages use `[REDACTED]` and traceUrls use `REDACTED`, which matches the OTel `url.query` marker.
+- Addresses are lowercased before hashing, so the digest matches the stored `email` field. A trailing full stop is not part of the address. An IPv4 port is kept outside the hash.

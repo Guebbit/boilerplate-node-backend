@@ -1,32 +1,31 @@
 ---
 source: tests/replicas/support/run-process.ts
 source_sha256: 244e7ba692b5de2a49b2943af9ec5a76a59ee0a89a65fb0e1c6e70914c2bb672
-context_sha256: a246599f4ab6103e45a5603876018f0943c81dd784e1f89096a0248ef051648e
-generated_at: 2026-12-19T06:31:30.332191+00:00
+context_sha256: f234ac882b4e6434cde7783868a4d1010818f6eecf589af660801752e1056d6c
+generated_at: 2026-12-29T06:42:06.385685+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/replicas/support/run-process.ts
 
 ## Purpose
-Runs one of the plain scripts in the replicas test folder as a separate Node process, using the same environment as the app copies under test. It resolves when the script exits 0. It stands in for a cron container's job: the script shares nothing with the copies except Mongo and Redis.
+Runs one of the replicas test folder's plain scripts as a separate Node process against the test rig's Mongo and Redis, and resolves once it exits 0. It stands in for a cron container's job in the multi-copy suite: the process shares nothing with the app copies except those two stores.
 
 ## Key elements
-- `runSupportProcess(env, script, args)` is the only export. It returns `Promise<void>`.
-  - It spawns `node --import tsx <script> ...args` with `cwd` set to `REPO_ROOT`.
-  - `env` is the environment the copies use, so the script reaches the same Mongo and Redis.
-  - `script` is a path under the repository root.
+- `runSupportProcess(env, script, args)`: returns a `Promise<void>`.
+  - It spawns `node --import tsx <script> ...args` with the repository root as `cwd` and the given `env`.
+  - `script` is a path under the repo root.
   - stdin is ignored. stdout and stderr are piped and collected.
-  - It resolves on exit code 0. On any other code it rejects with an `Error` that holds the script name, the exit code and the combined output.
+  - It resolves on exit code 0. On any other code it rejects with an `Error` containing the script name, the exit code and the combined output.
   - It also rejects on a spawn `error` event.
-- `SCRIPT_TIMEOUT_MS` is 60,000. It is passed to `spawn` as `timeout`, and gives the script 60 seconds to connect, write and exit.
+- `SCRIPT_TIMEOUT_MS` (60,000 ms, not exported): passed as the spawn `timeout`, so the script has 60 seconds to connect, write and exit.
 
 ## Relationships
-- It imports `REPO_ROOT` from `tests/support/paths.ts` (the `@tests/paths` alias) and uses it as the working directory.
-- `tests/replicas/rolling-restart.test.ts` and `tests/replicas/shared-state.test.ts` are graph neighbors in the same folder. They are presumably part of the multi-copy suite that the file's header refers to. This file's own content doesn't show how they call it.
-- `k8s/drill.ts` is a graph neighbor. This file's content shows no direct interaction with it.
+- Imports `REPO_ROOT` from `@tests/paths` (`tests/support/paths.ts`) to set the working directory.
+- The sibling tests `rolling-restart.test.ts` and `shared-state.test.ts` are its graph neighbors, so they are presumably the callers. The file content doesn't show their usage. Both are in `tests/replicas/`.
+- The module doc points to `docs/build/replicas-testing.md#the-multi-copy-suite`.
 
 ## Notes
-- Output is only surfaced on failure, inside the rejection message. On success it is discarded.
-- The timeout is enforced by `spawn`. When it fires, the child is killed with the default signal. The process then exits with a null code, so the rejection message reads `exited null`.
-- Because `env` is passed whole to `spawn`, the child inherits nothing from the parent's environment beyond what the caller supplies.
+- `env` is passed as the child's whole environment, with no merge with `process.env`. Callers must supply everything the script needs, including the Mongo and Redis connection settings.
+- When the timeout kills the child, `code` is `null`. The rejection message then reads `exited null`, followed by any output captured so far.
+- Output is only shown on failure. A successful run discards it.

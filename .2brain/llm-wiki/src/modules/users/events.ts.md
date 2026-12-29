@@ -1,15 +1,15 @@
 ---
 source: src/modules/users/events.ts
 source_sha256: e434ea5812e125aeafd4d038a12b3627e2b55235fe34bc1a95fa8ffcca1ca876
-context_sha256: 3f0efde0150e1dd3160112effbbfdd17164a88517dd44e10e7f769e2e75677a3
-generated_at: 2026-12-25T00:32:51.983266+00:00
+context_sha256: fa56359145c7a88ccdd3534169a028ec60f9270cc329e44d8991beb9979cc8ad
+generated_at: 2026-12-29T06:34:52.391526+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/events.ts
 
 ## Purpose
-Declares the domain event names the users module emits, as string constants. Each constant corresponds to a channel in `./asyncapi.domain-events.yaml`. Each is checked with `satisfies DomainEventName` so it must match a name known to the kernel's event registry. The file also re-exports the `UserChangedField` type.
+Central declaration of the domain event names the users module emits. Each name is exported as a string constant and checked against the kernel's `DomainEventName` type, so a name that isn't a registered event fails to compile. The events themselves are defined in `./asyncapi.domain-events.yaml`.
 
 ## Key elements
 - `USER_SETUP_REQUESTED` = `'user.setup_requested'`
@@ -20,15 +20,13 @@ Declares the domain event names the users module emits, as string constants. Eac
 - `USER_PROFILE_CHANGED` = `'user.profile_changed'`
 - `USER_ROLE_CHANGED` = `'user.role_changed'`
 - `USER_REMOVED` = `'user.removed'`
-- `UserChangedField` (type re-export from `@types`) lists the personal-data fields whose change is announced, using the names the audit trail uses (`src/modules/users/services/audit-changes.ts`). Preferences such as locale and consent are excluded. It is the generated enum for `user.profile_changed`.
+- `UserChangedField` (type re-export from `@types`): the personal-data fields whose change is announced. It uses the audit trail's field names (`services/audit-changes.ts`) and is the generated enum of `user.profile_changed`. Preferences such as locale and consent are excluded.
 
 ## Relationships
-- `src/kernel/events.ts`: supplies the `DomainEventName` type that every constant is checked against.
-- `src/types/index.ts`: the source of the re-exported `UserChangedField` type, imported through the `@types` alias.
-- `src/modules/users/services/*` (`activation`, `create`, `credentials`, `own-account`, `remove`, `role`, `update`): these are the module's service files and are graph neighbors of this file. The file itself only declares the names, so the exact event-to-service mapping isn't visible here.
-- `src/modules/users/index.ts` and `module.ts`: module-level neighbors of this file.
-- `src/modules/users/tests/unit/public-events.test.ts`, `src/modules/users/tests/contract/api.contract.test.ts` and `src/modules/users/tests/integration/service.test.ts`: test files related to this file in the graph.
+- `src/kernel/events.ts`: supplies the `DomainEventName` type that each constant is checked against with `satisfies`.
+- `src/types/index.ts`: the source of the `UserChangedField` re-export.
+- The users module's services, `module.ts` and `index.ts`, and the unit, contract and integration tests are graph neighbors. This file shows no code that calls them. The constants appear intended for them to import, but that isn't visible here.
 
 ## Notes
-- The constants carry no payload definitions. Payload shapes live in `asyncapi.domain-events.yaml`.
-- To add an event, declare its channel in the AsyncAPI YAML and in the kernel's `DomainEventName`. Then add a constant here that follows the same `satisfies DomainEventName` pattern.
+- The asyncapi YAML is the source of truth for the event channels. Adding an event means updating it and then declaring the constant here.
+- `satisfies` keeps each constant's literal string type. It only validates the name and doesn't widen the type.

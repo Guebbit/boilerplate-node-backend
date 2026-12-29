@@ -1,70 +1,71 @@
 ---
 source: src/app.ts
-source_sha256: 2f1da52d2de03a13630be85e834974480a47da0f3f1cb514dfcf2525a8a93ef1
-context_sha256: ee718421d1c3656c0e6f48dc9a79a94dcbe93efb6747f7d7501d04731f292715
-generated_at: 2026-12-14T10:25:26.450414+00:00
+source_sha256: efa18e7dca025e2df96b60ff34d012f4790e49f933c04449ea196e42d5da5d15
+context_sha256: d393b5a4e15f5bcf84d9fba4a1641831b381681d520a5ce0faa4133f31423ccf
+generated_at: 2026-12-29T05:59:41.586362+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app.ts
 
 ## Purpose
-Exports `createApp()`, which builds one Express application: it installs config, registers every enabled module, mounts the middleware stack and routes, and returns the app together with its `boot`/`start`/`stop` lifecycle. Importing the file does nothing by itself. Calling `createApp()` is what registers modules and mounts middleware. The file also makes sure `.env` is loaded and OpenTelemetry tracing starts before the code it instruments.
+Exports `createApp()`, which builds one Express application. It registers the enabled modules, mounts the middleware stack and routes, and returns a start/stop lifecycle. Importing the file does nothing. The side effects (registering modules, mounting middleware) happen when `createApp()` is called. Nothing in this file decides to serve traffic. `src/serve.ts` is the one place that calls `start()` and wires it to process signals. The file also loads `.env` and starts OpenTelemetry before the other imports.
 
 ## Key elements
-- **`createApp(options?)`**: Builds the app synchronously and returns an `AppInstance`. It can be called more than once, and each call gets its own `activeServer` closure.
-  - If `options.env` is set, it first calls `installEnvironment`.
-  - It then calls `registerModules(enabledModules, APP_CONFIG_SLICES)`.
-  - It logs an info message when no translation provider is available.
-  - It mounts the middleware stack in a fixed order.
-- **`AppInstance`**:
-  - `app`: the mounted Express app, usable directly (for example by a supertest agent) without booting.
-  - `boot()`: starts the database, cache, queue and workers, then i18n and validation messages. It does not open a socket.
-  - `start()`: runs `boot()`, then the extension's `afterBoot`, then listens on `NODE_PORT`/`NODE_HOST`. It is idempotent while the server is already listening.
-  - `stop()`: graceful shutdown built by `createStop`. The in-flight promise is memoised, so concurrent callers share one shutdown.
-- **`AppOptions`**:
-  - `env`: environment overrides laid over the process environment.
-  - `extension`: an optional `AppExtension`.
-- **`AppExtension`**:
-  - `install(app)`: mounts extra routes before the routes' 404 catch-all.
-  - `afterBoot()`: runs between `boot` and listening.
-  - The only user is the demo profile, and production passes no extension.
-- **Module-level side effects**: it imports `./infrastructure/config/dotenv` first, then calls `startTracing()` from `@infrastructure/runtime/otel-sdk`.
+- **`createApp(options?)`** builds the app synchronously and returns an `AppInstance`. It validates module config and registers modules (`registerModules(enabledModules, APP_CONFIG_SLICES)`). It then mounts the middleware stack and routes. Each call creates an independent instance with its own `activeServer` closure.
+- **`AppInstance`** has four members:
+  - `app` is the mounted Express app. A supertest agent can use it without booting.
+  - `boot()` brings up the database, cache, queue and workers, then i18n and validation messages. It does not open a socket.
+  - `start()` runs `boot()`, then the extension's `afterBoot`, then listens. It is idempotent: if the server is already listening, it returns the running server.
+  - `stop()` does a graceful shutdown. The in-flight promise is memoised, so concurrent callers share one shutdown. It is built with `createStop` from `@app/process-boot`.
+- **`AppExtension`** has two optional hooks. `install(app)` mounts extra routes before the routes' 404 catch-all. `afterBoot()` runs between boot and listening. The demo profile (`scenarios/run-server.ts`) is the only user, and production passes none.
+- **`AppOptions`** has `env`, which overlays environment variables through `installEnvironment` before anything reads settings, and `extension`.
+- **Local `boot`** calls `bootProcess(WEB_SERVER_SELECTION_TIMEOUT_MS)`, the shared boot with the web process's short wait for Mongo.
+- **Startup side effects:** the file imports `./infrastructure/config/dotenv` first and then calls `startTracing()` at module load.
 
 ## Relationships
-- **`src/infrastructure/config/dotenv.ts`** is imported first, so `.env` is loaded before the config store reads the environment.
-- **`src/infrastructure/config/store.ts`** supplies `installEnvironment` and `EnvironmentOverrides` for the `env` option.
-- **`src/app/config.ts`** supplies `APP_CONFIG_SLICES`, which is passed to `registerModules`.
-- **`src/app/process-boot.ts`** supplies `bootProcess` (the shared boot, called with `WEB_SERVER_SELECTION_TIMEOUT_MS`) and `createStop`.
-- **`src/app/security.ts`** supplies `installSecurity`, `installRequestParsing` and `applyServerTimeouts`. The last one is applied to the server right after it starts listening.
-- **`src/app/request-context.ts`** supplies `requestIdMiddleware` and `installRequestContext`.
-- **`src/app/static-assets.ts`**, **`src/app/telemetry.ts`**, **`src/app/routes.ts`** and **`src/app/error-handling.ts`** supply `installStatic`, `installTelemetry`, `installRoutes` and `installErrorHandling`.
-- **`src/infrastructure/http/middlewares/locale.ts`** supplies `attachLocale`, and **`src/infrastructure/http/middlewares/connection-close.ts`** supplies `closeWhileDraining`.
-- **`src/infrastructure/adapters/logger.ts`** supplies `logger`, used for the "SERVER START" and "listening" messages and the translation notice.
-- **`scenarios/apply.ts`** calls `boot()` but never `start()`, so it never binds `NODE_PORT`. It also calls `installEnvironment` itself before the first import of this file.
-- **`package.json`** is listed as a graph neighbor. The file shows no direct interaction with it.
+- **`infrastructure/config/dotenv`** is imported first so `.env` is loaded before the config store reads the environment once. The tracing setup reads config.
+- **`infrastructure/config/store`** supplies `installEnvironment` and `EnvironmentOverrides` for `AppOptions.env`.
+- **`infrastructure/adapters/logger`** logs the server start line, the listening port, and a note when no translation provider is available.
+- **`app/process-boot`** supplies `bootProcess` and `createStop`.
+- **`app/config`** supplies `APP_CONFIG_SLICES`, passed to `registerModules`.
+- **`app/security`** supplies `installSecurity` and `installRequestParsing`, plus `applyServerTimeouts`, which is applied to the server right after it starts listening.
+- **`app/request-context`** supplies `requestIdMiddleware` and `installRequestContext`.
+- **`app/telemetry`** supplies `installTelemetry`.
+- **`app/static-assets`** supplies `installStatic`.
+- **`app/routes`** supplies `installRoutes`.
+- **`app/error-handling`** supplies `installErrorHandling`.
+- **Middlewares:**
+  - `connection-close` supplies `closeWhileDraining`.
+  - `locale` supplies `attachLocale`.
+  - `rate-limit` supplies `rateLimiter`.
+- **`package.json`** is a graph neighbor, but the visible code shows no direct interaction.
+- **Other imports:** the file also imports the runtime helpers `listenOn`, `serverConfig`, `markServerListening` and `WEB_SERVER_SELECTION_TIMEOUT_MS`, plus `registerModules` from `@kernel/registry`, `enabledModules` from `./modules`, and `isTranslationAvailable` from `@kernel/translation`.
+- **Callers:** `tests/support/http.ts` uses only `.app`. `scenarios/apply.ts` calls `boot()` but never `start()`. `src/serve.ts` calls `start()`.
 
 ## Notes
-- **Middleware order is behavior.** The order is:
+- **Middleware order is behaviour.** In the order a request travels, the stack is:
   1. `closeWhileDraining`
   2. `requestIdMiddleware`
   3. `installSecurity`
   4. `installStatic`
   5. `attachLocale`
-  6. `installRequestParsing`
+  6. `rateLimiter`
   7. `installRequestContext`
   8. `installTelemetry`
-  9. extension routes
-  10. `installRoutes`
-  11. `installErrorHandling`
-- **Why the order matters:**
-  - The request id precedes security so that refused requests can still be correlated.
-  - `trust proxy` determines what `request.ip` means, and the rate limiter keys on it.
-  - Static files come before the limiter so page assets don't use up the request budget.
-  - The locale precedes parsing so that 429 and parser errors answer in the caller's language.
-  - Error handling is last because Express error handlers only catch what was mounted before them.
-- **Who starts the server.** Nothing in this file decides to serve traffic. The file's comments say a separate entry point calls `start()` and wires it to process signals, and that the entry point starts OTel itself and imports this file dynamically. Tests use only the `app` object.
-- **Tracing order.** When the file is imported statically, ES import hoisting runs the other imports before `startTracing()`. In that case the call is only a safety net.
-- **Process-wide `env` overrides.** The config slices are process-wide, so the last app built wins. Settings read at import time (such as a limiter budget) only see the overrides if they were installed before the first import of this file.
-- **Extension routes and `afterBoot`.** The extension's routes must be mounted before `installRoutes`, or its 404 catch-all would swallow them. `afterBoot` runs before listening so that a readiness probe never sees an app that has not been seeded yet. Only the demo profile passes an extension.
-- **Readiness.** `markServerListening()` is called only after the server is listening and `activeServer` is set. `GET /readyz` starts answering 200 only from that point.
+  9. `installRequestParsing`
+  10. The extension routes, then the routes and error handling. The visible content stops before that part, so the exact calls are not described here.
+- **Why that order:**
+  - Draining comes first so every later refusal tells the client to reconnect.
+  - The request id comes before security so a 429 is correlatable.
+  - Security comes before the limiter because `trust proxy` determines `request.ip`.
+  - Static files come before the limiter so asset requests don't spend the request budget.
+  - The locale comes before the limiter and parsing so their error responses use the caller's language.
+  - Context and telemetry come before parsing so refused bodies still leave an access line and a metric sample.
+  - Error handling must be last, because an Express error handler only catches what was mounted before it.
+- **OTel ordering.** `main.ts` starts tracing itself and imports this file dynamically. With a static import, as in a test or script, ES imports are hoisted above `startTracing()`. The call is then a safety net rather than an ordering guarantee.
+- **`options.env` is process-wide.** The last app built wins. Settings read at import time (such as a limiter's budget) only see the override if `installEnvironment` ran before the first import of this file. `scenarios/apply.ts` does this.
+- **`afterBoot` runs before `listen`.** This stops a readiness probe from seeing an app that hasn't seeded its scenario yet.
+- **Readiness.** `markServerListening()` is called after listening. `GET /readyz` answers 200 only from that point.
+- **Bind address.** `NODE_HOST` is unset by default, which binds every interface. The demo's `run-server.ts` sets it to loopback because its control surface has no login.
+- **No translation provider.** A missing provider (the `locales` module absent) is a supported deployment. It logs `translation provider: none — content is monolingual`.

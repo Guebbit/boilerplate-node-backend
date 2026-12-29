@@ -1,47 +1,48 @@
 ---
 source: src/modules/api-keys/openapi.yaml
-source_sha256: c999f33c0cb370e7d1520f1f2a2e03e27920daf799ccf2937c69dac26f6dcd91
-context_sha256: 03161c8a6dabcf5ebea13acf78dbfd83507247f0bc3b6312970dd6c3b70d8e9c
-generated_at: 2026-12-25T00:15:56.602966+00:00
+source_sha256: 34f473f93f5f4136d8d1657e2fd52c2a0b67a184ef9295b6980d86f2b2d3a9b2
+context_sha256: 6f112d02d59fe3cf46a72b6475a4cd0cde7d02ffdb77ca25a9c458161f031a08
+generated_at: 2026-12-29T06:28:04.077950+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/openapi.yaml
 
 ## Purpose
-OpenAPI 3.1 contract for the `api-keys` module. It covers machine-to-machine credentials: listing, minting, fetching and revoking them. It also declares the module's section of the account data export. Shared parameters, responses, headers and the `Id` schema are `$ref`'d from `shared/contracts/openapi.root.yaml`.
+OpenAPI 3.1 contract for the `api-keys` module, which manages machine-to-machine credentials (`sk_<prefix>_<secret>`). It defines the list, mint, get and revoke operations, the module's schemas, the bearer security scheme for these credentials, and the module's section of the account data export. All operations are tagged `ApiKeys` (family `Core`).
 
 ## Key elements
-- **Tag `ApiKeys`** (`x-family: Core`): groups all operations in this file.
-- **`x-personal-data.apiKeys`**: adds an array of `ExportApiKey` to `AccountExportResponse` for `POST /account/export`. The bundler does the merge, and removing the module removes the section. It carries metadata only, with no `hash`.
-- **`GET /api-keys`** (`listApiKeys`, `read:ApiKey`): lists the tenant's keys.
-  - It takes `PageParam`, `PageSizeParam` and a `sort` query param (`ApiKeySort`, comma-separated, `-` for descending).
-  - It never returns a secret.
-  - It returns `ApiKeysResponse`.
-- **`POST /api-keys`** (`createApiKey`, `create:ApiKey`): mints an `sk_<prefix>_<secret>` credential.
-  - It returns 201 with `ApiKeyCreated` and a `Location` header. The plaintext secret appears only in this response.
-  - The request body is `CreateApiKeyRequest`.
-  - `permissions` must be a non-empty subset of the caller's current tenant permissions.
-  - `expiresAt` is required, in the future and at most one year ahead.
+- **`GET /api-keys`** (`listApiKeys`): lists the tenant's keys. It needs `read:ApiKey`, takes shared `PageParam` and `PageSizeParam` plus a `sort` query (`ApiKeySort`), and returns `ApiKeysResponse`. It never returns secrets.
+- **`POST /api-keys`** (`createApiKey`): mints a key and returns `ApiKeyCreated` with a `201` and a `Location` header. It needs `create:ApiKey`.
+  - The plaintext secret appears only in this response.
+  - `permissions` must be a non-empty subset of the caller's own tenant permissions, checked once at creation.
+  - Permissions that need a freshly proved session, or that belong to session-only routes, are refused with 422.
   - It needs a critically fresh session (`401 REAUTH_REQUIRED`).
-- **`GET /api-keys/{id}`** (`getApiKey`, `read:ApiKey`): returns one `ApiKey`. Another tenant's key, an unknown id and a malformed id all give the same 404.
-- **`DELETE /api-keys/{id}`** (`revokeApiKey`, `delete:ApiKey`): a soft revoke that stamps `revokedAt`. It takes effect immediately and returns 204. The row and its audit history stay readable.
-- **Schemas**:
-  - `ApiKeySort`: an array of 1–3 values from `createdAt`, `expiresAt` and `lastUsedAt`, each ascending or descending.
+  - `expiresAt` is required, must be in the future and at most one year ahead.
+- **`GET /api-keys/{id}`** (`getApiKey`): returns one `ApiKey`. A foreign-tenant, unknown or malformed id all give the same 404.
+- **`DELETE /api-keys/{id}`** (`revokeApiKey`): needs `delete:ApiKey`, returns `204`, and takes effect immediately. It is a soft state change: it stamps `revokedAt` and keeps the row and its audit history.
+- **`x-personal-data.apiKeys`**: this module's array of `ExportApiKey` in the `POST /account/export` response. It is metadata only, with no `hash`.
+- **`components.securitySchemes.apiKeyAuth`**: HTTP bearer with no `bearerFormat`, because the key is opaque and not a JWT.
+- **Schemas:**
+  - `ApiKeySort`: an array of 1–3 entries from `createdAt`, `expiresAt` and `lastUsedAt`, each ascending or `-` descending.
   - `ApiKeyStatus`: `active`, `expired`, `revoked` or `suspended`.
-  - `ApiKey`: the full record, including `publicPrefix`, `permissions`, an optional `owner {id, username}` and `actions`.
-  - `ApiKeyActions`: per-caller flags. `revoke` is false without `delete:ApiKey` or when the key is already revoked.
-  - `ExportApiKey`: the `ApiKey` shape without `actions`, since `actions` is per caller.
+  - `ApiKey`: the key object. `owner` is optional and absent once the account is erased. It has no `additionalProperties`.
+  - `ApiKeyActions`: a server-computed `revoke` boolean for the caller.
+- The schemas `ApiKeysResponse`, `ApiKeyCreated`, `CreateApiKeyRequest` and `ExportApiKey` are referenced here. Their definitions are not in the visible part of the file.
 
 ## Relationships
-- **`shared/authorization-keys.generated.yaml`**: the security requirements use `bearerAuth` scopes in the form `<action>:ApiKey` (`read`, `create`, `delete`). Permissions are spelled `<action>:<Subject>`, which matches this authorization vocabulary. The generated file's contents aren't visible here, so no direct link is confirmed.
-- **`src/modules/account/asyncapi.domain-events.yaml`**: the descriptions mention mails sent when a key is created or revoked, and revocations triggered by logout-everywhere, password reset or an email-change report. These flows tie in with account events. The file shows no explicit reference.
+- Shared parameters, responses, headers and the `Id` schema come from `../../../shared/contracts/openapi.root.yaml` through `$ref`. These include `PageParam`, `PageSizeParam`, `IdPathParam`, `Unauthorized`, `Forbidden`, `NotFound`, `ValidationError`, `NoContent` and `Location`.
+- The account-export bundler reads `x-personal-data` to add the `apiKeys` section to `AccountExportResponse`. Removing the module removes that section.
+- `src/modules/notes/openapi.yaml` and `src/modules/personal-tokens/openapi.yaml` are sibling module contracts. The visible content has no `$ref` to either, so the link is structural, not a direct reference.
+- The description of `createApiKey` points to `docs/understand/security.md#machine-to-machine-credentials`.
 
 ## Notes
-- **Status order**: `status` is decided in the order revoked, expired, then suspended. A revoked key never reads as `suspended`.
-- **Fixed permissions**: a key's permissions are fixed at creation and not re-checked against its owner afterwards. The key keeps working if its owner leaves or is demoted, and is refused with 401 only while the owner is banned.
-- **Changing permissions**: create a new key and revoke the old one.
-- **Unusable permissions**: a permission is rejected with 422 if it demands a freshly proved session or covers only session-only routes, such as the key list itself.
-- **Owner**: `owner` is absent once the creating account is erased.
-- **`createApiKey`**: it has an empty `x-error-codes:` entry.
-- **Further reading**: the file points to `docs/understand/security.md#machine-to-machine-credentials` and `docs/reference/sorting.md`.
+- **Sorting:** it follows the JSON:API form (`?sort=-lastUsedAt,expiresAt`), with `style: form` and `explode: false`. Ties end on the id (`docs/reference/sorting.md`).
+- **Status order:** it is checked as revoked, then expired, then suspended, so a revoked key never reads as `suspended`. `suspended` means the owner is banned. The key gets 401 and recovers if the ban is lifted.
+- **Key lifecycle:**
+  - A key's permissions are fixed at creation. To change them, create a new key and revoke the old one.
+  - A key keeps working if its owner leaves or is demoted.
+  - Keys a person created are revoked when they log out everywhere, reset their password or report an email change as not theirs.
+  - Mail notifications go out on create and on revoke.
+- **Open `x-error-codes`:** `createApiKey` has `x-error-codes:` with no value (null). Check whether that is intentional.
+- **Scheme name:** the security scheme is named `apiKeyAuth`, but the operations list `bearerAuth` with permission scopes (`read:ApiKey`, and so on). The `bearerAuth` scheme is not defined in the visible part of this file.

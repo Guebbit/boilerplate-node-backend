@@ -1,38 +1,38 @@
 ---
 source: scripts/ops/reencrypt.ts
-source_sha256: eb582d51c7b8736f823191c7a5f70cdf19fe4b2d1a69cfb3436073442fda74c4
+source_sha256: 413aae2c861611f7e9b58fa51313461e0a31f15be9127924ac630c8ee97b5fb3
 context_sha256: 0fba0a4c533e581e5c8c5dc7b9b3add51d5e5cea4640cfeefc5c3917dab65d20
-generated_at: 2026-12-14T10:11:33.763007+00:00
+generated_at: 2026-12-29T05:55:10.938035+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/ops/reencrypt.ts
 
 ## Purpose
-A manually run ops script (`npm run tool -- reencrypt`) that re-encrypts every stored secret onto the newest key of its ring. A key rotation prepends a new key and keeps the old one so existing rows still decrypt. Nothing else migrates those rows, so this script must run after the rotation deploy before the old key entry can be dropped.
+Manual ops script (`npm run tool -- reencrypt`) that re-encrypts every stored secret onto the newest key of its ring. A key rotation prepends a new key and keeps the old one so old rows still decrypt, but nothing else migrates those rows, so the old key can't be dropped until this runs. Run it after the rotation deploy, then remove the old key entry.
 
 ## Key elements
-- `dryRun` — true when `--dry-run` is passed (via `hasFlag`). Dry-run writes nothing but decrypts every value.
-- `walks` — the `reencrypt` function of each enabled module that defines one, in registration order. The file names no module itself.
-- `runAll(remaining, total)` — runs the walks sequentially, so two never contend for the same collection. It folds their results together with `mergeReports`, starting from `emptyReport()`.
-- `main()` — calls `startJob()`, runs all walks, then logs `'Re-encryption finished.'` with `dryRun`, `rewritten`, `found` and `unreadable`. It sets `process.exitCode = 1` if any value was unreadable.
-- Entry point — `void runScript(undefined, main, stopDatabase)`.
+- `dryRun`: true when `--dry-run` is passed (via `hasFlag`). A dry run writes nothing but still decrypts every value. It reports per-field counts on each key label and lists values no ring key opens (field and document id, never the value).
+- `walks`: the `reencrypt` function of each enabled module that defines one, in registration order. The file names no module itself.
+- `runAll(remaining, total)`: runs the walks sequentially, so two never contend for the same collection. It folds each result in with `mergeReports`, starting from `emptyReport()`.
+- `main`: calls `startJob()`, runs all walks, then logs `Re-encryption finished.` with `dryRun`, `rewritten`, `skipped`, `found` and `unreadable`. It sets `process.exitCode = 1` if any value was unreadable.
+- Entry point: `void runScript(undefined, main, stopDatabase)`. It passes no job name because the script is run by hand, not scheduled.
 
 ## Relationships
-- `src/modules.ts` — supplies `enabledModules`; each module's optional `reencrypt` walk is collected into `walks`.
-- `src/infrastructure/security/reencrypt.ts` — supplies `emptyReport`, `mergeReports` and the `ReencryptReport` type.
-- `src/infrastructure/runtime/database.ts` — supplies `startJob` (connect) and `stopDatabase` (cleanup passed to `runScript`).
-- `src/infrastructure/runtime/mongoose-boot.ts` and `src/infrastructure/config/dotenv.ts` — imported for side effects before anything else.
-- `src/infrastructure/adapters/logger.ts` — logs the final report.
-- `scripts/run-script.ts` — `runScript` wraps `main`. It is passed no job name because this is never scheduled.
-- `scripts/cli.ts` — supplies `hasFlag`.
-- `tests/unit/scripts/ops/reencrypt.test.ts` — unit test for this script.
+- `scripts/cli.ts`: provides `hasFlag` for `--dry-run`.
+- `scripts/run-script.ts`: provides `runScript`, which wraps `main` and cleans up with `stopDatabase`. Failure is reported via `process.exitCode`.
+- `src/infrastructure/security/reencrypt.ts`: provides `emptyReport`, `mergeReports` and the `ReencryptReport` type.
+- `src/modules.ts`: provides `enabledModules`, whose `AppModule.reencrypt` walks are collected.
+- `src/infrastructure/runtime/database.ts`: provides `startJob` (connect) and `stopDatabase` (shutdown).
+- `src/infrastructure/runtime/mongoose-boot.ts`: imported for its side effects, before any model loads.
+- `src/infrastructure/config/dotenv.ts`: imported for its side effects (environment loading).
+- `src/infrastructure/adapters/logger.ts`: provides the `logger` used for the final report.
+- `tests/unit/scripts/ops/reencrypt.test.ts`: unit tests for this script.
 
 ## Notes
-- The script is idempotent: a value already on the newest key is not touched, so a second run writes nothing.
-- `--dry-run` prints per-field counts for each key label. It then lists the fields and document ids (never the values) that no ring key opens, and exits 1. Run it after a database restore to detect data that came back without the key it was written under.
-- Failures are reported through `process.exitCode` rather than a rejected promise (`runScript` never rejects).
-- The report's `found` is flattened into `{ field, label, count }` rows. A field label like `users.twoFactorMethods.secret` would otherwise be treated as a sensitive key by the log redactor and print as `[REDACTED]`.
-- `mongoose-boot` must be imported before any model loads, because Mongoose defaults are read at schema build.
-- There is no `docker/crontab` entry, since a rotation is an event rather than a cadence.
-- Background: `docs/understand/security.md#database-credential-and-key-rotation`.
+- Safe to repeat: a value already on the newest key is not touched, so a second run writes nothing.
+- Import order matters. `mongoose-boot` must load before any model because Mongoose defaults are read at schema build.
+- The `found` counts are logged as `{ field, label, count }` rows rather than an object keyed by field. Labels like `users.twoFactorMethods.secret` count as sensitive key names to the log redactor and would print as `[REDACTED]`.
+- Run `--dry-run` after a restore. A database restored without the key it was written under shows up as unreadable and gives exit code 1.
+- There is no `docker/crontab` entry, because a rotation is an event rather than a cadence.
+- See `docs/understand/security.md#database-credential-and-key-rotation`.

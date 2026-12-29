@@ -1,43 +1,38 @@
 ---
 source: compose.backup-server.yaml
-source_sha256: a8821713050e250eb2eb1befae112284f857cd589ba8f7ba0916b14be2ef5463
-context_sha256: 2cb20478e798b48d8f8888312637fd0b384a4ac0ac6bc26526e97121f6f09bd1
-generated_at: 2026-12-24T23:22:09.278795+00:00
+source_sha256: bf5d0d65875fcf3df5eb2c9a0402b9aef20000a71509b11a835b9ce9dc3b483c
+context_sha256: 663459b9c337cdf4abbe826262c66e4c9a34f617bf210808e0618889311e8f4f
+generated_at: 2026-12-29T05:48:54.561283+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # compose.backup-server.yaml
 
 ## Purpose
-Compose stack for the "second machine" that stores every client's backups. It runs an append-only restic REST endpoint (so a compromised client cannot erase history) and a weekly maintenance job that is the only place deletions happen. It is dormant until someone starts it on a separate host and a client sets `BACKUP_REPOSITORY=rest:https://<host>:8000/<client>/`.
-
-Run from this directory with its own `.env`:
-`docker compose -f compose.backup-server.yaml up -d`
+Compose stack for the second machine that stores every client's restic backups. It splits the roles: an append-only REST server that accepts new backups but refuses deletes, and a maintenance job that prunes and checks the same disk. Even someone who has compromised a client's app server and holds its restic password can't erase the history. The stack is dormant until a client sets `BACKUP_REPOSITORY=rest:https://<host>:8000/<client>/`. Run it from this directory with its own `.env`: `docker compose -f compose.backup-server.yaml up -d`.
 
 ## Key elements
-- **`init`**: one-shot root container (`cap_add: CHOWN` only). It creates `/data/repos` and chowns it to uid 1000, then exits. Both other services wait for it via `service_completed_successfully`.
-- **`rest`**: `rclone serve restic /data/repos` from the pinned `docker.io/rclone/rclone:1.76.0@sha256:…` image.
-  - Flags: `--append-only`, `--private-repos` (each user reaches only the folder with its own name), htpasswd auth, TLS cert and key, and `--min-tls-version=tls1.2`.
-  - Publishes one port: `${BACKUP_SERVER_BIND:-0.0.0.0}:${BACKUP_SERVER_PORT:-8000}:8000`.
-- **`maintenance`**: runs `${BACKUP_IMAGE:-boilerplate-backup:latest}` with `BACKUP_SERVER_MODE=true`.
-  - It runs forget, prune and check on a schedule (`BACKUP_SERVER_SCHEDULE`, default `0 4 * * 0`).
-  - Retention comes from the `BACKUP_KEEP_HOURLY/DAILY/WEEKLY/MONTHLY` variables (defaults 24/7/4/6). `BACKUP_CHECK_SUBSET` defaults to `5%`.
-  - It can ping its own Gatus endpoint through `BACKUP_HEARTBEAT_URL` (empty means off) and `BACKUP_HEARTBEAT_TOKEN_FILE`.
-  - It has its own healthcheck, a `curl` to `http://127.0.0.1:9746/health` (Supercronic).
-- **`x-logging` / `x-hardening` anchors**: shared log rotation (10m × 5, driver from `CONTAINER_LOG_DRIVER`) and a hardening profile (read-only root, drop all caps, `no-new-privileges`, user `1000:1000`).
-- **Secrets**, all files under `./backup-server/`: `htpasswd`, `tls.crt`, `tls.key`, `heartbeat_token`.
-- **Volumes**: `backup-data` (all client repositories, the thing to size and back up) and `backup-cache`.
+- **`init`**: One-shot root container. It creates `/data/repos` on the `backup-data` volume and chowns it to 1000:1000, using only the `CHOWN` capability. It uses a subfolder because an image's own `/data` can reset ownership of the volume root. Both other services wait for it with `service_completed_successfully`.
+- **`rest`**: Runs the pinned `rclone/rclone` image (tag plus digest) as `rclone serve restic /data/repos`.
+  - Flags: `--append-only`, `--private-repos` (each user reaches only the folder of the same name), `--htpasswd`, TLS cert and key, `--min-tls-version=tls1.2`.
+  - It publishes one port: `${BACKUP_SERVER_BIND:-0.0.0.0}:${BACKUP_SERVER_PORT:-8000}:8000`.
+  - `HOME=/tmp` on a tmpfs, because the root filesystem is read-only.
+- **`maintenance`**: Runs the backup image (`BACKUP_IMAGE`, default `boilerplate-backup:latest`) with `BACKUP_SERVER_MODE=true`. It does weekly forget, prune and check; the default schedule is `0 4 * * 0`.
+  - Retention and check settings: `BACKUP_KEEP_HOURLY/DAILY/WEEKLY/MONTHLY` (defaults 24, 7, 4, 6), `BACKUP_CHECK_SUBSET` (5%) and `BACKUP_STEP_TIMEOUT` (24h).
+  - It mounts `./backup-server/clients` read-only at `/clients` for the clients' restic passwords, and `backup-cache` at `/cache`.
+  - It has an optional heartbeat (`BACKUP_HEARTBEAT_URL`, empty = off) with a token read from a file.
+  - It has a curl healthcheck against supercronic's `/health` on port 9746, declared in the compose file.
+- **Anchors**: `x-logging` (json-file by default, via `CONTAINER_LOG_DRIVER`; 10m x 5 files) and `x-hardening` (read-only root, `cap_drop: ALL`, `no-new-privileges`, user 1000:1000).
+- **Secrets** (all files under `./backup-server/`): `htpasswd`, `tls.crt`, `tls.key` and `heartbeat_token`.
+- **Volumes**: `backup-data` holds every client's repository, so it is the volume to size and back up. `backup-cache` is the maintenance cache.
 
 ## Relationships
-- `github/workflows/image-scan.yml` is the related neighbor. The file itself does not reference it. The `rest` image is pinned by digest, which suits an image-scanning workflow.
-- Client stacks are linked only through their `BACKUP_REPOSITORY` setting.
+- **`compose.production.yaml`**: The client-side counterpart. This stack is separate and reachable only when a client points its `BACKUP_REPOSITORY` at it. No client service depends on it.
+- **`INSTALL.md`**: Listed as a graph neighbor. This file itself points to `docs/operate/backup-server.md` for setup, adding a client and restoring.
+- The `init` service builds from `docker/Dockerfile.backup` (context `.`), and `maintenance` reuses the same image.
 
 ## Notes
-- `init` declares the build (`docker/Dockerfile.backup`) for the backup image, and `maintenance` reuses the same image tag.
-- `maintenance` mounts `./backup-server/clients` read-only at `/clients`. It holds each client's restic password (`clients/<name>/password`), which the prune job needs. Apart from TLS, this is the only secret the machine holds.
-- The `./backup-server/` files are gitignored and never baked into an image.
-- The `maintenance` healthcheck is declared in Compose because Podman builds OCI images by default, and OCI drops the image's `HEALTHCHECK`.
-- `init` creates a subfolder (`/data/repos`) instead of using the volume root. This is because an image with its own `/data` (rclone's) resets the ownership of an empty volume's root on first mount.
+- The secrets, `htpasswd` bcrypt hashes with user equal to client name, and the TLS certificate and key, are bind-mounted from the gitignored `./backup-server/` and never baked into an image.
 - An empty `heartbeat_token` file means no bearer header is sent.
-- `rest` and `maintenance` use `tmpfs` for `/tmp`. `rest` sets `HOME=/tmp` so rclone can write its config on the read-only root.
-- Setup, adding a client and restore steps are in `docs/operate/backup-server.md`.
+- The image's own `HEALTHCHECK` is deliberately not relied on. Podman builds OCI images, which drop it, so the healthcheck is declared in the compose file.
+- Provider-neutral: it runs on Docker or Podman, uses no Docker socket, and uses no host paths beyond those listed.

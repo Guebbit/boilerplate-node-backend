@@ -1,50 +1,50 @@
 ---
 source: src/modules/account/config.ts
-source_sha256: 19e7d08aa1b527269e6a126dca98c72eea08bf9da943c218cdb931e8265e796f
+source_sha256: ded612584054e59a5110f22d999618acab77e306b96f28d8aafc14f68726d77e
 context_sha256: 9de7e568ee9d057073bb03bb4aa1d557708d63429996e5489f1c18595bca647b
-generated_at: 2026-12-14T11:10:32.506965+00:00
+generated_at: 2026-12-29T06:16:34.294341+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/config.ts
 
 ## Purpose
-
-Holds the `account` module's configuration: the frontend link templates that confirmation emails carry, token lifetimes, data-export and erasure retention, the deletion grace period, the Terms version, and the breached-password switches. It exists so that `src/infrastructure/http/frontend-link.ts`, which only turns a resolved template into a URL, never has to know about account-specific link kinds.
+Holds the `account` module's configuration and the small helpers that depend on it. It covers the frontend links that confirmation emails carry, the lifetimes and dates of unconfirmed accounts, where built data exports are stored, the breached-password switches and the deletion and retention windows. The module owns this file because infrastructure (`frontend-link.ts`) turns a resolved template into a URL but must not know that `account` or its link kinds exist.
 
 ## Key elements
-
-- `AccountLinkKind`: type for the six token-bearing link kinds (`verify`, `reset`, `setup`, `restore`, `email-change`, `email-undo`).
-- `accountConfig`: `defineConfig` named `account`. It contains:
-  - eight `NODE_FRONTEND_LINK_*` templates (verify, reset, setup, restore, email-change, email-undo, export, terms), defaulting to rows read from the shared links file;
-  - `NODE_PASSWORD_RESET_TTL_MS` (default 1 hour) and `NODE_EMAIL_VERIFY_TTL_MS` (default 1 day);
-  - `NODE_INACTIVE_ACCOUNT_DAYS` (default 0) and `NODE_INACTIVE_MINIMISE_DAYS` (default 1095);
-  - `NODE_ACCOUNT_EXPORT_TTL_DAYS` (default 7);
-  - `NODE_ACCOUNT_DELETION_GRACE_DAYS` (default 30, max 31);
-  - `NODE_ERASURE_LEDGER_RETENTION_DAYS` (default 220);
-  - `NODE_TERMS_VERSION` (default `'1'`).
-- `exportStoreConfig`: `defineConfig` named `exportStore`. It holds `NODE_ACCOUNT_EXPORT_STORE_PATH`, defaulting to `tmp/storage/exports`.
-- `breachedPasswordsConfig`: `defineConfig` named `breached-passwords`. It holds `NODE_PASSWORD_BREACH_LIST` (default on), `NODE_PASSWORD_BREACH_HIBP` (default off) and `NODE_PASSWORD_BREACH_HIBP_TIMEOUT_MS` (default 1500).
-- `accountFrontendLink(kind, { locale, token })`: builds a tokenised link for one of the six kinds by looking up its env var and passing the template to `frontendLink`.
-- `accountExportLink(locale)`: link for the "export ready" mail. It carries no token.
-- `accountTermsLink(locale)`: link to the Terms page, used in the setup mail.
-- `deletionPurgeAt(requestedAt)`: returns the earlier of `requestedAt + grace days` and one calendar month later at 00:00 UTC.
-- `exportRetentionMs()`: export TTL in milliseconds.
-- `erasureLedgerRetentionMs()`: erasure-ledger retention in milliseconds.
+- `AccountLinkKind`: the union of six token-bearing link kinds: `verify`, `reset`, `setup`, `restore`, `email-change`, `email-undo`.
+- `accountConfig`: the main `defineConfig` block, named `account`. It holds:
+  - Eight `NODE_FRONTEND_LINK_*` templates (the six kinds plus the export and Terms links).
+  - Password-reset and email-verify TTLs.
+  - Inactive-account settings: `NODE_INACTIVE_ACCOUNT_DAYS` and `NODE_INACTIVE_MINIMISE_DAYS`.
+  - Unverified-account days: reminder, delete and erase.
+  - `NODE_ACCOUNT_EXPORT_TTL_DAYS`.
+  - `NODE_ACCOUNT_DELETION_GRACE_DAYS`, limited to 1–31.
+  - `NODE_ERASURE_LEDGER_RETENTION_DAYS`, default 220.
+  - `NODE_TERMS_VERSION`.
+  - A `check` that reports any reminder day that is not below the delete day.
+- `exportStoreConfig`: the `exportStore` config. Its only field is `NODE_ACCOUNT_EXPORT_STORE_PATH`, which defaults to `tmp/storage/exports`.
+- `breachedPasswordsConfig`: the `breached-passwords` config, with `NODE_PASSWORD_BREACH_LIST` (default on), `NODE_PASSWORD_BREACH_HIBP` (default off) and `NODE_PASSWORD_BREACH_HIBP_TIMEOUT_MS` (default 1500).
+- `accountFrontendLink(kind, {locale, token})`: builds a link for one of the six kinds. It picks the env var through the internal `LINK_ENV_VAR` map and passes the token to `frontendLink`.
+- `accountExportLink(locale)`: the link in the "export is ready" mail. It carries no token.
+- `accountTermsLink(locale)`: a link to the Terms page, used in the setup mail.
+- `deletionPurgeAt(requestedAt)`: the earlier of `requestedAt` plus the grace period and one calendar month later (UTC).
+- `UnverifiedClock` and `unverifiedClock(from)`: the lock date (`unverifiedDueAt`) and the reminder dates (`unverifiedRemindersDue`). It returns `{}` when `NODE_UNVERIFIED_DELETE_DAYS` is 0.
+- `unverifiedEraseAt(lockAt)`: the lock date plus `NODE_UNVERIFIED_ERASE_DAYS`.
+- `unverifiedLinkEndsAt(lockAt)`: the erase date plus 7 days.
+- `exportRetentionMs()` and `erasureLedgerRetentionMs()`: the retention periods in milliseconds, read from config each time they are called.
 
 ## Relationships
-
-- **`@infrastructure/config/define` and `fields`**: supply `defineConfig` and the `text`, `int` and `flag` field builders used for all three config objects.
-- **`@infrastructure/http/frontend-link`**: supplies `ownLinkRows` and `linkTemplate` to read the module's link rows, and `frontendLink` to build the final URLs.
-- **`@domain-primitives/time`**: supplies `DAY_MS`, `HOUR_MS` and `oneCalendarMonthLaterUtc` for TTL defaults and purge-date calculation.
-- The other `src/modules/account/*` neighbors (`emails.ts`, `jobs.ts`, `module.ts`, `consent-record.ts`, and the services for account deletion, breached passwords, the erasure ledger, and export job, rows and store) are the module's own code. The file header says each setting is read only by this module. Their individual calls are not visible in this file.
+- `@infrastructure/config/define` and `fields`: provide `defineConfig` and the field builders (`text`, `int`, `ints`, `flag`) used to declare every config shape here.
+- `@infrastructure/http/frontend-link`: provides `ownLinkRows` and `linkTemplate`, which read the module's `links` rows and supply the template defaults. It also provides `frontendLink`, which fills in the locale and token.
+- `src/infrastructure/config/shared-rules/frontend-links.ts` is a graph neighbor. This file does not import it directly.
+- `@domain-primitives/time`: provides `DAY_MS`, `HOUR_MS` and `oneCalendarMonthLaterUtc`.
+- The `account` module's other files are graph neighbors, so they presumably read these configs and helpers. They are `emails.ts`, `jobs.ts`, `module.ts`, `consent-record.ts`, and the `account-deletion`, `breached-passwords`, `erasure-ledger`, `export-job`, `export-rows` and `export-store` services. The file itself doesn't show their usage.
 
 ## Notes
-
-- `ownLinkRows` is declared with eight rows. A missing or misspelt row stops the boot.
-- Tokens ride in the URL fragment (`#token=`), so they never reach server logs, proxy logs or `Referer` headers.
-- `deletionPurgeAt` applies both the grace days and the one-calendar-month cap. The cap is there because 30 days can overrun one month when February is in the window, and GDPR Art. 12(3) requires erasure within one month.
-- The 31-day max on the grace setting is enforced in code, not in the API contract.
-- The 220-day ledger retention default is meant to outlast the oldest backup (6 monthly snapshots plus a margin). Otherwise a restore could bring back an account the ledger has already forgotten.
-- `exportRetentionMs` and `erasureLedgerRetentionMs` read config on each call, so changes apply to the next export built and the next reaper run.
-- `LINK_ENV_VAR` is typed `satisfies Record<AccountLinkKind, string>`, so adding a link kind without an env var is a type error.
+- `ownLinkRows('links', …)` reads the shared links file. A missing or misspelt row stops the boot.
+- Tokens travel in the URL fragment (`#token=`), so they do not reach server logs, proxy logs or `Referer` headers.
+- The grace period is capped at 31 days in code, not in the contract. Values below 7 can let a thief's deletion erase the account before the owner's email-undo link expires. `deletionPurgeAt` also enforces the one-calendar-month limit (GDPR Art. 12(3)), because 30 days can overrun a month when February is in the window.
+- The erasure-ledger retention default (220 days) must outlast the oldest backup. Otherwise restoring that snapshot would bring back an account the ledger has already forgotten.
+- The `AccountLinkKind` doc comment says six kinds, while the module header comment says four (verify, reset, restore, email-change). The code defines six.
+- `accountConfig()` is called at use time inside each helper, so the helpers see config values when they run rather than when the module loads.

@@ -1,36 +1,39 @@
 ---
 source: scripts/ops/run-job.ts
-source_sha256: 05c98b922c97ad425cd2817af98194a109ec0df7c953613440139841edff0c23
-context_sha256: 9e970688743a63c31026d08d618a91ba7d6518e82d0852fa1ecd1500c2d4c4e7
-generated_at: 2026-12-14T10:11:47.645956+00:00
+source_sha256: 520d126288a32dcf52b8a24228b9165490e22d798f97e0df786ade3bb5ff6099
+context_sha256: 3146f3ec2be75db0469674c2bf6a91d6725b5370401b20bb4da4639263028b92
+generated_at: 2026-12-29T05:55:20.034160+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/ops/run-job.ts
 
 ## Purpose
-The single runner for every scheduled job, invoked as `npm run job <name>` (e.g. `npm run job reap:orders`). It looks up the named job declaration, connects, boots like the app, runs the job (under its lease, if it has one), and records the outcome for `/observability/health`. It is meant to be run from cron (`docker/crontab`, generated from the same declarations), never on boot. With no name or an unknown name it exits non-zero and lists the known jobs.
+The single runner for every scheduled job, invoked as `npm run job <name>` (for example `npm run job reap:orders`). It looks up the named job declaration, connects, boots like the app, runs the job (under its lease if it has one), and records the outcome for `/observability/health`. It is meant to run from cron (`docker/crontab`, generated from the same declarations) and never on boot. With no name, or an unknown one, it prints the known jobs and exits with code 1.
 
 ## Key elements
-- `allJobs()`: the full job list: `appJobs` (jobs owned by no module) followed by `resolveJobs(enabledModules)`.
-- `execute(job)`: connects and runs the work. By default it runs `startJob()`, then `prepareJob()`, then `runJobWork(job)`. If `job.connectFirst === false`, it runs `runJobWork(job)` first and calls `startJob()` afterwards, and it skips `prepareJob()`.
-- `requestedJob()`: parses one positional job name with `node:util` `parseArgs`. If the name matches no job, it prints `Unknown job ...` with the known names and calls `process.exit(1)`.
-- Top-level `job`: the resolved job, evaluated at module load.
-- Entry point: `void runScript(...)`. It passes `job.name` as the record name only when the job has no `lease`. A leased job records its outcome through its own lease document, so a skipped run doesn't read as a success. The cleanup callback runs `stopDatabase()` and `stopQueue()` together.
+- `allJobs()`: returns `appJobs` (jobs no module owns) followed by `resolveJobs(enabledModules)` (each enabled module's jobs).
+- `execute(job)`: sequences connection and work.
+  - Default order: `startJob()`, then `prepareJob()`, then `runJobWork(job)`.
+  - If `job.connectFirst === false`, it runs `runJobWork(job)` first and calls `startJob()` afterwards. That job skips `prepareJob()`, so nothing is booted for it.
+- `requestedJob()`: reads one positional argument with `node:util` `parseArgs`. It finds the matching job, or logs the known names and calls `process.exit(1)`.
+- Module-level `job`: the resolved job. It is computed at import time.
+- Entry point: `runScript(job.lease ? undefined : job.name, () => execute(job), cleanup)`. The cleanup callback runs `stopDatabase()`, `stopQueue()`, `stopCache()` and `stopLimitsRedis()` in parallel.
 
 ## Relationships
-- `src/app/jobs.ts`: supplies `appJobs`, the declarations that belong to no module.
-- `src/modules.ts` and `src/kernel/registry.ts`: `enabledModules` is passed to `resolveJobs`, which collects module-declared jobs. The `JobDeclaration` type also comes from the registry.
-- `scripts/ops/prepare-job.ts`: provides `prepareJob` (boot like the app) and `runJobWork` (run the job, under its lease if present).
-- `scripts/run-script.ts`: `runScript` wraps execution and records the outcome, closing the connections on both paths.
-- `src/infrastructure/runtime/database.ts`: `startJob` connects and `stopDatabase` closes the connection.
-- `src/infrastructure/adapters/queue.ts`: `boundQueueRetries` and `stopQueue`.
-- `src/infrastructure/config/dotenv.ts` and `src/infrastructure/runtime/mongoose-boot.ts`: imported for side effects, before anything else loads.
-- `tests/unit/scripts/ops/reencrypt.test.ts`: listed as a graph neighbor. No interaction is visible in this file.
+- `scripts/run-script.ts`: `runScript` wraps the run. It records the outcome and sets `process.exitCode` on failure instead of rejecting.
+- `scripts/ops/prepare-job.ts`: provides `prepareJob` (app-style boot) and `runJobWork` (executes the job).
+- `src/app/jobs.ts`: provides `appJobs`.
+- `src/modules.ts` and `src/kernel/registry.ts`: `enabledModules` is passed to `resolveJobs`, and `JobDeclaration` is the declaration type.
+- `src/infrastructure/runtime/database.ts`: provides `startJob` and `stopDatabase`.
+- `src/infrastructure/adapters/queue.ts`: provides `boundQueueRetries` and `stopQueue`.
+- `src/infrastructure/adapters/cache.ts` and `limits-redis.ts`: provide `stopCache` and `stopLimitsRedis`, used at shutdown.
+- `src/infrastructure/config/dotenv.ts` and `src/infrastructure/runtime/mongoose-boot.ts`: side-effect imports that load env and Mongoose defaults.
+- `tests/unit/scripts/ops/run-job.test.ts` and `reencrypt.test.ts`: unit tests in the neighbor graph. Only `run-job.test.ts` is named for this script.
 
 ## Notes
-- Import order matters. `mongoose-boot` must load before any model, because Mongoose defaults are read when schemas are built.
-- `boundQueueRetries()` is called because a job process has no forced-exit deadline. It must give up on a dead broker rather than retry forever.
-- Jobs are idempotent, so a missed or overlapping cron run costs nothing.
-- The job lookup and `process.exit(1)` happen at import time, not inside the entry function.
-- The floating-promise lint rule is disabled on the `runScript` call because `runScript` never rejects (failure is reported via `process.exitCode`).
+- Import order matters. `dotenv` and `mongoose-boot` must load before any model, because Mongoose defaults are read when schemas are built.
+- A leased job passes `undefined` as the record name to `runScript`. It records through its own lease document, so a skipped run does not read as a success.
+- `boundQueueRetries()` runs at module load. A job process has no forced-exit deadline, so it must give up on a dead broker instead of retrying forever.
+- Jobs are expected to be idempotent, so a missed or overlapping cron run costs nothing.
+- Job declarations live on a module's `AppModule.jobs`, or in `src/app/jobs.ts` if no module owns the job. Reference docs: `docs/reference/ops.md#scheduled-jobs`.

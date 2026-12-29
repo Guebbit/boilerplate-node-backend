@@ -1,48 +1,43 @@
 ---
 source: src/modules/audit-logs/openapi.yaml
 source_sha256: 0f69c96479cbb0c3e50290e2e3a9043735d65d544f91842e103f52f81bcd8fc7
-context_sha256: 0f9562155069bd5ac7212fd00231e2ad0d97a67e72ac81dd8bdfa054483f61cc
-generated_at: 2026-12-25T00:20:30.718289+00:00
+context_sha256: 7f2b00afaaccd76001a7d3811276fdd1ede913ba27bab02a1324fd134c1e0e4c
+generated_at: 2026-12-29T06:28:46.043819+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/audit-logs/openapi.yaml
 
 ## Purpose
-OpenAPI 3.1 contract fragment for the `audit-logs` module (v0.1.0). It declares the tenant-facing, read-only action history, a self-service "who opened my data" list, and the schemas they use. A bundler merges it with the shared root contract, and the module can be removed without leaving anything behind.
+This is the OpenAPI 3.1 contract for the `audit-logs` module. It defines the tenant-facing, read-only audit trail endpoints and the schemas they use. It also declares the module's section of the account data export, so removing the module removes that section.
 
 ## Key elements
-- **Tag `Audit`** (family `Core`): the tenant's action history. It is read-only and kept separate from Observability's platform-operator audit.
-- **`x-personal-data`**: this module's section of the `POST /account/export` response. The bundler adds it to `AccountExportResponse`.
-  - `auditLog`: an array of `AuditEntryItem`.
-  - `consultations`: an `AuditConsultations` object.
-- **`GET /audit`** (`listAuditEntries`): a filtered, paged read of the tenant's audit trail, newest first.
-  - It requires `read:AuditLog` via `bearerAuth`, `apiKeyAuth` or `personalTokenAuth`.
-  - Filters are `actor`, `action`, `outcome` (`success` or `failure`), `target`, `subject` (the `subjectId`), `credential` (a public key or token name such as `sk_…` or `pat_…`), `since` (exclusive), `until` (inclusive) and `flag`.
-  - It also takes the shared `PageParam` and `PageSizeParam`.
-  - It returns `AuditEntriesResponse`, and `meta.totalItems` counts all matches, not just the page.
-  - Error responses are 401, 403 and 422.
-- **`GET /account/consultations`** (`listAccountConsultations`, tag `Account`): the caller's own list of staff consultations of their data, paged and newest first.
-  - It requires `read:Account` via `bearerAuth` or `personalTokenAuth`. API keys are not accepted.
-  - It returns `AuditConsultationsPage`.
-  - It covers only the last `windowDays` days and never identifies the staff member.
-- **Schemas**:
-  - `AuditFlag`: a string with `x-enum-from: AuditFlag`.
-  - `AuditEntryItem`: the single row shape for every audit read. It has actor, credential, role, scope, action, outcome, ip, request and trace IDs, target, `subjectId`, open `metadata`, `timestamp` and `level` fields.
-  - `AuditConsultations`: `windowDays` plus `entries`, used for the account export. Its definition is cut off in the visible content.
+- **Tag `Audit`** (`x-family: Core`): the tenant's action history. It covers platform-world rows too, and it is separate from Observability's operational audit.
+- **`GET /audit`** (`listAuditEntries`): a filtered, paged list of audit entries, newest first, with no `sort`.
+  - It requires `read:AuditLog` through `bearerAuth`, `apiKeyAuth` or `personalTokenAuth`. The description says `admin` holds this in the demo.
+  - Query filters: `actor`, `action`, `outcome` (`success`/`failure`), `target`, `subject`, `credential`, `since` (exclusive), `until` (inclusive) and `flag`. It also takes the shared `PageParam` and `PageSizeParam`.
+  - `meta.totalItems` counts all matching entries, not only the current page.
+  - Responses: 200 (`AuditEntriesResponse`), 401, 403 and 422.
+- **`GET /account/consultations`** (`listAccountConsultations`, tagged `Account`): the caller's own "who opened my data" list, paged and newest first.
+  - It requires `read:Account` through `bearerAuth` or `personalTokenAuth`.
+  - It returns `AuditConsultationsPage` and never names the staff member (CJEU C-579/21).
+  - It covers only the last `windowDays` days.
+- **`x-personal-data`**: adds two sections to the account export. `auditLog` is an array of `AuditEntryItem`, and `consultations` is `AuditConsultations`.
+- **Schemas** (this part of the file is visible only up to the middle of `AuditConsultations`):
+  - `AuditFlag`: a string with `x-enum-from: AuditFlag`. It holds the `metadata` keys that can be filtered on.
+  - `AuditEntryItem`: the single row shape for every audit read. It is closed (`additionalProperties: false`).
+    - Required fields: `actorUserId`, `actorRole`, `actorScope`, `action`, `outcome`, `timestamp`, `level`.
+    - Optional fields include `actorCredentialId`, `actorRoleName`, `ip`, `userAgent`, `requestId`, `traceId`, `targetType`, `targetId`, `subjectId` and an open `metadata` object.
+  - `AuditConsultations`: requires `windowDays` (integer, minimum 1) and `entries`.
 
 ## Relationships
-- **`src/modules/account/authorization.yaml`**: the neighbor in the module graph. This file's `/account/consultations` path uses the `Account` tag and the `read:Account` scope, which belong to the account module's authorization model. The file content doesn't show how the two files reference each other.
-- **`docs/understand/defences/authorization.md`**: the neighbor for the authorization documentation. The security requirements here (`read:AuditLog`, `read:Account`) fall under the model it describes. The file content doesn't show a direct reference.
+- `src/modules/account/authorization.yaml` is the only graph neighbor. The file's security requirements use `read:Account` and `read:AuditLog` scopes, and the `/account/consultations` path is tagged `Account`. This suggests the account module's authorization definitions are the related side. The file content shown does not say how the neighbor defines or grants those scopes.
+- The file references `../../../shared/contracts/openapi.root.yaml` for the `PageParam`, `PageSizeParam`, `Unauthorized`, `Forbidden` and `ValidationError` components.
+- The same `AuditEntryItem` shape is shared with `GET /observability/audit` and the account export. The description says `applyAuditLogTransform` serializes all three.
+- The bundler adds `x-personal-data` to `AccountExportResponse`.
 
 ## Notes
-- The file `$ref`s the shared root contract (`shared/contracts/openapi.root.yaml`) for `PageParam`, `PageSizeParam` and the `Unauthorized`, `Forbidden` and `ValidationError` responses.
-- `AuditEntryItem` is shared by `GET /audit`, `GET /observability/audit` and the account export, and one serializer (`applyAuditLogTransform`) backs all three.
-- The platform trail returns `ip` as a keyed digest (`hmac:` plus 12 hex characters). The tenant trail returns the address as recorded.
-- `metadata` is deliberately open (`additionalProperties: true`).
-  - A module-defined flag is written as boolean `true` or is absent.
-  - `changes` holds the non-personal fields that moved.
-  - `changedFields` lists free-text and personal fields by name only. The trail is never scrubbed on erasure, so their values are kept out of it.
-- The `flag` parameter and the `AuditFlag` schema depend on other modules adding flags through `x-extends`. If no module adds one, the bundler drops both.
-- The consultations window equals the audit retention period (`NODE_AUDIT_RETENTION_DAYS`). A record with no person to name doesn't appear in it.
-- `since` is exclusive and `until` is inclusive, so adjacent time windows neither overlap nor leave gaps.
+- `AuditFlag` and the `flag` parameter are conditional. Modules add flag values through `x-extends`, and if no module adds one, the bundler drops both.
+- `metadata` is open on purpose. It has some conventional keys: boolean flags, `changes` (`{field: {from, to}}`) and `changedFields` (names only). Personal and free-text values never enter the trail, because the trail is not scrubbed on erasure.
+- The `ip` field is recorded as is here. The platform trail answers a keyed `hmac:` digest instead.
+- Retention is tied to `NODE_AUDIT_RETENTION_DAYS`, and `windowDays` reflects it.

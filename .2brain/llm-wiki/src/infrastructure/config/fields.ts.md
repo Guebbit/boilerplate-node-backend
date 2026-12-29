@@ -1,46 +1,46 @@
 ---
 source: src/infrastructure/config/fields.ts
-source_sha256: d8d2c75bc02e44835164f611cde717eebb1d348174252a3709e794e847b49955
-context_sha256: efd8ca7929c27f1678f4c0876e584d02a446e1096de5d45b76ed777c6f37895e
-generated_at: 2026-12-14T10:37:45.467318+00:00
+source_sha256: 3c2d2a08c28f870307c2f7c8a6b7c5bc00f1c3b6f6fa848b16e3908617f0bd8a
+context_sha256: 81886b25d5f71af0dff879ed126b8c4a601b30b3817f6bda1d5318fe3d340d97
+generated_at: 2026-12-29T06:04:41.125381+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/config/fields.ts
 
 ## Purpose
-Defines the field builders that configuration slices are written with (`int`, `decimal`, `flag`, `choice`, `text`, `email`, `timeZone`, `currency`, `country`, `countries`, `locale`, `locales`, `secret`, `csv`, `keyRing`, `versionedKeyRing`). Every field reads its raw env string through one parser. A value is trimmed, and a blank one counts as unset. A value that is set but wrong produces an issue, never a silent fallback. Presence rules (length, placeholder, production-only) are kept as data on the field and checked at boot only, because a developer machine may legitimately leave a secret unset.
+Defines the field builders used to write a configuration slice: each builder turns one environment variable into a typed, validated `Field`. Every field is read through one parser with a single rule: values are trimmed, a blank value counts as unset, and a value that is set but wrong is an issue, never a silent fallback. Presence rules (length, placeholder, production-only) are kept as data on the field and checked only at boot, because a developer machine may legitimately leave a secret unset.
 
 ## Key elements
-- `TRUTHY_WORDS` / `FALSY_WORDS`: the accepted words for on (`1`, `true`, `yes`, `on`) and off (`0`, `false`, `no`, `off`).
-- `parseBooleanWord(word)`: decodes one word case-insensitively to `true`, `false` or `undefined`. It uses `Set` lookups, so caller-controlled text cannot hit inherited `Object.prototype` members.
-- `Presence`: a boot-time rule with these members:
+- **`TRUTHY_WORDS` / `FALSY_WORDS`**: the accepted on/off vocabulary (`1,true,yes,on` and `0,false,no,off`). Matching is case-insensitive.
+- **`parseBooleanWord(word)`**: decodes one word to `true`, `false` or `undefined`. It uses `Set` lookups, so caller-controlled text can't resolve to an inherited `Object.prototype` member.
+- **`Presence`**: a boot-time rule with these properties:
   - `minLength`
-  - `placeholder`, which the value must never still equal
-  - `minBytes`, the smallest decoded size for an operator-generated hex or base64 key
+  - `placeholder`: the `.env-example` stand-in the value must not still equal.
+  - `minBytes`: minimum decoded key size, checked as hex or base64.
   - `productionOnly`
-  - `skipWhen(environment)`, which skips the rule for a key that only one setting of another variable needs
-- `Field<T>`: holds a Zod `schema`, an optional `presence` and a `sensitive` flag. A sensitive field's value is never echoed into an error.
-- `CommonOptions`: `required` (a `Presence`) and `sensitive`, accepted by every builder.
-- `RangeOptions`: `min`, `max` and `lessThan`, used by `int` and `decimal`.
-- `build()` (internal): wraps a Zod rule into a `Field`. It runs `blankAsUnset` first (or skips it when `verbatim`), makes the rule optional, and applies `default` through a transform.
-- `int(options)`: a whole base-10 number. It refuses `5mb`, `0x10`, `1e3` and `1.5`.
-- `decimal(options)`: a whole-string decimal. It refuses `.5` and `1e-1`.
-- `flag(options)`: a boolean switch built on `z.stringbool` with the truthy and falsy word lists.
-- `choice(allowed, options)`: a closed set, trimmed and lower-cased. `allowed` may be an array or a function, for registries populated later.
-- The file also imports `isIso4217Code`, `canonicalLocale`, `isWellFormedLocale` and `parseVersionedKeyRing`. These back the currency, locale and key-ring builders, but those builders are beyond the visible portion of the file.
+  - `skipWhen(environment)`
+- **`Field<T>`**: holds a Zod `schema`, an optional `presence` and a `sensitive` flag. A sensitive value is never echoed into an error.
+- **`CommonOptions`**: `required` (a `Presence`) and `sensitive`. Every builder accepts both.
+- **`RangeOptions`**: `min`, `max` and `lessThan` bounds for numeric fields.
+- **`build()`** (internal): wraps a Zod rule into a `Field`.
+  - It runs `blankAsUnset` first, unless `verbatim` is set.
+  - It makes the rule optional and applies `default` to unset values.
+- **`int`**: accepts whole base-10 integers only. `5mb`, `0x10`, `1e3` and `1.5` are refused, and parsing uses radix 10.
+- **`decimal`**: accepts whole-string decimals only. `.5` and `1e-1` are refused.
+- **`flag`**: a boolean built on `z.stringbool` with the truthy and falsy words above.
+- **`choice(allowed, options)`**: a closed set, trimmed and lower-cased. `allowed` may be a function, for registries populated after providers register.
+- **Other builders:** the module doc also lists `text`, `email`, `timeZone`, `currency`, `country`, `countries`, `locale`, `locales`, `secret`, `csv`, `ints`, `keyRing` and `versionedKeyRing`. Their implementations are beyond the visible portion of the file.
 
 ## Relationships
-- Imports `isIso4217Code` from `src/domain-primitives/money.ts` to validate currency codes.
-- Imports `canonicalLocale` and `isWellFormedLocale` from `src/infrastructure/i18n/locale-tag.ts` for the locale fields.
-- Imports the `Environment` type from `src/infrastructure/config/store.ts`, used by the `skipWhen` presence option.
-- Imports `parseVersionedKeyRing` and `VersionedKey` from `../security/versioned-secret`.
-- Config files elsewhere in the graph (`src/app/config.ts`, `src/infrastructure/http/config.ts`, `src/infrastructure/adapters/config.ts`, `src/infrastructure/i18n/config.ts`, `scenarios/config.ts`) and `define.ts` are the likely consumers of these builders. Only the import side is visible in this file.
+- Imports `isIso4217Code` from `domain-primitives/money.ts`, for currency validation.
+- Imports `canonicalLocale` and `isWellFormedLocale` from `i18n/locale-tag.ts`, for locale fields.
+- Imports `parseVersionedKeyRing` and `VersionedKey` from `security/versioned-secret`, for versioned key rings.
+- Imports the `Environment` type from `./store`, used by `Presence.skipWhen`.
+- The remaining graph neighbors are `config/define.ts`, `app/config.ts`, `http/config.ts`, `adapters/config.ts` and `i18n/config.ts`, plus several scripts. They are probably the consumers that declare slices with these builders. The visible portion of this file doesn't show how they use it.
 
 ## Notes
-- Presence rules are not parse rules. They run at boot and are skipped under `NODE_ENV=test`, so an unset secret passes on a developer machine.
-- `parseBooleanWord` exists so that env vars, query strings and form fields share one boolean vocabulary.
-- `int` uses `parseInt(x, 10)`, so `0900` reads as 900, not octal.
-- The `build` overloads return `Field<T>` when a `default` is given and `Field<T | undefined>` otherwise.
-- `build` uses `.optional().transform(...)` rather than Zod's `.default()`, because `.default()` typing refuses a generic `T`.
-- Further documentation is at `docs/operate/configuration.md#add-a-variable`.
+- Presence checks run at boot and are skipped under `NODE_ENV=test`. They are not parse rules, so they don't run on every read.
+- `skipWhen` receives the raw environment. It must read its selector variable the same way that selector's own field does.
+- `minBytes` is meant for operator-generated keys such as `openssl rand -hex 32`. Leave it off for third-party-issued secrets such as a provider's `whsec_` key.
+- Developer docs: `docs/operate/configuration.md#add-a-variable`.

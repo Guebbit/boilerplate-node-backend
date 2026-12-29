@@ -1,47 +1,35 @@
 ---
 source: src/modules/users/asyncapi.domain-events.yaml
-source_sha256: 5a16e45b4b31f2734465c256b610ec420506a37bf7ba2720735185d862f910af
-context_sha256: b1669aaa3ca2e03a905f069e3a9c5befaf3a36a8b8e6225ccf9c0b9ea64153ba
-generated_at: 2026-12-25T00:32:10.426063+00:00
+source_sha256: 2941ec653eebc98fffd8e01f3ef9a9651e9518fc92b28e08e00f1b2e032b303b
+context_sha256: 152021c868c295f3ae3f49650faab96dab10aec2e74f1876d127e9f52f10bf3c
+generated_at: 2026-12-29T06:34:08.308194+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/asyncapi.domain-events.yaml
 
 ## Purpose
-An AsyncAPI fragment (not a full document) declaring the domain events the `users` module emits. Per its header, it is merged into the backend-only `domain-events` section of `shared/contracts/asyncapi.domain-events.yaml`. It is the contract for each event's channel, send operation, message and payload schema.
+An AsyncAPI fragment (not a full document) declaring the domain events the `users` module emits. Per its header comment, it is merged into the `domain-events` section in `shared/contracts/asyncapi.domain-events.yaml` and is backend-only. It defines the channels, send operations, message wrappers and payload schemas for each event.
 
 ## Key elements
-All eight events use `x-transport: outbox`, and every entry under `operations` is `action: send`. Each channel has a matching entry under `operations` and `messages`.
+All eight events use `x-transport: outbox`. Each has a channel (`domain.user.<name>`, with address `user.<name>`), a `send` operation (`domainUser<Name>`), a message (`User<Name>DomainEvent`) and a payload schema (`User<Name>DomainEventPayload`).
 
-- `domain.user.setup_requested` (`domainUserSetupRequested`): an admin created a user with no password and asked for one to be queued (see `userService.create`). Payload: `userId`.
-- `domain.user.deactivated` (`domainUserDeactivated`): an admin banned an account (`active: true` → `false`), committed with the save that ended its sessions. Payload: `userId`.
-- `domain.user.deletion_canceled` (`domainUserDeletionCanceled`): staff restored an account its owner had scheduled for erasure. Payload: `userId`, `canceledAt` (ISO string, the time it happened, not the handler run time).
-- `domain.user.erased` (`domainUserErased`): an account was hard-deleted, emitted in the erasure transaction itself. Payload: `userId`.
-- `domain.user.profile_changed` (`domainUserProfileChanged`): a personal-data field was rectified. Payload: `userId` and `changed`, an array of the `UserChangedField` enum (`username`, `email`, `phone`, `website`, `imageUrl`).
-- `domain.user.role_changed` (`domainUserRoleChanged`): an account gained or lost a staff role. Payload: `userId`.
-- `domain.user.deletion_scheduled` (`domainUserDeletionScheduled`): an owner asked for their own deletion, committed with the save that locked the account. Payload: `userId`.
-- `domain.user.removed` (`domainUserRemoved`): an account was soft-deleted by staff or the inactivity reaper. Payload: `userId`.
-
-Under `components`, `messages` are named `User<Event>DomainEvent` and schemas `User<Event>DomainEventPayload`. All schemas set `additionalProperties: false`.
+- `setup_requested`: an admin created a user with no password and asked for a setup to be queued instead (see `userService.create`). Subscriber: `account`. Payload: `userId`.
+- `deactivated`: an admin banned an account (`active` true → false). Subscribers: `account` purges its one-time links, and `api-keys` notifies the people who manage the account's keys. Payload: `userId`.
+- `deletion_canceled`: staff restored an account that was scheduled for erasure. Subscriber: `account`. Payload: `userId` and `canceledAt` (ISO string). `canceledAt` is when the cancellation happened, not when the handler runs, and the erasure ledger dates its row by it.
+- `erased`: an account was hard-deleted, in the erasure transaction itself. `users` subscribes to its own event and asks the analytics provider to forget the account id (GDPR Art. 17). Payload: `userId`.
+- `profile_changed`: a personal-data field was rectified. Payload: `userId` and `changed`, an array of field names from the enum `username`, `email`, `phone`, `website`, `imageUrl` (titled `UserChangedField`). The `user.updated` webhook carries it (GDPR Art. 19), and in-process listeners in other modules may act on it.
+- `role_changed`: an account gained or lost a staff role. Subscriber: `api-keys`, which notifies key managers when the owner no longer holds the rules a key was created with. Payload: `userId`.
+- `deletion_scheduled`: an owner asked for their own deletion, and the account was locked. Subscriber: `api-keys`. Keys keep working during the grace period, and key managers are told the owner is leaving. Payload: `userId`.
+- `removed`: an account was soft-deleted by staff, by the inactivity reaper, or by the lock of an address that was never confirmed. Subscriber: `api-keys`. Keys keep working, and key managers are told the owner is gone. Payload: `userId`.
 
 ## Relationships
-Subscribers named in the channel descriptions:
-- **`src/modules/account`** owns tokens, one-time links and outbound email. It subscribes to:
-  - `setup_requested`
-  - `deactivated`, where it purges the one-time links
-  - `deletion_canceled`, where it drops the restore link and tells the owner
-- **`src/modules/api-keys`** tells the people who manage keys when:
-  - the key-creating account is deactivated
-  - an owner loses a staff role (`role_changed`)
-  - an owner schedules deletion (`deletion_scheduled`)
-  - an owner is soft-deleted (`removed`)
-- **`users` itself** subscribes to `erased`, asking the analytics provider to forget the account id (GDPR Art. 17).
-- **`src/modules/users/asyncapi.webhooks.yaml`**: the `profile_changed` description says a webhook carries it (GDPR Art. 19). That webhook is presumably defined in this sibling file, but this fragment doesn't reference it directly.
-- **`src/modules/users/openapi.yaml`**: it appears alongside this file as the module's HTTP contract. The fragment itself doesn't reference it.
+- `src/modules/users/module.ts` is the owning module and the emitter of these events. The `erased` event is also consumed inside `users`.
+- `src/modules/api-keys/module.ts` is the module named as the subscriber for `deactivated`, `role_changed`, `deletion_scheduled` and `removed`.
+- `account` is named as a subscriber (setup, deactivation, deletion cancellation) but is not among the graph neighbors.
 
 ## Notes
-- Events are committed with the write that caused them (the outbox pattern). The outbox row is kept and the delivery log is replayable.
-- `profile_changed` carries field names only, never values. This keeps the kept outbox row free of personal data.
-- `deletion_canceled.canceledAt` is when the cancellation happened. The erasure ledger dates its row by it.
-- `removed` and `deletion_scheduled` are separate events. Soft-delete by staff or the reaper is distinct from owner-requested deletion.
+- Every payload schema sets `additionalProperties: false`, so adding a field requires a schema change.
+- `profile_changed` carries field names only, never values. The description gives the reason: the outbox row is kept and the delivery log is replayable.
+- Event descriptions say each is committed with the write that caused it (the save, or the erasure transaction).
+- Several channel descriptions are longer than the matching operation `summary`, which repeats only the first part.

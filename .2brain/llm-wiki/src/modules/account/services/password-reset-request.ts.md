@@ -1,37 +1,53 @@
 ---
 source: src/modules/account/services/password-reset-request.ts
-source_sha256: 27d15f2827a79e20465ddc2184c1cfc537abc4bf3950897ea54cb9ec23c0ce2a
-context_sha256: 7a16b597662846fc284e06e60b18fcddb53b4cca3f605c88f7258247944ac61f
-generated_at: 2026-11-22T03:39:09.906862+00:00
+source_sha256: 35f27f98db82b957793d1802845d250bf9efe44413469ceed66f84e26fbe5dfb
+context_sha256: 73ae4a255f0142fac20e97d873564b08e9af212b3dc186dcc90dcd3d689f7562
+generated_at: 2026-12-29T06:22:59.921048+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/password-reset-request.ts
 
 ## Purpose
-Handles requests for a password-set link: the public "forgot password" request, and the setup link sent to admin-created accounts that have no password. It issues a single live reset token and queues the email. Spending the link is handled elsewhere (`./password-reset`).
+Handles asking for a password-set link. It covers the public "forgot password" request and the setup link sent to admin-created accounts that have no password yet. Spending the link is handled elsewhere, in `./password-reset`.
 
 ## Key elements
-- `RESET_REQUEST_SECONDS` (60): minimum gap between two reset mails for one account.
-- `requestPasswordReset(email, context)`: public entry point. Looks up the account by email and mails a reset link if one exists and the cooldown allows. Never rejects. Resolves `true` only if a mail was queued, and `false` for an unknown address, a skipped request, or a failed lookup. It always increments `authPasswordResetTotal` (`success`/`failure`). It always records an `AUTH_PASSWORD_RESET_REQUESTED` audit entry as an anonymous actor.
-- `requestAccountSetup(user)`: issues a token and sends the setup email (`setupRequestEmail`) for an admin-created user. It has no `CallerContext` and does no auditing, because `ADMIN_USER_CREATED` is already recorded in `src/modules/users/services/create.ts`. Its only caller is the `users` `USER_SETUP_REQUESTED` event.
-- Internal helpers:
-  - `resetRecentlySent`: reads the live reset token's `sentAt` through `tokenSentAt` and checks it against the cooldown.
-  - `issueResetToken`: calls `issueToken` with `PASSWORD_RESET_TOKEN_TYPE` and `NODE_PASSWORD_RESET_TTL_MS`.
-  - `mailResetLink`: applies the cooldown, issues the token, builds the localized `resetRequestEmail`, and sends it.
+- **`RESET_REQUEST_SECONDS`** (60): the minimum gap between two reset mails for one account. A request inside the window is skipped silently.
+- **`requestPasswordReset(email, context)`**: the public entry point.
+  - It looks up the account by email and, if one exists, calls `mailResetLink`.
+  - It never rejects. A failed lookup is logged and treated as `false`.
+  - It always increments `authPasswordResetTotal` (status `success` or `failure`).
+  - It always records the `AUTH_PASSWORD_RESET_REQUESTED` audit entry as an anonymous actor, whether or not the address has an account.
+  - It resolves to `true` only if a mail was queued.
+- **`issueResetToken(user, session?)`**: exported but marked `@internal`. It issues the account's single live reset token through `issueToken`, replacing any previous one in one atomic upsert. The TTL comes from `accountConfig().NODE_PASSWORD_RESET_TTL_MS`. It returns the plaintext token.
+- **`requestAccountSetup(userId)`**: issues a password-set token for an admin-created user and mails the setup link.
+  - It uses the same token type as a reset, but with the `ACCOUNT_SETUP_TTL_MS` lifetime and the `setupRequestEmail` copy.
+  - It does nothing if the account no longer exists.
+  - It writes no audit entry, because `ADMIN_USER_CREATED` is already recorded elsewhere.
+- **Private helpers:**
+  - `resetRecentlySent`: checks the cooldown using the live reset token's `sentAt`.
+  - `issueResetTokenFor`: re-reads the user in a transaction and issues a token only if the email still matches.
+  - `mailResetLink`: applies the cooldown, issues the token and queues the mail.
 
 ## Relationships
-- **Users:** the account lookup goes through `accountUserService` from `src/modules/users/friends/account.ts`. `UserDocument` is the type imported from `src/modules/users/index.ts`.
-- **Tokens:** `./tokens` provides `issueToken` and `tokenSentAt`. `../token-types` provides `PASSWORD_RESET_TOKEN_TYPE`.
-- **Config and cooldown:** `../config` (`accountConfig().NODE_PASSWORD_RESET_TTL_MS`) and `../cooldown` (`cooldownRemaining`).
-- **Mail:** `../emails` builds the message and picks the locale. `./mail` (`sendAccountMail`) queues it with `{ urgent: true }`.
-- **Observability:** `@infrastructure/observability/audit` (`recordAudit`) with `../audit` (`accountAuditActions`), `../metrics` (`authPasswordResetTotal`), and `@infrastructure/adapters/logger` for failure logging.
+- **`./tokens`**: `issueToken` mints tokens and `tokenSentAt` supplies the cooldown anchor.
+- **`../token-types`**: provides `PASSWORD_RESET_TOKEN_TYPE` and `ACCOUNT_SETUP_TTL_MS`.
+- **`../cooldown`**: `cooldownRemaining` decides whether the 60 s window is still open.
+- **`../config`**: `accountConfig()` supplies the reset TTL.
+- **`../emails`**: builds the mail (`resetRequestEmail`, `setupRequestEmail`) and resolves the greeting and locale (`greetableName`, `recipientLocale`).
+- **`./mail`**: `sendAccountMail` queues the mail with `{ urgent: true }`.
+- **`@modules/users/friends/account`**: `accountUserService` provides `findByEmail` and `findByIdWithCredentials`.
+- **`@infrastructure/runtime/database`**: `withTransaction` wraps the token issuing.
+- **`@infrastructure/observability/audit`** and **`../audit`**: `recordAudit` and the `accountAuditActions` constants.
+- **`../metrics`**: the `authPasswordResetTotal` counter.
+- **`@infrastructure/adapters/logger`**: logs swallowed failures.
+- **Email-change undo** (`./email-change-undo`): this file's comments say an email undo can take an address back. `issueResetTokenFor` guards against that case by re-checking the email.
+- **`../module.ts` and `./index.ts`**: not referenced in this file's content. `issueResetToken` is described as kept off `accountService`.
 
 ## Notes
-- **Uniform response:** the endpoint always answers 200. Unknown addresses, cooldown skips, and lookup errors are all silent, so the response can't be used to enumerate accounts. The audit entry and the metric fire in every case for the same reason.
-- **Cooldown skip:** it is silent (not a 429), and no new token is minted, so the previously mailed link stays the live one.
-- **Single live token:** `issueResetToken` replaces the previous token atomically. This prevents stacking working links and races between simultaneous requests. Other token types are untouched.
-- **Fire-and-forget mail:** `sendAccountMail` is called with `void`. It never rejects, because `enqueueEmail` logs its own failures.
-- **Errors:** lookup failures are logged by `requestPasswordReset` and returned as `false`.
-- **Setup flow:** `requestAccountSetup` does not apply the cooldown. It reuses the reset token type and TTL, and only the mail copy differs.
-- **Metric and return value:** the metric is counted here because the controller doesn't await the outcome. The boolean return value is for tests and is never shown to clients.
+- **Anti-enumeration.** The route always answers 200. The cooldown skip, an unknown address and a failed lookup are all indistinguishable to the client. The audit entry fires unconditionally for the same reason, which is why the cooldown returns `false` instead of a 429.
+- **Cooldown.** It is derived from the live token's `sentAt`, not stored separately. This relies on there being exactly one reset token per account. A skipped request mints and sends nothing, so the earlier link stays valid.
+- **Race with an email undo.** The read and the token issue share one transaction. An undo committing in between causes a write conflict, and the read runs again.
+- **Setup flow race.** `requestAccountSetup` does not lock the account. A concurrent email change can leave the mail going to the old address.
+- **Mail sending.** The `sendAccountMail` call is fire-and-forget (`void`), with the floating-promise lint rule disabled. It is documented as never rejecting.
+- **Plaintext tokens.** They are meant only for the emailed link and never leave this file.

@@ -1,37 +1,37 @@
 ---
 source: src/modules/api-keys/repository.ts
 source_sha256: b6745b9b6fe4bab3f83920495d8e16888d9e827ba8fc731428d7b59d0b3a195d
-context_sha256: 70f40ae4de7d11060d18fd394b9071509d1f67f4d8e49d70b795a78a679dbc83
-generated_at: 2026-12-25T00:16:23.002075+00:00
+context_sha256: 677f8b671b22edfa5ce034cdf837645ebcd3ec1d44b87179c24af1b8d56437eb
+generated_at: 2026-12-29T06:28:12.975062+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/repository.ts
 
 ## Purpose
-Data-access layer for the `apikeys` collection. It wraps the shared `createRepository` factory with CRUD and adds API-key-specific queries the factory can't express. The main one is the credential-resolve lookup, which filters revoked and expired rows in the query itself. That way a dead key fails lookup like one that was never minted.
+Data-access layer for the `apikeys` collection. It wraps the shared `createRepository` factory with the API-key model, then adds the queries the generic CRUD has no shape for. The most important is the credential-resolve lookup, which filters revoked and expired rows in the query itself, so a dead key fails lookup the same way a never-minted one does.
 
 ## Key elements
-- **`StoredApiKey`**: the `ApiKey` wire type without `status`, `actions` and `owner`. Owner and ban state belong to another collection, so the service layer adds them after the read.
-- **`base`** (internal): `createRepository(apiKeyModel, …)` with `applyApiKeyTransform`. Its only sort options are `createdAt`, `expiresAt` and `lastUsedAt`, and there is no free-text search.
-- **`findActiveByPrefix(publicPrefix)`**: returns the one non-revoked, non-expired key for the prefix, or `null`. `revokedAt: null` also matches rows where the field was never set. A key with no `expiresAt` counts as live.
-- **`findAnyByPrefix(publicPrefix)`**: finds the key in any state. It is only for explaining why an active lookup missed, and must not be used to authenticate.
-- **`touchLastUsed(id)`**: sets `lastUsedAt` to now. It is meant to be fire-and-forget from the resolve path. It always writes, and the resolver decides how often to call it.
-- **`clearOwner(userId, session)`**: `$unset`s `createdByUserId` and `sessionEpoch` on every key that user created, inside the given transaction. It is the erasure step: the keys keep working but lose their owner.
-- **`findActiveByOwner(userId, session?)`**: returns the user's non-revoked, non-expired keys, optionally inside a transaction. Expired keys are left out so a "these were revoked" notice stays accurate.
-- **`revokeMany(ids, at, session?)`**: sets `revokedAt` only on rows where it is still `null`, so the first revocation time never changes. It returns `modifiedCount`, the number of keys this call actually revoked.
-- **`ownersOf(ids)`**: returns a `Map` of credential id to owner user id. Erased owners (no `createdByUserId`) are absent from the map.
-- **`apiKeyRepository`**: the exported object, `{ ...base, …custom methods }`. It has an explicit type annotation to avoid TS7056, as in other modules' repositories.
+- `StoredApiKey`: the wire `ApiKey` minus `status`, `actions` and `owner`. Owner and ban state live in another collection, so `services/api-keys.ts` adds them after the read.
+- `base`: `createRepository(apiKeyModel, …)`. It uses `applyApiKeyTransform` and allows sorting by `createdAt`, `expiresAt` and `lastUsedAt`. There is no free-text search.
+- `findActiveByPrefix(publicPrefix)`: finds one key by its public prefix where `revokedAt` is null and `expiresAt` is null or in the future.
+- `findAnyByPrefix(publicPrefix)`: finds a key in any state. It exists only to explain why an active lookup missed and must not be used to authenticate.
+- `touchLastUsed(id)`: sets `lastUsedAt` to now. The resolver calls it fire-and-forget. It always writes, and the caller decides how often to call it.
+- `clearOwner(userId, session)`: unsets `createdByUserId` and `sessionEpoch` on every key that user created, inside the given transaction. It is used for erasure, and the keys keep working.
+- `findActiveByOwner(userId, session?)`: finds a user's keys that are not revoked and not expired.
+- `revokeMany(ids, at, session?)`: sets `revokedAt` only on rows where it is still null, so the first revocation time is never overwritten. It returns the number of rows modified.
+- `ownersOf(ids)`: returns a `Map` from credential id to `createdByUserId`. Keys with no owner (erased) are left out.
+- `apiKeyRepository`: the exported object, which is `base` plus the functions above. It has an explicit type annotation to avoid TS7056, as in `webhooks/repository.ts`.
 
 ## Relationships
-- **`@infrastructure/persistence/create-repository`**: supplies `createRepository` and the `Repository` type that this file extends.
-- **`./model`**: supplies `apiKeyModel`, `applyApiKeyTransform` and `ApiKeyDocument`.
-- **`@types`** (`src/types/index.ts`): supplies the `ApiKey` type that `StoredApiKey` is derived from.
-- **`services/*`** (`api-keys.ts`, `resolver.ts`, `actions.ts`, `owner-changes.ts`): consumers of this repository. The resolver is described as the caller of the prefix lookups and `touchLastUsed`. The api-keys service adds `status` and `owner` to stored rows. The owner-erasure and revoke methods (`clearOwner`, `findActiveByOwner`, `revokeMany`) take transaction sessions. I can't see which service calls each method, so I don't assign them.
-- **`presenter.ts`**: not imported here. It works with the wire shape that `StoredApiKey` is a subset of.
-- **Tests and `scenarios/api-keys.ts`**: the contract and integration tests (activity, outcomes, revoked-by-account, sessions-revoked-outbox) and the scenarios file exercise this repository through the module.
+- `@infrastructure/persistence/create-repository` provides `createRepository` and the `Repository` type.
+- `./model` provides `apiKeyModel`, `applyApiKeyTransform` and `ApiKeyDocument`.
+- `@types` provides the `ApiKey` type that `StoredApiKey` is derived from.
+- The services in `services/` (`resolver`, `api-keys`, `owner-changes`, `actions`) and `presenter.ts` sit in the same module. The file's own comments name two of them: `services/api-keys.ts` adds `status` and `owner` to rows after the read, and the resolver calls `touchLastUsed`. Which service calls the other methods is not visible in this file.
+- The contract and integration tests under `tests/` and `src/modules/api-keys/tests/` exercise the repository.
 
 ## Notes
-- `createdByUserId` is stored as a plain string, never converted with `toObjectId`, so it is matched as-is.
-- The `revokedAt: null` and `$or` expiry filter is written out separately in `findActiveByPrefix` and `findActiveByOwner`. Change both together.
-- `revokeMany` and `findActiveByOwner` accept an optional session. `clearOwner` requires one.
+- `{ revokedAt: null }` matches both an explicit null and a missing field, so unrevoked rows need no `$exists` clause.
+- `createdByUserId` is stored as a plain string, not an ObjectId, so it is matched as-is.
+- An expired key counts as already dead. `findActiveByOwner` excludes it so a "these were revoked" notice stays accurate.
+- Both `revokeMany` and `findActiveByOwner` take an optional Mongoose `ClientSession` so the caller can join a transaction. `clearOwner` requires one.

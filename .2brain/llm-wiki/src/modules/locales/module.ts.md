@@ -1,49 +1,45 @@
 ---
 source: src/modules/locales/module.ts
 source_sha256: a666556d0f44b481dcf1924be3c64e941f88b3c6eb99eaff95f3767595196995
-context_sha256: 47d1246b0085186581b00c30512a2db1e5f585fb3200fa3d659e631b6fb4bf76
-generated_at: 2026-12-14T11:53:20.803805+00:00
+context_sha256: b996337777e4d84d14478174b1ade6c72d793bdee50050afea3573031638b1b6
+generated_at: 2026-12-29T06:29:56.679712+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/module.ts
 
 ## Purpose
-Module manifest for the `locales` module. It declares the module's routes, config slice, own message files and personal-data handling. Its `onRegistered` hook also installs the two kernel ports this module owns. Per the header comment, deployed dictionary files and runtime override rows are two tiers that never merge, and neither is awaited on the request path. A database outage therefore only leaves the overlay stale.
+Manifest entry for the `locales` module. It declares the module's routes, config slice, language-neutral read paths, own locale files, and personal-data handling. It also wires the module into the kernel once all modules are known. The module has two tiers that never merge: deployed files loaded into i18next at boot, and runtime overrides stored per (language, app, key). Neither is awaited on the request path, so a database outage only leaves the overlay stale.
 
 ## Key elements
-- **`onRegistered(modules)`** runs once every enabled module is known. It does four things:
-  - Calls `registerLocaleOverrideProvider(() => localeService.readLocaleOverlay())` so `@infrastructure/i18n` picks up runtime overrides and language on/off state.
-  - Calls `registerTranslationPort({...})` with these entries:
-    - `resolve`, `removeAll`, `search`, `plan`, `write` and `readAll`.
-    - `readServed`.
-    - `canPreviewDrafts`, which returns `!hasAnonymousReadScope(localeService.callerScope, caller)`.
+- **`onRegistered(modules)`**: runs once every enabled module is known, and does four things:
+  - Calls `registerLocaleOverrideProvider(() => localeService.readLocaleOverlay())`, so admin-entered overrides reach `t()` through `@infrastructure/i18n`.
+  - Calls `registerTranslationPort({...})` with this module's implementation of the kernel translation port:
+    - `resolve`, `removeAll`, `search` and `readServed` come from `translationRepository`. `readServed` and `readAll` map the repository rows to a `Map` of locale to fields.
+    - `plan` and `write` are `planForPort` and `writeForPort`.
+    - `readAll` reads all of an entity's translations.
+    - `canPreviewDrafts` is `!hasAnonymousReadScope(localeService.callerScope, caller)`.
   - Calls `localeService.setTranslatables(resolveTranslatables(modules))`.
-  - Calls `setLanguageNeutralReads(resolveLanguageNeutralReads(modules))`.
-- **Default export** is the `AppModule` manifest (`satisfies AppModule`):
+  - Calls `setLanguageNeutralReads(resolveLanguageNeutralReads(modules))` for the locale middleware.
+- **Default export (`satisfies AppModule`)**:
   - `name: 'locales'`.
-  - `mounts`: `router` at `/locales`.
+  - `mounts`: the `router` at `/locales`.
   - `languageNeutralReads`: `/locales`, `/locales/apps`, `/locales/{locale}`, `/locales/{locale}/messages` and `/locales/{locale}/dictionary`.
-  - `config: [localesConfig.slice]`.
+  - `config`: `[localesConfig.slice]`.
   - `onRegistered`.
-  - `locales`: the `locales` directory next to the file. It holds the module's own error-message copy.
+  - `locales`: the module's own `locales` directory, `path.join(__dirname, 'locales')`.
   - `personalData`: one `translationAttribution` section.
 
 ## Relationships
-- `./routes` supplies the `router` that is mounted.
-- `./services` supplies `localeService`, which provides the overlay, the translatables setter and `callerScope`.
-- `./services/translations` supplies `planForPort` and `writeForPort`.
-- `./repository` supplies `translationRepository`. It backs the port methods (`resolveEntityFields`, `removeEntityTranslations`, `findEntityIdsByFieldMatch`, `findEntityTranslations`, `findServedEntityTranslations`) and the erase hook (`forgetTranslator`).
-- `./config` supplies the config slice listed in the manifest's `config`.
-- `@kernel/registry` supplies the `AppModule` type, `resolveTranslatables` and `resolveLanguageNeutralReads`.
-- `@kernel/translation` supplies `registerTranslationPort`.
-- `@kernel/access/query` supplies `hasAnonymousReadScope`.
-- `@infrastructure/i18n` supplies `registerLocaleOverrideProvider`. The `overrides.ts` file in that package is also a neighbor of this module.
-- `@infrastructure/http/middlewares/locale` supplies `setLanguageNeutralReads`, which tells `attachLocale` which reads carry no language.
-- `tests/integration/erasure.test.ts` is listed as a neighbor. The file's `erase` hook is part of the erasure path.
+- `./routes` supplies `router`. `./config` supplies `localesConfig.slice`.
+- `./services` supplies `localeService` for the overlay, the callerScope and the translatables. `./services/translations` supplies `planForPort` and `writeForPort`. `./repository` supplies `translationRepository`, which backs most port methods and `forgetTranslator`.
+- `@kernel/registry` provides the `AppModule` type, `resolveTranslatables` and `resolveLanguageNeutralReads`. `@kernel/translation` provides `registerTranslationPort`. `@kernel/access/query` provides `hasAnonymousReadScope`.
+- `@infrastructure/i18n` receives the override provider. The `locale` middleware in `@infrastructure/http/middlewares` receives the language-neutral reads.
+- `tests/integration/erasure.test.ts` is a neighbor, and the personal-data erasure hook here is relevant to it.
+- `openapi.yaml` and `overrides.ts` are graph neighbors, but this file doesn't reference them directly.
 
 ## Notes
-- Ports are registered inside `onRegistered`, not at import time. Importing the file (for a type or a test) installs nothing.
-- Per the header, nothing outside this module imports `localeService` or the model types. Other code reaches i18n through `@infrastructure/i18n`. The `app` tier is the one exception, because it alone can see which modules exist.
-- `personalData.collect` always resolves `undefined`, so `translationAttribution` appears in no export. Only `erase` does anything: it forgets the translator's user id (`translatedBy`) via `forgetTranslator`.
-- `languageNeutralReads` exists because `attachLocale` runs before routing.
+- Ports are registered in `onRegistered`, not at import time. Importing this file, for a type or a test, doesn't install them.
+- Outside this module, everything reaches i18n through `@infrastructure/i18n`. The `app` tier is the one exception, since it alone may see which modules exist and so supplies the `translatables` lookup.
+- `personalData`: `translatedBy` is a staff user-id pointer set on `update:Translation` actions. `erase` calls `translationRepository.forgetTranslator(userId, session)`. `collect` resolves `undefined`, so the section appears in no export.
+- The module ships its own `locales` copy so that its 409 key-collision messages reach admins in their requested language.

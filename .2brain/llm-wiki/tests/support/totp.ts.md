@@ -1,26 +1,30 @@
 ---
 source: tests/support/totp.ts
 source_sha256: 1ad78e5f1a0aedeb43dc4199fa92662877ad453e156280dc5452e0ce2574ef2d
-context_sha256: e480c8d86371bdfe7ad6cd7d3ba235f8b4a5e40d187e09363eb953e3da581399
-generated_at: 2026-12-14T13:34:00.477508+00:00
+context_sha256: 5cf51134b49ce6e9f3fa52a39308ced6380d7f0b4d4f7da088cc9543bc495338
+generated_at: 2026-12-29T06:46:34.681090+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/totp.ts
 
 ## Purpose
-A test helper that produces the one-time code a real authenticator app would show for a given TOTP secret. It lets two-factor tests confirm enrollments and complete challenges without waiting for real 30-second windows.
+Test helper that produces the TOTP code a real authenticator app would show for a given secret. It lets the account module's contract and integration tests enrol and use two-factor authentication without waiting for real 30-second time steps.
 
 ## Key elements
-- `codeFor(secret, stepsFromNow): Promise<string>` is the only export. It calls `generate` from `otplib` with the given `secret` and an `epoch` of now (in seconds) plus `stepsFromNow * 30`. It returns a promise, so callers must resolve it before using the code.
+- `codeFor(secret, stepsFromNow): Promise<string>`: the only export. It wraps `otplib`'s `generate`, setting `epoch` to the current time in seconds plus `stepsFromNow * 30`.
+  - `secret` is the enrolled TOTP secret.
+  - `stepsFromNow` is how many 30-second RFC 6238 steps ahead of now to mint the code for. It has no default.
 
 ## Relationships
-- Many tests import it: the account contract tests (`oauth`, `two-factor`), the account integration tests (`two-factor`, `two-factor-concurrency`, `two-factor-trail`, `step-up-otp`, `session-*`, `login-restore`, `revocation-causes`, `link-crash-window`), the api-keys test `revoked-by-authenticator-removal`, and the journey tests `an-accounts-whole-security-life` and `social-login-with-a-second-factor`.
-- It depends only on `otplib`.
+- It is imported by the account module tests listed below. They cover two-factor, OAuth, step-up OTP, session and login behaviour:
+  - `src/modules/account/tests/contract/` (`oauth.contract.test.ts`, `two-factor.contract.test.ts`)
+  - `src/modules/account/tests/integration/` (authenticator-removed-outbox, held-requests, link-crash-window, login-restore, revocation-causes, session-epoch, session-held, session-modes, session-remint-amr, step-up-otp, two-factor-concurrency, two-factor-trail, two-factor)
+- It depends only on `otplib`. The server-side verification it targets lives elsewhere.
 
 ## Notes
-- `stepsFromNow` has no default, so each caller has to choose a step on purpose.
-  - Use step `0` ("now") for the code that confirms a fresh enrollment.
-  - Use step `1` for every code minted after that confirm. The "now" step is already spent, and replay protection would reject reusing it.
-- The server's `epochTolerance` is symmetric (past and future), so a code one step ahead verifies immediately. That avoids a real 30-second wait.
-- The 30-second step size is hardcoded.
+- Choose `stepsFromNow` deliberately:
+  - Use `0` ("now") for the code that confirms a fresh enrollment.
+  - Use `1` for every code minted after that confirm. The "now" step is already spent, and replay protection would reject reusing it.
+- A code one step ahead verifies immediately because the server's `epochTolerance` is symmetric (past and future). No real 30-second wait is needed.
+- The time source is `Date.now()`, so codes depend on the real clock.

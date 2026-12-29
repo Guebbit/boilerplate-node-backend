@@ -1,46 +1,42 @@
 ---
 source: scripts/mutation/ci/cli.ts
 source_sha256: 947e7ffbae93d6f96ba82b2e9a0a6198bc32463a0420010422f1bd756fea1e8d
-context_sha256: d3d6e7da227bb4077b39715da5777c488f41ef9be4a4cecfb67316020f2c3011
-generated_at: 2026-12-24T23:33:31.031142+00:00
+context_sha256: ccbe127676b09f65c34d9276bc6d4c9cc873977cd5c4bc49da534ae35c05a309
+generated_at: 2026-12-29T05:54:35.987686+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/ci/cli.ts
 
 ## Purpose
-The command-line entry point for the GitHub mutation-testing sweep. Each step in `mutation.yml` and `mutation-wave.yml` calls one subcommand. The file only does argument parsing, file I/O and wiring. The planning and merging logic lives in the pure modules `waves.ts` and `merge.ts`. It is CI only, and `npm run mutation:full` does not use it.
+This is the command-line entry point for the GitHub Actions mutation-testing sweep. Each step in `mutation.yml` and `mutation-wave.yml` calls one subcommand. The file only does argument parsing, file I/O and wiring. The planning and merging logic lives in the pure modules `waves.ts` and `merge.ts`. It is CI-only: `npm run mutation:full` doesn't use it and keeps its own `stryker.json` run.
 
 ## Key elements
-- **Subcommand dispatch**: the `commands` map and `process.argv[2]` select a handler. An unknown or missing subcommand prints usage and exits with code 2.
-- **`config` (`writeConfig`)**: reads `stryker.json` and appends the slicing plugin (`./scripts/mutation/ci/slice-ignorer.ts`) and the `ci-slice` ignorer. It writes the result to a generated config file under `tmp/` (`CI_CONFIG_PATH`).
-- **`wave` (`planWave`)**: with `--wave=1` it calls `firstWave(scope())`. For later waves it calls `nextWave` with the previous plan and the outcomes directory. It writes the plan JSON and emits `shards` (a JSON array of names) and `count` as outputs.
-- **`shard` (`showShard`)**: finds the named shard in a plan, calls `strykerArguments`, and emits `mutate` and `slice`. It throws if the shard is not in the plan.
-- **`outcome` (`recordOutcome`)**: uses `outcomeOf(exit code, whether REPORT_PATH exists)` to compute a status. It writes a per-shard `<name>.json` containing `{name, status}` and emits `status`.
-- **`merge`**:
-  - It reads all wave plans and the per-shard Stryker JSON reports (via `readFinished`).
-  - It calls `mergeReports` against the last plan's `scope`.
-  - Under `--out` it writes the merged JSON report, an HTML page (rendered from the first finished shard's HTML template) and a Markdown summary. The summary lists the 15 lowest-scoring files (`WEAKEST_SHOWN`).
-  - It emits `incomplete` as an output.
-  - It throws if there are no plans.
+- **Subcommand dispatch**: `commands` maps `config`, `wave`, `shard`, `outcome` and `merge` to handlers. An unknown or missing subcommand prints usage to stderr and exits with code 2. Otherwise the file runs the chosen handler at import time.
+- **`writeConfig`** (`config`): reads `stryker.json` and writes `tmp/stryker.ci.json`. The written file appends the `./scripts/mutation/ci/slice-ignorer.ts` plugin to `appendPlugins` and `ci-slice` to `ignorers`. It changes nothing else.
+- **`planWave`** (`wave`): with `--wave=1` it calls `firstWave(scope())`. Otherwise it calls `nextWave(previousPlan, readOutcomes(dir))`. It writes the plan JSON to `--out`. It prints `shards` (a JSON array of shard names) and `count` as outputs.
+- **`showShard`** (`shard`): finds the named shard in a plan, calls `strykerArguments`, and prints `mutate` and `slice` as outputs. It throws if the shard isn't in the plan.
+- **`recordOutcome`** (`outcome`): turns `--exit` and whether `REPORT_PATH` exists into a status via `outcomeOf`. It writes `<out>/<name>.json` and prints `status`.
+- **`merge`** (`merge`): loads all wave plans, sorted by wave, and the finished shard reports. It calls `mergeReports` against the last plan's scope. It writes `mutation.json`, `index.html` (rendered from the first finished shard's HTML template) and `summary.md` to `--out`. The summary lists the 15 weakest-scoring files. It prints `incomplete`, the count of files not measured.
 - **Helpers**:
-  - `option(name)` reads a required `--name=value` flag and throws if it is missing.
-  - `readJson` and `writeOut` do JSON file I/O; `writeOut` creates the parent directory first.
+  - `option(name)` reads a required `--name=value` flag and throws if it's missing.
+  - `readJson` is an untyped JSON read. Callers cast the result.
+  - `writeOut` creates the parent directory before writing.
   - `output` prints a `key=value` line.
-  - `scope()` builds the mutate scope with both `lines` and `physicalLines`.
-  - `readOutcomes` reads outcome files into a `Map` keyed by shard name.
+  - `scope()` maps `mutableFiles()` to `{file, lines, physicalLines}`.
+  - `readOutcomes` and `readFinished` load outcome files and shard reports from directories.
 
 ## Relationships
 - `scripts/cli.ts`: supplies `flagValue`, which `option` wraps.
+- `scripts/mutation/ci/waves.ts`: supplies `firstWave`, `nextWave`, `outcomeOf`, `strykerArguments` and the `WavePlan` and `ShardOutcome` types. It holds the planning logic.
+- `scripts/mutation/ci/merge.ts`: supplies `mergeReports`, `renderHtml`, `formatSummary` and the `ShardReport` and `StrykerReport` types.
 - `scripts/mutation/baseline.ts`: supplies `REPORT_PATH` and `scoresFromReport`.
-- `scripts/mutation/mutate-scope.ts`: supplies `mutableFiles` and `lineCount`, which feed the planner's scope.
-- `scripts/mutation/ci/waves.ts`: supplies the planning functions `firstWave`, `nextWave`, `outcomeOf` and `strykerArguments`, and the `WavePlan` and `ShardOutcome` types.
-- `scripts/mutation/ci/merge.ts`: supplies `mergeReports`, `renderHtml` and `formatSummary`, and the `ShardReport` and `StrykerReport` types.
-- `tests/unit/scripts/mutation/ci/merge.test.ts` and `waves.test.ts` test the pure modules this CLI calls, not the CLI itself.
-- The other listed neighbors (`build-bundles.ts`, `run-live.test.ts`, `contract-data.ts`) are not referenced by this file.
+- `scripts/mutation/mutate-scope.ts`: supplies `mutableFiles` and `lineCount`, which define the sweep's scope.
+- The file also references `./scripts/mutation/ci/slice-ignorer.ts` by path only. It does not import it.
 
 ## Notes
-- Machine-readable `key=value` output goes to stdout, for `>> "$GITHUB_OUTPUT"`. Human-readable logs go to stderr with a `[mutation-ci]` prefix.
-- JSON files are cast to the expected types without validation. The code assumes this pipeline or Stryker wrote them.
-- Shard report directories are expected to be named `shard-<name>`. `readFinished` strips the `shard-` prefix to match plan entries, and it skips shards that have no Stryker report file in their directory.
-- The script runs its chosen subcommand at import time, so it is a script and not a library.
+- **Stdout contract**: stdout carries only `key=value` lines meant for `>> "$GITHUB_OUTPUT"`. All human-readable logging goes to stderr with a `[mutation-ci]` prefix.
+- **Unvalidated JSON**: plan, outcome and report files are cast, not validated. The code assumes this pipeline or Stryker wrote them.
+- **Shard directory naming**: `readFinished` expects report directories named `shard-<name>`, each containing `mutation.json`. `merge` also reads `index.html` from the first finished shard's directory. Directories with no matching shard or no `mutation.json` are skipped.
+- **Missing outcome directory**: a missing outcomes or reports directory is treated as empty. A missing plans directory is not handled, so `readdirSync` would throw there.
+- **Generated config**: `tmp/stryker.ci.json` is generated fresh each job and is not committed. It lives under `tmp/`, so it is gitignored and sits outside Stryker's sandbox copy.

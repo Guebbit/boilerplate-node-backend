@@ -1,52 +1,35 @@
 ---
 source: src/modules/webhooks/services/index.ts
-source_sha256: 4934e62853281e8f13b593a39f53a64a84ee27a224489bf83ba06d7c0aa4164c
+source_sha256: a2a1fb87ccccfd8edd275affcef9760117afdfb76ef575193dd61ee1b53b1afe
 context_sha256: 7788ca589e4d6ac7ed3273e41ba3f9a7ffd15d72cc74cdc7c3d3ee4d1e544f3a
-generated_at: 2026-12-14T12:40:47.826805+00:00
+generated_at: 2026-12-29T06:40:42.890017+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/services/index.ts
 
 ## Purpose
-Barrel for the webhooks module's services. It collects the operations from the split service files into a single `webhooksService` object. Controllers call through this object and never import the bare functions. The file's header describes the split:
-- `subscriptions.ts` and `deliveries.ts` are the admin surface's two resources.
-- `attempt.ts` is the delivery core. Both the replay in `deliveries.ts` and the queued worker share it.
-- `sweep.ts` is the retry sweep that `sweep:webhook-retries` runs.
-- `publish.ts` is the domain-event fan-out.
+The services barrel for the webhooks module. It gathers the operations from the module's service files into a single `webhooksService` object, and controllers call through that object instead of importing the bare functions. It also re-exports a few public types.
 
 ## Key elements
-- **`webhooksService`** is the exported object. Its members are grouped below.
-  - Subscriptions, from `subscriptions.ts`:
-    - `listSubscriptions` (`list`)
-    - `createSubscription` (`create`)
-    - `getSubscription` (`getById`)
-    - `updateSubscription` (`update`)
-    - `enableSubscription` (`enable`)
-    - `disableSubscription` (`disable`)
-    - `createSubscriptionSecret` (`createSecret`)
-    - `removeSubscriptionSecret` (`removeSecret`)
-    - `removeSubscription` (`remove`)
-    - `forgetOwner`
-  - Deliveries, from `deliveries.ts`:
-    - `listDeliveries` (`list`)
-    - `getDelivery` (`get`)
-    - `replayDelivery` (`replay`)
-  - Other members:
-    - `subscribeToWebhookEvents` (from `publish`)
-    - `sweepDueWebhookDeliveries` and `sendDueWebhookDeliveries` (from `sweep`)
-    - `reencryptWebhookSecrets` (from `reencrypt`)
-    - `processDeliveryJob` (from `attempt`)
-    - `listWebhookEventCatalog` and `registerWebhookCatalog` (from `catalog`)
-- **Type re-exports:**
+- **`webhooksService`**: the exported object, which maps public names to implementations:
+  - **Subscriptions** (`./subscriptions`): `listSubscriptions`, `createSubscription`, `getSubscription`, `updateSubscription`, `enableSubscription`, `disableSubscription`, `createSubscriptionSecret`, `removeSubscriptionSecret`, `removeSubscription`, `forgetOwner`.
+  - **Deliveries** (`./deliveries`): `listDeliveries`, `getDelivery`, `replayDelivery`.
+  - **Publish** (`./publish`): `subscribeToWebhookEvents`, the domain-event fan-out.
+  - **Sweep** (`./sweep`): `sweepDueWebhookDeliveries` and `sendDueWebhookDeliveries`.
+  - **Reencrypt** (`./reencrypt`): `reencryptWebhookSecrets`.
+  - **Attempt** (`./attempt`): `processDeliveryJob`.
+  - **Catalog** (`./catalog`): `listWebhookEventCatalog` and `registerWebhookCatalog`.
+- **Type re-exports**:
   - `WebhookEventCatalogEntry`, from `@types`.
   - `SubscriptionWithMintedSecrets` and `SubscriptionListFilters`, from `./subscriptions`.
   - `DeliveryListFilters`, from `./deliveries`.
 
 ## Relationships
-- The listed controllers sit on the consuming side of this barrel. They cover subscription CRUD, enable/disable, secret create/delete, delivery list/get, delivery replay, and the events catalog. They call the matching `webhooksService` methods.
-- `src/modules/webhooks/module.ts` and `src/modules/webhooks/index.ts` are also related through the dependency graph. They are the module wiring and the public entry point.
+- The controllers listed as neighbors consume this barrel. They cover subscription CRUD, enable/disable, secret create/delete, deliveries list/get/replay, and the events catalog.
+- `src/modules/webhooks/module.ts` and `src/modules/webhooks/index.ts` also sit in the graph next to this file. They are the module wiring and its public entry point.
+- The service files split by what they do. `subscriptions.ts` and `deliveries.ts` are the admin surface's two resources. `attempt.ts` is the delivery core, shared by the replay in `deliveries.ts` and the queued worker. `sweep.ts` is the retry sweep that `sweep:webhook-retries` runs.
 
 ## Notes
-- Several members are renamed on the way in. For example, `subscriptions.getById` becomes `getSubscription`, and `deliveries.get` becomes `getDelivery`. Look up service functions by their `webhooksService` name, not their name in the source file.
-- Add new service operations to this object so controllers keep a single entry point.
+- `readSecret` is deliberately not exported here. It checks neither the permission nor the code, and both of those are enforced on its route, so it must not be called through the barrel.
+- The barrel exposes some names in the public service object that are not for the admin API, such as `processDeliveryJob`, `sweepDueWebhookDeliveries`, `reencryptWebhookSecrets` and `registerWebhookCatalog`. Other parts of the module call these.

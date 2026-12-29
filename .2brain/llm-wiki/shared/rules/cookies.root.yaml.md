@@ -1,31 +1,32 @@
 ---
 source: shared/rules/cookies.root.yaml
-source_sha256: 7026fbcf32d2554ba8f328b2a75d2208b01536a6f46a71341a326ed3aeece7fd
-context_sha256: a6ad2d03598f882db19ff6a78630576ff669261fe59850c840b8f1e35f2148db
-generated_at: 2026-12-19T06:10:16.543375+00:00
+source_sha256: ffb32396e06658893df65a93d5f238a6b514fadbd21b00587ee67f86b6aa439e
+context_sha256: 270fa87b0a20afb4e1689824dc3a36082794db543f1c91cc06d3bb43497e0566
+generated_at: 2026-12-29T05:59:07.352763+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/cookies.root.yaml
 
 ## Purpose
-Declares the cookies the backend sets that no module owns: the session cookie and the `isAuth` sign-in hint. It is the single source for each cookie's name, lifetime and secrecy. The code that sets the cookies reads it, and so does the log scrubber (for the `secret` ones). `docs/understand/data-protection.md` links to it, and the paired frontend uses the same format for what it stores itself.
+A single declarative registry of the cookies the backend sets that no module owns. It is read by the code that sets each cookie (for its name and lifetime) and by the log scrubber (for the `secret` ones). `docs/understand/data-protection.md` links to it, and the paired frontend's `browser-storage.yaml` uses the same format for what the frontend stores itself.
 
 ## Key elements
-Each entry under `cookies:` is keyed by a camelCase row id, which is also the frontend's translation key for the purpose text. Fields used: `name`, `setter`, `kind`, `purpose`, `necessity`, `secret`, `lifetime`.
+Everything sits under a top-level `cookies:` map. Each key is a camelCase row id, which is also the frontend's translation key for the purpose text. Each row has these fields: `name`, `setter`, `kind`, `purpose`, `necessity`, `secret` and `lifetime`.
 
-- **`session`**
-  - Name `__Host-session`, set by the backend, `necessary`, `secret: true`, lifetime `sessionTier`.
-  - It is httpOnly. In `jwt` mode it holds the refresh token, and in `cookie` mode it holds the session id.
-  - Its name is also the contract's `cookieAuth.name`, and a cross-cutting test keeps the two equal.
-- **`isAuth`**
-  - Name `isAuth`, `necessary`, `secret: false`, lifetime `sessionTier`.
-  - It is a signed-in flag, not a credential. It is set beside the session cookie with the same lifetime. The frontend only reads it and clears it at sign-out.
+- **`session`** is named `__Host-session`.
+  - It holds the credential: the refresh token in `jwt` mode, or the session id in `cookie` mode.
+  - It is httpOnly, `necessary` and `secret: true`, with lifetime `sessionTier`.
+- **`isAuth`** is named `__Host-isAuth`.
+  - It is a signed-in flag for the client, not a credential. The frontend only reads it and clears it at sign-out.
+  - It is `necessary` and `secret: false`, with lifetime `sessionTier`. It is set beside the session cookie and has the same lifetime.
 
 ## Relationships
-- `src/modules/account/cookies.yaml`: a module that sets cookies declares them in its own `cookies.yaml`. This file holds only the rows no module owns. The header names this file as the source of the module-level format.
-- `shared/rules/cookies.generated.yaml`: the neighbor list shows it as related. Its contents aren't visible here, so this page doesn't describe how the two connect.
+- **`src/modules/account/module.ts`**: the `session` cookie's `name` is also the account module's `cookieAuth.name`. The file comments say that module's test keeps the two equal. The kernel and the `cookieAuth` code also read the session cookie.
+- **Log scrubber**: log redaction is `log-redaction.yaml` UNION the `secret: true` names here. The file says the frontend twin must do the same.
+- **Module `cookies.yaml` files**: modules that set their own cookies declare them in their own `cookies.yaml`. This root file only holds the rows no module owns.
 
 ## Notes
-- Log redaction is `log-redaction.yaml` UNION every `secret: true` name here. The twin (the paired frontend/backend counterpart) must apply the same rule.
-- The session cookie's `cookieAuth` role means the kernel and the root contract read it.
+- The header comment says `shared/rules/cookies.root.yaml` is the source for this file.
+- Changing a cookie name here means the account module's `cookieAuth.name` must change too, or its test fails.
+- Marking a cookie `secret: true` is what gets it redacted from logs. Do not set it to `false` for anything that carries a credential.

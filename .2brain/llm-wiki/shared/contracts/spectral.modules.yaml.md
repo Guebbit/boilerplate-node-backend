@@ -1,26 +1,29 @@
 ---
 source: shared/contracts/spectral.modules.yaml
-source_sha256: 2de149240cb69542e9eb31ce204a2a7d3cb1170518f097bcc35dd8b686606545
-context_sha256: 763149f42a9c5464b6ccc69b434e3ace4e46ac865bd118eeef8995f63f00aa43
-generated_at: 2026-12-14T10:21:10.418940+00:00
+source_sha256: ab49b6d27c01ec3c58f946f5807446c0d32b34afc8cada04ca80a18b66e481d1
+context_sha256: bef60e74b63e15dbf2cd3d7526c6a2d92f72eaa6186c4f57b95e70b53bd4f7f2
+generated_at: 2026-12-29T05:58:39.222834+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/contracts/spectral.modules.yaml
 
 ## Purpose
-Spectral ruleset for linting a single module's OpenAPI document (`src/modules/<name>/openapi.yaml`) on its own, run via `npm run lint:openapi:modules`. Module files are valid OpenAPI documents but not complete APIs, so this ruleset extends the main ruleset and disables only the rules that expect a whole-API document.
+A Spectral ruleset for linting a single module's OpenAPI document in isolation (`npm run lint:openapi:modules`). Each `src/modules/<name>/openapi.yaml` is a valid OpenAPI document but not a complete API, so this ruleset extends the main ruleset and turns off only the rules that expect a document to describe the whole deployment.
 
 ## Key elements
-- `extends: ./spectral.yaml`: inherits every rule from the bundle ruleset, including the repo's own operationId and success-body rules, unchanged.
-- `operation-tag-defined: off`: a module need not carry the root's tag list. The root completes it from each module's own `tags:` (with `x-family`).
-- `oas3-api-servers: off`: servers belong to the deployment, not a domain.
+- `extends: ./spectral.yaml`: inherits every rule from the main ruleset, including the repo's own operationId and success-body rules, unchanged.
+- `operation-tag-defined: off`: the tag list is assembled in the root from each module's own `tags:` (with `x-family`), so a module doesn't need to carry the root's list.
+- `oas3-api-servers: off`: servers belong to the deployment.
 - `info-contact: off` and `info-description: off`: a module's `info` block exists only to make the file a valid document.
 
 ## Relationships
-- `shared/contracts/spectral.yaml`: the base ruleset this file extends. It is also the ruleset `npm run lint:openapi` runs against the bundled API document, where the rules disabled here stay on, so a missing tag is a real defect there.
+- **`shared/contracts/spectral.yaml`**: the base ruleset this file extends. The bundle lint (`npm run lint:openapi`) runs `spectral.yaml` against `openapi.yaml`, where the rules disabled here stay on.
+- **`shared/contracts/openapi.root.yaml`**: declares the tags, servers and `info` prose once for the whole API. This is why a module can skip them.
+- **`src/modules/access/openapi.yaml`**: an example of the per-module documents this ruleset lints.
+- **`scripts/audit/api-http/SKILL.md`** and **`shared/contracts/spectral.asyncapi.names.yaml`**: related through the dependency graph. Nothing in this file shows a direct interaction.
 
 ## Notes
-- Disable only rules that ask a module to be the whole API. Anything else should be changed in `spectral.yaml` so that it applies to both the module and bundle runs.
-- The tag list, security schemes, servers and `info` prose are declared once in the root contract document rather than restated by each module.
-- Undeclared security scheme names are not caught by Spectral. `oas3-operation-security-defined` is off in `spectral.yaml` for both runs, and `tests/cross-cutting/identity-guards-follow-the-spec.test.ts` checks them instead.
+- A module declares its own security scheme.
+- A scheme name that no installed module declares is dropped at bundle time (`installed-schemes.ts`), so a misspelt name drops silently. Review catches it, because `oas3-operation-security-defined` is off in `spectral.yaml` for both the module and bundle lints.
+- Don't add rules here that weaken checks a module should still pass. Only the "whole API" rules belong in this file.

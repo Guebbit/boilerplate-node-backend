@@ -1,35 +1,31 @@
 ---
 source: src/infrastructure/persistence/money-field.ts
-source_sha256: ad1883159c110879c04af4de42b1842522b0488671ea4e0fd5218c7b8f9733b0
-context_sha256: 650df3912e3f7396d73ca3f0c4e5c4cc6f7c168ad99c47fe0ed7df0d088cfc74
-generated_at: 2026-12-14T10:52:50.395080+00:00
+source_sha256: ea6b455885afda4bfc8a448c13e6586349c7b9df2ef762d6faf127fe3e91ffc9
+context_sha256: 4f9c688f6b61ea528f60ff379abcedd24368a75143ab017d5d19826db11602e2
+generated_at: 2026-12-29T06:10:36.924511+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/persistence/money-field.ts
 
 ## Purpose
-Defines how money is stored and read in Mongoose models. Amounts are stored as BSON `Decimal128`, while everything above the persistence layer sees exact decimal text (e.g. `"19.9"`), never a float. The file supplies the schema definition, read-side conversion for hydrated and lean reads, and the helpers the serializer uses to pad amounts to a currency's places.
+Defines how money is stored and serialized. A money field is an exact decimal field (Decimal128, via `decimal-field`) tagged as money. On the way out, the serializer pads each amount to its currency's decimal places (e.g. `"19.90"`). Decimal128 is used because MongoDB advises against `double` for money, and because a database `$sum` on exact decimals needs no conversion. Arithmetic in code still uses integer minor units from `@domain-primitives/money`.
 
 ## Key elements
-- `moneyPath(options?)`: returns a schema field definition: `Decimal128` type (cast to look like a `String` type), a `money: true` marker, `get: decimalToString`, and a validator requiring a finite amount (and non-negative if `nonNegative`). Supports `required`, `nonNegative` and `default`.
-- `MoneyPathOptions`: the options interface for `moneyPath`.
-- `moneyPlugin(schema)`: Mongoose plugin adding a post hook on `find`, `findOne`, `findOneAndUpdate`, `findOneAndDelete` and `findOneAndReplace`. When the query is `.lean()`, it converts `Decimal128` values in the result to text.
-- `decimalToString(value)`: `Decimal128` → text; strings and numbers → text; anything else → `undefined`. Does not pad.
-- `stringifyDecimals(value)`: recursively replaces `Decimal128` values with text, in place, through plain objects and arrays. Used for lean results and by the serializer's transform.
-- `moneyPathsOf(schema, prefix?)`: collects dotted paths of all `money: true` fields, including embedded schemas (e.g. `refunds.amount`).
-- `MoneyWalkableSchema`: structural type (only `eachPath`) so schemas can be walked without importing Mongoose types.
-- `padMoneyPaths(serialized, paths, currency)`: pads each amount at the given paths, in place, through nested objects and arrays, using `padDecimal`. Values beyond the currency's places are rounded; absent fields stay absent.
+- **`moneyPath(options?)`**: Builds a schema definition from `decimalPath(options)` and adds a custom `money: true` option, which Mongoose keeps on the path. It overrides the validator message to `"<path> must be a finite amount"`, or `"a non-negative amount"` when `options.nonNegative` is set.
+- **`MoneyWalkableSchema`** (interface): The minimal structural schema shape needed, which is an `eachPath(callback)` method. The callback receives each path and a type with `options` and an optional embedded `schema`.
+- **`moneyPathsOf(schema, prefix?)`**: Returns the dotted path of every field with `options.money === true`. It recurses into embedded schemas (e.g. `refunds.amount`) and lists outer paths first.
+- **`padMoneyPaths(serialized, paths, currency)`**: Mutates a plain object in place and pads every amount at the given paths to the currency's places. This is where the wire-format amount string is produced.
+- **`padAt`** and **`padAmount`** (internal): `padAt` walks a split path through objects and arrays. `padAmount` calls `padDecimal` only on strings and numbers. Other values are left alone, and an absent key stays absent.
 
 ## Relationships
-- `@domain-primitives/money` (`src/domain-primitives/money.ts`): supplies `padDecimal`, which `padMoneyPaths` uses for padding. Arithmetic stays in integer minor units there.
-- `src/infrastructure/persistence/serialize.ts`: the serializer is the consumer of `stringifyDecimals` (via the `toJSON` transform), `moneyPathsOf` and `padMoneyPaths`. The `MoneyWalkableSchema` comment refers to its `SerializableSchema`.
-- `tests/unit/infrastructure/persistence/money-field.test.ts` and `tests/integration/persistence/money-field.test.ts`: unit and integration tests for this file.
+- **`src/domain-primitives/money.ts`**: Supplies `padDecimal(value, currency)`, which does the actual padding.
+- **`src/infrastructure/persistence/decimal-field.ts`**: Supplies `decimalPath`, `DecimalPathOptions` and `isWalkable`. `moneyPath` wraps `decimalPath`.
+- **`src/infrastructure/persistence/serialize.ts`**: The comments say the serializer does the padding. `MoneyWalkableSchema` is described as a structural counterpart of the serializer's `SerializableSchema`. The file does not show how `serialize.ts` calls these functions.
+- **`tests/unit/.../money-field.test.ts`** and **`tests/integration/.../money-field.test.ts`**: Tests for this module.
 
 ## Notes
-- Hydrated reads are covered by the path getter, `toJSON` by the serializer, and lean reads by the plugin hook. Aggregation output is deliberately not hooked, so a `$sum` stays exact until read as minor units.
-- The database may drop trailing zeros (`$inc`/`$sum`), so `decimalToString` keeps the stored scale. Padding to the currency's places happens only in `padMoneyPaths`.
-- `isDecimal128` checks the `_bsontype` tag rather than `instanceof`, so it works across multiple copies of the BSON library.
-- `Decimal128` has no `min`, so non-negativity is enforced by the validator. The validator's message is function-form because `{PATH}` tokens only work in string messages.
-- `moneyPathsOf` finds money fields via the custom `money` option on the path.
-- The plugin only mutates results when the query is lean.
+- Padding is applied at serialization because a stored `Decimal128` drops trailing zeros and a `$sum` drops the scale. Nothing upstream is trusted to have kept the scale.
+- A value with more places than the currency allows is rounded.
+- `padMoneyPaths` takes a single currency for the whole object, so every amount in it is assumed to be priced in that currency.
+- Arrays along a path are walked implicitly, so `moneyPathsOf` does not need to mark them.

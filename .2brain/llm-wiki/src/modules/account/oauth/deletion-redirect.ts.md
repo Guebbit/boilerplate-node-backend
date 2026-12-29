@@ -1,28 +1,29 @@
 ---
 source: src/modules/account/oauth/deletion-redirect.ts
-source_sha256: 487049bedea708342f7b7d9e4c4553a7855a0140480f013fe390b0186329707e
-context_sha256: c6d93c2cb1a013822936d4fb0b70739d3237fae9470adbdd05659cb945e3b6fd
-generated_at: 2026-11-22T03:31:41.528051+00:00
+source_sha256: f575429d652ba04711ff15e0a521b1aec6347f0c13e9be60e61018820a7293cb
+context_sha256: 248eb7dd26c175cfaba0cb2e19f8a1d02fa26bff0326871866e0c50220dae099
+generated_at: 2026-12-29T06:19:17.477598+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/oauth/deletion-redirect.ts
 
 ## Purpose
-Manages the single cookie used by the OAuth deletion-grace continuation. The cookie carries the claim check minted by `buildDeletionPending` across the OAuth provider's redirect, so the token is not placed in the URL. This is the same reason `./mfa-redirect.ts` carries the 2FA challenge this way. `POST /account/login/restore` reads the cookie when its body omits `challenge`.
+Carries the OAuth deletion-grace "claim check" (minted by `buildDeletionPending`) across the provider's redirect in a cookie instead of the URL. It mirrors what `./mfa-redirect.ts` does for the 2FA challenge. `POST /account/login/restore` reads the cookie when its body omits `challenge`.
 
 ## Key elements
-- `createDeletionChallengeCookie(response, challenge, expiresAt)` sets the claim-check cookie on the callback's redirect response. It sets `maxAge` to the time remaining until `expiresAt` (ISO 8601), floored at 0, so the cookie lifetime tracks the check's expiry. It spreads `hostCookieOptions()` into the options.
-- `destroyDeletionChallengeCookie(response)` clears the cookie, using the same `hostCookieOptions()`. It is called once the check has been spent.
-- `readDeletionChallengeCookie(request)` returns the cookie value from an incoming request, or `undefined` if none was set.
-- `DELETION_CHALLENGE_COOKIE` (module-private) is the cookie name, taken from `cookieData.oauthDeletionChallenge.name`.
+- `createDeletionChallengeCookie(response, challenge, expiresAt)`: sets the cookie via `setHostCookie`. The max age is `expiresAt` minus now, floored at 0, so the cookie lives as long as the claim check.
+- `destroyDeletionChallengeCookie(response)`: clears the cookie using `hostCookieOptions()`. Call it once the check is spent.
+- `readDeletionChallengeCookie(request)`: returns the cookie value, or `undefined` if it wasn't set, using `cookieOf`.
+- `DELETION_CHALLENGE_COOKIE` (private): the cookie name, taken from `cookieData.oauthDeletionChallenge.name` in the generated cookie data.
 
 ## Relationships
-- `src/infrastructure/http/cookies.ts`: supplies `cookieOf`, which the read helper uses.
-- `src/modules/account/session/cookies.ts`: supplies `hostCookieOptions`, which sets the cookie attributes on both set and clear.
-- `src/modules/account/controllers/get-oauth-callback.ts`: the callback that sets this cookie on its redirect response. This is inferred from the doc comment and parameter descriptions, not shown in this file.
-- `src/modules/account/controllers/post-login-restore.ts`: the restore endpoint that reads the cookie when `challenge` is missing from its body, per the module doc.
+- `src/infrastructure/http/cookies.ts`: provides `cookieOf`, which the read helper uses. The cookie name comes from the sibling `cookies.generated` module.
+- `src/modules/account/session/cookies.ts`: provides `setHostCookie` and `hostCookieOptions`, which the create and destroy helpers use. Because the same options are used for set and clear, the clear matches the cookie that was set.
+- `src/modules/account/controllers/get-oauth-callback.ts`: the OAuth callback controller. The doc comments refer to "the callback's redirect response", which is where the cookie is set.
+- `src/modules/account/controllers/post-login-restore.ts`: the restore endpoint. It reads the cookie when the body has no `challenge`, and the clear helper is for use after the check is spent.
+- `src/modules/account/tests/unit/cookies.test.ts`: unit tests in the cookies test suite, listed as a neighbor in the dependency graph.
 
 ## Notes
-- The cookie is cleared with the same options it was set with. Express's `clearCookie` generally needs matching options (apart from `maxAge`) to remove a cookie.
-- A past `expiresAt` produces `maxAge` of 0, not a negative value.
+- `expiresAt` must be an ISO 8601 string. An already-expired value gives a max age of 0.
+- The claim check is the plaintext value from `buildDeletionPending`, so it is stored as given.

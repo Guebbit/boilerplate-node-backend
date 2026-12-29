@@ -1,53 +1,43 @@
 ---
 source: src/infrastructure/adapters/job-drain.ts
-source_sha256: fda155e167ae366cd9dad1d217488d7b218cd214fad5ec15f61bb0905ab8c9ef
+source_sha256: 786357be38e16b13706f0908b482768e36129b70e44aa68071cb35b351382b1f
 context_sha256: 6d05054cc8ad16e95483434a4a8abfce1441a35114f34da7722ff60a041fd543
-generated_at: 2026-12-14T10:33:08.556062+00:00
+generated_at: 2026-12-29T06:02:19.883383+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/job-drain.ts
 
 ## Purpose
-The worker-side half of the durable fallback queue. It runs loops that claim held jobs from the `jobs` store and run them through the same handler and schema the broker's consumer uses, so a held job and a delivered one end the same way. It also runs consumers' `fallbackSweep`s while the broker is down.
+The worker-side half of the durable fallback queue. It runs loops that claim held jobs from the `jobs` store and process them with the same handler and schema the broker's consumer uses. A held job and a delivered one therefore end the same way. It also runs consumers' `fallbackSweep` hooks while the broker is down.
 
 ## Key elements
-- **`DrainConsumer`** (interface): what the drain needs of a consumer.
-  - `queue`: the channel it serves.
-  - `kind`: a `JobKind` that decides which worker role runs it.
-  - `handler(message)`: returns `true` when done, `false` to park a permanent refusal, and throws on a transient failure.
-  - `schema`: the contract a held payload must still satisfy when claimed.
-  - `fallbackSweep?`: an optional hook that sends what the broker would have carried, from the work's own durable rows.
-- **`startJobDrain(consumers, role)`**: filters consumers with `isServedBy(role, …)` and starts the loops. It is idempotent while running, and it does nothing if no consumer is served.
-  - The urgent channel (`WORKER_CHANNELS.EMAIL_URGENT`) gets its own loop, so ordinary backlog never sits ahead of it.
-  - All other served channels share a second loop, which also receives their `fallbackSweep`s.
-- **`stopJobDrain(timeoutMs)`**: sets the stop flag, clears pending timers, and waits for in-flight turns via `settleWithin(turnsInFlight, timeoutMs)`.
-- **`loop` / `takeOne`** (internal): each turn first runs the due fallback sweeps, then claims and runs at most one job. If a job was found, the next turn is scheduled at once (0 ms). Otherwise it waits `IDLE_POLL_MS` (5 s). Timers are `unref`'d.
-- **`runJob`** (internal): validates the payload with the schema, then runs the handler while the lease is renewed.
-  - Invalid payload: parked.
-  - Handler returns `true`: the job is completed.
-  - Handler returns `false`: the job is parked.
-  - Handler throws: the job is parked once `job.attempts + 1 >= NODE_QUEUE_MAX_ATTEMPTS`, otherwise retried after `NODE_QUEUE_RETRY_DELAY_SECONDS`.
-- **`renewWhile`** (internal): renews the job lease every `CLAIM_LEASE_MS / 3` until the handler settles. Renewal failures are logged as warnings.
-- **`park`** (internal): increments `queueJobsDeadLetteredTotal` (labelled by queue), logs a warning, and calls `parkJob`.
+- **`DrainConsumer`** (interface): `queue` (channel), `kind` (`JobKind`), `handler(message)` (true = done, false = park as a permanent refusal, throw = transient failure), `schema` (Zod contract re-checked at claim time), and an optional `fallbackSweep`.
+- **`startJobDrain(consumers, role)`**: filters consumers with `isServedBy(role, …)` and does nothing if none match. It starts one loop for the urgent channel (`WORKER_CHANNELS.EMAIL_URGENT`) and one shared loop for the rest. It is idempotent while running. Only the shared loop gets the `fallbackSweep`s.
+- **`stopJobDrain(timeoutMs)`**: sets the stop flag, clears pending timers, then waits up to `timeoutMs` for in-flight turns via `settleWithin`.
+- **`loop` / `takeOne` / `runJob`** (internal):
+  - `takeOne` claims one job with `claimNextJob`.
+  - `runJob` validates the payload, runs the handler and records the outcome.
+  - `loop` schedules the next turn: immediately after a job was found, otherwise after `IDLE_POLL_MS` (5 s).
+- **`park`**: increments `queue_jobs_dead_lettered_total`, logs a warning, then calls `parkJob`.
+- **`renewWhile`**: renews the job lease every `CLAIM_LEASE_MS / 3` while the handler runs, so long jobs aren't claimed twice.
 
 ## Relationships
-- **`src/infrastructure/persistence/job-store.ts`**: provides `claimNextJob`, `completeJob`, `parkJob`, `retryJobLater`, `renewJobLease`, `CLAIM_LEASE_MS`, and the `JobDocument` type.
-- **`src/infrastructure/adapters/job-kinds.ts`**: `isServedBy` and `JobKind` decide which consumers a worker role runs.
-- **`src/infrastructure/adapters/config.ts`**: `queueConfig()` supplies `NODE_QUEUE_MAX_ATTEMPTS` and `NODE_QUEUE_RETRY_DELAY_SECONDS`.
-- **`src/infrastructure/adapters/queue.ts`**: `queueState()` is checked for `'unavailable'` to decide whether to run fallback sweeps.
-- **`src/infrastructure/observability/metrics-queue.ts`**: `queueJobsDeadLetteredTotal` counts parked jobs.
-- **`src/infrastructure/adapters/logger.ts`**: used for warnings and errors.
-- **`src/infrastructure/runtime/config.ts`**: provides the `WorkerRole` type.
-- **`src/infrastructure/runtime/settle.ts`**: `settleWithin` bounds the shutdown wait.
-- **`@types`** (`src/types/index.ts`): provides `WORKER_CHANNELS`.
-- **`src/app/workers.ts` and `src/infrastructure/runtime/server-lifecycle.ts`**: presumably the callers that start and stop the drain. This is not visible in this file.
-- **`tests/integration/job-drain.test.ts`**: integration tests for this module.
+- **`persistence/job-store.ts`**: provides `claimNextJob`, `completeJob`, `parkJob`, `retryJobLater`, `renewJobLease`, `CLAIM_LEASE_MS` and `JobDocument`.
+- **`adapters/config.ts`**: `queueConfig()` supplies `NODE_QUEUE_MAX_ATTEMPTS` and `NODE_QUEUE_RETRY_DELAY_SECONDS`.
+- **`adapters/job-kinds.ts`**: supplies `JobKind` and `isServedBy` for role filtering.
+- **`adapters/queue.ts`**: `queueState()` is checked for `'unavailable'` before running sweeps.
+- **`observability/metrics-queue.ts`**: the `queueJobsDeadLetteredTotal` counter.
+- **`adapters/logger.ts`**: logging.
+- **`runtime/config.ts`**: the `WorkerRole` type.
+- **`runtime/settle.ts`**: `settleWithin`, used on shutdown.
+- **`@types`** (`src/types/index.ts`): `WORKER_CHANNELS`.
+- **Callers**: `src/app/workers.ts` and `runtime/server-lifecycle.ts` are neighbors that presumably start and stop the drain. This file doesn't show that wiring. `tests/integration/job-drain.test.ts` covers the module.
 
 ## Notes
-- State is module-level (`stopped`, `timers`, `turnsInFlight`), so there is one drain per process.
-- Fallback sweeps run at most every `FALLBACK_SWEEP_EVERY_MS` (15 s) and only while `queueState() === 'unavailable'`. Failures are logged without stopping the loop.
-- The urgent loop never runs sweeps.
-- Each loop handles one job at a time. This path is meant to be rare, unlike the broker's prefetch.
-- A claimed job whose channel has no consumer is parked as a stale row.
-- If a worker dies, it stops renewing the lease, which then lapses on its own.
+- Each loop processes one job at a time. This is the rare fallback path, not the broker's prefetch model.
+- A thrown error retries after the configured delay. The job is parked once `job.attempts + 1 >= NODE_QUEUE_MAX_ATTEMPTS`. A schema failure or a `false` return parks immediately without retrying.
+- A claimed job whose channel has no consumer is parked with the reason `no consumer for this channel`.
+- Fallback sweeps run at most every 15 s (`FALLBACK_SWEEP_EVERY_MS`), and only while `queueState()` is `'unavailable'`. A rejected sweep is logged and doesn't stop the turn.
+- Module state (`stopped`, `timers`, `turnsInFlight`) is global, so there is one drain per process. All timers are `unref`'d, so they never keep the process alive.
+- Per-turn errors are caught and logged, and the loop continues.

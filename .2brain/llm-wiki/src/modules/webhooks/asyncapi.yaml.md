@@ -1,33 +1,37 @@
 ---
 source: src/modules/webhooks/asyncapi.yaml
 source_sha256: d724e4ff059babc56d073e1404659b720f8333f5f2df40c37c7db2d48558e348
-context_sha256: a9cedd237caee21e770516c7e3c16a5a830704291067bfef828769e97c55cca8
-generated_at: 2026-12-14T12:33:34.650191+00:00
+context_sha256: 06ddc1d479299a7f39546619e7eaa1e8a82e13e08b052f969fe15f90f21ba2eb
+generated_at: 2026-12-29T06:38:11.572316+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/asyncapi.yaml
 
 ## Purpose
-The shared half of the webhooks module's public event catalogue, written as an AsyncAPI 3.0.0 document. It defines what every webhook event has in common: the subscriber server, the delivery headers, and a few copied scalar schemas. The per-event channels live in other modules' fragments.
+The shared half of the webhooks module's public event catalogue, written as an AsyncAPI 3.0.0 document. It defines what every webhook event has in common: the subscriber server, the common headers and a few copied scalar schemas. The channels (the individual events) are not defined here.
 
 ## Key elements
-- **`servers.subscriberEndpoint`**: a variable HTTPS server (`{subscriberHost}`, `{subscriberPath}`). Each subscription names its own URL, so no fixed host exists. Defaults are `example.com` and `/webhooks/inbox`. It describes outbound connections the app opens to subscribers, not a server the app runs.
-- **`components.schemas.WebhookHeaders`**: the three Standard Webhooks headers every delivery carries, all required:
-  - `webhook-id` (an `Id`): shared across the fan-out and across retries, so subscribers can dedupe on it.
+- **`info`**: title "Webhooks async contract", version 0.1.0.
+- **`servers.subscriberEndpoint`**: an HTTPS server whose host and path are variables (`subscriberHost`, default `example.com`; `subscriberPath`, default `/webhooks/inbox`). Each subscription supplies its own URL, so no fixed address exists. It is not a server this application runs. The application connects to it outbound.
+- **`components.schemas.WebhookHeaders`**: the three Standard Webhooks headers on every delivery. All three are required.
+  - `webhook-id`: an `Id` shared by every subscription an event fans out to and by every retry of one delivery. Subscribers dedupe on it.
   - `webhook-timestamp`: Unix seconds when the attempt was signed.
   - `webhook-signature`: one or more space-separated `v1,<base64 HMAC-SHA256>` values.
-- **`components.schemas.Id`, `CurrencyCode`, `DecimalAmount`, `NonNegativeDecimalAmount`**: copies of OpenAPI scalars. An AsyncAPI document can't `$ref` an OpenAPI file, so they are duplicated here. Webhook fragments reference them once merged, and this section is their only owner.
-- **Body envelope** (described in comments only): every body is `{ type, timestamp, data }`.
-  - `type` names the event.
-  - `timestamp` is when the underlying event occurred, and it is stable across retries.
-  - `data` is the per-event payload.
-  - The delivery `id` is not repeated in the body.
+- **Copied scalars**: `Id`, `CurrencyCode`, `DecimalAmount` and `NonNegativeDecimalAmount`. These are copies of the OpenAPI scalars, because an AsyncAPI document cannot `$ref` an OpenAPI file. Merged webhook fragments reference them from this section.
 
 ## Relationships
-- **`src/modules/notes/asyncapi.webhooks.yaml`** and **`src/modules/users/asyncapi.webhooks.yaml`**: each publishing module owns its events' channels in its own fragment. Those fragments are merged into this section, and they rely on the `Id` and other scalar schemas and on the `subscriberEndpoint` server defined here. The comments name the `notes` fragment as the one to copy.
+- **`src/modules/notes/asyncapi.webhooks.yaml`**: an example of a per-module webhook fragment, and the one the header comment says to copy. Each event's channel lives in the firing module's own fragment. The bundler merges those fragments into this section, and they bind to `subscriberEndpoint` and reference the schemas defined here, such as `Id`.
+- The header comment also mentions these files, which are not graph neighbors:
+  - `./asyncapi.internal.yaml` holds the backend-only `worker.webhook.deliver` queue.
+  - `webhooks/module.ts` (`onRegistered`) republishes matching domain events, signed, to subscription URLs.
+  - `transport/webhook-signing.ts` covers signing.
+  - `scripts/contracts/asyncapi-bundles.ts` and `asyncapi-section-fragments.ts` do the bundling.
 
 ## Notes
-- Adding a webhook means adding one fragment in the owning module. Nothing in this file or in `webhooks` imports other modules' event constants. The domain-event-to-public-name mapping lives in each publishing module's `module.ts`.
-- `WebhookHeaders` is documentation for subscribers. Per the comments, nothing in the repo generates types from message `headers`.
-- The spectral rules `asyncapi-servers` and `asyncapi-channel-servers` still pass because the merged channels bind to `subscriberEndpoint`.
+- This file is a `shared` section, merged into both `asyncapi.yaml` and `asyncapi.public.yaml`. The header says `GET /webhooks/events` lists events from the same fragments the bundle merges, so the catalogue and the events that can fire cannot drift apart.
+- To add a webhook, add a fragment in the owning module. Do not add a channel here.
+- Each publishing module owns the mapping from domain event to public name in its own `module.ts`. The webhooks module does not import other modules' event constants.
+- Every body is the Standard Webhooks envelope `{ type, timestamp, data }`. `id` is not repeated in the body, since it is carried in the `webhook-id` header. `timestamp` is stable across retries.
+- `WebhookHeaders` is documentation only. Nothing in the repo generates types from a message's `headers`.
+- The variable server still satisfies the `asyncapi-servers` and `asyncapi-channel-servers` Spectral rules, because the merged channels bind to it.

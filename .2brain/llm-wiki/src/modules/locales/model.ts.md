@@ -1,49 +1,55 @@
 ---
 source: src/modules/locales/model.ts
-source_sha256: a1e5e7c19b3f7fff1b90451e0f73db988cfaf87b187a436efc714163b95ef85a
-context_sha256: c5ed4c2091d4da53e23e98d5e914016ead9bf0d6f640599cd585798a43dc8930
-generated_at: 2026-12-14T11:53:05.211348+00:00
+source_sha256: 9657511d4aa974482d3a314314cf1be038e2b922616ceb2cc011d4134a39eae4
+context_sha256: 6f2501610891e87613f542d4311b760e7e49e0201150eb698eb7e8699bfee501
+generated_at: 2026-12-29T06:29:47.664783+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/model.ts
 
 ## Purpose
-Defines the Mongoose schemas, document/model types and small normalization helpers for the three collections behind the OVERRIDE tier of the i18n system: registered languages, per-key dictionary entries, and per-entity translations. These are runtime edits only. Nothing on the request path awaits them. `t()` reads them through an overlay that `@infrastructure/i18n` rebuilds at boot, on a timer, and after a write. If Mongo is down or a key is malformed, the overlay goes stale, but requests still resolve their own copy.
+Defines the Mongoose schemas, document types, and helper functions for the locales module's runtime-edit (OVERRIDE tier) collections. These collections are never awaited on the request path. `t()` reads them only through an overlay that `@infrastructure/i18n` rebuilds at boot, on a timer, and after a write. If Mongo is down or a key is malformed, the overlay goes stale, but requests still resolve their own copy.
 
 ## Key elements
-- `ORIGINS_MATCH_CONTRACT`: a compile-time check (`SameMembers`) that the kernel's `TranslationOrigin` and the contract's `TranslationOrigin` enum list the same members.
-- `localeDisplayName`: the contract's `CreateLocaleBody.shape.name`, wrapped with `trimmedInto`. Trimming happens before the length bounds apply, so a whitespace-only name is refused at validation.
-- `normalizeTag(tag)`: trims a BCP 47 tag and returns its canonical spelling (`pt-br` → `pt-BR`). It never throws. An unparseable tag comes back trimmed, and validation refuses it.
-- `deriveBaseLanguage(tag)`: the lower-case primary subtag of the normalized tag (`pt-BR` → `pt`).
-- `LocaleDocument`, `LocaleEntryDocument`, `TranslationDocument`: document interfaces derived from the generated `Language`, `LocaleEntry` and `Translation` types.
-  - `LocaleDocument` omits `apps`, `source` and `entryCount`, which the manifest derives.
-  - `TranslationDocument` omits `outdated`.
+- `ORIGINS_MATCH_CONTRACT`: a compile-time check, using `SameMembers`, that the kernel's `TranslationOrigin` and the contract's `TranslationOrigin` enum list the same members.
+- `localeDisplayName`: `trimmedInto(CreateLocaleBody.shape.name)`. It trims before applying the contract's bounds, so a blank name is refused at validation with a field-named error. It is shared by `post-locale.ts` and `update-locale.ts`.
+- `normalizeTag(tag)`: trims a BCP 47 tag and canonicalizes it (`pt-br` → `pt-BR`). It never throws. An unparseable tag comes back trimmed, and validation refuses it.
+- `deriveBaseLanguage(tag)`: returns the lower-case primary subtag of the normalized tag. The seeds call it directly, so it normalizes the tag itself.
+- `LocaleDocument`, `LocaleEntryDocument`, `TranslationDocument`: document interfaces derived from the generated `Language`, `LocaleEntry`, and `Translation` types. They omit the derived fields (`id`, `etag`, `outdated`, and for languages `apps`, `source`, `entryCount`) and re-declare the dates.
 - `LocaleModel`, `LocaleEntryModel`, `TranslationModel`: the matching Mongoose `Model` types.
 - `localeSchema`: the languages collection.
   - Fields: `tag`, `baseLanguage`, `name`, `nativeName`, `direction`, `active`, `revision`.
-  - Unique index `locales_tag` on `tag`.
-  - `revisionPlugin` is applied, and a `pre('validate')` hook derives `baseLanguage` from `tag`.
-- `localeEntrySchema`: one row per (language, app, key), with fields `locale`, `app`, `key` and `value`. `value` defaults to `''`. Unique compound index `localeEntries_locale_app_key` on `{ locale, app, key }`.
-- `translationSchema`: one entity's translated fields in one locale. Fields: `entityType`, `entityId`, `locale`, `fields` (Mixed), `sourceDigest`, `origin` (defaults to `human`) and `translatedBy`. The file's visible content ends partway through the index definition for this schema.
+  - `tag` is canonicalized by `canonicalLocaleSetter`.
+  - `baseLanguage` is always derived in a `pre('validate')` hook.
+  - `active: false` hides the language from every public route.
+  - `revision` counts dictionary writes. It has no `min`, because the repository only moves it with `$inc`.
+  - Has a unique index named `locales_tag` on `tag`.
+  - Uses `revisionPlugin` for the edit counter behind the ETag and `If-Match`.
+- `localeEntrySchema`: one row per (language, app, key).
+  - Fields: `locale`, `app`, `key`, `value`.
+  - `locale` is stored as the tag string, not an ObjectId reference.
+  - `app` is a lower-cased plain string, not an enum.
+  - `key` is flat and dotted.
+  - `value` defaults to `''`, so untranslated rows are allowed.
+  - Has a unique compound index `localeEntries_locale_app_key` on `{ locale, app, key }`.
+  - Also uses `revisionPlugin`.
+- `translationSchema`: one entity's translated fields in one locale.
+  - Fields: `entityType`, `entityId` (a plain string), `locale`, `fields` (`Mixed`, defaulting to `{}`), `sourceDigest`, `origin` (enum from `TranslationOrigin`).
+  - The visible part of the file ends partway through the `origin` field.
 
 ## Relationships
-- `src/infrastructure/i18n/index.ts`: supplies `canonicalLocale`, `baseLanguage` and `canonicalLocaleSetter`. It also owns the overlay that reads these collections. The `locale-tag.ts` neighbor (`src/infrastructure/i18n/locale-tag.ts`) is related to the tag canonicalization.
-- `src/infrastructure/http/schemas.ts`: supplies `trimmedInto`, used for `localeDisplayName`.
-- `src/infrastructure/persistence/revision-plugin.ts`: `revisionPlugin` is applied to `localeSchema` to provide the edit counter behind `ETag` and `If-Match`.
-- `src/infrastructure/persistence/serialize.ts`: `applySerialization` is imported here.
-- `src/kernel/translation.ts`: its `TranslationOrigin` type is checked against the contract's enum.
-- `src/modules/locales/repository.ts`: per the file's comments, the repository bumps `revision` on entry writes using `$inc`, hosts `deriveSourceDigest` for `sourceDigest`, and cascades entry deletion when a language is deleted.
-- `src/modules/locales/services/` (`languages.ts`, `entries.ts`, `capabilities.ts`, `index.ts`): service-layer code. Per the file's comments, the service refuses an unknown `app` with 422 and validates `fields` before a write.
-- `src/modules/locales/factories.ts`, `src/modules/locales/presenters.ts`, `src/modules/locales/index.ts` and `src/modules/locales/tests/factories.ts`: sibling files in the module that build on these types and schemas.
+- `@api/schemas.zod` supplies `CreateLocaleBody`, which `localeDisplayName` builds on. `@types` supplies `LocaleDirection`, `TranslationOrigin`, and the `Language`, `LocaleEntry`, and `Translation` types.
+- `infrastructure/http/schemas.ts` provides `trimmedInto`.
+- `infrastructure/i18n/index.ts` provides `canonicalLocale`, `canonicalLocaleSetter`, and `baseLanguage`. It also builds the overlay that reads these collections.
+- `infrastructure/persistence/revision-plugin.ts` provides `revisionPlugin` and `EDIT_REVISION`.
+- `infrastructure/persistence/serialize.ts` provides `applySerialization`, and `versioning.ts` provides `carryVersion`, `etagOf`, and `versionOf`. All three are imported here. The visible part of the file doesn't show how they are used.
+- `kernel/translation.ts` supplies the `TranslationOrigin` type checked by `ORIGINS_MATCH_CONTRACT`.
+- The comments say `repository.ts` owns the `revision` bump (`bumpRevision`), the language-delete cascade over entries, and `deriveSourceDigest`.
+- The comments say the services validate `translation.fields` against the `translatables` registry. They also refuse an unknown `app` with a 422 before a row is written.
 
 ## Notes
-- Locale tags are stored in canonical form through `canonicalLocaleSetter`. The unique indexes compare bytes, so `pt-BR` and `pt-br` must not become two rows.
-- `baseLanguage` is always derived and never supplied. The `pre('validate')` hook does this, because `required: true` is checked at validation time. `deriveBaseLanguage` normalizes the tag itself because seeds call it directly.
-- `revision` counts dictionary writes. The separate edit counter from `revisionPlugin` drives `ETag`/`If-Match`.
-- `revision` has no `min: 0`. It is only changed with `$inc`, which Mongoose does not validate.
-- `locale` on entries is the language `tag` as a string, not an ObjectId reference. Cascade deletion is handled in the repository.
-- `app` is a plain string, not an enum, because the set of apps is configuration.
-- `active: false` hides a language from every public route.
-- In the compound entry index, `app` sits in the middle. Prefix queries on `{ locale }` or `{ locale, app }` are served without a separate index.
-- Indexes are named explicitly, to avoid duplicate indexes when a derived name changes.
+- Mongo and BCP 47 disagree about case. The unique indexes only compare bytes, so every `locale` and `tag` field goes through `canonicalLocaleSetter` to stop `pt-BR` and `pt-br` becoming two rows.
+- Both `revision` (counts dictionary writes) and the `revisionPlugin` edit counter (drives ETag and `If-Match`) exist on a language, and they mean different things.
+- Index names are set explicitly so that a refactor can't leave the old index in place and build a second copy.
+- `baseLanguage` is derived in `pre('validate')` rather than `pre('save')`, because `required: true` is checked at validation time.

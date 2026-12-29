@@ -1,47 +1,44 @@
 ---
 source: src/modules/account/audit.ts
-source_sha256: 5a365130f0ec54b28f8a36b007bc643fe4a4596de9e47cb9c5186a1ea8cd23df
-context_sha256: 81b91e7b61fac6ffbce5087410b61e3fce6d82450033cf14aafb09aeeeaeb326
-generated_at: 2026-12-14T11:10:06.564996+00:00
+source_sha256: a4f1cf7b943091bb8ac7dd6ed6f5b6e4970bcc8ca0ae08547c2fe262452a91f7
+context_sha256: da339c162057504238f7cb741f6e000a567e83d0247c892b00682b695f88a1a7
+generated_at: 2026-12-29T06:15:55.885779+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/audit.ts
 
 ## Purpose
-Declares the audit action strings the account module emits, and registers them with infrastructure's audit action map via type-only module augmentation. Infrastructure gains the union type without importing upward, and the vocabulary grows with the module that owns it. The wire strings keep the legacy `auth.` prefix (not `account.`) because log tooling and alert rules that predate the module layout query them.
+Declares the audit action strings the account module emits, and registers them with infrastructure's audit action map through a type-only module augmentation. Infrastructure therefore gains the union type without importing anything from this module. The strings use an `auth.` prefix rather than `account.` because log tooling and alert rules that predate the module layout query them.
 
 ## Key elements
-- `accountAuditActions`: a `const` object mapping `AUTH_*` event keys to action strings. It covers these groups:
-  - Login, signup and profile: `auth.login`, `auth.signup`, `auth.profile.updated`.
-  - Password: reset requested/completed, `auth.password.changed`.
-  - Account deletion: scheduled, canceled (`metadata.via` is `link`, `sign-in` or `staff`), completed by the purge job, and `AUTH_ERASURES_REAPPLIED`, the restoration log written by `ops:reapply-erasures`.
-  - Email verify and email change: requested, completed, canceled, undone, resent.
-  - Tokens and re-auth: token refreshed, `AUTH_REFRESH_TOKEN_REUSE_DETECTED`, reauthenticated, reauth code sent, `AUTH_ONE_TIME_TOKEN_REJECTED` (`metadata.flow` names which flow).
-  - Sessions: logout, logout-all, session revoked.
+- `accountAuditActions`: a `const` object mapping event keys to wire strings. The groups are:
+  - Login and signup: `AUTH_LOGIN`, `AUTH_SIGNED_UP`.
+  - Profile: `AUTH_PROFILE_UPDATED`.
+  - Password: reset requested/completed, `AUTH_PASSWORD_CHANGED`.
+  - Account deletion: scheduled, canceled, completed, and `AUTH_ERASURES_REAPPLIED`, which logs `ops:reapply-erasures` runs on a restored database.
+  - Email verification and email change: requested, completed, canceled, undone, resent.
+  - Tokens: `AUTH_TOKEN_REFRESHED`, `AUTH_REFRESH_TOKEN_REUSE_DETECTED`, and `AUTH_ONE_TIME_TOKEN_REJECTED` (with `metadata.flow`).
+  - Reauthentication: `AUTH_REAUTHENTICATED`, `AUTH_REAUTH_CODE_SENT`.
+  - Logout and sessions: logout, logout-all, `AUTH_SESSION_REVOKED`.
   - Data export: requested, downloaded.
   - Two-factor: setup, enrolled, disabled, code sent, challenge failed, backup codes regenerated.
   - OAuth: linked, unlinked, failed.
-- `BACKUP_CODE_FACTOR` (`'backup-code'`): the value for the audit metadata key `factor`, marking a backup code as the proof behind a sign-in, re-check or 2FA change.
-- `declare module '@infrastructure/observability/audit'`: adds `account: (typeof accountAuditActions)[keyof typeof accountAuditActions]` to `AuditActionMap`.
+- `BACKUP_CODE_FACTOR` (`'backup-code'`): the audit metadata value for the `factor` key. It marks a backup code as the proof behind a sign-in, a re-check or a 2FA change.
+- `declare module '@infrastructure/observability/audit'`: adds an `account` entry to `AuditActionMap`. Its type is the union of all `accountAuditActions` values.
 
 ## Relationships
-The neighbors are the account services and the post-login 2FA controller that fire these actions. Their names line up with the action groups:
-- `signup`, `profile`, `password`, `password-reset-request` and `password-reset`: the signup, profile and password actions.
-- `account-deletion`, `purge-deletions` and `erasure-ledger`: the deletion and erasure actions.
-- `email-change`: the email-change actions.
-- `refresh`: token refresh. The file's comments say `rotateRefreshToken` fires the reuse-detected action.
-- `reauth`: re-authentication.
-- `logout`: logout actions.
-- `export`: data export.
-- `oauth`: OAuth link, unlink and failure.
-- `controllers/post-login-2fa`: the 2FA challenge-related actions.
-
-This file imports nothing. Infrastructure's audit module is only augmented, type-only.
+The neighbors listed are the account services and the post-login 2FA controller. They are the places that fire these actions. Here is what the file itself shows:
+- `services/refresh.ts`: `rotateRefreshToken` fires `AUTH_REFRESH_TOKEN_REUSE_DETECTED` and revokes the whole refresh set.
+- `services/reauth.ts`: the `AUTH_REAUTHENTICATED` and `AUTH_REAUTH_CODE_SENT` actions cover it.
+- `services/account-deletion.ts`, `services/purge-deletions.ts`, `services/erasure-ledger.ts`: the deletion lifecycle actions cover these. The purge job fires `AUTH_ACCOUNT_DELETE_COMPLETED`.
+- `services/email-change.ts`, `services/email-change-undo.ts`: the email-change actions cover these. The undo action can also fire `AUTH_OAUTH_UNLINKED` (via `metadata.reason`).
+- `services/export.ts`, `services/logout.ts`, `services/oauth.ts`, `services/password.ts`, `services/password-reset.ts`, `services/password-reset-request.ts`, `services/profile.ts`, `controllers/post-login-2fa.ts`: each has matching actions in the groups above.
+- `@infrastructure/observability/audit`: the module being augmented. It is imported type-only, so there is no runtime dependency.
 
 ## Notes
-- Keep the `auth.` string values stable: external log queries and alerts depend on them.
-- The `factor` metadata key is deliberately not `backupCode`, because the audit scrubber redacts any key containing "backupcode".
-- Unknown and expired one-time tokens are intentionally reported under the same rejected action.
-- `AUTH_2FA_CODE_SENT` gets its own record because an unauthenticated caller can trigger it, so its failure series is where mail-bombing shows up.
-- `AUTH_EMAIL_CHANGE_REQUESTED` records the request that sets `pendingEmail`, not the swap. The swap is `AUTH_EMAIL_CHANGE_COMPLETED`, which also revokes every refresh token.
+- Keep the `auth.` wire strings stable. External log queries and alert rules depend on them.
+- The audit scrubber redacts any metadata key containing "backupcode". This is why the metadata key is `factor` and not `backupCode`.
+- Several actions put detail in `metadata`: `via`, `method`, `flow`, `reused`, `reason`.
+- Unknown and expired one-time tokens deliberately produce the same rejection action.
+- `AUTH_2FA_CODE_SENT` is notable because an unauthenticated caller can trigger it. Its failure series is where mail-bombing shows up.

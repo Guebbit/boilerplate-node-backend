@@ -1,39 +1,36 @@
 ---
 source: src/modules/webhooks/controllers/post-subscription.ts
-source_sha256: 8a73021a3c8df1caa893379b2a743f215720cbe26a834a7d915b9011144c8b5a
+source_sha256: 00bfd3588badfb1222cb52b3feb064d1d20c2ecb28556df1695b0ae3a0470c64
 context_sha256: 48afe8f6d926819050fa30cfdc22040db8d33b5cd86641eac542a4212d7a3475
-generated_at: 2026-12-14T12:35:50.951819+00:00
+generated_at: 2026-12-29T06:39:09.089040+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/controllers/post-subscription.ts
 
 ## Purpose
-Express controller for `POST /webhooks/subscriptions`. It validates the request body, creates a webhook subscription through the webhooks service, and replies `201 Created` with the new subscription plus its one-time secret.
+Express controller for `POST /webhooks/subscriptions`. It validates the request body, creates a webhook subscription through the webhooks service, and returns a `201 Created` response. The response includes the subscription's first secret.
 
 ## Key elements
-- `createWebhookSubscription(request, response)`: the only export, and the route handler.
-  - Parses `request.body` with `parseBody(CreateWebhookSubscriptionBody, ...)`. It returns early if parsing fails, because `parseBody` has already written the error response.
-  - Builds the caller context with `tenantCallerContextOf(request)`.
-  - Calls `webhooksService.createSubscription(body, context)`.
-  - If `refused(response, result)` reports a refusal, it stops there.
-  - Otherwise it projects the result with `viewSubscription(result.data.subscription, context.caller)` and builds the location `/webhooks/subscriptions/{id}`.
-  - Calls `answerAsResource(response, subscription, location)` to set the resource's real tag and location (RFC 9110 §8.8.3).
-  - Calls `createdResponse<WebhookSubscriptionCreated>` with `{ ...subscription, secret: result.data.secret }` and the location.
-  - Any rejection goes to `catchAs(response, 'createWebhookSubscription')`.
+- **`createWebhookSubscription(request, response)`**: the only export, an Express handler. Its flow:
+  1. Parses `request.body` with the generated `CreateWebhookSubscriptionBody` schema via `parseBody`. If parsing fails, it returns without doing more. Presumably `parseBody` has already written the error response.
+  2. Builds the caller context with `tenantCallerContextOf(request)`.
+  3. Calls `webhooksService.createSubscription(body, context)`.
+  4. If `refused(response, result)` is true, it stops. Otherwise it turns `result.data.subscription` into a caller-appropriate view with `viewSubscription(..., context.caller)`.
+  5. Builds the location `/webhooks/subscriptions/{id}`. It calls `answerAsResource` to attach the new subscription's tag, then sends `createdResponse<WebhookSubscriptionCreated>` with `{ ...subscription, secret: result.data.secret }` and that location.
+  6. Any rejection goes to `catchAs(response, 'createWebhookSubscription')`.
 
 ## Relationships
-- `src/infrastructure/http/controller.ts`: provides `parseBody`, `refused` and `catchAs`.
-- `src/infrastructure/http/request.ts`: provides `tenantCallerContextOf`, which supplies the tenant and caller context.
-- `src/infrastructure/http/response.ts`: provides `createdResponse`.
-- `src/infrastructure/http/preconditions.ts`: provides `answerAsResource`.
-- `src/modules/webhooks/services/index.ts`: provides `webhooksService`, whose `createSubscription` does the creation.
-- `src/modules/webhooks/services/actions.ts`: provides `viewSubscription`, which shapes the subscription for the caller.
-- `src/types/index.ts`: provides the `CreateWebhookSubscriptionRequest` and `WebhookSubscriptionCreated` types.
-- `src/modules/webhooks/routes.ts`: the neighbor that registers this handler. This page doesn't show the wiring.
+- `@infrastructure/http/controller`: supplies `parseBody`, `refused` and `catchAs`, which handle validation, service refusals and error mapping.
+- `@infrastructure/http/request`: `tenantCallerContextOf` extracts the tenant and caller context from the request.
+- `@infrastructure/http/response`: `createdResponse` sends the 201 with a location.
+- `@infrastructure/http/preconditions`: `answerAsResource` sets the resource's tag and location on the response (RFC 9110 §8.8.3).
+- `../services` (`webhooksService`): performs the actual subscription creation.
+- `../services/actions`: `viewSubscription` shapes the subscription for the caller.
+- `@types`: provides `CreateWebhookSubscriptionRequest` and `WebhookSubscriptionCreated`.
+- `src/modules/webhooks/routes.ts`: presumably mounts this handler on the route. The route wiring isn't visible in this file.
 
 ## Notes
-- The body is validated with the `CreateWebhookSubscriptionBody` zod schema, imported from `@api/schemas.zod`.
-- The `secret` is added only to the creation response body. The tag set by `answerAsResource` is for the subscription without the secret.
-- `url` must be `https://`. The generated schema enforces this with its own `pattern` (see `openapi.yaml`). The check is repeated on every delivery against the resolved IP, because DNS can change after creation. See `docs/understand/defences/ssrf.md#making-the-server-fetch`.
-- The handler returns early without a value on validation failure or refusal. All error responses are written by the shared helpers, not this file.
+- `url` must be `https://`. The generated schema enforces this through its `pattern` in `openapi.yaml`. Per the code comment, the URL is validated again on every delivery against the resolved IP, because DNS can change after creation. See `docs/understand/defences/ssrf.md#making-the-server-fetch`.
+- The secret appears only in the creation response. It is added to the body after the resource tag is computed from the subscription view, so the tag doesn't cover it.
+- The handler returns the promise chain, or `undefined` on the early validation exit. It never throws directly.

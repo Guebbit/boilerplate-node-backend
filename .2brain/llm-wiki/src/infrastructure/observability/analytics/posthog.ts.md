@@ -1,37 +1,37 @@
 ---
 source: src/infrastructure/observability/analytics/posthog.ts
-source_sha256: 2ff1125f556e21acf56a78c3be1e269bf214e7e2c7888f3d9b08516de51d4a51
-context_sha256: 8669642fc28e0e8d9d7aa1504ba888269f5441e3e601a3167f838f7b46412be5
-generated_at: 2026-12-19T04:40:01.072449+00:00
+source_sha256: 6579440c784b98afb97e9b53a94444b1ffd56cab0e284bbd7881435a6c1498bc
+context_sha256: 0432d0bf1489737413e94f76d26591af01152b84ff4a847f795d901e0edc987e
+generated_at: 2026-12-29T06:09:08.200560+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/analytics/posthog.ts
 
 ## Purpose
-PostHog implementation of the analytics provider port. It is the alternative to the default `umami`, chosen when identity-shaped funnels are needed (PostHog stitches a user's timeline by `distinct_id`). It is selected with `NODE_ANALYTICS_PROVIDER=posthog` and requires `NODE_POSTHOG_API_KEY` and `NODE_POSTHOG_HOST`. It also supports erasing a person's data.
+PostHog implementation of the `AnalyticsProvider` port. It is the alternative to the default `umami` provider, for identity-shaped funnels, because PostHog stitches a user's timeline by `distinct_id`. It is selected with `NODE_ANALYTICS_PROVIDER=posthog` and needs `NODE_POSTHOG_API_KEY` and `NODE_POSTHOG_HOST`. The hosted dependency is why it isn't the default.
 
 ## Key elements
-- `posthogAnalyticsProvider`: the exported `AnalyticsProvider` object (`name: 'posthog'`) with four methods:
-  - `configured()`: true only when both the API key and host are set.
-  - `capture(event)`: enqueues the event on the shared client and returns immediately. Properties are the caller's properties plus `trace_id`, which is added only when `event.traceId` is set and is spread last, so the event's `traceId` overrides any `trace_id` in the caller's properties. If unconfigured, it logs a one-time warning and discards the event.
-  - `forget(distinctId)`: calls PostHog's `persons/bulk_delete` management API with `delete_events: true`. It is a no-op (resolves) when the erasure settings are missing. It throws on a non-2xx response or a non-empty `deletion_errors`. The request times out after 10 s (`FORGET_TIMEOUT_MS`).
-  - `shutdown()`: flushes and closes the client, bounded by `SHUTDOWN_TIMEOUT_MS` (3 s). It resolves immediately if no client exists.
+- `posthogAnalyticsProvider`: the exported `AnalyticsProvider` (`name: 'posthog'`) with four methods:
+  - `configured()`: true only when both the API key and the host are set.
+  - `capture(event)`: enqueues the event on the PostHog client without blocking. It sends `distinctId`, `event` and `timestamp`. It spreads `event.properties` first, then adds `trace_id` when `traceId` is present, so callers can't overwrite it. If the provider isn't configured, it logs one warning and discards the event.
+  - `forget(distinctId)`: GDPR-style erasure. It POSTs to `{apiHost}/api/projects/{projectId}/persons/bulk_delete/` with `delete_events: true`. It uses a personal API key with `person:write` scope, a 10s timeout (`FORGET_TIMEOUT_MS`) and `redirect: 'error'`. It resolves as a no-op if any of the three erasure settings is missing.
+  - `shutdown()`: flushes and closes the client, bounded by `SHUTDOWN_TIMEOUT_MS` (3s).
 - `resetPostHogClient()`: test seam that drops the cached client so the next capture builds a new one.
-- `getClient()` (private): lazily creates the `PostHog` client with `flushAt: 20` and `flushInterval: 10_000`.
-- `readErasureConfig()` (private): reads `NODE_POSTHOG_PERSONAL_API_KEY`, `NODE_POSTHOG_PROJECT_ID` and `NODE_POSTHOG_API_HOST`. It returns `undefined` if any is unset.
+- `getClient()` (private): lazily creates the shared `PostHog` client with `flushAt: 20` and `flushInterval: 10_000`.
+- `readErasureConfig()` (private): returns `{ apiKey, projectId, apiHost }` from `NODE_POSTHOG_PERSONAL_API_KEY`, `NODE_POSTHOG_PROJECT_ID` and `NODE_POSTHOG_API_HOST`, or `undefined` if any is unset.
 
 ## Relationships
-- `./index` (`src/infrastructure/observability/analytics/index.ts`): supplies the `AnalyticsProvider` and `AnalyticsEvent` types that this file implements.
-- `@infrastructure/observability/config` (`src/infrastructure/observability/config.ts`): `analyticsConfig()` provides all the `NODE_POSTHOG_*` settings.
-- `@infrastructure/adapters/logger` (`src/infrastructure/adapters/logger.ts`): the `logger` is used to emit the one-time "unconfigured, events discarded" warning.
+- `./index`: supplies the `AnalyticsEvent` and `AnalyticsProvider` types that this file implements.
+- `@infrastructure/observability/config`: `analyticsConfig()` is the source of all `NODE_POSTHOG_*` settings. It is read on each call, not cached.
+- `@infrastructure/adapters/logger`: `logger.warn` reports the one-time "unset credentials" warning.
+- `@infrastructure/http/read-capped-body`: `readCappedJson` and `DEFAULT_BODY_CAP_BYTES` read the `forget` response body with a size cap.
 
 ## Notes
-- The host is deliberately explicit, with no default. PostHog may be self-hosted or EU/US cloud, and a default could send data to the wrong region.
-- Erasure uses separate settings from capture. It needs a personal API key with `person:write` and an API host that may differ from the ingestion host.
-- `forget` resolves when `persons_found` is 0, so replaying an erasure is harmless. The timeout and throw let the caller retry (the code comment mentions a relay).
-- Events are buffered (up to 20 events or 10 s), so `shutdown()` must run on deploy or buffered events are lost.
-- `shutdown()` clears `_client` before the flush completes. A `capture()` that races it creates a fresh client instead of enqueueing onto the closing one.
-- The explicit 3 s shutdown timeout keeps it inside the process's own shutdown deadline. The library default is 30 s, and a forced exit would skip the later trace flush.
-- `getClient()` uses a non-null assertion on the API key. This is safe only because `capture` checks `isPostHogConfigured()` first.
-- The configuration warning is emitted once per process (`warnedAboutConfiguration`). It is not reset by `resetPostHogClient()`.
+- The host is required rather than defaulted because PostHog can be self-hosted, EU cloud or US cloud. A default could send data to the wrong region.
+- Erasure uses separate settings from capture. It needs a personal API key (not the `phc_` project key) and a management API host that may differ from the ingestion host.
+- `forget` throws on a non-2xx response, a redirect, a body over the cap, or a non-empty `deletion_errors`. A replayed erasure with `persons_found: 0` still resolves, so retries are safe. The timeout also makes a hung PostHog fail the attempt so the relay can retry.
+- `shutdown()` clears `_client` before the flush finishes. A `capture()` that races the shutdown therefore builds a fresh client instead of enqueueing onto the closing one.
+- The shutdown timeout is deliberately shorter than the library default (30s), so it stays inside the process's own shutdown deadline. Otherwise a forced exit would skip the trace flush that runs afterwards.
+- Without `shutdown()`, up to 20 buffered events (or 10s of events) would be lost on each deploy.
+- The warning in `capture` is emitted once per process and is wrapped in `Stryker disable/restore` comments, which exclude it from mutation testing.

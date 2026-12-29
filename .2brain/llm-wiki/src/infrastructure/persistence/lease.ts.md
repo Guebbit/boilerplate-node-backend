@@ -1,41 +1,42 @@
 ---
 source: src/infrastructure/persistence/lease.ts
-source_sha256: d6597d0d33132dbb2b34218d741096ae81e637f3840a406414fcf102b49eb509
+source_sha256: f7ca8512ea3cef42ffc764be81b5b8c701c576798a92d5ae88042a4c031161f3
 context_sha256: 425bdc84baf43ee9e11dc8dc81f5160cc75f1960939df86d8953eeabbea4b0f9
-generated_at: 2026-12-14T10:52:41.618683+00:00
+generated_at: 2026-12-29T06:10:28.908443+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/persistence/lease.ts
 
 ## Purpose
-A Mongo-backed mutual-exclusion lease. One atomic upsert decides which process runs a periodic job, so a scaled-up cron container can't run the same job twice in one window. It also stores each job's last success and last error, which health reporting reads. The module chose Mongo over Redis because the collection is durable and the lock lives in the same store as the work it guards.
+A Mongo-backed mutual-exclusion lease. One atomic upsert decides which process runs a periodic job, so a scaled-up cron container can't run the same job twice in one window. The same collection also stores each job's last success and last error, which health reporting reads. Fencing is deliberately not implemented. The repo relies on lease-guarded jobs being idempotent instead.
 
 ## Key elements
-- `LeaseDocument` / `LeaseModel`: the document shape and its Mongoose model type. `_id` is the job name, so there is one document per job. Fields are `owner`, `expiresAt`, `lastSuccessAt?`, `lastError?`, plus Mongoose `createdAt`/`updatedAt`.
-- `leaseModel`: the Mongoose model `'Lease'`, stored in the `leases` collection. It uses `timestamps: true`, and no TTL index reads them.
-- `LeaseSummary`: `{ name, lastSuccessAt?, lastRunAt?, lastError? }`. `lastRunAt` is the row's `updatedAt`.
-- `listLeaseSummaries()`: returns every lease document, sorted by `_id`, projected to `LeaseSummary` (`owner`, `expiresAt`, `createdAt` and `__v` are excluded).
-- `withLease(name, ttlMs, run)`: generates a random UUID token and tries to acquire the lease.
-  - If another holder has it, it returns `undefined` without calling `run`.
-  - Otherwise it runs `run`, releases the lease on both success and throw, and passes through the result or rethrows the original error.
-- `recordJobOutcome(name, outcome)`: records a success or failure for a job without taking a lease. It upserts by `_id` alone. On insert it sets `owner: 'none'` and an already-expired `expiresAt`.
-- Internal `acquireLease`: one `findOneAndUpdate` upsert. It matches when the lease is expired (`expiresAt < now`) or already owned by the same token, and a duplicate-key error (E11000) is treated as "not acquired".
-- Internal `releaseLease`: filtered on `owner: token`. On success it sets `expiresAt` to `RELEASED` and sets `lastSuccessAt`. On failure it sets `expiresAt` to `RELEASED` and sets `lastError`.
-- `RELEASED`: `new Date(0)`, used as the "expired" marker.
+- `LeaseDocument` / `LeaseModel`: the stored shape, with one document per job name. `_id` is the job name. Other fields are `owner`, `expiresAt`, `lastSuccessAt?`, `lastError?`, and Mongoose `createdAt`/`updatedAt`.
+- `leaseModel`: the Mongoose model `Lease`, stored in the `leases` collection. Timestamps are on and there is no TTL index.
+- `LeaseSummary` / `listLeaseSummaries()`: returns every lease row sorted by `_id`. Each entry has `name`, `lastSuccessAt`, `lastRunAt` (taken from `updatedAt`) and `lastError`. Used for health reporting.
+- `withLease(name, ttlMs, run)`: the main entry point.
+  - It generates a random token and tries to acquire the lease.
+  - It returns `undefined` without running `run` if another holder has the lease.
+  - Otherwise it runs `run`, releases the lease on success or on a throw, and passes through the result or rethrows the error.
+- `recordJobOutcome(name, outcome)`: upserts a job's success or failure without taking a lease.
+- `acquireLease` (internal): a `findOneAndUpdate` upsert. It matches when the lease is missing, expired (`expiresAt < now`), or already owned by the same token. A duplicate-key error (via `isDuplicateKey`) means someone else holds it, so it returns `false`. Other errors are rethrown.
+- `releaseLease` (internal): filtered on `owner: token`. It sets `expiresAt` to `RELEASED`. On success it sets `lastSuccessAt` and unsets `lastError`. On failure it sets `lastError` using `errorSummary`.
+- `RELEASED`: `new Date(0)`, the "released" marker for `expiresAt`.
 
 ## Relationships
-- `scripts/run-script.ts` calls `recordJobOutcome` for every crontab job, whether or not it is lease-guarded. `scripts/ops/prepare-job.ts` is a neighbor, and `withLease` is the lease-guarded wrapper for jobs like it.
-- `src/modules/observability/services/job-health.ts` reads the data for `GET /observability/health`. The `api.contract.test.ts` neighbor covers that endpoint.
-- `metrics-registry.ts` exports the job timestamps (`job_last_success_timestamp_seconds`, `job_last_run_timestamp_seconds`) from the lease data.
-- `mongo-errors.ts` supplies `isDuplicateKey`, which `acquireLease` uses to detect a lost race.
-- `src/infrastructure/adapters/logger.ts` is used to warn when a release or record write fails.
-- Tests: `tests/integration/persistence/lease.test.ts` covers the lease, and `command-metrics.test.ts`, `metrics-registry.test.ts` and `run-script.test.ts` touch it indirectly.
+- `src/infrastructure/adapters/logger.ts`: provides `logger` and `errorSummary`. `logger.warn` is used when a release or record fails, and `errorSummary` formats `lastError`.
+- `src/infrastructure/persistence/mongo-errors.ts`: provides `isDuplicateKey`, which `acquireLease` uses to detect a lost race.
+- `scripts/run-script.ts`: calls `recordJobOutcome` for every crontab job, whether or not it is lease-guarded. `scripts/ops/prepare-job.ts` is a related job script.
+- `src/modules/observability/services/job-health.ts`: reads job state through `listLeaseSummaries` for `GET /observability/health`. The API contract test in `src/modules/observability/tests/contract/api.contract.test.ts` covers that endpoint.
+- `src/infrastructure/observability/metrics-registry.ts`: the doc comments say it exports `job_last_success_timestamp_seconds` and `job_last_run_timestamp_seconds` from this data.
+- Tests: `tests/integration/persistence/lease.test.ts` covers the lease directly. `tests/integration/persistence/command-metrics.test.ts`, `tests/unit/infrastructure/observability/metrics-registry.test.ts` and `tests/unit/scripts/run-script.test.ts` touch related behavior.
 
 ## Notes
-- **No fencing.** A lease can expire mid-run, so two holders may briefly exist. The repo relies on lease-guarded jobs being idempotent instead of fencing tokens.
-- A failed release or record write is only logged (`logger.warn`), never thrown. It must not change the job's own outcome. A failed release means the lease simply waits out `ttlMs`.
-- The duplicate-key branch in `acquireLease` covers two cases, both meaning "someone else has it": a contended first insert, and an unexpired lease held by a different token.
-- `RELEASED` is the Unix epoch, not `now`. The acquire query uses strict `$lt`, so a release stamped with the current time could lose to a same-millisecond acquire.
-- Rows are never expired automatically. A retired job stays visible as stale until someone deletes its row by hand. There is no registry of expected job names.
-- Release only touches the document if `owner` still matches, so a holder that lost its lease won't clobber the new holder.
+- Release and record failures are logged, not thrown. A failed release leaves the lease to expire after `ttlMs`, as if the process had crashed. A thrown release error would otherwise replace the job's own outcome.
+- `RELEASED` is the epoch rather than `now`. This avoids a same-millisecond tie with the strict `$lt` check in `acquireLease`.
+- The duplicate-key branch covers two cases: a contended first insert, and a live lease held by a different token. Both mean "someone else has it".
+- `recordJobOutcome` uses `$setOnInsert` with `owner: 'none'` and an already-expired `expiresAt`. A job that never takes a lease therefore never blocks a later `withLease` call for the same name.
+- Rows are never expired automatically. A retired job's row stays and shows up as stale until someone deletes it by hand. There is also no registry of expected jobs.
+- A lease can expire while its holder is still running, so two holders can briefly overlap. Jobs must be idempotent.
+- Release only matches `owner: token`. If the lease expired and was taken by someone else, the old holder's release does nothing.

@@ -1,47 +1,52 @@
 ---
 source: src/modules/account/services/verification.ts
-source_sha256: 7ac447b28c03094916f2f2016db3588305388427b66c2dca47776a09a315fdbc
-context_sha256: 6ddd383c16ff2244b2a66f97a8f4b3be6031663e8904fc12cc9d8ec25bf29f2f
-generated_at: 2026-12-25T00:02:25.039866+00:00
+source_sha256: 469e69b31a16235e1e7ec08de246d614e83d37ee4cc787aebfa29b5fdfa43ae0
+context_sha256: 8a4ce39dbafa4f9d932f5696f56298a8c6a6a7c346deeb79b6a003abeaff72d5
+generated_at: 2026-12-29T06:24:35.869872+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/services/verification.ts
 
 ## Purpose
-Single place for issuing and mailing email-verification links. Two kinds of link share this mechanism: proving the address an account already has (signup, explicit re-send) and proving the new address requested via `POST /account/email-change`. Every flow that starts either kind goes through here, so they can't drift. Issuing a link atomically replaces the previous link of the same kind, so the newest email is the one that works.
+Single place for issuing and mailing email-verification links. It serves two kinds of verification: proving the address an account already has (signup, explicit re-send) and proving the address requested by `POST /account/email-change`. Every flow that starts either one goes through this file, so the two cannot drift. Issuing a link replaces the previous token of the same kind atomically, so the newest email is the one that works.
 
 ## Key elements
-- `VERIFY_RESEND_SECONDS` (60): seconds between verification emails for one account; the client counts this down on its Resend button.
-- `VerifyLinkType` (internal type): `EMAIL_VERIFY_TOKEN_TYPE | EMAIL_CHANGE_TOKEN_TYPE`.
-- `VERIFICATION_TARGETS` (internal): maps each link type to its frontend route (`verify` or `email-change`) and to the address it proves (`user.email` or `user.pendingEmail`).
-- `issueVerificationLink(userId, type, session?)`: issues a token through `issueToken` with `NODE_EMAIL_VERIFY_TTL_MS` as the lifetime and returns the plaintext. Marked `@internal`, so it is not exposed on `accountService`.
-- `mailVerificationLink(user, context, type, token)`: builds the localized mail with `verifyRequestEmail` and queues it through `sendAccountMail` as urgent. It resolves without sending when the target address is missing.
-- `sendVerificationEmail(user, context)`: issues an `EMAIL_VERIFY_TOKEN_TYPE` link and mails it. Signup uses this.
-- `requestEmailVerification(user, context)`: wraps `sendVerificationEmail` and records the `AUTH_EMAIL_VERIFY_REQUESTED` audit action. The wrapper keeps signup from counting as a "request".
-- `resendCooldownRemaining(user, type)`: seconds left to wait, measured from the live token's `sentAt` (`tokenSentAt`).
-- `pacedSend` (internal): applies the cooldown first, then the recipient mailbox budget (`mailRecipientRefusal`), and only then sends.
-- `requestEmailVerificationFor(userId, context)`: the full `POST /account/email-verification/resend` handler. It loads the caller's account, then returns 404 if it is missing and 409 `EMAIL_ALREADY_VERIFIED` if it is already verified. Otherwise it sends through `pacedSend` and returns `{ resendAfter: 60 }` with a 200.
-- `withdrawIfSessionsEnded(userId, sessionEpoch, token)` (internal): re-reads the account after a link is issued. If the sessions ended since the request was let in (`sessionEnded`), it spends the just-issued `EMAIL_CHANGE_TOKEN_TYPE` token in a transaction and throws `StaleProofError`. It does nothing when there is no epoch, as with personal tokens.
-- The email-change resend flow (`POST /account/email-change/resend`) begins just before the visible content ends. It mails a fresh link to the pending address only, and does nothing when no change is pending.
+- `VERIFY_RESEND_SECONDS` (60): seconds between verification emails for one account. The client counts this down on its Resend button.
+- `VerifyLinkType` (internal type): union of `EMAIL_VERIFY_TOKEN_TYPE` and `EMAIL_CHANGE_TOKEN_TYPE`.
+- `VERIFICATION_TARGETS` (internal): maps each token kind to its frontend route (`verify` or `email-change`) and to the address it proves (`user.email` or `user.pendingEmail`).
+- `issueVerificationLink(userId, type, {session, endsAt, address, unverifiedDueAt})`: mints a token through `issueToken` and returns the plaintext.
+  - The TTL defaults to `NODE_EMAIL_VERIFY_TTL_MS`.
+  - For a never-confirmed account (`unverifiedDueAt`), the link lasts until `unverifiedLinkEndsAt`.
+  - `endsAt` caps the TTL.
+  - Marked `@internal`, so it is deliberately not exposed on `accountService`.
+- `mailVerificationLink(user, context, type, token)`: builds the mail with `verifyRequestEmail` in the recipient's own locale and enqueues it through `sendAccountMail` with `urgent: true`.
+  - It resolves without sending if the target address is missing.
+  - For unverified accounts it passes `lockAt` and `eraseAt`.
+- `sendVerificationEmail(user, context)`: issues an `EMAIL_VERIFY_TOKEN_TYPE` link, then mails it. Signup uses it.
+- `requestEmailVerification(user, context)`: wraps `sendVerificationEmail` and records the `AUTH_EMAIL_VERIFY_REQUESTED` audit action. The audit is emitted here and not in the inner function, because signup is not a "request".
+- `resendCooldownRemaining(user, type)`: seconds left before another send is allowed, or 0. It is anchored on the live token's `sentAt` from `tokenSentAt`.
+- `pacedSend` (internal): applies the cooldown first, then the recipient mailbox budget (`mailRecipientRefusal`), then runs the supplied `send`.
+- `requestEmailVerificationFor(userId, context)`: the full handler for `POST /account/email-verification/resend`.
+  - It loads the caller's own account and returns 404 if it is missing.
+  - It returns 409 `EMAIL_ALREADY_VERIFIED` if the account is already verified.
+  - Otherwise it runs a paced send to the stored address and returns `{ resendAfter: VERIFY_RESEND_SECONDS }` with 200.
+- `withdrawIfSessionsEnded` (internal): re-reads the account after a link is issued and takes the link back before it is mailed if the sessions have ended since the request was let in. It throws `StaleProofError`. It does nothing when there is no `sessionEpoch`, such as for a personal token. The visible code stops partway through this function.
 
 ## Relationships
-- `./tokens`: `issueToken`, `tokenSentAt` and `spendLiveToken` handle the token lifecycle. Other helpers (`findLiveToken`, `redeemLiveToken`, `spendThen`, `refuseLink`) are imported from the same module.
-- `../config`: `accountConfig().NODE_EMAIL_VERIFY_TTL_MS` sets the link lifetime.
-- `../emails` and `./mail`: build the localized message and enqueue it.
-- `../cooldown`: `cooldownRemaining` and `resendTooSoon` implement the cooldown and its rejection response.
-- `../mail-budget`: `mailRecipientRefusal` limits mail to a given recipient.
-- `@infrastructure/http/response`: `generateSuccess` and `generateReject` build the responses.
-- `@infrastructure/i18n`: `t` provides the localized messages.
-- `@infrastructure/observability/audit` and `../audit`: `recordAudit` and `accountAuditActions` record audit events.
-- `@infrastructure/runtime/database`: `withTransaction` runs the token spend.
-- `../domain` and `../domain/epoch`: `sessionEnded` is used. Several other domain helpers are imported (`emailChangeNext`, `emailChangeStateOf`, `undoRestoresPreviousEmail`).
-- `../session/mint-guard`: provides `StaleProofError`.
-- `@kernel/outbox`, `./revocation`, `./caller` and `@infrastructure/adapters/logger` are imported too (`announceWithin`, `nudgeOutbox`, `revokeFor`, `purgePendingLinks`, `sessionsRevokedAnnouncement`, `auditRefusedWrite`, `recordAccountAudit`, `withOwnAccount`, `logger`). Their use is in the part of the file not shown here.
+- **`../config`**: supplies `accountConfig()` (the TTL), `unverifiedEraseAt` and `unverifiedLinkEndsAt`.
+- **`../emails`**: supplies `verifyRequestEmail`, `recipientLocale` and `greetableName` for building the mail.
+- **`../cooldown`**: supplies `cooldownRemaining` and `resendTooSoon`, which produces the too-soon rejection.
+- **`../mail-budget`**: `mailRecipientRefusal` limits mail to a given recipient, and a refusal is counted against the caller.
+- **`../audit`** and **`@infrastructure/observability/audit`**: `accountAuditActions` names the action and `recordAudit` emits it.
+- **`@infrastructure/http/response`**: `generateSuccess` and `generateReject` build the response objects.
+- **`@infrastructure/i18n`**: `t()` provides translated messages.
+- **`../domain`** and **`../domain/epoch`**: the file imports `emailChangeNext`, `emailChangeStateOf` and `sessionEnded`. The visible portion does not show their use.
+- **`@infrastructure/runtime/database`**: `withTransaction` is imported, but its use is not visible in the shown portion.
+- **Sibling modules** (`./tokens`, `./mail`, `./revocation`, `./caller`, `../session/mint-guard`): provide token issuing and lookup, mail enqueueing, session revocation, caller and audit helpers, and `StaleProofError`.
+- **`accountUserService`** from `@modules/users/friends/account`: loads users with credentials.
 
 ## Notes
-- The cooldown is enforced in the service, not only by the route limiter. `credentialLimiters` uses `skipSuccessfulRequests`, which suits login guesses but not a button where each success publishes mail.
-- The 409 for an already-verified account is deliberate. The caller is authenticated and asking about their own account, so there is no enumeration surface to hide.
-- Replacing a token is for UX ("newest email works"), not security. Spending any of them proves the same mailbox.
-- The recipient's own locale (`recipientLocale`) is used, with the caller's locale as the fallback. The copy is finished before the job is published, so the worker needs no locale.
-- Issuing a link also commits with an optional transaction `session`.
+- Re-send pacing is enforced in the service and not by route middleware. No credential budget sits on the route, and a send that succeeds is the expensive one because it publishes mail.
+- The token-bearing mail is sent as urgent because the user is actively waiting on it.
+- An already-verified account gets an honest 409 and not a blurred 200. The caller is authenticated and asking about their own account, so there is no enumeration risk.

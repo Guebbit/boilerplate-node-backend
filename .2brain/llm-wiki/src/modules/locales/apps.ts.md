@@ -1,33 +1,33 @@
 ---
 source: src/modules/locales/apps.ts
 source_sha256: 87e769eb54f554dbb4e2c2f069f08f63a41a64fc6342ad137f583befc5a825f7
-context_sha256: 934daf99e16f5227599ba2cfdd6ead6b2718e7612f150b2b4e1510ec3b0e6e12
-generated_at: 2026-12-14T11:52:06.992877+00:00
+context_sha256: 5a7b6a6e455135a13db6e4c0189256f114700d7eed625aac2691644e6466c780
+generated_at: 2026-12-29T06:28:53.981107+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/apps.ts
 
 ## Purpose
-Defines which "apps" (translation keyspaces) this deployment serves. An app is one consumer of the translation service, and entries are identified by (language, app, key), so two apps can share a key with unrelated strings. The set of app ids comes from configuration, not data. This stops an admin or an import typo from creating a keyspace nobody serves. Exactly one app is the `backend`, and all others are `frontend`.
+Defines which apps (translation keyspaces) this deployment holds words for. An app is one consumer of the translation service, and entries are identified by (language, app, key), so two apps can share a key with unrelated strings. The app set comes from configuration, not data, so an admin or import typo can't create a keyspace nobody serves. Exactly one app is the `backend`, which is the API's own copy layered over deployed files by `@infrastructure/i18n`. All others are `frontend`. `GET /locales/apps` publishes the list.
 
 ## Key elements
-- `backendApp()` returns the API's own app id from `NODE_LOCALE_APP_BACKEND` (default `demo-be`).
-- `frontendApp()` returns the default frontend app id from `NODE_LOCALE_APP_FRONTEND` (default `demo-fe`). It is used when a client omits which app it wants.
-- `extraFrontendApps()` (private) parses `NODE_LOCALE_APPS_EXTRA`, a comma-separated list of `id=Label` pairs. Each pair is split on `=` and trimmed, and the label falls back to the id if it is omitted.
-- `listApps()` returns the full `LocaleAppDescriptor[]` in this order: backend (label `API`), default frontend (label `Frontend`), then the extras. Duplicate ids are removed, and the first occurrence wins.
-- `frontendAppIds()` returns the ids of all apps with kind `frontend`.
-- `isKnownApp(id)` checks whether an id is any configured app.
-- `isFrontendApp(id)` checks whether an id is a frontend app, meaning its dictionary may be served.
+- `backendApp()` returns the backend app id from `NODE_LOCALE_APP_BACKEND` (default `demo-be`).
+- `frontendApp()` returns the default frontend app id from `NODE_LOCALE_APP_FRONTEND` (default `demo-fe`). It is used when a client doesn't say which app it wants.
+- `extraFrontendApps()` (module-private) parses `NODE_LOCALE_APPS_EXTRA`, a comma-separated list of `id=Label` pairs such as `mobile=Mobile app,kiosk=Store kiosk`. It trims each part, and the label falls back to the id when omitted. All extras are `frontend`.
+- `listApps()` returns `LocaleAppDescriptor[]` in the order backend (label "API"), default frontend (label "Frontend"), then extras. It de-duplicates by id, and the first occurrence wins.
+- `frontendAppIds()` returns the ids of the apps with kind `frontend`. These are the rows `entryCount` counts and the messages route may serve.
+- `isKnownApp(id)` reports whether the id is any listed app.
+- `isFrontendApp(id)` reports whether the id is a frontend app, meaning its dictionary may be served.
 
 ## Relationships
-- `./config` (`localesConfig`) supplies the three `NODE_LOCALE_APP*` settings. Everything here is derived from it on each call.
-- `@types` (`src/types/index.ts`) provides `LocaleAppKind`, `LocaleApp` and `LocaleAppDescriptor`.
-- According to the doc comments, `frontendAppIds` supplies the rows that `entryCount` counts and that the messages route may serve. `GET /locales/apps` publishes `listApps()`. `@infrastructure/i18n` layers the backend app's copy over deployed files.
-- Other neighbors (`repository.ts`, `services/*`, `tests/unit/apps.*`, `scenarios/locales.ts`) sit alongside this module. This file's source does not show how they use it, other than the tests covering it.
+- Reads all of its settings through `localesConfig()` from `./config`.
+- Uses `LocaleAppKind`, `LocaleApp` and `LocaleAppDescriptor` from `@types` (`src/types/index.ts`).
+- The doc comments say the frontend id list feeds `entryCount` and the messages route, and that `GET /locales/apps` publishes `listApps()`. The consuming files are most likely the neighboring `repository.ts` and `services/*` (such as `messages.ts`, `languages.ts` and `capabilities.ts`). The comments don't tie these files to specific functions.
+- `tests/unit/apps.test.ts` and `apps.fixture.ts` cover this module.
 
 ## Notes
-- Nothing is cached. Each helper re-reads config and rebuilds the list, so `isKnownApp` and `isFrontendApp` recompute `listApps()` on every call.
-- The backend and default-frontend labels are hardcoded (`API`, `Frontend`). Only extra apps can carry custom labels.
-- If an extra entry reuses the backend or default frontend id, it is silently dropped by the dedupe, and the first spelling wins.
-- Extras are always `frontend`. No config path adds a second backend app.
+- Every function re-reads config on each call. Nothing is cached at module level, so config changes between calls take effect.
+- An id that appears twice, such as an extra that repeats the backend id, is silently dropped, and the first spelling's label and kind win.
+- The labels for the backend and default frontend are hard-coded (`API`, `Frontend`). Only extras can carry custom labels.
+- An extra entry with an empty id isn't filtered out. Only the label falls back.

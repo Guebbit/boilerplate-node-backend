@@ -1,34 +1,33 @@
 ---
 source: src/modules/account/oauth/providers/index.ts
-source_sha256: cb99d74ebebfc6c596e6e84460a7aa5010f31cf2c3f132476c15a9fed8fa127e
-context_sha256: 160ec193a7e09655cb2f8204fe8c3cd3072991ee0cc079233588e07c005ec45a
-generated_at: 2026-12-14T11:15:47.517448+00:00
+source_sha256: 14c887cecbc41ff4e4d842901bcce9c2567b9b1d803a584aebac0b474cb70d27
+context_sha256: 903158b243750bd7675995d76dd40f90904ce6605c5dcb7cfded714477a8a899
+generated_at: 2026-12-29T06:19:40.201697+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/oauth/providers/index.ts
 
 ## Purpose
-The OAuth provider registry. Unlike a module with a single active provider, several OAuth providers can be enabled at once. This file therefore reports which providers are configured right now, instead of memoising one winner. Each registry entry is a factory closure that is re-checked on every call. A provider becomes available as soon as its env vars are set, with no restart and no stale cached value.
+The OAuth provider registry. Several providers can be enabled at once, so it reports which are configured right now instead of memoising a single active one. Each registry entry is a factory that is re-checked on every call. A provider therefore becomes available as soon as its env vars are set, with no stale import-time value.
 
 ## Key elements
-- `OAuthProviderFactory` (internal type): `() => OAuthProvider | undefined`. It returns the provider when configured and `undefined` otherwise.
-- `registry`: built with `createProviderRegistry`. It is seeded with the production providers `google` and `github`. Each factory returns its provider only if `isOAuthProviderConfigured(name)` is true.
-- `registerOAuthProvider(name, factory)`: adds a provider, or overrides one in tests, without editing this file.
-- `enabledProviders()`: returns the names of registered providers whose factory currently yields a provider. The `oauthProviders` field of `GET /config` reports this list. A deployment with no keys set gets an empty list.
-- `resolveOAuthProvider(name)`: returns the provider for `name` only if it is enabled, and `undefined` otherwise.
+- `registry`: a `createProviderRegistry<OAuthProviderFactory>` seeded with `google` and `github`. Each factory returns the provider only if `isOAuthProviderConfigured(name)` is true, and `undefined` otherwise.
+- `OAuthProviderFactory` (internal type): `() => OAuthProvider | undefined`.
+- `registerOAuthProvider(name, factory)`: adds or overrides an implementation without editing this file. Tests and development doubles use it.
+- `enabledProviders()`: returns the registered names whose factory currently yields a provider. The comment says this feeds `oauthProviders` on `GET /config`, and that a deployment with no keys set lists none.
+- `resolveOAuthProvider(name)`: returns the enabled `OAuthProvider` for a name, or `undefined` if the name is unknown or not configured.
 
 ## Relationships
-- `@infrastructure/runtime/provider-registry` (`src/infrastructure/runtime/provider-registry.ts`) supplies `createProviderRegistry`, which provides `register`, `names` and `resolve`.
-- `../config` supplies `isOAuthProviderConfigured`, which decides whether each factory yields a provider.
-- `./google` and `./github` supply `googleOAuthProvider` and `githubOAuthProvider`.
-- `./port` defines the `OAuthProvider` type.
-- The controllers `get-oauth-start`, `get-oauth-callback` and `post-oauth-link-start` look up providers by name through this module.
-- `src/modules/account/services/public-config.ts` uses it to report the enabled providers.
-- `scenarios/support/doubles/account/development.ts` registers the `fake` test double through `registerOAuthProvider`.
-- The contract and integration tests in the account module (login paths, OAuth, auth races, login restore, session modes) exercise it, in some cases by overriding registrations.
+- `@infrastructure/runtime/provider-registry` (`src/infrastructure/runtime/provider-registry.ts`): supplies `createProviderRegistry`, which provides `register`, `names` and `resolve`.
+- `../config` (`src/modules/account/oauth/config.ts`): supplies `isOAuthProviderConfigured`, which gates each factory.
+- `./google` and `./github`: supply `googleOAuthProvider` and `githubOAuthProvider`, the built-in implementations.
+- `./port`: defines the `OAuthProvider` type.
+- Controllers (`get-oauth-start`, `get-oauth-callback`, `post-oauth-link-start`) and `services/public-config.ts` are listed as graph neighbors of this file. The file's comments indicate that `resolveOAuthProvider` backs the controllers' 404 for unknown or unconfigured providers, and that `enabledProviders` feeds the config response.
+- The contract and integration tests listed as neighbors exercise this registry.
 
 ## Notes
-- `fake` is deliberately not seeded here, because it is a test double that lives outside `src/`. The development doubles register it.
-- An unconfigured provider behaves as if its route did not exist. The controller returns a 404, so the failure is loud rather than silently wrong.
-- Because registry entries are factories, never cache the result of `resolveOAuthProvider` or `enabledProviders` across requests.
+- The `fake` provider is not registered here. It is a test double outside `src/`, registered by `scenarios/support/development-doubles.ts`.
+- An unconfigured provider behaves as if its route did not exist. This fails loudly (a 404 from the controller) and never silently.
+- `resolveOAuthProvider` checks `typeof factory === 'function'` rather than using `?.()`. The visitor supplies the name, and the code comment says this is the check CodeQL recognises.
+- Because configuration is checked on every call, `enabledProviders()` and `resolveOAuthProvider()` can return different results between calls if the env changes.

@@ -1,25 +1,27 @@
 ---
 source: scripts/setup/required-keys.ts
-source_sha256: 8230f2ba05b4b48b0ad4c8eac87ce72c6f9a176f877f253343e49bed87f410d9
+source_sha256: 0dcb5768cb8f17162f9857855c4054d79fe6911a2f022f0aa5e53e003267a1c0
 context_sha256: 0f0a4292e34a0cba27b6c975fe9e6a6fca1983fbb4aeea1eae8e4529b9265ae2
-generated_at: 2026-12-14T10:15:39.060960+00:00
+generated_at: 2026-12-29T05:56:12.024150+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/setup/required-keys.ts
 
 ## Purpose
-Computes the list of environment variables that `npm run setup` is able to fill in. It reads the boot gate's own config slices instead of keeping a separate list, so a new module's secret is covered automatically.
+Defines which environment variables `npm run setup` is allowed to fill in. Instead of keeping a separate hand-written list, it derives the set from the boot gate's own config rules. A new module's secret is covered automatically as long as its presence rule declares `minBytes`.
 
 ## Key elements
-- `FillableKey` (interface): one variable, with `key` (the env var name) and `placeholder` (the exact text in `.env` that marks it as unset).
-- `fillableKeys()`: walks `allConfigSlices(enabledModules)` and collects each field whose `presence` rule has a `placeholder`. It de-duplicates by field name in a `Map` and returns `FillableKey[]`.
+- `FillableKey` (interface): one fillable variable, with `key` (the env var name) and `placeholder` (the exact text in `.env` that marks it as unset).
+- `fillableKeys()`: walks `allConfigSlices(enabledModules)` and reads each slice's `fields`. It keeps a field only if its `presence` rule has a `placeholder` and a defined `minBytes`. It de-duplicates by field name in a `Map`, so a later slice with the same name overwrites the earlier placeholder. It returns the result as a `FillableKey[]`.
 
 ## Relationships
-- **`src/app/config.ts`**: provides `allConfigSlices`, which combines the app-level and module-declared config slices.
-- **`src/modules.ts`**: provides `enabledModules`, which scopes the slices to the modules that are enabled.
-- The other neighbors (`environment-file.ts`, `index.ts`, and the three test files, including `required-keys.test.ts`) sit alongside this file in the dependency graph. Their code is not shown here, so this page does not describe how they use it.
+- `src/app/config.ts`: supplies `allConfigSlices`, which merges the app-level and module config slices.
+- `src/modules.ts`: supplies `enabledModules`, so only enabled modules contribute keys.
+- The module doc comment says this mirrors how `assertModuleConfig` (`kernel/module-config.ts`) combines module-declared and app-level slices.
+- The neighbor files `scripts/setup/environment-file.ts` and `scripts/setup/index.ts`, and the tests in `tests/unit/scripts/setup/` and `tests/unit/scripts/ops/reencrypt.test.ts`, are linked in the dependency graph. This file's contents don't show how they use it.
 
 ## Notes
-- Fields with no `placeholder` in their presence rule (e.g. `NODE_URL`, `NODE_CORS_ORIGIN`) are left out on purpose. They have no wrong value to replace, only a missing one, so they stay the operator's decision.
-- Because the map is keyed by name, a variable that appears in more than one slice appears once. The later slice's placeholder overwrites the earlier one.
+- Fields without a `placeholder` are deliberately excluded. `NODE_URL` and `NODE_CORS_ORIGIN` have no wrong value to replace.
+- RabbitMQ's `guest` login is also excluded. The boot gate refuses it in a deployment, but it is correct on a developer's machine, so it stays the operator's decision.
+- Both conditions are required: a `placeholder` alone is not enough. The field must also have `minBytes`, which marks it as a key the operator generates.

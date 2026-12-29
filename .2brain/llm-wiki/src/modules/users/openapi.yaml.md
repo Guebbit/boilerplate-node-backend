@@ -1,47 +1,48 @@
 ---
 source: src/modules/users/openapi.yaml
-source_sha256: b23e4e731f188f00cf226ce7ae9096115c76acc41b9a25164193cff2a4d6e46d
-context_sha256: 8ed94a99a66e886453f4f81cd5f07d6f4a0ec59db721323bfcebb67b71970024
-generated_at: 2026-12-25T00:33:58.535223+00:00
+source_sha256: 98ab1f788f04ee42478ecdf4fd33fcf5214a98bcc87f0b8081ae36df9e38f3da
+context_sha256: 7dd747f729f8c663e53a8b9b8205aff9a8d4b5d89bfc40566a070740dc16fc84
+generated_at: 2026-12-29T06:35:48.857455+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/openapi.yaml
 
 ## Purpose
-OpenAPI 3.1.0 contract for the users module (`title: users — module contract`, version `0.1.0`). It defines the user-administration endpoints and their module-specific error codes, tags, and account-export section. Shared parameters, responses, headers, and schemas are referenced from the root contract rather than redefined.
+OpenAPI 3.1.0 contract (v0.1.0) for the `users` module. It defines the module's HTTP operations, request/response schemas, error codes, and its contribution to the account data export. Shared building blocks (parameters, responses, headers, `User`, `Email`, `DeletedFilter`) are referenced from `shared/contracts/openapi.root.yaml`.
 
 ## Key elements
-- **`x-error-codes`** (top level): the module's 409 codes.
-  - `USER_NOT_DELETED` and `USER_ERASURE_DUE` cover restore.
-  - `USER_ALREADY_ACTIVE` and `USER_ALREADY_INACTIVE` cover activate and deactivate.
-  - `USER_ROLE_ALREADY_ASSIGNED` and `USER_ROLE_NOT_ASSIGNED` cover assign-role and revoke-role.
-- **`tags`**: a single `Users` tag, with `x-family: Core`, for administering accounts and roles.
-- **`x-personal-data`**: adds a `signInMethods` section, schema `ExportSignInMethods`, to the `POST /account/export` response. The bundler merges it into `AccountExportResponse`.
+- **`x-error-codes`** declares module-specific 409 errors:
+  - `USER_NOT_DELETED`
+  - `USER_ERASURE_DUE`
+  - `USER_ALREADY_ACTIVE`
+  - `USER_ALREADY_INACTIVE`
+  - `USER_ROLE_ALREADY_ASSIGNED`
+  - `USER_ROLE_NOT_ASSIGNED`
+- **`tags`** defines the `Users` tag (family `Core`): "Administration of user accounts and their roles."
+- **`x-personal-data.signInMethods`** is this module's section of the `POST /account/export` response. It references `#/components/schemas/ExportSignInMethods`. The bundler adds it to `AccountExportResponse`.
 - **`/users`**
-  - `GET listUsers`:
-    - Paginated, with `PageParam` and `PageSizeParam`.
-    - Filters: `TextParam`, `IdParam`, `email`, `username`, `active`, and `deleted` (the `DeletedFilter` schema: `exclude` is the default, `include`, `only`).
-    - `sort` uses the JSON:API form (comma-separated, `-` for descending) and the `UserSort` schema.
-    - Cached as `private-no-cache`.
-  - `POST createUser`:
-    - Accepts JSON or multipart (optional image).
-    - Has no password field. The owner is mailed a link to choose a password.
-    - Returns 201 with a `Location` header, and 409 if the address is taken.
-    - Can return `REAUTH_REQUIRED` (401) and `ROLE_MANAGEMENT_REQUIRED` (403).
+  - `GET listUsers` is a paginated list. It takes the shared `PageParam`, `PageSizeParam`, `TextParam` and `IdParam`, plus `sort` (JSON:API style, comma-separated, `-` for descending), `email`, `username`, `active` and `deleted` (`exclude`/`only`/`include`). It uses `x-cache: private-no-cache`.
+  - `POST createUser` creates a user from JSON or multipart (optional image). It has no password field. The owner is mailed a link to choose their own password. It returns 201 with a `Location` header, and can also return 409 (address taken) and 429 (`uploadLimiter`).
 - **`/users/{id}`**
-  - `GET getUserById`: equivalent to `GET /users?id={id}`.
+  - `GET getUserById`
   - `PUT replaceUserById`: full replacement per RFC 9110, so omitted optional fields are cleared. Credentials and image are outside the representation.
-  - `PATCH updateUserById`: RFC 7396 merge. Accepts `application/json`, `application/merge-patch+json`, and multipart.
-  - Further operations on this path and the rest of the file are not visible in the excerpt shown.
-- **Security**: operations list `bearerAuth`, `apiKeyAuth`, and `personalTokenAuth`, each with scopes such as `read:User`, `create:User`, and `update:User`.
+  - `PATCH updateUserById`: RFC 7396 merge. It accepts `application/json`, `application/merge-patch+json` and multipart.
+  - The listing also shows `x-versioned: [get, put, patch, delete]`, so a `delete` operation exists. It is cut off in the visible content.
+- **Security**: every operation accepts `bearerAuth`, `apiKeyAuth` or `personalTokenAuth`. Scopes are `read:User`, `create:User` and `update:User`.
+- **Per-operation `x-error-codes`**: `createUser` lists `REAUTH_REQUIRED` (401) and `ROLE_MANAGEMENT_REQUIRED` (403). `replaceUserById` and `updateUserById` list `ROLE_MANAGEMENT_REQUIRED` (403).
+- **Other schemas**: the module also references `UsersResponse`, `UserSort`, `CreateUserRequest`, `ReplaceUserByIdRequest` and `UpdateUserByIdRequest`. Multipart variants exist for create, replace and update.
 
 ## Relationships
-- **`shared/contracts/openapi.root.yaml`**: supplies, via relative `$ref`, the parameters (`PageParam`, `PageSizeParam`, `TextParam`, `IdParam`, `IdPathParam`), the schemas (`Email`, `DeletedFilter`, `User`), the responses (`Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `ValidationError`, `TooManyRequests`), and the `Location` header. Module-local schemas (`UsersResponse`, `CreateUserRequest`, and others) are referenced as `#/components/schemas/...`.
-- **`src/modules/users/asyncapi.domain-events.yaml`**: the sibling event contract for the same module. The visible part of this file does not reference it.
+- The neighbor `src/modules/access/openapi.yaml` is the module that governs roles. This file's error codes (`USER_ROLE_ALREADY_ASSIGNED`, `USER_ROLE_NOT_ASSIGNED`) and the `ROLE_MANAGEMENT_REQUIRED` 403 on user writes concern role handling. The visible content does not show a direct `$ref` between the two files.
+- `shared/contracts/openapi.root.yaml` supplies the shared components used throughout.
 
 ## Notes
-- `x-versioned` on `/users` (`[post]`) and `/users/{id}` (`[get, put, patch, delete]`) is a bundler directive. It adds `ETag` and `Content-Location` on `/users`, and `If-Match` plus a 412 response on the writes of `/users/{id}`.
-- `x-error-codes` on an operation maps an HTTP status to code names, for example `'403': [ROLE_MANAGEMENT_REQUIRED]`.
-- Comments say `uploadLimiter` fronts the multipart-capable routes (`POST /users`, `PUT /users/{id}`), which is why those routes document 429. The limiter itself is in `routes.ts`.
-- Removing the module removes its `x-personal-data` export section.
+- `x-versioned` is a bundler directive. On `/users` it covers `post`. On `/users/{id}` it covers `get`, `put`, `patch` and `delete`.
+  - On `/users` it adds `ETag` and `Content-Location` to 2xx responses.
+  - On `/users/{id}` it adds an `If-Match` parameter and a 412 response to the listed writes, and `ETag` to the 200s.
+  - Don't declare these by hand.
+- `GET /users/{id}` is described as equivalent to `GET /users?id={id}`.
+- The error codes for activate, deactivate, assign-role, revoke-role and restore imply routes such as `POST /users/{id}/activate`, but those paths are not visible in the shown portion.
+- The 429 on create and replace comes from `uploadLimiter` in `routes.ts`.
+- `/users` GET `deleted=only` returns an empty page for callers who cannot see deleted rows.

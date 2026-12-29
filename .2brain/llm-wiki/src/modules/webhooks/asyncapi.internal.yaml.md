@@ -1,30 +1,38 @@
 ---
 source: src/modules/webhooks/asyncapi.internal.yaml
 source_sha256: ae103f36cac5f1a59e6c59d6320b4202c79026ccfcf6083da3bd6d55af98a89c
-context_sha256: 6b4d39d5b56837c901deb29c57d6116bf248a2642f8b83e31a7902bb3fe47d23
-generated_at: 2026-12-14T12:33:21.128987+00:00
+context_sha256: 10951dca8d967bee388db2b9735873b20366de7bcb5036591daae2cd916cb9d5
+generated_at: 2026-12-29T06:38:03.535853+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/asyncapi.internal.yaml
 
 ## Purpose
-Declares the `webhooks` module's private AsyncAPI queue, `worker.webhook.deliver`, which carries outbound webhook delivery jobs from the module's subscriber to the webhook worker. It is kept separate from the module's public event catalogue so the frontend never sees it.
+Declares the `webhooks` module's private AsyncAPI fragment: the `worker.webhook.deliver` RabbitMQ queue used to hand outbound webhook deliveries from the module's subscriber to the webhook worker. It is kept separate from the module's public event catalogue in `./asyncapi.yaml`.
 
 ## Key elements
-- **Channel `worker.webhook.deliver`**: binds to `#/servers/rabbitmqLocal` and carries `WebhookDeliverJobMessage`.
-- **Operation `workerWebhookDeliverPublish`** (`action: receive`): enqueues one delivery attempt for one subscription. One event matching N subscriptions produces N messages, so a slow or dead endpoint delays only its own deliveries.
-- **Operation `workerWebhookDeliverConsume`** (`action: send`): the worker signs the payload (Standard Webhooks format), resolves and validates the target through the SSRF guard, POSTs with a hard timeout, and records the outcome on the delivery row. A failure sets `nextAttemptAt` for the retry sweep instead of requeueing (see `docs/reference/ops.md#scheduled-jobs`).
-- **Message `WebhookDeliverJobMessage`**: titled "Webhook delivery job"; its payload is `WebhookDeliverJobPayload`.
-- **Schema `WebhookDeliverJobPayload`**: an object with a single required `deliveryId` (string) and `additionalProperties: false`. `deliveryId` is the key of the `webhookdeliveries` row. The row is created `pending` before publish, so `GET /webhooks/deliveries` shows it immediately. This is the Claim Check pattern: the row holds everything else an attempt needs, so the message carries only the key.
+- **Channel `worker.webhook.deliver`**: bound to the `rabbitmqLocal` server (`#/servers/rabbitmqLocal`). It carries `WebhookDeliverJobMessage`.
+- **Operation `workerWebhookDeliverPublish`** (`action: receive`): the subscriber enqueues one message per matching subscription. One event fanned out to N subscriptions becomes N messages, so a slow or dead endpoint delays only its own delivery.
+- **Operation `workerWebhookDeliverConsume`** (`action: send`): the webhook worker does the following:
+  - signs the payload in Standard Webhooks format;
+  - resolves and validates the target through the SSRF guard;
+  - POSTs with a hard timeout;
+  - records the outcome on the delivery row.
+  A failure sets `nextAttemptAt` for the retry sweep. It does not requeue.
+- **Message `WebhookDeliverJobMessage`**: titled "Webhook delivery job".
+- **Schema `WebhookDeliverJobPayload`**: an object with a single required `deliveryId` string and `additionalProperties: false`. `deliveryId` is the key of the `webhookdeliveries` row. The row is created `pending` before publish, so it is the source of truth for `subscriptionId`, `eventId`, `eventType`, the payload and `attempt`. This is the Claim Check pattern.
 
 ## Relationships
-- **`module.yaml`**: no interaction is visible in this file's content, so the link comes from the dependency graph only.
-- **`openapi.yaml`**: no interaction is visible in this file's content. The file mentions `GET /webhooks/deliveries` only in a description, without referencing the OpenAPI document.
+- `src/modules/webhooks/openapi.yaml` is the module's HTTP contract. The payload description refers to `GET /webhooks/deliveries`, which lists the delivery rows this queue's jobs update.
+- The header comments name other files this one depends on:
+  - `asyncapi.yaml` is the only bundle it merges into.
+  - `shared/contracts/asyncapi.workers.yaml` declares `rabbitmqLocal`.
+  - `scripts/contracts/asyncapi-bundles.ts` does the merging.
+  - `docs/reference/ops.md#scheduled-jobs` documents the retry sweep.
 
 ## Notes
-- This is a **fragment**, not a complete AsyncAPI document. It has no `asyncapi`, `info` or `servers` blocks, so it is deliberately excluded from the `lint:asyncapi:modules` glob. It is validated only as part of the bundled output (`npm run lint:asyncapi`).
-- It is a `backend`-only section, merged only into the private bundle and never the public one. It relies on `rabbitmqLocal` being declared elsewhere in the bundled output.
-- Do not declare `rabbitmqLocal` here. The bundling step rejects duplicate keys, so a second declaration would collide when the sections merge.
-- The operation actions are named from the broker's point of view. `Publish` uses `receive` and `Consume` uses `send`.
-- A lost message still leaves a queryable `pending` delivery row. Replays cannot carry stale data, and event payloads are not stored twice in the broker.
+- This is a **fragment**, not a standalone document. It has no `asyncapi`, `info` or `servers` of its own, and it is left out of the `lint:asyncapi:modules` glob. It is validated only in the bundled output via `npm run lint:asyncapi`.
+- It must not redeclare `rabbitmqLocal`. `mergeInto` in `asyncapi-bundles.ts` refuses duplicate keys on purpose, so a second declaration would collide.
+- It is a `backend`-only section (`SHARED_SECTIONS`). It is merged into `asyncapi.yaml` and never into `asyncapi.public.yaml`, so the paired frontend never sees it. Other `worker.*` queues follow the same rule.
+- The operation `action` values read from the application's side. The subscriber "receives" the publish operation and the worker "sends" the consume operation, which looks inverted at first glance.

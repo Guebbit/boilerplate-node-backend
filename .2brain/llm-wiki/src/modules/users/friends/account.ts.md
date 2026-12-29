@@ -1,35 +1,35 @@
 ---
 source: src/modules/users/friends/account.ts
-source_sha256: d18f20868959cb73be69eece615c2010d3c0897fdab085591cbaaa09e7055270
-context_sha256: 8e2153a5740aee2c860a1d7d3c4008e08757b82906a2a9467341a7ee401f5139
-generated_at: 2026-12-25T00:33:00.497350+00:00
+source_sha256: b62218feec5b7ad393aded9e9fcfbe067a767717681e40c70e26fc3567807920
+context_sha256: a089dbba66fb716bc59360c2016f837358b373f94719c26a0d863f76e9f96308
+generated_at: 2026-12-29T06:35:09.763182+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/friends/account.ts
 
 ## Purpose
-Defines the "friend" door through which the `account` module reaches the `users` module. It exposes one object, `accountUserService`, holding every User-document operation `account` needs: authenticate, register, verify, 2FA, change, and erase. These functions do no checks of their own and trust what `account` has already verified.
+Defines the "friend" door through which the `account` module reaches the `users` module. It exports one object, `accountUserService`, that gathers every User-document operation `account` needs: authenticate, register, verify, 2FA, change and erase. The functions it wraps do no checks of their own and trust what `account` has already verified.
 
 ## Key elements
-- **`accountUserService`** is the only export. It is a plain object that gathers functions from several `users` internals. It is marked `@internal` and friend-only to `account`.
-  - **Reads and lookups:** `getById`, `findByEmail`, `findAuthenticatableById`, `findByIdWithCredentials`, `findForLogin`, `findByOAuthIdentity`, `findByIdWithPendingEmail`, `emailTaken`, `emailOrPendingEmailTaken`.
-  - **Signup and OAuth:** `registerSelfService`, `registerFromOAuth`, `buildSignupDecoy`, `linkOAuthAccount`, `unlinkOAuthAccount`.
-  - **Own-account lifecycle:** `updateOwnProfile`, `softDeleteInactive`, `eraseInactive`, `scheduleOwnDeletion`, `restoreOwnAccount`, `eraseScheduledDeletion`, `eraseAgain`, `restoreDeletionState`, `findDueScheduledDeletions`.
-  - **Credentials and email:** `setPassword`, `markEmailVerified`, `applyEmailChange`, `restorePreviousEmail`, `cancelPendingEmail`, `setPendingEmail`, `clearLapsedPreviousEmail`.
-  - **Two-factor and session:** `persistTwoFactorMethods`, `persistTwoFactorWrite`, `writeTwoFactorOutcome`, `adoptTwoFactorOutcome`, `setPendingAuthenticator`, `swapAuthenticator`, `armReauthCode`, `spendDeliveredCode`, `recordDeliveredMiss`, `clearDeliveredCode`, `reserveMfaAttempt`, `countFactorMiss`, `resetMfaAttempts`, `claimTotpStep`, `spendBackupCode`, `reencryptTwoFactorSecrets`, `bumpSessionEpoch`, `touchLastActive`.
-  - **Inactivity reaper:** `markInactivityWarned`, `findInactiveUnwarned`, `minimiseInactiveBefore`, `findWarnedStillInactive`, `findReaperSoftDeletedPastGrace`.
+- `accountUserService`: a plain object (marked `@internal`) that re-exports functions from several `users` services under one namespace. Groups, by source module:
+  - **Reads/lookups:** `getById`, `findByEmail`, `findAuthenticatableById`, `findByIdWithCredentials`, `findForLogin`, `findByOAuthIdentity`, `findByIdWithPendingEmail`, `emailTaken`, `emailOrPendingEmailTaken`.
+  - **Signup/OAuth:** `registerSelfService`, `registerFromOAuth`, `buildSignupDecoy`, `linkOAuthAccount`, `unlinkOAuthAccount`.
+  - **Own-account lifecycle:** `updateOwnProfile`, `scheduleOwnDeletion`, `restoreOwnAccount`, `softDeleteInactive`, `eraseInactive`, `eraseScheduledDeletion`, `eraseAgain`, `restoreDeletionState`, `findDueScheduledDeletions`.
+  - **Credentials:** password, email verification and email change (`setPassword`, `markEmailVerified`, `applyEmailChange`, `restorePreviousEmail`, `cancelPendingEmail`, `setPendingEmail`), plus session and activity helpers (`bumpSessionEpoch`, `touchLastActive`, `markInactivityWarned`).
+  - **Two-factor/MFA:** persist and adopt outcomes, authenticator swap, reauth and delivered codes, attempt reservation and counting, TOTP step claim, backup-code spend, and `reencryptTwoFactorSecrets`.
+  - **Inactivity reaper:** `findInactiveUnwarned`, `minimiseInactiveBefore`, `findWarnedStillInactive`, `findReaperSoftDeletedPastGrace`.
+  - **Unverified-account handling:** clock start, forget and end, reminder find and claim, lock, erase and postpone.
   - **Other:** `userAuditChanges`, `enqueueIfPending`, `hashPasswordSync`, `verifyPassword`.
-  - **Renamed members:** `purgeHeldJobsOf` is `deleteJobsMentioning` from `@infrastructure/persistence/job-store`. `toAccount` is `presentAccount` from `../presenter`.
+- `purgeHeldJobsOf`: an alias for `deleteJobsMentioning` from `@infrastructure/persistence/job-store`.
+- `toAccount`: an alias for `presentAccount` from `../presenter`. It is not published on the barrel, so this is how `account` reaches the presenter.
 
 ## Relationships
-- **`src/infrastructure/persistence/job-store.ts`**: supplies `deleteJobsMentioning`, which is exposed here as `purgeHeldJobsOf`.
-- **`account` module** (`module.ts`, the controllers `delete-account`, `post-signup` and `update-account`, and the services `account-deletion`, `caller`, `email-change`, `erasure-ledger`, `export`, `export-job`, `login`, `logout`, `oauth` and `password-reset-request`): these are the neighbors in the dependency graph. By the file's own docs, `account` is the only permitted importer (enforced by lint), so they are the consumers of this object. The file itself doesn't show which neighbor calls which member.
-- **`users` internals** (`../services/*`, `../presenter`, `../password-hash`): the sources the object is assembled from.
+- Imports from `../services/*` (read, lookups, credentials, signup, own-account, reaper, unverified, image, reencrypt, audit-changes), `../presenter` and `../password-hash`.
+- Imports `deleteJobsMentioning` from `src/infrastructure/persistence/job-store.ts` and exposes it as `purgeHeldJobsOf`.
+- The listed neighbors under `src/modules/account/` (controllers and services for deletion, email change and undo, export, login, logout, OAuth, password reset, signup, caller and the erasure ledger) are in the same `account` module. The header says `account` is the only module allowed to import this file. The file itself doesn't show which neighbor uses which function.
 
 ## Notes
-- `getById`, `findAuthenticatableById` and `toAccount` are the same functions as the public `userService`'s, under a second name.
-- `account` may not import `userService`, and this file may be imported only by `account`.
-- The object is deliberately not built by spreading another object. A spread copies the functions at load time, so `jest.spyOn` on one object would stop reaching the other.
-- Tests should spy on this object, because it is the one the code under test imports.
-- No barrel may publish this object, and `toAccount` is likewise not on the barrel.
+- Friend-only: there is no check beneath these functions, and no barrel may publish them. Lint restricts imports to `account`, and `account` may not import the public `userService`.
+- `getById`, `findAuthenticatableById` and `toAccount` are the same functions the public `userService` exposes, under a second name.
+- This is deliberately two separate objects with no spread. A spread copies the functions at load time, and `jest.spyOn` on one object would then stop reaching the other. Tests should spy on this object, because it is the one the code under test imports.

@@ -1,38 +1,34 @@
 ---
 source: scripts/contracts/openapi-document.ts
 source_sha256: 0d919cdff011a595de225b47baefa8e0849ef1ff62a06d996fac1204c36e100d
-context_sha256: 7a9691f5d46f9de6f8aaf78ba0daa5b811f84f2b446503690d91c35292a3bad2
-generated_at: 2026-12-14T10:02:40.338877+00:00
+context_sha256: f22c046394b9189d06c0216051116e320d7e7fb3ab5de46b0e7c379ff0e0e48f
+generated_at: 2026-12-29T05:52:00.902698+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/openapi-document.ts
 
 ## Purpose
-
-The shared foundation for every step that edits the bundled `openapi.yaml`. It defines the document type (with the project's vendor extensions), the list of HTTP methods an operation can sit under, a parse guard, and a single walk over the operations. Types and the method list come from `openapi-types`, so no step keeps its own copy of what an OpenAPI document looks like.
+The shared foundation for the contract bundler steps that work on the bundled `openapi.yaml`. It defines the parsed-document type, the list of HTTP methods an operation can sit under, one parse guard and one walk over all operations. Types and the method list come from `openapi-types`, so no step keeps its own copy of what an OpenAPI document looks like.
 
 ## Key elements
-
-- `OpenApiDocument`: an OpenAPI 3.1 document, extended with the root vendor keys (`x-app-level-responses`, `x-app-level-headers`, `x-image-upload-types`, `x-error-codes`, `x-tagGroups`). Operations also carry `x-cache`, `x-module` and `x-error-codes`.
-- `Step`: `(document) => void`. A bundler step edits the parsed document in place. The bundler parses once, runs the steps in order and stringifies once, so a step never touches text.
-- `Operation`, `OperationEntry`: an operation object, and an operation paired with its `route` and `method`.
-- `AppLevelResponse`: an entry of `x-app-level-responses`. It names the shared `response` and says which operations get it (`appliesTo`: `all`, `requestBody` or `requestBodyOrBodyless`).
-- `ErrorCodeEntry`: an error code's `status` and `description`. `scope: 'app'` marks a code any operation may send. Every code without it must be listed on at least one operation's `x-error-codes`.
-- `HTTP_METHODS`: the values of `OpenAPIV3.HttpMethods`. Keys such as `parameters`, `summary` and `$ref` are not operations.
-- `WRITE_METHODS`: `post`, `put`, `patch`, `delete`. These are the methods that may carry a body.
-- `isHttpMethod(key)`: a type guard for whether a path-item key names an HTTP method.
-- `parseOpenApi(bundled)`: parses YAML text with `yaml` and throws `[openapi] the bundled document did not parse to an object.` unless the result is a non-array object. The cast to `OpenApiDocument` is unchecked.
-- `operationsOf(document)`: flattens `paths` into one `OperationEntry` per `paths.<route>.<method>` that holds an operation.
+- `OpenApiDocument`: an OpenAPI 3.1 document (`OpenAPIV3_1.Document`) extended with the vendor keys the steps read and write. Root keys: `x-app-level-responses`, `x-app-level-headers`, `x-image-upload-types`, `x-error-codes` and `x-tagGroups`. Operation keys: `x-cache`, `x-module` and `x-error-codes`.
+- `Step`: the type of a bundler step, `(document) => void`. A step edits the parsed document in place. The bundler parses once, runs the steps in order and stringifies once.
+- `Operation` and `OperationEntry`: an operation object, and an operation paired with its `route` and `method`.
+- `AppLevelResponse`: an entry of `x-app-level-responses`. It has a `response` name and an `appliesTo` value of `all`, `requestBody` or `requestBodyOrBodyless`.
+- `ErrorCodeEntry`: one error code's declaration, with `status`, `description` and an optional `scope: 'app'`. `app` marks a code any operation may send. Every code without it must be listed on at least one operation's `x-error-codes`.
+- `HTTP_METHODS`: the values of `OpenAPIV3.HttpMethods`.
+- `WRITE_METHODS`: `post`, `put`, `patch` and `delete`. These are the methods that may carry a body.
+- `isHttpMethod(key)`: a type guard that tells an HTTP method key from other path-item keys such as `parameters`, `summary` or `$ref`.
+- `parseOpenApi(bundled)`: parses YAML text with `yaml`. It throws `[openapi] the bundled document did not parse to an object.` if the result is not a non-array object. The cast to `OpenApiDocument` is not checked structurally here. The steps that read the document do that.
+- `operationsOf(document)`: flattens `paths` into an `OperationEntry[]`, with one entry per route and method that holds an operation.
 - `securityOpenMethods(pathItem)`: the upper-case methods of one path whose operation declares `security: []`, in `HTTP_METHODS` order.
 
 ## Relationships
-
-The `scripts/contracts/` neighbors (`cookie-auth.ts`, `fill-enum.ts`, `generate-redirect-query.ts`, `generate-request-content-types.ts`, `image-upload-encoding.ts`, `openapi-bundle.ts`, `openapi-extensions.ts`, `permission-security.ts`, `prune-unused.ts`, `response-headers.ts`) sit in the same dependency graph as this file. This file imports nothing from them. It exports the types and helpers they share, such as `Step`, `OpenApiDocument`, `operationsOf` and `HTTP_METHODS`. `openapi-bundle.ts` is the bundler that parses once, runs the steps and stringifies once. Several steps read root keys that this file types as `unknown` (`x-app-level-headers`, `x-image-upload-types`) and check them themselves.
-
-The tests in `tests/unit/scripts/contracts/` cover this file directly (`openapi-document.test.ts`) or the steps and bundler that build on it.
+The neighbors in `scripts/contracts/` are the bundler steps and helpers: `cookie-auth`, `fill-enum`, `generate-redirect-query`, `generate-request-content-types`, `image-upload-encoding`, `installed-schemes`, `openapi-bundle`, `openapi-extensions`, `permission-security`, `prune-unused` and `response-headers`. They share this file's document type, `Step` type and operation walk. This file imports only `openapi-types` and `yaml`, and none of its neighbors. The unit tests for `cookie-auth`, `fill-enum`, `image-upload-encoding` and `installed-schemes` sit under `tests/unit/scripts/contracts/`.
 
 ## Notes
-
-- `securityOpenMethods` treats only an explicitly empty `security` array as "no sign-in". An omitted `security`, or one listing schemes such as `[{}, bearerAuth]`, does not count.
-- `parseOpenApi` checks only that the result is an object. The steps that read the vendor keys check their structure.
+- `securityOpenMethods` counts only an explicit empty `security: []`. An operation that omits `security`, or lists schemes, does not count. `[{}, bearerAuth]` means a guest is fine and a sign-in is also accepted.
+- `x-app-level-headers` and `x-image-upload-types` are typed `unknown` on purpose. The step that reads each one checks it.
+- Only keys in `HTTP_METHODS` are treated as operations, so other path-item keys never collect responses.
+- The design is described in `docs/build/contract-fragmentation.md#the-flow`.

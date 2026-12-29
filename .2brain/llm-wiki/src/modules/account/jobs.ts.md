@@ -1,36 +1,41 @@
 ---
 source: src/modules/account/jobs.ts
-source_sha256: d0d29db76e0ef40944c1f2d0fa48ecd0cca6146d335bd3d864aab315c8eb8188
-context_sha256: 7fd277047383fa653e7ae10d8479368a78346451e19145c3bed52496c82b0817
-generated_at: 2026-11-22T03:30:04.480379+00:00
+source_sha256: 9411844f59c52f9006674fabc9b1c950e09887a2976b3bd6cc4481b5ff2da08d
+context_sha256: 7780f75db230044ac4383e69ba0868b02242d6bcd17b5cb9590e448817aa4b35
+generated_at: 2026-12-29T06:18:16.774663+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/jobs.ts
 
 ## Purpose
-Declares the scheduled jobs owned by the `account` module: the inactivity reaper, the previous-email sweep, the expired-export sweep, and the purge of accounts whose self-deletion grace period has expired. It wires job metadata and service functions into `JobDeclaration` entries for the kernel registry.
+Declares the scheduled jobs owned by the `account` module: the inactivity reaper, previous-email sweep, expired-export sweep, purge of accounts whose self-deletion grace period has ended, and removal of accounts whose email address was never confirmed. It binds each job's static metadata to a `run` function and, where needed, a lease.
 
 ## Key elements
-- `accountJobs` (exported): a `readonly JobDeclaration[]` with four jobs, in order:
-  1. `reapInactiveAccounts`: runs `reapInactive`. It has a lease with a 15 minute TTL.
-  2. `reapPreviousEmails`: runs `reapLapsedPreviousEmails`, logs the count cleared, and returns `{ cleared }`. It has a lease with a 30 minute TTL.
-  3. `reapAccountExports`: runs `reapExpiredExports`, logs the rows and stray files, and returns `{ rows, files }`. It has no lease.
-  4. `reapScheduledDeletions`: runs `purgeScheduledDeletions`. It has a lease with a 15 minute TTL.
-- `reapInactive` (internal): reads `NODE_INACTIVE_ACCOUNT_DAYS` and `NODE_INACTIVE_MINIMISE_DAYS` from `accountConfig()`. If both are `<= 0`, it logs that the reaper is disabled and returns zero counts (`minimised`, `warned`, `softDeleted`, `hardDeleted`). Otherwise it calls `reapInactiveAccounts({ inactiveDays, minimiseDays })`.
+- `accountJobs` (exported, `readonly JobDeclaration[]`): the job list, in order. It holds five entries, spread from `accountJobData.*` and extended with `run` (and `lease` for some):
+  - `reapInactiveAccounts`: runs the local `reapInactive`. Lease TTL is 15 minutes.
+  - `reapPreviousEmails`: calls `reapLapsedPreviousEmails()`, logs the count, and returns `{ cleared }`. Lease TTL is 30 minutes.
+  - `reapAccountExports`: calls `reapExpiredExports()`, logs the counts, and returns `{ rows, files }`. It has no lease.
+  - `reapScheduledDeletions`: runs `purgeScheduledDeletions`. Lease TTL is 15 minutes.
+  - `reapUnverifiedAccounts`: runs `reapUnverifiedAccounts`. Lease TTL is 15 minutes.
+- `reapInactive` (private): reads `NODE_INACTIVE_ACCOUNT_DAYS` and `NODE_INACTIVE_MINIMISE_DAYS` from `accountConfig()`. If both are `<= 0`, it logs that the reaper is disabled and resolves with all-zero `InactiveReapCounts` (`minimised`, `warned`, `softDeleted`, `hardDeleted`). Otherwise it calls `reapInactiveAccounts({ inactiveDays, minimiseDays })`.
 
 ## Relationships
-- `src/kernel/registry.ts`: provides the `JobDeclaration` type that `accountJobs` conforms to.
-- `src/modules/account/config.ts`: `accountConfig()` supplies the inactivity and minimise day settings.
-- `src/modules/account/services/reap-inactive.ts`, `previous-email-cleanup.ts`, `export-rows.ts` and `purge-deletions.ts`: the service functions that do the work for each job.
-- `src/infrastructure/adapters/logger.ts`: used for the disabled notice and for the result logs of the email and export sweeps.
-- `src/domain-primitives/time.ts`: `MINUTE_MS`, used to compute lease TTLs.
-- `src/modules/account/tests/integration/jobs.test.ts`: the integration test for these jobs.
-- `src/modules/account/module.ts` is a graph neighbor, but this file does not reference it.
+- `@kernel/registry`: supplies the `JobDeclaration` type that `accountJobs` conforms to.
+- `./jobs.generated`: supplies `accountJobData`, the per-job metadata spread into each declaration.
+- `./config`: `accountConfig()` provides the two inactivity settings.
+- `./services/*`: each job delegates its work to a service:
+  - `reap-inactive`: `reapInactiveAccounts` and the `InactiveReapCounts` type.
+  - `previous-email-cleanup`: `reapLapsedPreviousEmails`.
+  - `export-rows`: `reapExpiredExports`.
+  - `purge-deletions`: `purgeScheduledDeletions`.
+  - `reap-unverified`: `reapUnverifiedAccounts`.
+- `@infrastructure/adapters/logger`: used for the disabled message and the per-job completion logs.
+- `@domain-primitives/time`: `MINUTE_MS` is used to compute lease TTLs.
+- The integration tests `jobs.test.ts`, `reap-unverified.test.ts` and `staff-restore.test.ts` sit under `src/modules/account/tests/integration/` and are graph neighbors of this file. `module.ts` is also a neighbor, and presumably registers these jobs, but this file does not show that.
 
 ## Notes
-- Per the inline comments, the two jobs that hard-delete accounts are leased, so only one runner executes them at a time. The export sweep declares no lease.
-- Each job spreads in declaration data from `accountJobData` (imported from `./jobs.generated`), and this file only adds `run` and `lease`. The schedules themselves live in that generated data, which isn't shown here.
-- The module doc says the nightly sweeps run in the listed order, followed by the hourly purge.
-- Setting both inactivity dials to 0 disables the reaper entirely. If only one is 0, the job still runs and passes both values to the service.
-- The module doc points to an ops reference on scheduled jobs.
+- Leases are set on the jobs that hard-delete accounts (inactive, scheduled deletions, unverified). The comments say this guarantees "exactly one runner". The unverified reaper also sends mail. The previous-email job also has a lease, with no comment. The export sweep has none.
+- Array order is deliberate: the nightly sweeps in run order, then the two hourly ones.
+- The inactivity reaper is disabled when both day settings are 0. Setting only one to a positive value still runs it.
+- The doc comment links to `docs/reference/ops.md#scheduled-jobs`.

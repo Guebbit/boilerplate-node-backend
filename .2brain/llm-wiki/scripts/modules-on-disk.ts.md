@@ -1,26 +1,25 @@
 ---
 source: scripts/modules-on-disk.ts
 source_sha256: d65a2046f2869acc55c00bccd34073a88980455085b9fa84ff24953966703d09
-context_sha256: 2655b778b67d24cd46d2e305081f0628abe470082303277d30058014152edd77
-generated_at: 2026-12-14T10:09:24.827643+00:00
+context_sha256: d4321e210e91e48dcf47a674e45d0344ba286fb049d4d401370ea306af435d7a
+generated_at: 2026-12-29T05:54:24.485262+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/modules-on-disk.ts
 
 ## Purpose
-Single source of truth for where the repo and its modules live on disk. Build scripts that need "each module that ships X" (a contract fragment, a probe list, a descriptor) call this instead of walking `src/modules` themselves.
+Single place where build scripts ask "where is the repo and which modules ship X on disk?". Build steps that need "each module that ships X" (a contract fragment, a probe list, a descriptor) call this file instead of each walking `src/modules` their own way.
 
 ## Key elements
-- `REPO_ROOT`: absolute path to the repo root, one level above `scripts/` (resolved from `__dirname`).
-- `MODULES_ROOT`: the real `src/modules` directory, `REPO_ROOT/src/modules`.
-- `modulesWith(modulesRoot, file)`: lists the immediate subdirectories of `modulesRoot` that contain `file` (a file or folder path relative to the module, e.g. `openapi.yaml`, `tests`). It returns the module names sorted alphabetically.
+- `REPO_ROOT` — absolute path to the repo root, resolved one level up from `scripts/`.
+- `MODULES_ROOT` — the real `src/modules` directory (`REPO_ROOT/src/modules`).
+- `modulesWith(modulesRoot, file)` — lists the module folder names under `modulesRoot` that contain `file` (a file or folder relative to the module, e.g. `openapi.yaml`, `tests`). It keeps only directory entries, checks existence with `existsSync`, and returns names sorted alphabetically.
 
 ## Relationships
-The listed neighbors, mostly under `scripts/contracts/` (alert rules, authorization, AsyncAPI bundles, cookies, the bundle registry, and so on), depend on this file through the dependency graph. They use it to find which modules carry the files they assemble into bundles. `scripts/audit/code-shape/scripts/generate-shallow-candidates.ts` and `scenarios/rate-limits.ts` are also dependents. This file imports nothing from the repo; it uses only `node:fs` and `node:path`.
+The neighbor scripts under `scripts/contracts/` (alert-rules, authorization, authorization-roles, cookies, client-collections, asyncapi bundles and section fragments, `build-bundles.ts`, `bundle-registry.ts`, `check-asyncapi-breaking.ts`) and `scripts/audit/code-shape/scripts/generate-shallow-candidates.ts` are linked to it in the dependency graph. They are the kind of build steps the module header describes, which discover modules carrying a given file. The file itself imports only `node:fs` and `node:path`.
 
 ## Notes
-- `modulesWith` takes the modules root as a parameter rather than using `MODULES_ROOT`, so tests can point it at a scratch tree.
-- Output is alphabetical. The doc comment says callers that want a narrative order should pass the result to `orderSections`, which is not defined in this file.
-- Only directories directly under the root count as modules. Existence is checked with `existsSync`, so it does not distinguish files from folders.
-- `toSorted()` needs a Node version that supports it (Node 20+).
+- `modulesWith` takes the modules root as a parameter, not a hard-coded path, so tests can point it at a scratch tree.
+- Results are alphabetical only. Callers that need a narrative order are expected to pass them to `orderSections`, which is not defined here.
+- `REPO_ROOT` uses `__dirname`, so it depends on the file living directly in `scripts/`.

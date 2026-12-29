@@ -1,45 +1,48 @@
 ---
 source: src/modules/webhooks/openapi.yaml
-source_sha256: 601417713e4f6548f250a533214005b11ae26621a5db364af0fdfe96a3233a52
-context_sha256: ec1c2f9e56113e5506970e73380be2c3cda9e451606dd5511ef09fe5e11339a4
-generated_at: 2026-12-25T00:39:43.817563+00:00
+source_sha256: 612d614628c8ef59cb6b5bd4917e6e6524c2bbb6c168b45b3cb5e2939fa24b70
+context_sha256: 5b62a36368caf02a597f01b495693136567bfae6d0a7afc0fbf6e303277cf444
+generated_at: 2026-12-29T06:39:42.002047+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/openapi.yaml
 
 ## Purpose
-OpenAPI 3.1.0 contract (`webhooks — module contract`, version `0.1.0`) for the webhooks module. It describes outbound webhook subscriptions, the delivery log, replay, and the public event catalogue. All operations are filed under a single `Webhooks` tag (`x-family: Core`).
+OpenAPI 3.1.0 contract (v0.1.0, titled "webhooks — module contract") for the webhooks module. It describes outbound webhook subscriptions, the delivery log, replay, and the public event catalogue. All operations are filed under a single `Webhooks` tag (`x-family: Core`).
 
 ## Key elements
-- **`tags`**: declares `Webhooks`, the only tag this module's operations use.
-- **`x-error-codes` (top level)**: module-specific error catalogue, each with an HTTP status and description:
-  - 409: `WEBHOOK_DELIVERY_IN_PROGRESS`, `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED`, `WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED`, `WEBHOOK_SUBSCRIPTION_ALREADY_DISABLED`, `WEBHOOK_SUBSCRIPTION_DISABLED`
-  - 403: `WEBHOOK_EVENT_READ_REQUIRED`
+- **`x-error-codes` (top level)**: module-specific error codes with their HTTP status:
+  - `WEBHOOK_DELIVERY_IN_PROGRESS` (409)
+  - `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED` (409)
+  - `WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED` (409)
+  - `WEBHOOK_SUBSCRIPTION_ALREADY_DISABLED` (409)
+  - `WEBHOOK_SUBSCRIPTION_DISABLED` (409)
+  - `WEBHOOK_EVENT_READ_REQUIRED` (403)
 - **`/webhooks/subscriptions`**
-  - `GET` (`listWebhookSubscriptions`): lists the tenant's subscriptions. It takes `PageParam` and `PageSizeParam`, a JSON:API-style `sort` (comma-separated, `-` for descending), and the boolean filters `enabled` and `autoDisabled`. It never returns a secret.
-  - `POST` (`createWebhookSubscription`): creates a subscription and returns the first secret in plaintext, once. It returns 201 with a `Location` header and the `WebhookSubscriptionCreated` schema.
+  - `GET` (`listWebhookSubscriptions`): paged list with `sort`, `enabled` and `autoDisabled` filters. It never returns a secret.
+  - `POST` (`createWebhookSubscription`): creates a subscription and mints the first secret, returned in plaintext. It accepts an optional `Idempotency-Key` and returns 201 with a `Location` header.
 - **`/webhooks/subscriptions/{id}`**
-  - `GET` (`getWebhookSubscription`): returns one subscription, never a secret. It returns 404 for an id outside the tenant.
-  - `PUT` (`replaceWebhookSubscription`): full replace of url, description and eventTypes. An omitted `description` is cleared.
-  - `PATCH` (`updateWebhookSubscription`): partial update. It accepts `application/json` and `application/merge-patch+json`.
-  - `PUT` and `PATCH` leave the secret ring and the enabled state alone.
-  - Beyond the visible portion, the path also lists `delete` in `x-versioned`.
-- **Schemas referenced** (`#/components/schemas/...`): `WebhookSubscription`, `WebhookSubscriptionsResponse`, `WebhookSubscriptionCreated`, `WebhookSubscriptionSort`, `CreateWebhookSubscriptionRequest`, `ReplaceWebhookSubscriptionRequest`, `UpdateWebhookSubscriptionRequest`.
-- **Security**: operations accept `bearerAuth`, `apiKeyAuth` or `personalTokenAuth`, with scopes such as `read:WebhookSubscription`, `create:WebhookSubscription` and `update:WebhookSubscription`.
+  - `GET` (`getWebhookSubscription`): returns one subscription. It returns 404 for another tenant's id.
+  - `PUT` (`replaceWebhookSubscription`): full replace of url, description and eventTypes.
+  - `PATCH` (`updateWebhookSubscription`): partial update of the same fields.
+  - `PUT` and `PATCH` never touch the secret ring or the enabled state.
+- **Schemas referenced** under `#/components/schemas`: `WebhookSubscription`, `WebhookSubscriptionsResponse`, `WebhookSubscriptionCreated`, `WebhookSubscriptionSort`, `CreateWebhookSubscriptionRequest` and `ReplaceWebhookSubscriptionRequest`.
+- **Security**: operations accept `bearerAuth`, `apiKeyAuth` or `personalTokenAuth`. Scopes take the form `read:`, `create:` or `update:WebhookSubscription`.
+- **Shared references**: parameters, responses and headers are `$ref`'d from `../../../shared/contracts/openapi.root.yaml`. These include `PageParam`, `PageSizeParam`, `IdPathParam`, `IdempotencyKeyHeader`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `ValidationError` and `Location`.
 
 ## Relationships
-- **`shared/contracts/openapi.root.yaml`**: the source of shared building blocks, referenced by relative `$ref`. These are the parameters `PageParam`, `PageSizeParam` and `IdPathParam`, the `Location` header, and the responses `Unauthorized`, `Forbidden`, `NotFound`, `Conflict` and `ValidationError`.
-- **`asyncapi.domain-events.yaml` / `asyncapi.internal.yaml`**: no references to these are visible in the shown portion of the file.
+- The `WEBHOOK_EVENT_READ_REQUIRED` description points to `asyncapi.public.yaml`, where each event declares its read rule in `x-read-rule`. That file is not among the listed neighbors. `GET /webhooks/events` marks each event with `actions.subscribe`.
+- `src/modules/webhooks/authorization.yaml`, `module.ts` and the `asyncapi.*` neighbors (`asyncapi.domain-events.yaml`, `asyncapi.internal.yaml`, and `src/modules/users/asyncapi.webhooks.yaml`) are related through the dependency graph. The visible portion of this file does not show how they connect.
+- Shared building blocks come from `shared/contracts/openapi.root.yaml`.
 
 ## Notes
-- `x-versioned` on a path is a bundler directive. On `/webhooks/subscriptions` it lists `[post]` and adds `ETag` and `Content-Location` to the 2xx answers. On `/webhooks/subscriptions/{id}` it lists `[get, put, patch, delete]` and adds an `If-Match` parameter and a 412 to the writes, and `ETag` to the 200s. These are not written out in the operations.
-- Operation-level `x-error-codes` map a status to the codes it can carry. Examples are 403 `WEBHOOK_EVENT_READ_REQUIRED` and 409 `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED` on `POST`.
-- Subscription `url` must be `https://` and must not resolve to a private, loopback or link-local address.
-  - The check runs on create and on `PUT`/`PATCH` when `url` changes, and again on every delivery.
-  - A refusal is a 422 with `errors[].details` of `{ field: url }` and no reason.
-- Creating or changing a subscription's filter requires the caller to hold the read rule of every event it carries.
-  - `*` requires all of them.
-  - For `PUT` and `PATCH`, the rule covers both the stored and the new filter.
-  - A description-only `PATCH` is not checked.
-- Secret rotation, drop, enable and disable go through separate action routes, for example `POST .../{id}/secrets`. Those are not in the shown portion.
+- `x-versioned` is a bundler directive, not standard OpenAPI.
+  - On `/webhooks/subscriptions` it lists `[post]`. The bundler adds `ETag` and `Content-Location` to the 2xx answers.
+  - On `/webhooks/subscriptions/{id}` it lists `[get, put, patch, delete]`. The bundler adds an `If-Match` parameter and a 412 response to the writes, and `ETag` to the 200s.
+  - These therefore don't appear in the file itself.
+- Creating or changing a subscription requires the caller to hold the read rule of every event in the filter, and `*` needs all of them. Otherwise the call fails with 403 `WEBHOOK_EVENT_READ_REQUIRED`. `PUT`, and a `PATCH` that carries `url` or `eventTypes`, check both the stored filter and the new one. A description-only `PATCH` is not checked.
+- `url` must be `https://` and must not resolve to a private, loopback or link-local address. The check runs on create, on `PUT`/`PATCH` when `url` changes, and again on every delivery. A refusal is a 422 naming the field `url` and giving no reason.
+- A repeated `POST` with the same `Idempotency-Key` replays the first answer without `secret`. Callers get a secret through `GET .../{id}/secrets/{secretId}` or `POST .../{id}/secrets`.
+- Operations can also declare per-operation `x-error-codes`, keyed by status. For example, `POST` lists `IDEMPOTENCY_IN_FLIGHT` and `IDEMPOTENCY_KEY_MISMATCH`, which are defined elsewhere.
+- The content shown covers only part of the file. The secrets, enable/disable, delivery log, replay and events routes mentioned in descriptions are not documented here.

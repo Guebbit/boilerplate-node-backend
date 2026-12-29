@@ -1,38 +1,39 @@
 ---
 source: scripts/docs/repo-references.ts
-source_sha256: dd3be2f5d84117a39ae6738b12b3e2dba99ffec5ceed08fcc346f665547e6db6
+source_sha256: 659b3f2173e1b8d522eaf89a0387bdace1a2944aaa58df82f4d487f8d2ddfe09
 context_sha256: 53fbf9a5fda27286049c65cba00d951d23979f6d15651f60c62475644fd80329
-generated_at: 2026-12-14T10:08:10.921714+00:00
+generated_at: 2026-12-29T05:54:02.196501+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/docs/repo-references.ts
 
 ## Purpose
-Shared machinery for deciding whether a path cited in a comment still exists in the repo. It backs both `check-references.ts` (every `docs/*.md` page) and the `.ts`/`.tsx` half of `local/comment-links` (every source comment), so the two checkers agree on what counts as a real path. Each caller keeps its own policy on top of these primitives: markdown resolves `./relative` tokens against VitePress routing and bare `boilerplate-vue-frontend/...` tokens against the paired repo, while `.ts` comments use neither.
+Shared machinery for deciding whether a path cited in a comment or doc still exists in this repo. It backs both `check-references.ts` (every `docs/*.md` page) and the `local/comment-links` ESLint rule (source comments), so the two checkers agree on what counts as a real path. Each caller keeps its own policy on top of these primitives. Markdown resolves `./relative` tokens through VitePress routing and bare paired-repo tokens, and `.ts` comments have their own rules in `scripts/eslint/comment-links.ts`.
 
 ## Key elements
-- `ALLOWED`: exemption list of `{ prefix, reason }` for paths that legitimately don't exist in a clean checkout, such as `tmp/`, `node_modules/`, generated files, optional per-module files (`service.ts`, `emails.ts`, ...), build output and `.env`. Each entry must carry a reason.
-- `GENERATED_SUFFIXES` (private): a short list of gitignored-output suffixes (generated TypeScript files and the public AsyncAPI YAML), exempt whichever tail of the path is cited.
-- `allowed(token)`: true if the token has a generated suffix, or matches an `ALLOWED` prefix. It also accepts the directory itself (`tmp`) and any directory on the way to a prefix.
-- `FILENAME` (private): regex for a real filename, meaning a non-empty stem that doesn't start with `.` and a known extension. A dot-led suffix convention (a leading-dot, multi-part suffix) doesn't qualify.
-- `NOT_A_PATH`: regex of characters (whitespace, quotes, brackets, globs, `<>`, `…`, and others) that mark a span as prose, a glob, a type, a command or a placeholder rather than one path.
-- `trackedTargets(root)`: runs `git ls-files` and returns `{ targets, roots }`. `targets` holds every tail of every tracked path plus every directory and its tails. `roots` holds the top-level entries.
-- `SPELLINGS` (private): extension and `/index` suffixes tried for extensionless tokens, so module specifiers like `src/infrastructure/http/request` resolve.
-- `resolves(targets, token)`: true if any spelling of the token is in `targets`.
-- `claimsAPath(roots, token)`: true if the token is claiming a path in this repo. It must end in a real filename or start with a segment that exists at the repo root, so `text/event-stream` and `try/catch` are ignored.
-- `readAliases()`: reads the path aliases from the repo's TypeScript config, stripping `//` comment lines first, and returns `{ prefix, target }` pairs.
-- `throughAliases(aliases, token)`: rewrites an `@alias/...` token to the path it names. It returns `undefined` for an unclaimed `@scope/name` (an npm package) and leaves non-`@` tokens unchanged. A wildcard alias matches by prefix and a bare alias must match whole.
+- `ALLOWED`: list of `{ prefix, reason }` entries for paths that legitimately don't exist in a clean checkout. Examples are `tmp/`, `node_modules/`, generated files (`api.generated/`, `asyncapi.generated.ts`), build output (`dist/`, the VitePress dist and cache), `.env`, and optional per-module files such as `service.ts` and `emails.ts`. Each entry carries a reason.
+- `allowed(token)`: true if the token ends in a generated suffix (`.generated.ts`, `asyncapi.public.yaml`) or matches an `ALLOWED` prefix. It also accepts the directory itself and any directory on the way to an allowed prefix.
+- `NOT_A_PATH`: regex of characters (whitespace, globs, brackets, quotes, `<>`, `…`, and so on) that mark a span as prose, a glob, a type or a command rather than one real path.
+- `trackedTargets(root)`: runs `git ls-files` and returns `{ targets, roots }`.
+  - `targets` holds every tail of every tracked path, plus every directory and its tails.
+  - `roots` holds the real top-level entries.
+  - It skips `.2brain/` and files deleted from disk but still listed by git.
+- `resolves(targets, token)`: tries the token as written and with extension spellings (`.ts`, `.tsx`, `.js`, `.vue`, `.json`, `.yaml`, `.yml`, `.md`, `/index.ts`, `/index.js`).
+- `claimsAPath(roots, token)`: true if the last segment is a filename with a known extension, or the first segment is a real repo root entry. This keeps `text/event-stream` and `try/catch` from being read as paths.
+- `readAliases()`: reads `compilerOptions.paths` from `tsconfig.json` (comments stripped, since it is JSONC) into `{ prefix, target }` pairs.
+- `throughAliases(aliases, token)`: rewrites an `@alias/…` token to the path it names. It returns the token unchanged if it doesn't start with `@`, and `undefined` for an unclaimed `@scope/name`, which is treated as an npm package. Wildcard aliases match by prefix and bare aliases must match whole. The file continues past this function, and the rest isn't covered here.
 - `gitEnvironment`: re-exported from `../git-base`.
 
 ## Relationships
-- Imports `gitEnvironment` from `scripts/git-base.ts` (also re-exports it) for the `git ls-files` call, and `REPO_ROOT` from `scripts/modules-on-disk.ts` to locate the TypeScript config.
-- Consumed by `check-references.ts` for markdown pages and by `scripts/eslint/comment-links.ts` for source comments, per the module doc. The module doc names only those two callers.
-- Tested by `tests/unit/scripts/docs/repo-references.test.ts`.
+- `../git-base`: supplies `gitEnvironment()`, used for the `git ls-files` call and re-exported for callers.
+- `../modules-on-disk`: supplies `REPO_ROOT`, used to locate `tsconfig.json`.
+- `check-references.ts` and `scripts/eslint/comment-links.ts`: the two documented consumers. Each applies its own policy on top of these primitives.
+- `audit-citations.ts`, `code-citations.ts`: sibling docs scripts in the same dependency neighborhood.
+- `tests/unit/scripts/docs/repo-references.test.ts`: unit tests for this module.
 
 ## Notes
-- `trackedTargets` skips `.2brain/` so a stale mirror `.md` page can't vouch for a deleted source file. It also drops files that `git ls-files` still lists but that no longer exist on disk.
-- Tails are precomputed into a `Set` so the many lookups in a sweep cost one hash each rather than many string comparisons.
-- `roots` comes from the file list rather than `targets`, since `targets` holds tails and a nested path such as `src/modules/notes/model.ts` would otherwise make `notes` look top-level.
-- `ALLOWED` is meant to be an argument, not a mute button: a path with no reason to be absent belongs in the findings.
-- The TypeScript config is read at call time, not copied, so the alias table can't go stale.
+- `ALLOWED` is meant as an argument, not a mute button. A path with no reason to be absent belongs in the findings, not on the list.
+- `trackedTargets` precomputes tails into a `Set` so a sweep of thousands of questions costs one hash lookup each, not many `endsWith` comparisons.
+- `claimsAPath` tests only the last segment against the filename pattern. A suffix convention like `.visual.cy.ts` is therefore not mistaken for a file.
+- New top-level directories need no edit, because `roots` is read from the tree rather than listed.

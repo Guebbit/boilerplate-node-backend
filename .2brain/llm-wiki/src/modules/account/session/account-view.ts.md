@@ -1,53 +1,42 @@
 ---
 source: src/modules/account/session/account-view.ts
-source_sha256: 5c44d573092e27745406a03b9a22afbe8d37a4e2caf9303ca8a534d6c8b7e943
-context_sha256: d9997e280a7560f14d34eb376c21777b011db07431b1399d7a1d1f65704cdeff
-generated_at: 2026-12-25T00:02:51.349035+00:00
+source_sha256: 7d54949bbe3d11f3b2242173bf1c4b03fcfafc254cdcdbb4d14b4e22606a36b5
+context_sha256: 4a32bca15c7a923cbb35f800aa996310d7c247d59ddaac168b6e98909b3f7546
+generated_at: 2026-12-29T06:24:51.094672+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/session/account-view.ts
 
 ## Purpose
-Builds what a session answer carries beyond its credential: the caller's CASL abilities (packed for the wire), the idle clock, and on sign-in the account itself, so clients need no follow-up read. It also lets other modules contribute members to the account answer. The client's copy of the abilities only decides what to render. Every request is re-evaluated server-side.
+Builds what a session answer carries beyond its credential: the caller's CASL abilities (packed for the wire), the idle clock, and, on sign-in, the full account view, so the client needs no follow-up read. It serves `GET /account`, the sign-in answers (login, its second step, restore) and refresh. The client's copy of the abilities only decides what to render. The server re-evaluates every request.
 
 ## Key elements
-- `modelVersion` — fingerprint of `PERMISSION_RULES` ids via `permissionModelVersion`. It changes when the rule set changes, not when a role is edited. Reordering the same set leaves it unchanged.
-- `rulesFor` (internal) — runs `buildAbility` for one resolved caller and packs the rules with CASL's `packRules`.
-- `abilitiesOf` (internal) — returns the `Abilities` object:
-  - separate `tenant` and `platform` packed rule lists, built with `callerInScope`;
-  - `tenantId`, present only if the caller has one;
-  - `grantableRoles('tenant', …)`;
-  - `secondFactorRequired` from `staffRoleWithheld`;
-  - `version`.
-- `activityOf(context)` (exported) — builds `SessionActivity`:
-  - Always returns `lastActiveAt` (now).
-  - Adds `idleTimeoutSeconds` and `idleRemainingSeconds` when an idle limit applies.
-  - Adds `lifetimeRemainingSeconds` when a staff cap applies.
-  - A personal-token caller (`context.tokenRules`) gets only `lastActiveAt`.
-  - With no `sessionClock`, both countdowns start full.
-- `secondsUntil` (internal) — whole seconds, rounded down and floored at 0.
-- `AppModule.accountView` — a module augmentation of `@kernel/registry`. It is an optional `(userId) => Promise<AccountViewPart>` hook through which modules add members to `AccountView`.
-- `AccountViewPart` / `BaseAccountKeys` — types that stop a module from setting the base `Account` keys, `abilities` or `activity`.
-- `setAccountViews(registered)` — replaces the list of module hooks. Per its doc comment, it is called once at boot from the account module's `onRegistered`, and tests call it to install or reset fixtures.
-- `accountViewOf(user, context)` — builds the `GET /account` answer. It merges the base account, `abilities` and `activity` with every module's part.
-- `abilitiesOfUser(userId)` — resolves the owner and returns fresh abilities for a refresh. It returns `undefined` if the account may no longer authenticate.
-- `withAccountView(issued, userId, proof)` — attaches the account view to a freshly minted session as `AuthTokens`. It returns the bare credential if the context or user cannot be found.
+- `accountViewOf(user, context)` builds the `AccountView`. It spreads `accountUserService.toAccount(...)`, then adds `abilities`, `activity` and `unverifiedLockAt`. It then merges in each registered module's `accountView` part.
+- `withAccountView(issued, userId, proof)` is the sign-in answer. It resolves the caller with `resolveProof` and loads the user with pending email. It returns `{...issued, account}`, or just `issued` if the account vanished.
+- `abilitiesOfUser(userId)` returns fresh `Abilities` for a refresh, via `resolveOwner`. It returns `undefined` if the account may no longer authenticate.
+- `activityOf(context)` returns `SessionActivity`: `lastActiveAt`, plus idle timeout and remaining seconds, plus lifetime remaining for a staff cap.
+- `setAccountViews(registered)` replaces the list of module `accountView` parts. It is called once at boot and re-called in tests.
+- `abilitiesOf` (internal) returns the tenant and platform rule lists. Both are packed with `packRules`. It also returns `tenantId`, `grantableRoles`, `secondFactorRequired` and `version`.
+- `modelVersion` (internal) fingerprints `PERMISSION_RULES` ids via `permissionModelVersion`. It changes when rules change, not when a role is edited.
+- `unverifiedLockOf` (internal) returns the date an unconfirmed account may be locked. It returns `undefined` unless `NODE_UNVERIFIED_DELETE_DAYS > 0`, the user is unverified and not staff, and the due date is in the future.
+- Module augmentation adds an optional `accountView?: (userId) => Promise<AccountViewPart>` to `AppModule` in `@kernel/registry`.
 
 ## Relationships
-- `@kernel/ability` supplies `buildAbility`. `@kernel/permissions` supplies `callerInScope`, `permissionModelVersion`, `staffRoleWithheld` and `PERMISSION_RULES`.
+- `@kernel/ability` (`buildAbility`) builds the ability whose rules are packed.
+- `@kernel/permissions` provides `callerInScope`, `permissionModelVersion`, `staffRoleWithheld` and `PERMISSION_RULES`.
 - `@kernel/registry` supplies `AppModule`, which this file extends with `accountView`.
 - `@modules/access` supplies `grantableRoles`, the same rule the user-write 409 uses.
-- `./idle` supplies `idleLimitMilliseconds` and `staffCapEndsAt`.
-- `./auth-context` supplies `resolveOwner` and `resolveProof`, which produce the `AuthContext`.
-- `@modules/users/friends/account` supplies `accountUserService` (`toAccount`, `findByIdWithPendingEmail`).
+- `../config` supplies `accountConfig().NODE_UNVERIFIED_DELETE_DAYS`.
+- `./auth-context` supplies `resolveOwner` and `resolveProof`.
+- `./idle` supplies `idleLimitMilliseconds`, `isStaff` and `staffCapEndsAt`.
 - `./strategy` supplies the `IssuedSession` type.
-- `src/modules/account/module.ts` is, per the doc comment, where `setAccountViews` is called at boot.
-- The header names `GET /account`, the sign-in answers (login, its second step, restore) and refresh as users. The neighboring controllers (`get-account`, `get-refresh-token`, `post-login`, `post-login-2fa`, `post-login-restore`) are the matching endpoints. `post-email-change` and `post-session-touch` are also neighbors, but this file does not show how they use it.
+- `@modules/users/friends/account` supplies `accountUserService`.
+- Per the neighbor list, the controllers (`get-account`, `get-refresh-token`, `post-login`, `post-login-2fa`, `post-login-restore`, `post-email-change`, `post-session-touch`) and `../module.ts` are connected to this file. The `module.ts` link is the `onRegistered` call to `setAccountViews`. This file doesn't show the controllers' call sites.
 
 ## Notes
-- `Object.assign` merges module parts without regard to order, because the types guarantee they only add members the base answer lacks.
-- A rejecting module `accountView` fails the whole answer.
-- Both scopes' rules are shipped as separate lists, because the permission model does not let one scope satisfy the other.
-- The `packRules(...) as PackedRules` cast only narrows. The OpenAPI contract cannot express CASL's tuple type.
-- Countdowns round down, so a client's countdown never outlasts the server's.
+- The two scopes' rules (tenant, platform) are kept as separate lists, because the permission model won't let either satisfy the other.
+- `activityOf` returns only `lastActiveAt` when `context.tokenRules` is set (a personal token has no session). With no `sessionClock`, as on a fresh sign-in, it treats the session as brand new.
+- `secondsUntil` rounds down so a client countdown never outlasts the server's.
+- The `AccountViewPart` type forbids modules from setting base keys (`never`), so merge order doesn't matter. A rejecting module `accountView` fails the whole answer.
+- `packRules(...) as PackedRules` only narrows the type. The contract can't express CASL's tuple.

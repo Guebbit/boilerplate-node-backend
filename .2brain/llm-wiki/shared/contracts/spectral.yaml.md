@@ -1,36 +1,40 @@
 ---
 source: shared/contracts/spectral.yaml
-source_sha256: 63083415b151b871cb57df45a6a46fdfc450320649d6189d066ce527ef10c221
-context_sha256: 48b28736bc06e3261a5037cb2d14f4ff43aaac1e045b64e35d9e363af3eccdcf
-generated_at: 2026-12-14T10:21:28.286084+00:00
+source_sha256: 71fa57e62848b3035f17e6b1887bec0af05bd9b59089c559bdae7b4216ce5fe8
+context_sha256: a679a526cbde4b23c38bccc16b7fd82ab4b840fa2d1dea1f95aa53bd29d6a222
+generated_at: 2026-12-29T05:58:50.795197+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/contracts/spectral.yaml
 
 ## Purpose
-Spectral lint ruleset for the project's OpenAPI 3.1 contracts. It extends `spectral:oas` and layers on house rules for operation metadata, error and success body shapes, naming conventions, and field-level quality (dates, string length). Violations are mostly set to `error`, so the ruleset works as a contract gate.
+Spectral lint ruleset for the project's OpenAPI 3.1 contracts. It extends `spectral:oas` and adds house rules for security declarations, error bodies, naming, date formats, nullability and string length bounds. Its aim is to catch contract drift that tools would otherwise ignore without complaint.
 
 ## Key elements
-- **Built-in rules**: `operation-operationId` and `operation-tags` are errors. `oas3-operation-security-defined` is turned off because Spectral's 3.0-shaped rule warns on role names in bearer requirements (`bearerAuth: [admin]`, which 3.1 allows). The scheme-name typo check it would also do is covered elsewhere, by a test the file's comments name.
-- **`operation-security-declared`**: every operation (get/put/post/patch/delete) must have a `security` field. `[]` means public on purpose.
-- **`no-nullable-keyword`**: bans the 3.0 `nullable` keyword (a property literally named `nullable` under `properties` is exempt). Use `type: [X, 'null']` or `oneOf` with `{ type: 'null' }`.
-- **`no-refs-typo`**: flags `$refs` where `$ref` was meant.
-- **`error-responses-are-problem-json`**: 4xx/5xx content must be only `application/problem+json`. `x-not-problem: true` opts a response out.
-- **`error-responses-have-a-body`**: 4xx/5xx responses must declare `content`. It is a separate rule so each hit is not reported twice.
-- **`success-body-is-not-an-array`**: a 2xx `application/json` schema must not have `type: array`.
-- **`date-fields-have-format`**: string properties named `*At` or `*Date` need `format: date` or `date-time`. A schema with `allOf` or `oneOf` also passes.
-- **`verb-replace-is-put` / `verb-update-is-patch`**: an operationId starting with `replace` must be PUT, and one starting with `update` must be PATCH.
-- **`operation-id-no-http-verb-prefix`**: operationIds must not start with `post`, `put` or `patch` followed by an uppercase letter.
-- **`operation-id-camel-case`**: operationIds must be camelCase.
-- **Schema naming rules**: `request-schema-*` and `response-schema-*` forbid a Post/Put/Patch/Get prefix on `*Request` and `*Response` component schemas. They also require PascalCase for those names.
-- **`parameter-name-camel-case`**: component parameter names must be camelCase. Header parameters are exempt because headers are hyphenated on the wire.
-- **`string-declares-max-length`**: strings reachable from a request must declare `maxLength`. Exempt are enums, fixed-length formats (`date`, `date-time`, `uuid`, `time`), `format: binary`, and composed schemas (`allOf`/`oneOf`/`anyOf`). `pattern`, `format: email` and `format: uri` do not count as exemptions. The rule is checked on request bodies and parameters, not responses. The shown part of the file does not include the rest of the rule or anything after it.
+- **Quality gates**: `operation-operationId` and `operation-tags` are set to `error`.
+- **`oas3-operation-security-defined: off`**: Disabled because Spectral's rule is 3.0-shaped and warns on every operation that lists role names in a bearer requirement (for example `bearerAuth: [admin]`). The upstream issue is still open.
+- **`operation-security-declared`**: Every operation must have a `security` field. `[]` means public.
+- **`no-nullable-keyword`**: Rejects the 3.0 `nullable` keyword. It tells authors to write `type: [X, 'null']` or `oneOf` with `{ type: 'null' }`. Properties literally named `nullable` under `properties` are exempt.
+- **`no-refs-typo`**: Flags `$refs` where `$ref` was meant.
+- **`error-responses-are-problem-json`**: A 4xx/5xx `content` block may only contain `application/problem+json`. A response with `x-not-problem: true` is exempt.
+- **`error-responses-have-a-body`**: A 4xx/5xx response must declare `content`. It uses the same `x-not-problem` opt-out and is separate from the rule above to avoid duplicate reports.
+- **`success-body-is-not-an-array`**: A 2xx `application/json` schema must not have `type: array`.
+- **`date-fields-have-format`**: A string property whose name ends in `At` or `Date` needs `format: date` or `date-time`. It also passes if the schema has `allOf` or `oneOf`, where the shared schema owns the format.
+- **`verb-replace-is-put` / `verb-update-is-patch`**: An `operationId` starting with `replace` must be on PUT, and one starting with `update` must be on PATCH.
+- **`operation-id-no-http-verb-prefix` / `operation-id-camel-case`**: An `operationId` must not start with `post`, `put` or `patch` followed by a capital letter, and it must be camelCase.
+- **Request and response schema naming rules** (four rules): Schema names ending in `Request` or `Response` must be PascalCase and must not start with `Post`, `Put`, `Patch` or `Get`.
+- **`parameter-name-camel-case`**: Names under `components.parameters` must be camelCase. `in: header` parameters are excluded because headers are hyphenated on the wire.
+- **`string-declares-max-length`**: A string in a request body or parameter must declare `maxLength`. The shown content applies this to `requestBody` schemas. Exemptions include enums, fixed-length formats, `format: binary` file parts, and composed schemas (`allOf`/`oneOf`/`anyOf`). `pattern`, `email` and `uri` are not exemptions. The rule text is cut off in the content shown here, so the rest is not described.
 
 ## Relationships
-- Sits beside `shared/contracts/spectral.asyncapi.names.yaml` and `shared/contracts/spectral.modules.yaml` in the same contracts directory, as part of the Spectral lint configuration set. Only this file's own rules are visible here, so any link to those two files is not shown.
+- `src/modules/locales/openapi.yaml` and `src/modules/observability/openapi.yaml` are module contracts. The rules target the `paths` and `components` structure these files use.
+- The observability contract is the kind of file the `x-not-problem` opt-out is meant for, for example a Prometheus text scrape failure or a probe's empty 503. This comes from the comments in the ruleset.
+- `shared/contracts/spectral.modules.yaml` is a sibling Spectral config. The content shown does not say how the two relate.
 
 ## Notes
-- The `x-not-problem: true` extension is the escape hatch for deliberately non-JSON or empty error answers, such as Prometheus text or a probe's empty 503.
-- Several rules are built to select only offenders (for example the `verb-*` rules use `falsy` on `operationId`), so any hit is a real violation.
-- Re-enable `oas3-operation-security-defined` once Spectral ships a 3.1 fix (issue #2643).
+- Several rules point to files outside this one. `scripts/contracts/permission-security.ts` relies on role names in bearer requirements. `scripts/contracts/installed-schemes.ts` drops scheme names that no installed module declares. `docs/reference/field-limits.md` lists `maxLength` values by kind.
+- A misspelt scheme name is dropped silently at bundle time, so review is the only check for it.
+- Rule messages and comments cite Zalando guidelines 110 and 176 and RFC 9457. This is a house subset, not the whole Zalando ruleset.
+- The `nullable` rule uses `schema: { not: {} }` so that any value is rejected.
+- Each `verb-*` rule's `given` selects only offenders, so a match always means real drift.
