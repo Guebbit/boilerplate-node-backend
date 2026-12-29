@@ -189,7 +189,7 @@ an empty barrel forbids import as structurally as no barrel would.
 
 ### Removing a domain
 
-`rm -rf src/modules/<name>` and run `npm run regenerate`. Whatever then fails to
+`npm uninstall` [its own packages](../build/module-removal.md), `rm -rf src/modules/<name>` and run `npm run regenerate`. Whatever then fails to
 compile is a real dependency another module declared on it, which is exactly what you want to see.
 
 ## What each layer should not do

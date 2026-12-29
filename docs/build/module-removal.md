@@ -9,7 +9,7 @@ The other half of [Adding & removing a module](./module-lifecycle.md): delete th
 
 ## Before you start
 
-- The module is not one another module depends on: `npm run check:architecture` names every dependant (step 6).
+- The module is not one another module depends on: `npm run check:architecture` names every dependant (step 7).
 - A clean tree, so the failures you read are only this removal's.
 
 ## Steps {#removing-a-module}
@@ -17,16 +17,21 @@ The other half of [Adding & removing a module](./module-lifecycle.md): delete th
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 45}}}%%
 flowchart LR
-    A["1 · rm -rf<br/>src/modules/&lt;name&gt;/"] --> B["2 · npm run regenerate<br/>drops it from the registry"]
-    B --> C["3 · nothing else<br/><i>the order lists are a preference</i>"]
-    C --> D["4 · npm run regenerate +<br/>copy to the frontend"]
-    D --> E["5 · npm run complete"]
+    U["1 · npm uninstall<br/>the module's own packages"] --> A["2 · rm -rf<br/>src/modules/&lt;name&gt;/"]
+    A --> B["3 · npm run regenerate<br/>drops it from the registry"]
+    B --> C["4 · nothing else<br/><i>the order lists are a preference</i>"]
+    C --> D["5 · npm run regenerate +<br/>copy to the frontend"]
+    D --> E["6 · npm run complete"]
     E --> F["whatever fails is<br/><b>real coupling</b>"]
     classDef s fill:#fee2e2,stroke:#dc2626,color:#111827;
-    class A,B,C,D,E,F s;
+    class U,A,B,C,D,E,F s;
 ```
 
-### 1–3 · Delete the folder
+### 1–4 · Delete the folder
+
+Before deleting, read the "Owned by a module" row of
+[Package Dependencies](../reference/package-dependencies.md) (there only when a module owns one) and `npm uninstall` each package
+listed there for this module. One left behind stops `npm run regenerate`, which names it.
 
 ```bash
 rm -rf src/modules/<name>
@@ -48,11 +53,7 @@ that named IT.
 A module that owns more outside `src/modules/` lists it on its own page — see
 [webhooks](../modules/webhooks.md#not-wanted-remove-the-module).
 
-Drop any `package.json` dependency this module owned alone too — [Package
-Dependencies](../reference/package-dependencies.md), regenerated, shows which; a leftover reads as
-still owned by a module that no longer exists.
-
-### 4 · The page
+### 5 · The page
 
 ```bash
 rm docs/modules/<name>.md
@@ -63,7 +64,7 @@ Its index entry, its sidebar entry and its pairing statement all lived in its ow
 which went with the folder, so there is nothing to un-register. Deleting the page itself is still a
 step you do by hand; nothing currently refuses a leftover one.
 
-### 5 · Re-bundle and mirror
+### 6 · Re-bundle and mirror
 
 ```bash
 npm run contracts:bundle
@@ -77,7 +78,7 @@ which domain they belonged to.
 
 Then copy the shared bundles to the frontend.
 
-### 6 · Read the failures — they are not all equal
+### 7 · Read the failures — they are not all equal
 
 This is the part that makes the exercise worth running. Classify every failure by **which tier it
 is in**, because only one tier is a verdict on the architecture:
@@ -203,6 +204,7 @@ rsync -a --exclude node_modules --exclude .git ./ "$SB"/
 cp -al node_modules "$SB"/node_modules            # same filesystem, or copy it
 cd "$SB"
 
+# first `npm uninstall` what "Owned by a module" (Package Dependencies) lists for them
 rm -rf src/modules/<module> [...]
 npm run regenerate                                # the registry drops them
 npx tsc --noEmit                                  # THE assertion: 0 errors in scripts/db/**, and none

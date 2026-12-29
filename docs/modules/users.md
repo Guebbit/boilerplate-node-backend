@@ -96,9 +96,9 @@ would collapse two URL surfaces into one module for no gain — and the cost of 
 visible on the map as `account` using `users`, which this page labels `shared-kernel`, rather than hidden inside a barrel.
 :::
 
-Several modules depend on this one and it depends only on `access` and `site`, so many modules lean on it —
-see the generated diagram above for exactly which ones, and which declare a `personalData.erase` hook; that
-list is checked on every regenerate, so it is never repeated by hand here.
+Several modules depend on this one, and it depends only on `access` and `site`: see the generated
+diagram above for exactly which ones, and which declare a `personalData.erase` hook; that list is checked on every
+regenerate, so it is never repeated by hand here.
 
 ## The pipeline
 
