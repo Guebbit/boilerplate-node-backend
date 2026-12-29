@@ -100,7 +100,9 @@ It prints these instead of guessing:
 `measure:scaffold` copies the checkout to a scratch directory, scaffolds a module there and runs
 `regenerate`, `ts-check`, `lint`, the module's own tests, the cross-cutting suite and `docs:build`.
 It scaffolds two modules, one with the defaults and one with `--no-audit --tier shop`, so both
-template variants compile. It is report-only and not part of the commit gate.
+template variants compile. The one test left
+out is `what-a-personal-token-reaches` (tiers with personal tokens): it asks a person to decide for each
+new route, so a new module fails it on purpose. It is report-only and not part of the commit gate.
 
 ## Read next
 
