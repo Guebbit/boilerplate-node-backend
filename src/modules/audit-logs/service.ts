@@ -12,7 +12,6 @@ import type { AuditLogSearchFilters, ConsultationRow, OwnEntriesCursor } from '.
 import type { PaginatedResult } from '@infrastructure/persistence/create-repository';
 import type { PaginatedMeta } from '@infrastructure/persistence/search';
 import type { AuditAction, AuditEntry } from '@infrastructure/observability/audit';
-import type { AuditLogDocument } from './model';
 import type { AuditEntryItem } from '@types';
 import { DAY_MS } from '@domain-primitives/time';
 import { auditLogsConfig } from './config';
@@ -35,7 +34,7 @@ import { presentIncidentEntry } from './presenter';
  *            production (`app/error-handling.ts`), a failed test under Jest.
  */
 const record = (entry: AuditEntry): void => {
-    void auditLogRepository.create(entry as Partial<AuditLogDocument>).catch((error: unknown) => {
+    void auditLogRepository.create(entry).catch((error: unknown) => {
         // Before the log line, so the count is right even if the logger is what is broken.
         auditSinkFailuresTotal.inc();
         // Stryker disable all

@@ -136,7 +136,7 @@ const createSubscription = (
  * only, per `../../asyncapi.internal.yaml`), built fresh at each call site from `.deliveryId`.
  */
 interface PendingDeliveryFixture {
-    /** The delivery's id. */
+    /** Names the stored row: what the job message, a lookup and a replay take. */
     deliveryId: string;
     /** The id of the event being delivered. */
     eventId: string;
