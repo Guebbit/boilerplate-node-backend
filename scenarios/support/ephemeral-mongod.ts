@@ -69,9 +69,9 @@ export const startInProcessMongod = (databasePath: string | undefined): Promise<
      * `databasePath` (or a temp directory of its own choosing when omitted) and returns a handle
      * exposing its connection string and `stop()`. https://typegoose.github.io/mongodb-memory-server/
      *
-     * `configSettings.heartbeatIntervalMillis`: the library hard-codes an election timeout of 500 ms
-     * against the server's default heartbeat of 2000 ms. Server 9.0 refuses that pair,
-     * so the heartbeat drops below 500. The spread keeps the library's 500 as it is.
+     * `configSettings.heartbeatIntervalMillis`: 250 ms instead of the server's default 2000 ms.
+     * Server 9.0 refuses a heartbeat that is not below the election timeout; the library's 5000 ms,
+     * which the spread keeps, is above both values.
      * https://github.com/typegoose/mongodb-memory-server/blob/master/packages/mongodb-memory-server-core/src/MongoMemoryReplSet.ts
      */
     const create = () =>
