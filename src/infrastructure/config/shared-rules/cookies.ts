@@ -18,7 +18,11 @@ const cookieRowSchema = z.strictObject({
     kind: z.enum(['cookie', 'localStorage', 'sessionStorage']),
     /** What it holds and why, in one plain sentence; the GDPR table prints it. */
     purpose: z.string().min(1),
-    /** Why it needs no consent: `necessary` is the ePrivacy Art. 5(3) exemption. */
+    /**
+     * Why it needs no consent: `necessary` is the ePrivacy Art. 5(3) exemption.
+     *
+     * @see docs/understand/data-protection.md#what-this-page-is-not
+     */
     necessity: z.enum(['necessary', 'preference']),
     /** A credential: the log scrubber never writes its value. */
     secret: z.boolean(),
