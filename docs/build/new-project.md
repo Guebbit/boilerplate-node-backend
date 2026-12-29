@@ -75,7 +75,7 @@ Start from the tier that already holds what you want, so there is nothing to rem
 | shop  | Core plus the demo shop: products, orders, payments, notifications and more. |
 
 Starting from a tier that carries more than you need? Delete a module by hand, the way
-[Remove a module](./module-removal.md) describes: the folder, `npm run regenerate`, then what
+[Remove a module](./module-removal.md) describes: `npm uninstall` the module's own packages, then the folder, `npm run regenerate`, then what
 `npm run complete` still names.
 
 ```bash

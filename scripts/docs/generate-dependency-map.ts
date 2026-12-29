@@ -275,7 +275,7 @@ const ungroupedError = (packages: string[]): Error =>
     new Error(
         `[dependency-map] no group for ${packages.join(', ')}. Add each to a group in ` +
             'scripts/docs/dependency-groups.ts: RUNTIME_GROUPS for a dependency, DEV_GROUPS ' +
-            'for a devDependency.'
+            'for a devDependency; or `npm uninstall` it when nothing uses it any more.'
     );
 
 /** One half of the page — Runtime or Dev — as the markdown table. */

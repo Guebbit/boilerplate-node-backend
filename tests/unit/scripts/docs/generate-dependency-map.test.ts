@@ -78,6 +78,7 @@ describe('generate-dependency-map: a dependency without a group', () => {
         const result = run('nobody-described-this');
         expect(result.stderr).toContain('nobody-described-this');
         expect(result.stderr).toContain('scripts/docs/dependency-groups.ts');
+        expect(result.stderr).toContain('npm uninstall');
         expect(result.status).toBe(1);
     });
 
