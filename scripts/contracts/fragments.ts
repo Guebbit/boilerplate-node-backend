@@ -90,7 +90,7 @@ export interface AuthorizationRule {
 
 /** One permission set an `authorization.yaml` declares — only the fields the build steps read. */
 export interface AuthorizationSet {
-    /** The set's name. */
+    /** What a role grants it by. */
     name: string;
     /** The module whose file declares it. */
     module: string;

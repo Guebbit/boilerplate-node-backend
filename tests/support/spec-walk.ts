@@ -109,7 +109,7 @@ export interface QueryParameter {
 interface ParameterObject {
     /** A pointer into `components.parameters`, resolved before use. */
     $ref?: string;
-    /** The parameter's name. */
+    /** Absent where the entry is only a `$ref`. */
     name?: string;
     /** Where it travels: `path`, `query`, `header` or `cookie`. */
     in?: string;

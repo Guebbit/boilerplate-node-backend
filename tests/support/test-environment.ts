@@ -250,11 +250,11 @@ export default class TestEnvironment extends NodeEnvironment {
          * `Timeout` out — is what `tracked` preserves; `withOwnProperties` keeps the rest.
          */
         global.setTimeout = withOwnProperties(
-            tracked(global.setTimeout as StartTimer, pending, true),
+            tracked(global.setTimeout, pending, true),
             global.setTimeout
         ) as typeof setTimeout;
         global.setInterval = withOwnProperties(
-            tracked(global.setInterval as StartTimer, pending, false),
+            tracked(global.setInterval, pending, false),
             global.setInterval
         ) as typeof setInterval;
         global.clearTimeout = untracking(global.clearTimeout, pending);

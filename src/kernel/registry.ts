@@ -37,7 +37,7 @@ export interface ImageTarget {
      * overwrite, and what turns a deleted document into a detectable miss rather than a write to
      * nothing.
      *
-     * @param documentId - the target document's id
+     * @param documentId - which record the uploaded image belongs to
      * @param key - the quarantine key this digest was produced from
      * @param urls - the promoted image and thumbnail urls to persist
      * @returns whether a document actually matched and was updated

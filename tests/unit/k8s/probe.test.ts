@@ -4,7 +4,7 @@ import { probeFrom, type Kubectl } from '../../../k8s/probe';
 interface FakePod {
     /** Phases `kubectl get` reports in turn; the last one repeats. */
     phases: string[];
-    /** The pod's log. */
+    /** What `kubectl logs` prints. */
     log: string;
 }
 
