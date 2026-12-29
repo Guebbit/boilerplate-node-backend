@@ -222,6 +222,9 @@
         "lodash": "^4.18.1",
         "postman-collection": {
             "@faker-js/faker": "5.5.3"
+        },
+        "vitepress": {
+            "vite": "^6.4.6"
         }
     },
     "engines": {

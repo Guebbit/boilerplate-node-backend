@@ -61,9 +61,10 @@ a few releases that costs more than the upgrade does once. What it cost once was
 ESM-only major meant the test suite now maps the package to a stub rather than parsing it — and
 that cost was paid in one visible commit instead of spread across every future review.
 
-The inverse case is equally deliberate: `esbuild`'s development-server advisory stays, `low` and
-unreachable, because `tsx` uses esbuild as a transpiler and never starts its server. The
-difference is that this one does not sit under a dependency that moves.
+The inverse case is equally deliberate: an advisory with no installable fix stays, with a written
+reason and a date to look again
+([Exceptions with no fix yet](../../build/dependency-vetting.md#exceptions-with-no-fix-yet)).
+`check:expiry` fails once that date passes, so the claim is re-proved instead of forgotten.
 
 ## Keeping this true
 
