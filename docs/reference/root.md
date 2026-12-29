@@ -53,10 +53,12 @@ backups) included.
 
 ### Comment links
 
-`local/comment-links` checks the `.ts`/`.tsx` paths a comment names against the tracked files. It does
-not check Markdown at all. Nothing enforces the rule: a plan or audit doc is written for one change
-and deleted when it lands, so a comment naming one becomes a dangling pointer. The stable Markdown targets are `docs/*` and the tracked root `CLAUDE.md`, `README.md`,
-`SECURITY.md`, `INSTALL.md`, `ARCHITECTURE.md` and `CONTRIBUTING.md`. External URLs are exempt — a link to a library's own
+`local/comment-links` checks the `.ts`/`.tsx` paths a comment names against the tracked files. It also
+refuses a file under `.work/` and an all-capitals `.md` name git does not track: a plan or audit doc
+is written for one change and deleted when it lands, so a comment naming one becomes a dangling
+pointer. Other Markdown names are not checked. The stable Markdown targets are `docs/*` and the tracked
+root `CLAUDE.md`, `README.md`, `SECURITY.md`, `INSTALL.md`, `ARCHITECTURE.md` and `CONTRIBUTING.md`.
+External URLs are exempt — a link to a library's own
 documentation is the thing the third-party-comment convention asks for.
 
 ## Test runners

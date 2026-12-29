@@ -1,9 +1,9 @@
 /**
  * @module
  * Whether a path a comment cites still exists in this repo — the shared machinery behind
- * `check-references.ts` (every `docs/*.md` page) and `local/comment-links`'s `.ts`/`.tsx` half
- * (every source comment), so the two checkers agree on what counts as a real path instead of each
- * growing its own opinion of one.
+ * `check-references.ts` (every `docs/*.md` page) and `local/comment-links` (every source comment:
+ * its `.ts`/`.tsx` check and its private-note check), so the two checkers agree on what counts as a
+ * real path instead of each growing its own opinion of one.
  *
  * The two callers still differ on purpose: a markdown page resolves a `./relative` token against
  * VitePress's own routing and a bare `boilerplate-vue-frontend/...` token against the paired repo,

@@ -103,6 +103,27 @@ const bannedTryCatch = {
 };
 
 /**
+ * `x as never` fits every parameter and field, so it switches the check off at that spot. Refused in
+ * production code and scripts, not in tests. `no-restricted-syntax` does not merge across configs
+ * (see `bannedDoubleCasts` above), so every such block lists this.
+ */
+const bannedNeverCast = {
+    selector: 'TSAsExpression[typeAnnotation.type="TSNeverKeyword"]',
+    message:
+        '`as never` fits anything, so nothing is checked here any more. Type the source honestly, or narrow it with a check.'
+};
+
+/**
+ * `module.exports` in a TypeScript file: the code is ES modules only, and `no-require-imports`
+ * covers `require()` alone. The `.js` and `.cjs` tool configs stay CommonJS, so no block that
+ * reaches them lists this; every TypeScript block that sets `no-restricted-syntax` does.
+ */
+const bannedModuleExports = {
+    selector: 'MemberExpression[object.name="module"][property.name="exports"]',
+    message: 'TypeScript here is ES modules only: use `export`, not `module.exports`.'
+};
+
+/**
  * A `factories.ts` builder import — any specifier whose last segment is `factories`: `./factories`,
  * `../factories`, a sibling module's `@modules/<name>/factories` and the generic helpers at
  * `@infrastructure/persistence/factories` alike. The production image deletes every
@@ -381,9 +402,9 @@ export default defineConfig(
              */
             '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
             /**
-             * A comment may point at `docs/` and the tracked root guides, and nothing else that
-             * ends in `.md`. A plan or audit doc is deleted when its change lands, and every comment
-             * that named one becomes a dangling pointer nothing catches.
+             * A comment naming a `.ts` file that is gone, a file under `.work/`, or an untracked
+             * all-capitals `.md` is refused: each leaves a dangling pointer. A plan or audit doc is
+             * deleted when its change lands.
              */
             'local/comment-links': 'error',
             /**
@@ -652,6 +673,22 @@ export default defineConfig(
     },
 
     /**
+     * The two bans above, for every TypeScript file. The blocks below replace this list for their
+     * own files, so each of them repeats what still applies there.
+     */
+    {
+        files: ['**/*.{ts,mts,cts}'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                ...bannedDoubleCasts,
+                bannedNeverCast,
+                bannedModuleExports
+            ]
+        }
+    },
+
+    /**
      * The project-local rule — defined in `scripts/eslint/`, unit-tested in
      * `tests/unit/scripts/eslint/` — plus the try/catch restriction.
      *
@@ -668,7 +705,13 @@ export default defineConfig(
         files: ['src/**/*.ts'],
         rules: {
             'local/no-hardcoded-user-text': 'error',
-            'no-restricted-syntax': ['error', ...bannedDoubleCasts, bannedTryCatch]
+            'no-restricted-syntax': [
+                'error',
+                ...bannedDoubleCasts,
+                bannedNeverCast,
+                bannedModuleExports,
+                bannedTryCatch
+            ]
         }
     },
 
@@ -677,8 +720,8 @@ export default defineConfig(
      * (`order.refunded`). Staff search the audit log by that name, so a stray spelling hides an entry.
      *
      * The same shape is checked on `rules.yaml` actions (`rules.schema.ts`) and on the core
-     * `security.*` ones (`shared-rules/audit-actions.ts`). This block REPEATS the double-cast and
-     * try/catch bans because `no-restricted-syntax` replaces, never merges, between blocks.
+     * `security.*` ones (`shared-rules/audit-actions.ts`). This block REPEATS the `src/` bans
+     * because `no-restricted-syntax` replaces, never merges, between blocks.
      */
     {
         files: ['src/modules/*/audit.ts'],
@@ -686,6 +729,8 @@ export default defineConfig(
             'no-restricted-syntax': [
                 'error',
                 ...bannedDoubleCasts,
+                bannedNeverCast,
+                bannedModuleExports,
                 bannedTryCatch,
                 {
                     selector: String.raw`Property > Literal.value:not([value=/^[a-z][\d_a-z]*(\.[a-z][\d_a-z]*){1,3}$/])`,
@@ -751,7 +796,16 @@ export default defineConfig(
 
         // TypeScript mode: types live in the signature, so the tags are not asked to repeat them.
         settings: {
-            jsdoc: { mode: 'typescript' }
+            jsdoc: {
+                mode: 'typescript',
+                // A tag with a message and no `replacement` is refused by `check-tag-names`.
+                tagNamePreference: {
+                    deprecated: {
+                        message:
+                            'Our own code is not deprecated: change the callers and replace it directly.'
+                    }
+                }
+            }
         },
 
         rules: {
@@ -1791,7 +1845,12 @@ export default defineConfig(
              * tests are where that idiom bred.
              */
             '@typescript-eslint/unbound-method': 'off',
-            'no-restricted-syntax': ['error', ...bannedDoubleCasts, ...bannedEnvironmentWrites]
+            'no-restricted-syntax': [
+                'error',
+                ...bannedDoubleCasts,
+                bannedModuleExports,
+                ...bannedEnvironmentWrites
+            ]
         }
     },
 
@@ -1806,7 +1865,7 @@ export default defineConfig(
             'tests/support/environment.ts',
             'tests/support/global-setup.ts'
         ],
-        rules: { 'no-restricted-syntax': ['error', ...bannedDoubleCasts] }
+        rules: { 'no-restricted-syntax': ['error', ...bannedDoubleCasts, bannedModuleExports] }
     },
 
     /**

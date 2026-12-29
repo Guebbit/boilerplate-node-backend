@@ -6,8 +6,7 @@
  * here too.
  *
  * Patterns first (`@opentelemetry/*`, `@types/*`), exact names for the rest. A package matching no
- * group here, and imported by more than one module, lands on the page's "Ungrouped" table instead
- * of failing anything — visible beats silent.
+ * group here, and not imported by exactly one module, stops the generator.
  *
  * A package imported by **exactly one module**, and matching no group below, is left out on
  * purpose: the generator lists it under that module instead, which is the one piece of ownership a

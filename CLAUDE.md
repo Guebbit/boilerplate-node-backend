@@ -78,8 +78,8 @@ what to do instead. The rules below are the ones they cannot check:
 - `as X` only **narrows**: it names which type a value already can be, proven by a check the
   compiler cannot follow (`unknown` after a Zod parse, a union after a discriminant, an `Element`
   after a selector check). Say which check, in a comment.
-- `as X` never **widens or claims**: no list item cast to a full record, no partial to a whole,
-  no `{}` to `T`. Model it with a union, a separate type or a parse.
+- `as X` never **widens or claims**: no list item cast to a full record, no partial to a whole.
+  Model it with a union, a separate type or a parse.
 - `!` likewise: allowed for a value already proven present by a guard the compiler cannot follow,
   never to quiet a type error.
 - `@ts-expect-error` only where the type error is itself the thing under test.
