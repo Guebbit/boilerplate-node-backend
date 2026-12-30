@@ -1780,6 +1780,8 @@ describe('invalidateCache', () => {
         middleware(asStub<Request>({}), response, jest.fn() as NextFunction);
 
         response.statusCode = 500;
+        // Without a listener, "nothing was invalidated" would hold for the wrong reason.
+        expect(listeners.has('finish')).toBe(true);
         listeners.get('finish')?.();
 
         expect(mockedCache.invalidateCacheTagsLogged).not.toHaveBeenCalled();
