@@ -152,6 +152,7 @@ own range bumped instead, so nothing in `dependencies` or `devDependencies` appe
 | `lodash`                                 | `^4.18.1` | prototype pollution and `_.template` code injection, via `postman-collection`'s hard pin at `4.17.21`                                                            |
 | `@faker-js/faker`                        | `^10.6.0` | `helpers.fake` arbitrary code execution, for `@stoplight/prism-http`, which asks for `^10.4.0` anyway                                                            |
 | `postman-collection` → `@faker-js/faker` | `5.5.3`   | nothing — it **re-opens** the advisory above, deliberately. See below                                                                                            |
+| `postman-collection` → `semver`          | `^7.8.6`  | GHSA-rfgr-cjwv-66j6: every release pins an old exact `semver`, and it makes one call, `semver.parse`. Remove it when it asks for 7.8.6 or later                  |
 | `vitepress` → `vite`                     | `^6.4.6`  | GHSA-p4f5-76q4-ffq7 and the older `vite` / `esbuild` advisories: `vitepress` 1.6.4 asks for `^5.4.14`, which gets no fix. Remove it when `vitepress` 2 is stable |
 
 ### The one exception that stays open
