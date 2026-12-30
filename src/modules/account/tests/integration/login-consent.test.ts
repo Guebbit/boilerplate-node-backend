@@ -73,19 +73,24 @@ describe('the login analytics event', () => {
     });
 });
 
-/** Signs `slug` up, with the form's analytics box and the banner header when given. */
-const signUpWith = async (box: boolean | undefined, header: 'true' | undefined, slug: string) => {
-    const email = `${slug}@example.com`;
+/** Posts the sign-up form for `email`, with the analytics box and the banner header when given. */
+const postSignUp = (email: string, box: boolean | undefined, header?: 'true') => {
     const request = api().post('/account/signup');
     if (header) void request.set('Analytics-Consent', header);
-    const response = await request.send({
+    return request.send({
         email,
-        username: slug,
+        username: email.split('@', 1)[0],
         password: PLAIN_PASSWORD,
         passwordConfirm: PLAIN_PASSWORD,
         termsAccepted: true,
         ...(box === undefined ? {} : { analyticsConsent: box })
     });
+};
+
+/** Signs `slug` up, with the form's analytics box and the banner header when given. */
+const signUpWith = async (box: boolean | undefined, header: 'true' | undefined, slug: string) => {
+    const email = `${slug}@example.com`;
+    const response = await postSignUp(email, box, header);
     expect(response.status).toBe(201);
     return userRepository.findOne({ email });
 };
@@ -115,6 +120,27 @@ describe('the sign-up analytics event', () => {
 
         capture.mockClear();
         await signUpWith(undefined, undefined, 'banner-none');
+        expect(capture).not.toHaveBeenCalled();
+    });
+
+    it('is not sent for an address already taken, though the box was ticked', async () => {
+        await signUpWith(true, undefined, 'taken');
+        capture.mockClear();
+
+        const response = await postSignUp('taken@example.com', true);
+
+        expect(response.status).toBe(409);
+        expect(capture).not.toHaveBeenCalled();
+    });
+
+    it('is not sent for the decoy answer, though the box was ticked', async () => {
+        setEnvironment({ NODE_ANTIBOT_EMAIL_POLICY: 'disposable' });
+
+        const response = await postSignUp('decoy@mailinator.com', true);
+
+        expect(response.status).toBe(201);
+        // The decoy answers like a real sign-up: only the missing account tells them apart.
+        await expect(userRepository.findOne({ email: 'decoy@mailinator.com' })).resolves.toBeNull();
         expect(capture).not.toHaveBeenCalled();
     });
 });
